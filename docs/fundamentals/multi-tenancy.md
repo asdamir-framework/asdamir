@@ -105,6 +105,34 @@ Before 2.0 a request without a tenant silently ran as `"default"`. After upgradi
 3. Custom `ITenantContext` implementations keep compiling (`IsResolved` has a default implementation).
    Code that relied on `TenantContext.TenantId` returning `""` now gets an exception — check `IsResolved`.
 
+**The build will not tell you what changed.** Two applications were upgraded from 1.x: both compiled with no
+warnings and one of them would have answered 500 on every data request. Check these by hand:
+
+- **Is `app.UseMultiTenancy()` in the pipeline — after `UseAuthentication()`?** An app generated before the
+  2.0 templates may call `AddMultiTenancy()` and never the middleware. On 1.x that was invisible (every request
+  ran as `default`); on 2.0 the first read of the tenant throws. Register `ClaimsTenantResolver` *before*
+  `AddMultiTenancy()` as well, or the tenant is taken from a request header any caller can set:
+
+  ```csharp
+  builder.Services.AddSingleton<ITenantResolver>(new ClaimsTenantResolver());
+  builder.Services.AddMultiTenancy();
+  …
+  app.UseAuthentication();
+  app.UseMultiTenancy();
+  app.UseAuthorization();
+  ```
+- **Endpoints a control plane calls** (`gateway/admin/…`, client-credentials token, no `tid`) need
+  `[AllowWithoutTenant]`, or they answer 403.
+- **Seed `error.tenant.unresolved`** in the app's localization (three cultures) — it is the message a user sees.
+- **Give your test tokens a `tid` claim.** A tenant-less token is refused with **403 — the same status a
+  missing permission gives.** A test that says *"without the permission → 403"* keeps passing with a
+  tenant-less token even if the permission rule is deleted, and a test that says *"with the permission → not
+  403"* goes red. Add `tid` to the tokens your tests mint, and assert a tenant refusal by its error key
+  (`tenant.unresolved`), not by the status code.
+- **Drive at least one request through the real pipeline** (a `WebApplicationFactory` test with a signed
+  token). Repository tests that construct a fake `ITenantContext` prove the repository and nothing about the
+  middleware — which is how the missing call survived.
+
 ## Using the tenant context
 
 ```csharp

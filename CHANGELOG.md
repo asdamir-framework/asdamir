@@ -31,6 +31,13 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
+## [Unreleased] — docs — what the 1.x → 2.0 upgrade guide did not say
+
+- `docs/fundamentals/multi-tenancy.md` → "Upgrading from 1.x" gains a hand checklist from upgrading two real
+  applications: the tenant middleware an older generated app may never have called, `ClaimsTenantResolver`,
+  `[AllowWithoutTenant]` for control-plane endpoints, the `error.tenant.unresolved` seed, and why test tokens
+  need a `tid` claim (a tenant refusal and a permission refusal are both 403). No package change.
+
 ## [Tools 2.3.0] — 2026-11-28 — *pending publish* — the vault connection without a password on the command line
 
 ### Added
