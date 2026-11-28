@@ -1434,6 +1434,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#language-of-component-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Language of component text
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#barcode-scanner-asdamirbarcodescanner" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1983,6 +1994,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#language-of-component-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Language of component text
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#barcode-scanner-asdamirbarcodescanner" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2165,7 +2187,7 @@
 </tr>
 <tr>
 <td><code>IntPhone</code></td>
-<td>International phone input (libphonenumber-validated)</td>
+<td>International phone input (libphonenumber-validated). Country names and messages resolve through <code>IComponentLocalizer</code> when the host registers one (<code>Country.*</code>, <code>IntPhone.Error.*</code>) and are English otherwise</td>
 </tr>
 <tr>
 <td><code>BarcodeScanner</code></td>
@@ -2438,6 +2460,10 @@
 </code></pre></div>
 <p>The package <strong>bundles Chart.js</strong> (v4.4.9, MIT — see <code>_content/Asdamir.Web/js/THIRD-PARTY-NOTICES.txt</code>) and the component loads it through its own module, <code>_content/Asdamir.Web/js/asdamir-chart.js</code>, from your application's origin. A host needs <strong>no script tag and no CDN allowance</strong>, and it works under an enforced <code>script-src 'self'</code>. If the library cannot be loaded the component shows an error note with a <em>Retry</em> button rather than an empty box.</p>
 <p><strong>Date axes.</strong> With <code>UseTimeScale = true</code> the X values are sent as labels formatted with <code>DateFormat</code> (default <code>MMM dd</code>, current culture) on a category axis — evenly spaced points, in the order given. A proportional time axis needs a Chart.js date-adapter library, which the package does not carry.</p>
+<h3 id="language-of-component-text">Language of component text<a class="headerlink" href="#language-of-component-text" title="Permanent link">&para;</a></h3>
+<p>The components below carry their own text (buttons, messages, country names). They show it in the
+application's language when the host registers a component localizer — <code>asdamir new app</code> does (Tools 2.1.5+) —
+and in English otherwise. See <a href="../fundamentals/localization/#text-of-the-frameworks-own-components">Localization → Text of the framework's own components</a>.</p>
 <h3 id="barcode-scanner-asdamirbarcodescanner">Barcode scanner (<code>AsdamirBarcodeScanner</code>)<a class="headerlink" href="#barcode-scanner-asdamirbarcodescanner" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>&lt;AsdamirBarcodeScanner OnDetected=&quot;OnCode&quot; OnError=&quot;OnScannerError&quot; /&gt;
 <a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>

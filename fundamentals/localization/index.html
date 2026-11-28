@@ -1029,6 +1029,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#text-of-the-frameworks-own-components" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Text of the framework's own components
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#history-because-the-shape-repeats" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1717,6 +1728,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#text-of-the-frameworks-own-components" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Text of the framework's own components
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#history-because-the-shape-repeats" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1826,11 +1848,44 @@
 <p>The console reads with <code>AppId = SelfApp</code> and therefore does <strong>not</strong> inherit global rows: its own strings are
 always stored against the self-app explicitly. That asymmetry is deliberate — it is what stops a row left
 global by one application from silently becoming part of the operator console's vocabulary.</p>
-<p><strong><code>NULL</code> is empty by design, and nothing seeds it.</strong> <code>AsdamirVault_137</code> moved every stranded row onto the
-self-app, and no migration writes a global row on purpose. The slot stays open because
-<code>Localization_GetMapForApp</code> genuinely implements inheritance and that mechanism is worth keeping for
-framework-wide strings — but a key that lands there <strong>by accident</strong> is invisible to the console and visible to
+<p><strong><code>NULL</code> holds exactly one thing: the text of the framework's own UI components.</strong> <code>AsdamirVault_137</code> moved
+every stranded row onto the self-app; <code>AsdamirVault_160</code> then seeded, on purpose, the ~156 keys that the
+package's components ask for (<code>BarcodeScanner.*</code>, <code>Ocr.*</code>, <code>IntPhone.*</code>, <code>Country.*</code>). They belong to the
+framework, are identical for every application, and so every managed app inherits them through
+<code>Localization_GetMapForApp</code> with no per-app rows — including apps registered long before. An app that wants
+its own wording upserts the same key under its own <code>AppId</code>; its row wins.</p>
+<p>Nothing else is global. A key that lands there <strong>by accident</strong> is invisible to the console and visible to
 every app at once, which is exactly the defect 137 repaired. <strong>If you seed a global row, mean it.</strong></p>
+<h3 id="text-of-the-frameworks-own-components">Text of the framework's own components<a class="headerlink" href="#text-of-the-frameworks-own-components" title="Permanent link">&para;</a></h3>
+<p>Components shipped in <code>Asdamir.Web</code> do not use <code>L["…"]</code>; they ask the host for text by key through
+<code>IComponentLocalizer</code> and fall back to built-in English when the host has none or returns the key. A generated
+app (Tools 2.1.5+) registers the bridge to its DB-backed localization:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddSingleton</span><span class="o">&lt;</span><span class="n">ApiStringLocalizer</span><span class="o">&gt;</span><span class="p">();</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddSingleton</span><span class="o">&lt;</span><span class="n">IComponentLocalizer</span><span class="p">,</span><span class="w"> </span><span class="n">ApiComponentLocalizer</span><span class="o">&gt;</span><span class="p">();</span><span class="w">   </span><span class="c1">// Asdamir.Web 2.8.0+</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>App</th>
+<th>Where the component text comes from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Managed (commercial)</td>
+<td>the control plane's global rows (<code>AsdamirVault_160</code>) — nothing to seed per app</td>
+</tr>
+<tr>
+<td>Free mode</td>
+<td>the app's own seed (<code>FreeModeManagementSeed</code>, emitted by <code>asdamir new app --mode free</code>)</td>
+</tr>
+<tr>
+<td>An app generated before Tools 2.1.5</td>
+<td>add the registration line above; a free-mode app also needs the component rows in its own <code>LocalizationResource</code></td>
+</tr>
+</tbody>
+</table>
+<p>Without the registration the components still work — in English, in every culture.</p>
 <p><code>(AppId, Key, Culture)</code> is <strong>unique</strong>. That mirrors the canonical writer's own MERGE key, so the same key can
 never exist twice for one scope — the state in which an edit updates one copy while a reader serves another,
 and a stale translation reads as a correct one.</p>
