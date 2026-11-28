@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.1.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.2.0` | `2.2.1` built, pending publish |
+| `Asdamir.Tools` | `2.2.1` | — |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,7 +31,7 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Tools 2.2.1] — 2026-11-28 — *pending publish* — a mistyped command line no longer prints secrets
+## [Tools 2.2.1] — 2026-11-28 — published 2026-11-28 — a mistyped command line no longer prints secrets
 
 ### Security
 - **A parse error printed argument values.** For every token it could not place, the parser reported
