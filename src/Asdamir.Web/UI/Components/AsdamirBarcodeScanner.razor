@@ -1,43 +1,85 @@
-@using Microsoft.Extensions.Localization
+@using Microsoft.Extensions.DependencyInjection
+@using Microsoft.Extensions.Logging
 @using Microsoft.JSInterop
-@inject Asdamir.Web.UI.Services.IComponentLocalizer Localizer
+@inject IJSRuntime JS
+@inject IServiceProvider Services
+@inject ILogger<AsdamirBarcodeScanner> Logger
 @implements IAsyncDisposable
 
 @*
     BarcodeScanner — INSPINIA-styled (Asdamir design system). FluentUI-free: .asd-btn controls;
     the camera viewport dimensions flow through the --bc-w / --bc-h CSS custom properties.
-    BarcodeReader JS interop is unchanged.
+
+    Self-sufficient: the component imports its own script module, which loads the barcode reader shipped
+    in this package. A host adds no script tag. The camera needs a secure origin (https or localhost).
 *@
 
-<div id="@ElementId" class="bc-view @Class" style="--bc-w:@WidthPx;--bc-h:@HeightPx"></div>
+<div @ref="_view" id="@ElementId" class="bc-view @Class" style="--bc-w:@WidthPx;--bc-h:@HeightPx"></div>
+@if (_error is not null)
+{
+    <div class="asd-tnote asd-tnote-err bc-error" role="alert">@_error</div>
+}
 <div class="bc-actions">
-    <button type="button" class="asd-btn asd-btn-primary" @onclick="Start">@Localizer["BarcodeScanner.Action.Start"]</button>
-    <button type="button" class="asd-btn asd-btn-ghost" @onclick="Stop">@Localizer["BarcodeScanner.Action.Stop"]</button>
+    <button type="button" class="asd-btn asd-btn-primary" disabled="@(_scanning || _busy)" @onclick="Start">@Text("BarcodeScanner.Action.Start", "Start")</button>
+    <button type="button" class="asd-btn asd-btn-ghost" disabled="@(!_scanning)" @onclick="Stop">@Text("BarcodeScanner.Action.Stop", "Stop")</button>
 </div>
 
 @code {
-    // Audit fix: v1 declared a public Dispose() but did NOT @implements IDisposable,
-    // so Blazor never called it. The camera capture + detection loop ran until the
-    // browser tab closed. We now @implements IAsyncDisposable and stop the JS reader
-    // before releasing the DotNetObjectReference.
+    /// <summary>Address of the script module this component imports. Public so a test can name it.</summary>
+    public const string BarcodeModulePath = "./_content/Asdamir.Web/js/asdamir-barcode.js";
 
+    /// <summary>DOM id of the camera viewport.</summary>
     [Parameter] public string ElementId { get; set; } = $"barcode_{Guid.NewGuid():N}";
+    /// <summary>Viewport width in pixels.</summary>
     [Parameter] public int Width { get; set; } = 640;
+    /// <summary>Viewport height in pixels.</summary>
     [Parameter] public int Height { get; set; } = 360;
+    /// <summary>Extra CSS class for the viewport.</summary>
     [Parameter] public string? Class { get; set; }
+    /// <summary>
+    /// Raised with each decoded barcode. A code that stays in view is reported once, and again only after
+    /// a different code or a pause of 1.5 seconds.
+    /// </summary>
     [Parameter] public EventCallback<string> OnDetected { get; set; }
+    /// <summary>
+    /// Raised when the scanner cannot start, with the reason: <c>library</c>, <c>unsupported</c>,
+    /// <c>denied</c>, <c>nocamera</c> or <c>failed</c>. The component also shows a message.
+    /// </summary>
+    [Parameter] public EventCallback<string> OnError { get; set; }
+    /// <summary>
+    /// Barcode formats to read, as reader names (<c>code_128_reader</c>, <c>ean_reader</c>,
+    /// <c>ean_8_reader</c>, <c>code_39_reader</c>, <c>upc_reader</c>, …). Default: Code 128, EAN-13, EAN-8.
+    /// Fewer formats means fewer misreads.
+    /// </summary>
+    [Parameter] public IReadOnlyList<string>? Readers { get; set; }
 
     private string WidthPx => Width + "px";
     private string HeightPx => Height + "px";
 
-    [Inject] private IJSRuntime JS { get; set; } = default!;
+    private ElementReference _view;
+    private IJSObjectReference? _module;
     private DotNetObjectReference<AsdamirBarcodeScanner>? _dotNetRef;
+    private Asdamir.Web.UI.Services.IComponentLocalizer? _localizer;
+    private bool _scanning;
+    private bool _busy;
+    private string? _error;
 
+    /// <inheritdoc />
     protected override void OnInitialized()
     {
         _dotNetRef = DotNetObjectReference.Create(this);
+        // Optional: a host that registers no component localizer gets the English text below instead of
+        // a failure to render.
+        _localizer = Services.GetService<Asdamir.Web.UI.Services.IComponentLocalizer>();
     }
 
+    private string Text(string key, string fallback)
+    {
+        var value = _localizer?[key];
+        return string.IsNullOrEmpty(value) || value == key ? fallback : value;
+    }
+
+    /// <summary>Called by the script module with a decoded barcode.</summary>
     [JSInvokable]
     public async Task OnBarcodeDetectedInternal(string code)
     {
@@ -45,17 +87,62 @@
             await OnDetected.InvokeAsync(code);
     }
 
-    public async Task Start() => await JS.InvokeVoidAsync("BarcodeReader.start", _dotNetRef, ElementId);
-    public async Task Stop() => await JS.InvokeVoidAsync("BarcodeReader.stop");
+    /// <summary>Opens the camera and starts reading. Shows a message and raises <see cref="OnError"/> when it cannot.</summary>
+    public async Task Start()
+    {
+        if (_scanning || _busy) return;
+        _busy = true;
+        _error = null;
+        string outcome;
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", BarcodeModulePath);
+            outcome = await _module.InvokeAsync<string>("start", _dotNetRef, _view, Readers);
+        }
+        catch (JSDisconnectedException) { return; }
+        catch (JSException ex)
+        {
+            Logger.LogError(ex, "The barcode scanner could not start");
+            outcome = "library";
+        }
+        finally { _busy = false; }
 
+        _scanning = outcome == "started";
+        if (_scanning) return;
+
+        _error = outcome switch
+        {
+            "denied" => Text("BarcodeScanner.Error.Denied", "Camera permission was refused. Allow camera access for this site and try again."),
+            "nocamera" => Text("BarcodeScanner.Error.NoCamera", "No camera is available, or it is in use by another application."),
+            "unsupported" => Text("BarcodeScanner.Error.Unsupported", "This browser cannot open the camera here. The page must be served over https."),
+            "library" => Text("BarcodeScanner.Error.Library", "The barcode reader could not be loaded."),
+            _ => Text("BarcodeScanner.Error.Failed", "The camera could not be started."),
+        };
+        if (OnError.HasDelegate) await OnError.InvokeAsync(outcome);
+    }
+
+    /// <summary>Stops reading and releases the camera.</summary>
+    public async Task Stop()
+    {
+        _scanning = false;
+        if (_module is null) return;
+        try { await _module.InvokeVoidAsync("stop"); }
+        catch (JSDisconnectedException) { /* circuit gone — the browser side is already torn down */ }
+    }
+
+    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         try
         {
-            await JS.InvokeVoidAsync("BarcodeReader.stop");
+            if (_module is not null)
+            {
+                await _module.InvokeVoidAsync("stop");
+                await _module.DisposeAsync();
+            }
         }
-        catch (JSDisconnectedException) { /* circuit gone — JS side already torn down */ }
-        catch (Microsoft.JSInterop.JSException) { /* tolerate JS errors during teardown */ }
+        catch (JSDisconnectedException) { /* circuit gone — the browser side is already torn down */ }
+        catch (JSException) { /* tolerate script errors during teardown */ }
         finally
         {
             _dotNetRef?.Dispose();

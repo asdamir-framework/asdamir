@@ -18,8 +18,8 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.1.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.1.2` | — |
-| `Asdamir.Web` | `2.5.0` | — |
+| `Asdamir.Tools` | `2.1.2` | `2.1.3` built, pending publish |
+| `Asdamir.Web` | `2.5.0` | `2.6.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,39 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.6.0 · Tools 2.1.3] — 2026-11-28 — *pending publish* — the barcode scanner works
+
+### Fixed
+- **`AsdamirBarcodeScanner` did not work in any application that had not been set up by hand, and did not
+  render at all in a generated app.** Two separate causes:
+  - *Start* called a `window.BarcodeReader` object from a script no page loaded. The component now imports
+    its own module (`js/asdamir-barcode.js`), which loads the bundled Quagga 0.12.1 from the application's
+    origin. No script tag is needed and it runs under `script-src 'self'`. The old `js/barcode.js` is removed.
+  - It injected `IComponentLocalizer`, which the package does not register. The service is now optional;
+    without it (or for a key the host has not translated) the component shows English text.
+- **The library's default settings read only some barcode sizes.** Measured on EAN-13 images with bars
+  2–5 px wide in a 640×480 frame, the defaults read one size of four; the component now uses settings that
+  read all four.
+- **Stop left the camera's video element behind**, so a second Start stacked a second viewport. Stop now
+  switches the camera off and empties the viewport.
+
+### Added
+- `OnError` (reason: `denied`, `nocamera`, `unsupported`, `library`, `failed`) plus a message under the
+  viewport — previously a refused camera permission produced nothing visible.
+- `Readers` — choose the barcode formats to read.
+- A code that stays in view is reported once (and again after a different code or a 1.5 s pause); it used to
+  be reported on every decoded frame.
+- Quagga's MIT licence text in `js/THIRD-PARTY-NOTICES.txt` (the file shipped is byte-identical to
+  `quagga@0.12.1` on npm).
+
+### Known gaps
+- Verified in Chromium with a simulated camera; not measured on a physical camera, a phone, Safari or Firefox.
+- `AsdamirOcrScanner` is **not functional**: beyond needing host script, its *Process* step shows sample
+  text and made-up confidence figures instead of reading the image. The documentation now says so.
+- `AsdamirPhoneInput` still requires the host to register `IComponentLocalizer`.
+
+**Tools 2.1.3** pins Web 2.6.0 in generated apps; no command or template behaviour changed.
 
 ## [Data 2.1.0 · Web 2.5.0 · Tools 2.1.2] — 2026-11-28 — published 2026-11-28 — charts work; encrypted configuration values are decrypted
 

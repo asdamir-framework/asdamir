@@ -31,8 +31,8 @@ In `_Imports.razor`:
 | `ContentCard` | Consistent card/section layout |
 | `DataExporter` | Export grids to **Excel** (ClosedXML), **PDF** (QuestPDF) and **CSV** |
 | `IntPhone` | International phone input (libphonenumber-validated) |
-| `BarcodeScanner` | Camera barcode scanning (Quagga) — **the host must load its script** (see below) |
-| `OCR` | In-browser OCR (Tesseract) — **the host must load its script** (see below) |
+| `BarcodeScanner` | Camera barcode scanning with the bundled Quagga reader — self-contained (see [Barcode scanner](#barcode-scanner-asdamirbarcodescanner)) |
+| `OCR` | OCR screen — **not functional yet**: needs host script and returns sample text, not a reading (see below) |
 | `SignaturePad` | Draw a signature with mouse, pen or finger; undo/redo, templates, PNG / SVG / PDF export — self-contained (see [Signature pad](#signature-pad-asdamirsignaturepad)) |
 | `FilePicker` | General-purpose file picker: drop zone with native drag & drop (no JS interop), `Accept`/`MaxFileSize` gates, hands the `IBrowserFile` to the caller |
 | `AsdamirTextInput` | **Isolation** text field — native `<input>` + design tokens, no FluentUI dependency; `InputBase<string?>` form integration, typing/paste character filter, `MaxLength`, `InputType` |
@@ -208,9 +208,38 @@ The package **bundles Chart.js** (v4.4.9, MIT — see `_content/Asdamir.Web/js/T
 
 **Date axes.** With `UseTimeScale = true` the X values are sent as labels formatted with `DateFormat` (default `MMM dd`, current culture) on a category axis — evenly spaced points, in the order given. A proportional time axis needs a Chart.js date-adapter library, which the package does not carry.
 
-### Components that still need host script
+### Barcode scanner (`AsdamirBarcodeScanner`)
 
-`BarcodeScanner` and `OCR` are **not self-contained yet**: they call browser functions (`BarcodeReader.*`, `OCRComponent.*`) that live in scripts under `_content/Asdamir.Web/js/` which the components do not load themselves. On a page that has not loaded those scripts the component renders and then fails on first use. Until they are moved onto the import-your-own-module pattern above, treat them as components that need page-level setup.
+```razor
+<AsdamirBarcodeScanner OnDetected="OnCode" OnError="OnScannerError" />
+
+@code {
+    private void OnCode(string code) { /* look the item up */ }
+    private void OnScannerError(string reason) { /* denied | nocamera | unsupported | library | failed */ }
+}
+```
+
+The package **bundles the Quagga reader** (v0.12.1, MIT — see `_content/Asdamir.Web/js/THIRD-PARTY-NOTICES.txt`) and the component loads it through its own module, `_content/Asdamir.Web/js/asdamir-barcode.js`, from your application's origin. A host needs **no script tag**, and it works under an enforced `script-src 'self'`.
+
+| Parameter | Meaning |
+|---|---|
+| `OnDetected` | Raised with each decoded code. A code that stays in view is reported **once**, and again only after a different code or a 1.5-second pause. |
+| `OnError` | Raised when the scanner cannot start, with the reason. The component also shows a message under the viewport. |
+| `Readers` | Formats to read, as Quagga reader names. Default: `code_128_reader`, `ean_reader`, `ean_8_reader`. List only the formats you expect — fewer formats means fewer misreads. |
+| `Width` / `Height` | Viewport size in pixels (default 640 × 360). |
+
+Things to know:
+
+- **The camera needs a secure origin** — `https://` or `localhost`. Elsewhere the browser offers no camera and the component reports `unsupported`.
+- **A `Permissions-Policy` that names `camera=()` switches the camera off for the page.** The framework's default policy does not; if you tightened `Security:Headers:PermissionsPolicyValue`, allow `camera=(self)` on pages that scan.
+- **One scanner is live at a time per page.** Starting a second one stops the first.
+- **Stop releases the camera** (the browser's camera indicator goes off); so does leaving the page.
+- Button text and messages resolve through `IComponentLocalizer` when the host registers one (keys `BarcodeScanner.Action.Start` / `.Stop`, `BarcodeScanner.Error.Denied` / `.NoCamera` / `.Unsupported` / `.Library` / `.Failed`) and fall back to English otherwise.
+- 1D barcodes only — no QR codes.
+
+### Components that are not functional yet
+
+`OCR` (`AsdamirOcrScanner`) is **not usable as shipped**. It calls browser functions (`OCRComponent.*`) from a script the component does not load, and its *Process* step does not read the image: it waits and then shows **sample text with made-up confidence figures**. Do not put it in front of users. It is tracked for either a real implementation or removal.
 
 ### CSV export and formula injection
 

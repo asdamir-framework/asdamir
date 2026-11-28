@@ -16,3 +16,10 @@
     display: flex;
     gap: 10px;
 }
+
+/* The reader inserts its own <video> and overlay <canvas>. */
+.bc-view { position: relative; }
+.bc-view ::deep video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bc-view ::deep canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.bc-error { margin-top: 12px; }
