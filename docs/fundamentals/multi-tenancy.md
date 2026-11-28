@@ -65,7 +65,7 @@ several tenants, pass each user's tenant — nothing downstream changes. Seed `e
 the user-facing message (the scaffold does, in all three cultures).
 
 **An endpoint for a caller that belongs to no tenant.** Some endpoints serve the application as a whole
-and are called by a principal no tenant owns — a control plane reading the app's audit trail, for example.
+and are called by a principal no tenant owns — a control plane calling an operations endpoint, for example.
 Mark such an endpoint (controller or action) with `[AllowWithoutTenant]`:
 
 ```csharp
@@ -79,7 +79,7 @@ The attribute removes the up-front refusal for that endpoint only. It supplies n
 that reads `TenantId` still gets the 403) and it authorizes nothing, so pair it with a policy that names
 the tenant-less caller. The middleware reads it from the matched endpoint: routing must have run before
 `UseMultiTenancy()`, which is the case in a `WebApplication` that does not call `UseRouting()` itself.
-Where it has not, the attribute is not seen and the request is refused. The generated Gateway's
+Where it has not, the attribute is not seen and the request is refused. A free-mode app's
 `gateway/admin/audittrail` carries it.
 
 **Opting out.** A host that is single-tenant by design and cannot change its issuer may restore the old

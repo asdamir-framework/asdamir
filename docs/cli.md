@@ -20,9 +20,9 @@ dotnet tool install -g Asdamir.Tools
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
 | `Asdamir.Core` | `2.0.1` | — |
-| `Asdamir.Data` | `2.1.0` | — |
+| `Asdamir.Data` | `2.1.0` | `2.2.0` built, pending publish |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.3.1` | `2.3.2` built, pending publish |
+| `Asdamir.Tools` | `2.3.2` | `2.4.0` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -1492,8 +1492,10 @@ Shop         https://shop.example/       INCONCLUSIVE  401 for a reason other th
 | `UNREACHABLE` | No HTTP answer: connection, DNS, TLS, or no answer within `--timeout`. |
 | `INCONCLUSIVE` | An answer that says nothing about the key — the detail says which: a `401` for another stated reason (issuer, audience, lifetime) or for **no** stated reason (a generated Gateway's app-boundary check, e.g. a `dbo.Apps.Code` that differs from the Gateway's `App:Code`), a redirect, a `2xx`, a `404`, a `5xx`. |
 
-**An app that does not serve the probe endpoint.** `gateway/admin/audittrail` is part of a generated Gateway,
-but an app may have removed it; the probe then gets a `404`, which alone says nothing about the key. The check
+**An app that does not serve the probe endpoint.** `gateway/admin/audittrail` is served by a free-mode app and
+by a commercial app generated before Tools 2.4.0. A commercial app generated since then keeps its audit trail
+centrally and serves no such endpoint — for it, this is the normal path. The probe then gets a `404`, which
+alone says nothing about the key. The check
 decides it with a **control request** (Tools 2.3.2+): the same GET, signed with a key generated on the spot
 that no Gateway knows. If the Gateway refuses the control with a `401` naming the signature while the real
 token got the `404`, authentication ran on that route and told the two keys apart — the row is `ACCEPTED`,
@@ -1503,7 +1505,7 @@ token that is valid nowhere.
 
 **What is sent, and why.** A user-shaped app token — `token_use=app`, `app_code` = the app's registered
 code, `aud` = `--audience`, a `tid`, ES256 with the key's RFC 7638 `kid`, valid two minutes — to
-`gateway/admin/audittrail?limit=1`. A generated Gateway guards that endpoint with the `AppMgmtClient` policy,
+`gateway/admin/audittrail?limit=1`. A Gateway that serves that endpoint guards it with the `AppMgmtClient` policy,
 which requires a `client_id` the probe deliberately does not carry, so a trusted token is refused by
 **authorization** (`403`) before the controller runs and an untrusted one by **authentication** (`401`). An
 orchestration token is not used: a Gateway generated before 2.0, or a hand-written one, does not know the

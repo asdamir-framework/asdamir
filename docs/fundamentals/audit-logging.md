@@ -1,6 +1,6 @@
 # Audit Logging
 
-**Packages:** `Asdamir.Core` (contracts, `AuditEntry`), `Asdamir.Web` (audit middleware)
+**Packages:** `Asdamir.Core` (contracts, `AuditEntry`), `Asdamir.Web` (audit middleware), `Asdamir.Data` (central delivery for a managed app)
 
 ## Introduction
 
@@ -40,9 +40,68 @@ Configure it via `AuditLoggingOptions`. The middleware caps the request body it 
 
 Audit records flow through the framework's **recipient masking** and **HTML sanitization** helpers (`Asdamir.Core.Sanitization`) so emails/phone numbers and markup are stored safely.
 
+## A generated app's audit trail
+
+`asdamir new app` gives the Gateway a global action filter (`Audit/Audit.cs`) that records every
+state-changing request (`POST` / `PUT` / `PATCH` / `DELETE`): who, what, which target, and the outcome,
+written after the action ran. `[AuditAction("orders.approve", "Order")]` names an action; `[SkipAudit]` opts an
+endpoint or a controller out. Where the entry goes depends on the app's mode:
+
+| | Commercial (default) | Free (`--mode free`) |
+|---|---|---|
+| Stored in | the control plane's central audit trail, under the app's id | the app's own `dbo.AuditLog` |
+| Written by | `ICentralAuditWriter` (`Asdamir.Data.Audit`) → `POST api/admin/audit/ingest` | the `AuditLog_Insert` procedure |
+| Read at | the console's **Audit Trail** screen | `GET gateway/admin/audittrail` |
+| Audit objects in the app's database | none | table + two procedures |
+
+**Central delivery** (commercial, Data 2.2.0+) is registered by the generated `Program.cs`:
+
+```csharp
+builder.Services.AddCentralAuditForwarding(o =>
+{
+    o.AppCode = builder.Configuration["App:Code"] ?? "Orders";
+    o.ServiceKeyPem = builder.Configuration[AppServiceKey.ConfigurationKey]; // the app's own service key
+    o.Issuer = builder.Configuration["Jwt:Issuer"];
+    o.Audience = builder.Configuration["Jwt:Audience"];
+});
+builder.Services.AddHttpClient(CentralAuditForwarder.HttpClientName, c => c.BaseAddress = new Uri(adminConsoleApi));
+```
+
+What it guarantees, and what it does not:
+
+- A request never waits for the delivery and never fails because of it.
+- The app is taken from the **service token** (`token_use=app-audit`), never from the request body, so an app
+  can add to its own trail only. A user's token, a log-forwarding token and an agent-audit token are refused.
+- A failed delivery is retried, with a growing pause, for as long as the host runs. Every entry carries its
+  own id, so a retry cannot store it twice.
+- An entry the process gives up on is written to the application log at `Error`, in full, as
+  `AUDIT ENTRY NOT DELIVERED …`. That happens in three cases: the in-memory queue is full
+  (`QueueCapacity`, default 5000), the control plane refuses the entry as malformed, or the host stops before
+  the control plane came back (`ShutdownFlush`, default 5 s).
+- The queue is in memory. Entries still queued when the process is **killed** rather than stopped are lost
+  without a log line.
+
+### Moving an existing commercial app to the central trail
+
+An app generated before Tools 2.4.0 writes its trail to its own database, where no console screen reads it.
+To move it:
+
+1. Bring the control plane to a release that serves `api/admin/audit/ingest`, and apply its database
+   migrations.
+2. Raise the app's `Asdamir.Data` to 2.2.0 or later.
+3. In the Gateway's `Program.cs`, add the registration above and replace the `IAuditLogStore` registration
+   with a store that calls `ICentralAuditWriter.Write(...)` — copy `CentralAuditLogStore` from a freshly
+   generated app's `Audit/Audit.cs`.
+4. Remove `Controllers/AuditTrailController.cs`. Leave the old `dbo.AuditLog` table in place until its rows
+   are no longer needed; nothing writes to it afterwards. Existing rows are not copied to the control plane.
+
+The app needs a way to sign the delivery: its service key (`App:ServiceKeyPem`, with the public half
+registered on the control plane) or, on a deployment that still shares one key, `Jwt:Key`.
+
 ## Viewing the trail
 
-The AdminConsole exposes an **Audit Trail** page with filtering by user, app, action and time window.
+The AdminConsole exposes an **Audit Trail** page with filtering by user, app, action and time window. It shows
+the console's own entries and those of every managed app that delivers its trail centrally.
 
 ## See also
 

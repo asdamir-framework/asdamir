@@ -436,10 +436,10 @@ public static class AppCommand
             // [Authorize] + tenant-scoped via IBackgroundRunService; the enqueue/trigger is job-specific and
             // left to the app. Pairs with the AddBackgroundRuns wiring in Program.cs.
             ($"src/{gatewayProject}/Controllers/BackgroundRunsController.cs", "GatewayBackgroundRunsController"),
-            // Audit trail: a global filter writes every state-changing request to the app's own dbo.AuditLog;
-            // AuditTrailController serves it to AppManagement at gateway/admin/audittrail (both app flavors).
+            // Audit trail: a global filter records every state-changing request. A commercial app delivers the
+            // entries to AppManagement's central trail (no local table, no read endpoint); a free-mode app
+            // keeps them in its own dbo.AuditLog and serves them at gateway/admin/audittrail (added below).
             ($"src/{gatewayProject}/Audit/Audit.cs",                     "GatewayAudit"),
-            ($"src/{gatewayProject}/Controllers/AuditTrailController.cs", "GatewayAuditTrailController"),
             ($"src/{gatewayProject}/appsettings.json",                   "GatewayAppsettings"),
             ($"src/{gatewayProject}/Properties/launchSettings.json",     "GatewayLaunchSettings"),
 
@@ -457,6 +457,10 @@ public static class AppCommand
             // NOTE: the AppManagement onboarding script (register_<app>.sql) is emitted below, COMMERCIAL
             // ONLY — a free app is self-contained and has no control plane to register against.
         };
+
+        // Free mode keeps its audit trail locally, so it also gets the endpoint that reads it.
+        if (isFreeMode)
+            outputs = [.. outputs, ($"src/{gatewayProject}/Controllers/AuditTrailController.cs", "GatewayAuditTrailController")];
 
         var written = 0;
         foreach (var (relPath, templateName) in outputs)

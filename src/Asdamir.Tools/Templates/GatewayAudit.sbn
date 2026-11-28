@@ -2,8 +2,12 @@
 using System.Data;
 using System.Reflection;
 using System.Security.Claims;
+{{ if IsFreeMode ~}}
 using Asdamir.Core.Contracts;
 using Dapper;
+{{ else ~}}
+using Asdamir.Data.Audit;
+{{ end ~}}
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -11,8 +15,14 @@ using Microsoft.AspNetCore.Mvc.Infrastructure;
 
 namespace {{ GatewayNamespace }}.Audit;
 
-/// <summary>One write to this app's own audit trail (dbo.AuditLog in the app's business DB). The actor is
+{{ if IsFreeMode ~}}
+/// <summary>One write to this app's own audit trail (dbo.AuditLog in the app's database). The actor is
 /// taken from the end-user's JWT; the outcome (success/failure) is recorded AFTER the action runs.</summary>
+{{ else ~}}
+/// <summary>One audit entry of this app. It is kept CENTRALLY: the entry is delivered to AppManagement, stored
+/// under this app's id, and shown on the console's Audit Trail screen — this app's own database holds no audit
+/// table. The actor is taken from the end-user's JWT; the outcome is recorded AFTER the action runs.</summary>
+{{ end ~}}
 public sealed record AuditLogEntry(
     string Action,
     int? UserId = null,
@@ -26,6 +36,7 @@ public sealed record AuditLogEntry(
     string? ErrorMessage = null,
     string? CorrelationId = null);
 
+{{ if IsFreeMode ~}}
 /// <summary>The read shape returned by <c>gateway/admin/audittrail</c> — the exact contract AppManagement's
 /// orchestration deserializes when it shows this app's audit trail in the console. Do not reshape.</summary>
 public sealed record AuditEntryView(
@@ -39,6 +50,7 @@ public sealed record AuditEntryView(
     string? IpAddress,
     string? DetailsJson);
 
+{{ end ~}}
 /// <summary>Optional per-endpoint override for the audited <c>Action</c> label / target type.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class AuditActionAttribute(string action, string? targetType = null) : Attribute
@@ -51,6 +63,7 @@ public sealed class AuditActionAttribute(string action, string? targetType = nul
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class)]
 public sealed class SkipAuditAttribute : Attribute;
 
+{{ if IsFreeMode ~}}
 /// <summary>Persistence for the app's audit trail — Dapper over the AuditLog_Insert / AuditLog_List procs.</summary>
 public interface IAuditLogStore
 {
@@ -84,6 +97,32 @@ public sealed class DapperAuditLogStore(IDbConnectionFactory factory) : IAuditLo
         return rows.ToList();
     }
 }
+{{ else ~}}
+/// <summary>Where the filter hands an entry.</summary>
+public interface IAuditLogStore
+{
+    Task InsertAsync(AuditLogEntry entry, CancellationToken ct = default);
+}
+
+/// <summary>
+/// Hands each entry to <see cref="ICentralAuditWriter"/> (Asdamir.Data), which delivers it to AppManagement in
+/// the background: the request does not wait for it, a failed delivery is retried, and a retry cannot store an
+/// entry twice because every entry gets its own id here. An entry that cannot be delivered is written to this
+/// app's log in full. See <c>CentralAuditForwarder</c> for the exact guarantees.
+/// </summary>
+public sealed class CentralAuditLogStore(ICentralAuditWriter central) : IAuditLogStore
+{
+    public Task InsertAsync(AuditLogEntry e, CancellationToken ct = default)
+    {
+        central.Write(new CentralAuditEntry(
+            EventId: Guid.NewGuid(), OccurredAtUtc: DateTime.UtcNow, Action: e.Action, UserId: e.UserId,
+            UserName: e.UserName, TargetType: e.TargetType, TargetId: e.TargetId, Result: e.Result,
+            IpAddress: e.IpAddress, UserAgent: e.UserAgent, PayloadJson: e.PayloadJson,
+            ErrorMessage: e.ErrorMessage, CorrelationId: e.CorrelationId));
+        return Task.CompletedTask;
+    }
+}
+{{ end ~}}
 
 /// <summary>
 /// Global action filter that records every state-changing request (POST/PUT/PATCH/DELETE) to the app's audit

@@ -7,6 +7,9 @@ using Asdamir.Core.ErrorHandling.Logging;
 using Asdamir.Data.DataAccess;
 using Asdamir.Data.BackgroundRuns;
 using Asdamir.Data.Logging;
+{{ if !IsFreeMode ~}}
+using Asdamir.Data.Audit;
+{{ end ~}}
 using Asdamir.Core.MultiTenancy;
 using Asdamir.Core.Services;
 using Serilog;
@@ -68,9 +71,16 @@ builder.Host.UseSerilog((ctx, services, lc) =>
 {{ end ~}}
 });
 
+{{ if IsFreeMode ~}}
 // Audit: a global filter records every state-changing request (POST/PUT/PATCH/DELETE) to this app's own
 // audit trail (dbo.AuditLog) — who did what, with what outcome. Endpoints opt out with [SkipAudit]; the
-// label/target refine with [AuditAction]. AppManagement reads the trail via gateway/admin/audittrail.
+// label/target refine with [AuditAction]. The trail is read at gateway/admin/audittrail.
+{{ else ~}}
+// Audit: a global filter records every state-changing request (POST/PUT/PATCH/DELETE) — who did what, with
+// what outcome. The trail is kept CENTRALLY: each entry is delivered to AppManagement and shows on the
+// console's Audit Trail screen under this app (see the central-audit registration below). Endpoints opt out
+// with [SkipAudit]; the label/target refine with [AuditAction].
+{{ end ~}}
 builder.Services.AddControllers(o => o.Filters.Add<{{ GatewayNamespace }}.Audit.AuditActionFilter>());
 
 // OpenTelemetry traces + metrics → OTLP. Opt-in: enabled only when an OTLP endpoint is configured
@@ -386,9 +396,37 @@ builder.Services.AddMultiTenancy();
 // (a handler implements Asdamir.Core.BackgroundRuns.IBackgroundJobHandler; see docs/fundamentals/background-runs.md).
 builder.Services.AddBackgroundRuns(builder.Configuration);
 
+{{ if IsFreeMode ~}}
 // Audit-trail store (Dapper over dbo.AuditLog_* procs). Its interface is IAuditLogStore (not I…Repository /
 // I…Service), so the convention scan below doesn't pick it up — wire it explicitly.
 builder.Services.AddScoped<{{ GatewayNamespace }}.Audit.IAuditLogStore, {{ GatewayNamespace }}.Audit.DapperAuditLogStore>();
+{{ else ~}}
+// Central audit: entries are delivered to AppManagement (POST api/admin/audit/ingest) in the background,
+// authenticated like the log forward above — a short-lived token signed with this app's service key, from
+// which AppManagement takes the app. This app's own database holds no audit table. With no key configured the
+// deliveries fail, which is reported in the log once and each undelivered entry is written there in full.
+builder.Services.AddCentralAuditForwarding(o =>
+{
+    o.AppCode = builder.Configuration["App:Code"] ?? "{{ AppName }}";
+    o.ServiceKeyPem = builder.Configuration[AppServiceKey.ConfigurationKey];
+    o.SigningKey = builder.Configuration["Jwt:Key"];
+    o.Issuer = builder.Configuration["Jwt:Issuer"];
+    o.Audience = builder.Configuration["Jwt:Audience"];
+});
+builder.Services.AddHttpClient(CentralAuditForwarder.HttpClientName, c =>
+    {
+        c.BaseAddress = new Uri(adminConsoleApi);
+        c.Timeout = TimeSpan.FromSeconds(10);
+    })
+    .ConfigurePrimaryHttpMessageHandler(() =>
+    {
+        var h = new HttpClientHandler();
+        if (builder.Environment.IsDevelopment())
+            h.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+        return h;
+    });
+builder.Services.AddSingleton<{{ GatewayNamespace }}.Audit.IAuditLogStore, {{ GatewayNamespace }}.Audit.CentralAuditLogStore>();
+{{ end ~}}
 
 // Auto-register entity repositories + services by convention — every `asdamir new entity` is picked up
 // here, so you never edit DI by hand. Matches I<Name>Repository → <Name>Repository and
