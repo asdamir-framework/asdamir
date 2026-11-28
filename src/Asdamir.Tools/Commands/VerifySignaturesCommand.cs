@@ -50,7 +50,7 @@ public static class VerifySignaturesCommand
     /// <returns>The configured <c>verify-signatures</c> command.</returns>
     internal static Command Build(Func<string, string?, string?, int> verify)
     {
-        var connection = new Option<string>("--connection", "AsdamirVault connection string.") { IsRequired = true };
+        var connection = new Option<string>("--connection", "AsdamirVault connection string. " + VaultConnection.OptionHint);
         var appCode = new Option<string>("--app-code", "Restrict to one registered application code.");
         var tenant = new Option<string>("--tenant", "Restrict to one tenant.");
 
@@ -61,10 +61,19 @@ public static class VerifySignaturesCommand
         cmd.AddOption(appCode);
         cmd.AddOption(tenant);
 
-        cmd.SetHandler(ctx => ctx.ExitCode = verify(
-            ctx.ParseResult.GetValueForOption(connection)!,
-            ctx.ParseResult.GetValueForOption(appCode),
-            ctx.ParseResult.GetValueForOption(tenant)));
+        cmd.SetHandler(ctx =>
+        {
+            var resolved = VaultConnection.Resolve(ctx.ParseResult.GetValueForOption(connection));
+            if (resolved.Length == 0)
+            {
+                // No longer a parser-required option (the environment variable is an equal source), so the
+                // "nothing to connect to" case is refused here — as a usage error, before anything is read.
+                Console.Error.WriteLine($"No connection. Pass --connection or set the {VaultConnection.EnvironmentVariable} environment variable.");
+                ctx.ExitCode = ExitCodes.Usage;
+                return;
+            }
+            ctx.ExitCode = verify(resolved, ctx.ParseResult.GetValueForOption(appCode), ctx.ParseResult.GetValueForOption(tenant));
+        });
 
         return cmd;
     }

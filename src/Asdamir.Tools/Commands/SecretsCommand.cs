@@ -54,7 +54,7 @@ public static class SecretsCommand
     private static Command BuildRotateKey()
     {
         var connOpt = new Option<string>(new[] { "--connection", "-c" },
-            () => "", "Full ADO.NET connection string to AsdamirVault. Wins over --server/--database/--user/--password.");
+            () => "", "Full ADO.NET connection string to AsdamirVault. Wins over --server/--database/--user/--password. " + VaultConnection.OptionHint);
         var serverOpt = new Option<string>(new[] { "--server", "-S" }, () => "localhost", "SQL Server instance (when --connection is omitted).");
         var databaseOpt = new Option<string>(new[] { "--database", "-d" }, () => "", "Database name. Default: the one named in --connection, or AsdamirVault with --server.");
         var userOpt = new Option<string>(new[] { "--user", "-U" }, () => "", "SQL login (SQL auth). Omit for Windows integrated auth.");
@@ -77,7 +77,7 @@ public static class SecretsCommand
         {
             var p = ctx.ParseResult;
             ctx.ExitCode = await RotateAsync(
-                p.GetValueForOption(connOpt) ?? "", p.GetValueForOption(serverOpt) ?? "localhost",
+                VaultConnection.Resolve(p.GetValueForOption(connOpt)), p.GetValueForOption(serverOpt) ?? "localhost",
                 p.GetValueForOption(databaseOpt) ?? "", p.GetValueForOption(userOpt) ?? "",
                 p.GetValueForOption(passwordOpt) ?? "",
                 Resolve(p.GetValueForOption(oldKeyOpt), EnvOldKey), Resolve(p.GetValueForOption(oldSaltOpt), EnvOldSalt),
@@ -249,7 +249,7 @@ public static class SecretsCommand
     private static Command BuildEncryptPlaintext()
     {
         var connOpt = new Option<string>(new[] { "--connection", "-c" },
-            () => "", "Full ADO.NET connection string to AsdamirVault. Wins over --server/--database/--user/--password.");
+            () => "", "Full ADO.NET connection string to AsdamirVault. Wins over --server/--database/--user/--password. " + VaultConnection.OptionHint);
         var serverOpt = new Option<string>(new[] { "--server", "-S" }, () => "localhost", "SQL Server instance (when --connection is omitted).");
         var databaseOpt = new Option<string>(new[] { "--database", "-d" }, () => "", "Database name. Default: the one named in --connection, or AsdamirVault with --server.");
         var userOpt = new Option<string>(new[] { "--user", "-U" }, () => "", "SQL login (SQL auth). Omit for Windows integrated auth.");
@@ -268,7 +268,7 @@ public static class SecretsCommand
         {
             var p = ctx.ParseResult;
             ctx.ExitCode = await EncryptPlaintextAsync(
-                p.GetValueForOption(connOpt) ?? "", p.GetValueForOption(serverOpt) ?? "localhost",
+                VaultConnection.Resolve(p.GetValueForOption(connOpt)), p.GetValueForOption(serverOpt) ?? "localhost",
                 p.GetValueForOption(databaseOpt) ?? "", p.GetValueForOption(userOpt) ?? "",
                 p.GetValueForOption(passwordOpt) ?? "",
                 Resolve(p.GetValueForOption(keyOpt), EnvKey), Resolve(p.GetValueForOption(saltOpt), EnvSalt),

@@ -68,9 +68,9 @@ public static class GatewayKeyCheckCommand
         var keyFileOpt = new Option<string>(new[] { "--key-file", "-k" }, () => "",
             "Path to the NEW private signing key (PKCS#8 / SEC1 EC P-256 PEM — what `secrets new-signing-key` wrote). The key itself is never accepted on the command line.");
         var connOpt = new Option<string>(new[] { "--connection", "-c", "--vault-connection" }, () => "",
-            "Full ADO.NET connection string to AsdamirVault. Wins over --server/--database/--user/--password.");
+            "Full ADO.NET connection string to AsdamirVault. Wins over --server/--database/--user/--password. " + VaultConnection.OptionHint);
         var serverOpt = new Option<string>(new[] { "--server", "-S" }, () => "localhost", "SQL Server instance (when --connection is omitted).");
-        var databaseOpt = new Option<string>(new[] { "--database", "-d" }, () => "", "AsdamirVault database name. Required when --connection is omitted — a connection is never defaulted.");
+        var databaseOpt = new Option<string>(new[] { "--database", "-d" }, () => "", "AsdamirVault database name. Required when neither --connection nor $" + VaultConnection.EnvironmentVariable + " gives a connection — a database is never guessed.");
         var userOpt = new Option<string>(new[] { "--user", "-U" }, () => "", "SQL login (SQL auth). Omit for Windows integrated auth.");
         var passwordOpt = new Option<string>(new[] { "--password", "-P" }, () => "", "Password for --user.");
         var issuerOpt = new Option<string>("--issuer", () => DefaultIssuer, "The token issuer the Gateways expect (AppManagement's Jwt:Issuer).");
@@ -95,7 +95,7 @@ public static class GatewayKeyCheckCommand
             var p = ctx.ParseResult;
             ctx.ExitCode = await RunFromVaultAsync(new Settings(
                 p.GetValueForOption(keyFileOpt) ?? "",
-                p.GetValueForOption(connOpt) ?? "", p.GetValueForOption(serverOpt) ?? "localhost",
+                VaultConnection.Resolve(p.GetValueForOption(connOpt)), p.GetValueForOption(serverOpt) ?? "localhost",
                 p.GetValueForOption(databaseOpt) ?? "", p.GetValueForOption(userOpt) ?? "",
                 p.GetValueForOption(passwordOpt) ?? "",
                 p.GetValueForOption(issuerOpt) ?? DefaultIssuer, p.GetValueForOption(audienceOpt) ?? DefaultAudience,

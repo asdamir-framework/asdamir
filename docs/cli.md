@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.1.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.2.1` | — |
+| `Asdamir.Tools` | `2.2.1` | `2.3.0` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -99,6 +99,24 @@ without the ledger) exits **`64`** with *"could not read the ledger … Nothing 
 nothing, so it is neither a finding (`1` would read as "invalid signatures") nor an internal error (it used to
 escape as `70`, "please report it"). **`secrets check-gateways`** follows the same rule for a vault it cannot
 read: `64`, so its `1` keeps meaning "a Gateway does not trust the key yet".
+
+**The vault connection can come from the environment.** Commands that work on AsdamirVault — `secrets
+rotate-key`, `secrets encrypt-plaintext`, `secrets check-gateways`, `localization verify`, `audit
+verify-signatures` — read **`ASDAMIR_VAULT_CONNECTION`** when `--connection` is not given (Tools 2.3.0+). A
+connection string carries a password; as an argument it is visible in the process list and kept in shell
+history, as an environment variable it is neither.
+
+```bash
+export ASDAMIR_VAULT_CONNECTION='Server=…;Database=AsdamirVault;User Id=…;Password=…;TrustServerCertificate=True'
+export ASDAMIR_ENCRYPTION_KEY='<the deployment's Security:EncryptionKey>'
+asdamir secrets encrypt-plaintext            # no secret on the command line
+```
+
+`--connection` still wins when both are present. When the connection is taken from the environment the
+command says so on standard error (`Connection: from the ASDAMIR_VAULT_CONNECTION environment variable.`),
+so a variable left over in a shell cannot choose the database unnoticed. Commands that work on an
+application's own database are not covered: `db apply` has its own resolution, and `rollback`, which drops
+tables, must be told its target on the command line.
 
 **A mistyped command line never prints argument values.** A token the parser cannot place is reported by
 NAME only: `Unrecognized option '--kee'.` (whatever follows `=` or `:` is cut off), `Unrecognized command

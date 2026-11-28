@@ -41,7 +41,7 @@ public static class LocalizationVerifyCommand
         // Connection options — copied from DbApplyCommand so the flags match `db apply`.
         var connOpt = new Option<string>(
             new[] { "--connection", "-c" },
-            description: "Full ADO.NET connection string to the vault. Takes precedence over --server/--database/--user/--password.",
+            description: "Full ADO.NET connection string to the vault. Takes precedence over --server/--database/--user/--password. " + VaultConnection.OptionHint,
             getDefaultValue: () => "");
 
         var serverOpt = new Option<string>(
@@ -88,7 +88,7 @@ public static class LocalizationVerifyCommand
         {
             ctx.ExitCode = await RunAsync(
                 ctx.ParseResult.GetValueForOption(pathOpt)!,
-                ctx.ParseResult.GetValueForOption(connOpt) ?? "",
+                VaultConnection.Resolve(ctx.ParseResult.GetValueForOption(connOpt)),
                 ctx.ParseResult.GetValueForOption(serverOpt) ?? "localhost",
                 ctx.ParseResult.GetValueForOption(databaseOpt) ?? "",
                 ctx.ParseResult.GetValueForOption(userOpt) ?? "",

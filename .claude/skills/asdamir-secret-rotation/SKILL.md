@@ -18,9 +18,10 @@ Rotating this key without re-encrypting bricks every encrypted value (`Apps.Encr
 **First, encrypt anything still stored as plaintext** — `rotate-key` only re-encrypts ciphertext, and stops
 on a row that is flagged encrypted but holds plaintext:
 ```bash
-export ASDAMIR_ENCRYPTION_KEY='<CURRENT key>'       # by environment, so the key is never an argument
-asdamir secrets encrypt-plaintext --connection "<vault>"          # dry-run (names only)
-asdamir secrets encrypt-plaintext --connection "<vault>" --apply
+export ASDAMIR_VAULT_CONNECTION='<vault connection string>'   # by environment: no password on the command line
+export ASDAMIR_ENCRYPTION_KEY='<CURRENT key>'
+asdamir secrets encrypt-plaintext          # dry-run (names only)
+asdamir secrets encrypt-plaintext --apply
 ```
 Then rotate:
 ```bash

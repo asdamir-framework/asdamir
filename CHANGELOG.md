@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.1.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.2.1` | — |
+| `Asdamir.Tools` | `2.2.1` | `2.3.0` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,24 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.3.0] — 2026-11-28 — *pending publish* — the vault connection without a password on the command line
+
+### Added
+- **`ASDAMIR_VAULT_CONNECTION`.** Commands that work on AsdamirVault read their connection string from this
+  environment variable when `--connection` is not given: `secrets rotate-key`, `secrets encrypt-plaintext`,
+  `secrets check-gateways`, `localization verify`, `audit verify-signatures`. Together with
+  `ASDAMIR_ENCRYPTION_KEY` (and the old/new key variables) a rotation or an encryption pass can run with no
+  secret in the process list or the shell history. `--connection` wins when both are present; a connection
+  taken from the environment is announced on standard error.
+
+### Changed
+- `audit verify-signatures`: `--connection` is no longer required by the parser (the environment variable
+  is an equal source). With neither, it is still a usage error (`64`) before anything is read — the message
+  is now *"No connection. Pass --connection or set ASDAMIR_VAULT_CONNECTION…"*.
+
+Not covered: commands that work on an application's own database (`db apply`, `new entity/feature --apply`,
+`rollback`).
 
 ## [Tools 2.2.1] — 2026-11-28 — published 2026-11-28 — a mistyped command line no longer prints secrets
 
