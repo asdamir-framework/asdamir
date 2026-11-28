@@ -23,7 +23,7 @@ namespace Asdamir.Tools.Commands;
 /// <c>asdamir secrets check-gateways</c> — the read-only gate between step 1 and step 2 of the move from the
 /// shared <c>Jwt:Key</c> to asymmetric signing: does every managed app's Gateway already trust the NEW
 /// signing key? For each active app in <c>dbo.Apps</c> (the control plane's own row skipped) it signs one
-/// short-lived token with that key and sends ONE GET to the app's Gateway, then reports ACCEPTED / REFUSED /
+/// short-lived token with that key and sends ONE GET to the app's Gateway (a second, control GET only when the first answers 404), then reports ACCEPTED / REFUSED /
 /// UNREACHABLE / INCONCLUSIVE per app. It writes nothing anywhere.
 /// </summary>
 /// <remarks>
@@ -132,7 +132,10 @@ public static class GatewayKeyCheckCommand
     }
 
     /// <summary>The verdict for one app plus the evidence behind it.</summary>
-    internal sealed record ProbeResult(Verdict Verdict, string Detail);
+    /// <param name="Verdict">The answer.</param>
+    /// <param name="Detail">The evidence, as printed.</param>
+    /// <param name="StatusCode">The HTTP status the Gateway returned, when it returned one.</param>
+    internal sealed record ProbeResult(Verdict Verdict, string Detail, HttpStatusCode? StatusCode = null);
 
     /// <summary>The real path: validate the arguments, read <c>dbo.Apps</c>, probe.</summary>
     private static async Task<int> RunFromVaultAsync(Settings s, TextWriter stdout, TextWriter stderr)
@@ -222,10 +225,15 @@ public static class GatewayKeyCheckCommand
 
         using var http = new HttpClient(handler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(s.TimeoutSeconds) }; // audit-lint:ignore AUD001 one-shot CLI, one client for the whole run over one handler, no DI host
         var rows = new List<(ManagedGateway App, ProbeResult Result)>(apps.Count);
+        // The control key: generated here, known to no Gateway. See ResolveMissingEndpointAsync.
+        using var controlKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         foreach (var app in apps)
         {
             var token = GatewayProbeToken.Mint(key, s.Issuer, s.Audience, app.Code, DateTimeOffset.UtcNow);
-            rows.Add((app, await ProbeAsync(http, app, token, s.TimeoutSeconds)));
+            var result = await ProbeAsync(http, app, token, s.TimeoutSeconds);
+            if (result is { Verdict: Verdict.Inconclusive, StatusCode: HttpStatusCode.NotFound })
+                result = await ResolveMissingEndpointAsync(http, app, s, controlKey, result);
+            rows.Add((app, result));
         }
 
         PrintTable(stdout, rows);
@@ -245,6 +253,32 @@ public static class GatewayKeyCheckCommand
         if (rows.Any(r => r.Result.Verdict == Verdict.Inconclusive))
             stdout.WriteLine("INCONCLUSIVE: the answer says nothing about the key — fix what the detail names (often --issuer / --audience, or the registered Gateway URL) and re-run.");
         return ExitCodes.Findings;
+    }
+
+    /// <summary>
+    /// A 404 means the app does not serve the probe endpoint, which by itself says nothing about the key. It can
+    /// still be decided: send the SAME request with a token signed by a key no Gateway knows. If that one is
+    /// refused with a 401 naming the signature while the real one was not, authentication ran on this route
+    /// and told the two keys apart — the new key is trusted. If the control gets the same 404, authentication
+    /// never judged either token and the answer stays INCONCLUSIVE.
+    /// </summary>
+    /// <remarks>
+    /// Found on a managed app that had removed the generated audit-trail endpoint: the check could never turn
+    /// green for it, so the documented gate to the signing-key switch was unreachable although the Gateway
+    /// trusted the key (measured by hand, with exactly this pair of requests).
+    /// </remarks>
+    internal static async Task<ProbeResult> ResolveMissingEndpointAsync(HttpClient http, ManagedGateway app, Settings s,
+        ECDsa controlKey, ProbeResult missing)
+    {
+        var controlToken = GatewayProbeToken.Mint(controlKey, s.Issuer, s.Audience, app.Code, DateTimeOffset.UtcNow);
+        var control = await ProbeAsync(http, app, controlToken, s.TimeoutSeconds);
+        return control.Verdict == Verdict.Refused
+            ? new ProbeResult(Verdict.Accepted,
+                $"404 (this app does not serve {ProbePath.Split('?')[0]}) after authentication: the same request signed with an unknown key is refused ({control.Detail})")
+            : missing with
+            {
+                Detail = $"HTTP 404 Not Found — this app does not serve {ProbePath.Split('?')[0]}, and a token signed with an unknown key got the same answer path ({control.Detail}), so authentication did not judge the key",
+            };
     }
 
     /// <summary>Sends the one probe request and classifies what came back (or did not).</summary>
@@ -293,7 +327,7 @@ public static class GatewayKeyCheckCommand
         if (status is >= 200 and < 300)
             return new ProbeResult(Verdict.Inconclusive,
                 $"{status} — the endpoint served a user token, so it does not show whether the token was checked");
-        return new ProbeResult(Verdict.Inconclusive, $"HTTP {status} {response.ReasonPhrase}".TrimEnd());
+        return new ProbeResult(Verdict.Inconclusive, $"HTTP {status} {response.ReasonPhrase}".TrimEnd(), response.StatusCode);
     }
 
     /// <summary>True when a JwtBearer failure description names the signature (the key), not a claim.</summary>

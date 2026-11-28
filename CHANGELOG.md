@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.1.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.3.1` | — |
+| `Asdamir.Tools` | `2.3.1` | `2.3.2` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,17 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.3.2] — 2026-11-28 — *pending publish* — the key check decides for an app without the probe endpoint
+
+### Fixed
+- **`secrets check-gateways` could never report `ACCEPTED` for an app that does not serve
+  `gateway/admin/audittrail`.** The probe got a `404`, the row was `INCONCLUSIVE`, the command exited `1` —
+  and the documented gate to the signing-key switch was unreachable although the Gateway trusted the key.
+  On a `404` the check now sends one control request: the same GET signed with a key generated on the spot.
+  A Gateway that authenticates before it routes refuses that one with a `401` naming the signature; the row
+  is then `ACCEPTED`, with the evidence in the detail. If the control gets the same `404`, the row stays
+  `INCONCLUSIVE`. Nothing else about the classification changed; a `403` or a `401` still needs one request.
 
 ## [Tools 2.3.1] — 2026-11-28 — published 2026-11-28 — a new commercial app passes the framework's own lint
 
