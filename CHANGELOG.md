@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.1.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.2.1` | `2.3.0` built, pending publish |
+| `Asdamir.Tools` | `2.3.0` | — |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -38,7 +38,7 @@ commercial customers.
   `[AllowWithoutTenant]` for control-plane endpoints, the `error.tenant.unresolved` seed, and why test tokens
   need a `tid` claim (a tenant refusal and a permission refusal are both 403). No package change.
 
-## [Tools 2.3.0] — 2026-11-28 — *pending publish* — the vault connection without a password on the command line
+## [Tools 2.3.0] — 2026-11-28 — published 2026-11-28 — the vault connection without a password on the command line
 
 ### Added
 - **`ASDAMIR_VAULT_CONNECTION`.** Commands that work on AsdamirVault read their connection string from this
