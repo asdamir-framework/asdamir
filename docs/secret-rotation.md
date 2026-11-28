@@ -72,8 +72,9 @@ Auth flags work like `db apply`: `--connection "<connstr>"` (wins over the parts
 console encrypted on save, or written by a seed or a script — is not ciphertext under any key:
 
 ```bash
-asdamir secrets encrypt-plaintext --connection "<vault>" --key "<current key>"           # dry-run
-asdamir secrets encrypt-plaintext --connection "<vault>" --key "<current key>" --apply
+export ASDAMIR_ENCRYPTION_KEY='<current key>'        # by environment, so the key is never an argument
+asdamir secrets encrypt-plaintext --connection "<vault>"           # dry-run
+asdamir secrets encrypt-plaintext --connection "<vault>" --apply
 ```
 
 Run it under the **current** key, then rotate. `rotate-key` stops with a message naming the row if it meets

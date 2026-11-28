@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.1.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.2.0` | — |
+| `Asdamir.Tools` | `2.2.0` | `2.2.1` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,24 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.2.1] — 2026-11-28 — *pending publish* — a mistyped command line no longer prints secrets
+
+### Security
+- **A parse error printed argument values.** For every token it could not place, the parser reported
+  `Unrecognized command or argument '<token>'`. After an unknown subcommand — a typo, or a command a
+  not-yet-updated binary does not have — that is the rest of the line, so a `--connection` string with its
+  password and a `--key` value went to the terminal (and into any log capturing it). The tool now reports
+  parse errors itself: an option is named without whatever follows `=` or `:`, an unknown subcommand is
+  named, and every other unplaced token is counted, not shown. Exit code (`64`) and the help that follows
+  are unchanged.
+
+### Changed
+- The wording of two messages: `Unrecognized option '--x'.` and `Unrecognized command 'x'.` replace
+  `Unrecognized command or argument 'x'.` A script matching the old text needs updating.
+
+Prefer the `ASDAMIR_*` environment variables for keys (`ASDAMIR_ENCRYPTION_KEY`, …): a value that is never
+an argument cannot be echoed, logged by a shell, or read from the process list.
 
 ## [Tools 2.2.0] — 2026-11-28 — published 2026-11-28 — encrypt the secrets that are still plaintext
 

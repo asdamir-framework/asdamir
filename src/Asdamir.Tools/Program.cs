@@ -11,6 +11,8 @@
 using System.CommandLine;
 using System.CommandLine.Builder;
 using System.CommandLine.Invocation;
+using System.CommandLine.Help;
+using System.CommandLine.IO;
 using System.CommandLine.Parsing;
 using Asdamir.Tools.Commands;
 
@@ -88,6 +90,14 @@ public static class Program
                     {
                         handlerReached.Value = true;
                     }
+                    else
+                    {
+                        // Report the parse errors ourselves and stop here, so the parser's own reporter
+                        // (later in the pipeline) never runs: it prints every token it could not place,
+                        // and after an unknown subcommand that is every argument — values included.
+                        ctx.InvocationResult = new RedactedParseErrorResult();
+                        return;
+                    }
 
                     try
                     {
@@ -160,6 +170,70 @@ public static class Program
     /// </remarks>
     /// <param name="ex">The exception that escaped the invocation.</param>
     /// <returns>True when this is an argument-binding failure.</returns>
+    /// <summary>
+    /// Prints parse errors without echoing argument VALUES, then the help of the command that was reached.
+    /// <para>
+    /// The parser's default report says <c>Unrecognized command or argument '&lt;token&gt;'</c> for every
+    /// token it could not place. After a mistyped (or not-yet-installed) subcommand that is the whole rest of
+    /// the line, so <c>--connection "…Password=…"</c> and <c>--key …</c> were printed to the terminal — it
+    /// happened with a real password. What is shown instead: an option's NAME (the part before <c>=</c> or
+    /// <c>:</c>), and a bare word only when it stands where a subcommand was expected and looks like one. Any
+    /// other token is counted, not shown.
+    /// </para>
+    /// </summary>
+    private sealed class RedactedParseErrorResult : IInvocationResult
+    {
+        public void Apply(InvocationContext context)
+        {
+            var result = context.ParseResult;
+            var unmatched = result.UnmatchedTokens;
+            var unmatchedMessages = unmatched
+                .Select(t => result.Errors.FirstOrDefault(e => e.Message.Contains($"'{t}'", StringComparison.Ordinal))?.Message)
+                .Where(m => m is not null).ToHashSet();
+
+            // Everything the parser said that is not about an unplaced token (a missing required option,
+            // a missing subcommand, a value of the wrong type) is passed on as it is.
+            foreach (var error in result.Errors)
+                if (!unmatchedMessages.Contains(error.Message))
+                    context.Console.Error.Write(error.Message + Environment.NewLine);
+
+            var hidden = 0;
+            var subcommandExpected = result.CommandResult.Command.Subcommands.Count > 0;
+            for (var i = 0; i < unmatched.Count; i++)
+            {
+                var token = unmatched[i];
+                if (token.StartsWith('-'))
+                {
+                    var cut = token.IndexOfAny(['=', ':']);
+                    context.Console.Error.Write($"Unrecognized option '{(cut > 0 ? token[..cut] : token)}'.{Environment.NewLine}");
+                }
+                else if (i == 0 && subcommandExpected && LooksLikeACommandName(token))
+                {
+                    context.Console.Error.Write($"Unrecognized command '{token}'.{Environment.NewLine}");
+                }
+                else
+                {
+                    hidden++;
+                }
+            }
+
+            if (hidden > 0)
+                context.Console.Error.Write(
+                    $"{hidden} further argument(s) could not be placed and are not shown (they may be values).{Environment.NewLine}");
+
+            context.Console.Error.Write(Environment.NewLine);
+            context.HelpBuilder.Write(result.CommandResult.Command, context.Console.Out.CreateTextWriter());
+            context.ExitCode = ExitCodes.Usage;
+        }
+
+        // Command names in this tool are lowercase words joined by hyphens; a connection string, a key or a
+        // path is not.
+        private static bool LooksLikeACommandName(string token)
+            => token.Length is > 0 and <= 40
+               && token.All(c => c is >= 'a' and <= 'z' or '-')
+               && token[0] != '-' && token[^1] != '-';
+    }
+
     private static bool IsArgumentBindingFailure(Exception ex)
         => ex is InvalidOperationException
            && (ex.StackTrace?.Contains("System.CommandLine.Binding", StringComparison.Ordinal) ?? false);

@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.1.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.2.0` | — |
+| `Asdamir.Tools` | `2.2.0` | `2.2.1` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -99,6 +99,13 @@ without the ledger) exits **`64`** with *"could not read the ledger … Nothing 
 nothing, so it is neither a finding (`1` would read as "invalid signatures") nor an internal error (it used to
 escape as `70`, "please report it"). **`secrets check-gateways`** follows the same rule for a vault it cannot
 read: `64`, so its `1` keeps meaning "a Gateway does not trust the key yet".
+
+**A mistyped command line never prints argument values.** A token the parser cannot place is reported by
+NAME only: `Unrecognized option '--kee'.` (whatever follows `=` or `:` is cut off), `Unrecognized command
+'encrypt-everything'.` for a wrong subcommand, and for anything else a count — *"2 further argument(s) could
+not be placed and are not shown (they may be values)"*. Before Tools 2.2.1 each such token was echoed in
+full, which after an unknown subcommand meant the connection string and the key. Exit `64`, then the help of
+the command that was reached.
 
 Every command that has a handler is under this contract, and the test suite derives that list from the real
 command tree — `audit verify-signatures` had simply never been added to a hand-kept list, and was the one
