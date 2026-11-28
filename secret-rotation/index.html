@@ -2245,7 +2245,20 @@ public half before AppManagement signs anything with it:</p>
 <a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">jwtKeys</span><span class="p">.</span><span class="n">ApplyTo</span><span class="p">(</span><span class="n">opts</span><span class="p">.</span><span class="n">TokenValidationParameters</span><span class="p">);</span>
 </code></pre></div>
 <p>and pass the service key to the log sink: <code>ServiceKeyPem = ctx.Configuration["App:ServiceKeyPem"]</code> in
-   <code>AppLogForwardOptions</code>. (A freshly generated app already has both.)
+   <code>AppLogForwardOptions</code>. (A freshly generated app already has both.)</p>
+<p><strong>An app generated before 2.0 needs two more things from the current template, or it stays open in one
+   way and breaks in another</strong> (measured on two such apps):
+   - <em>The app boundary.</em> Key, issuer and audience are the same for every app a control plane manages, and
+     the old template checked nothing else — such a Gateway accepts <strong>another app's user token</strong> as an
+     identity. Add the <code>OnTokenValidated</code> handler of the current <code>Program.cs</code>: a user token must carry
+     <code>token_use=app</code> and this app's <code>app_code</code>.
+   - <em>The orchestration audience.</em> After step 2 the control plane calls <code>gateway/admin/*</code> with an
+     orchestration token under its own audience. List it beside the user audience
+     (<code>ValidAudiences = [jwtAudience, orchestrationAudience]</code>) and let the same handler accept a <code>client_id</code>
+     token only when <code>OrchestrationToken.IsFor(principal, appCode, orchestrationAudience)</code>.
+   The quickest way is to copy the JWT section of a freshly generated commercial Gateway
+   (<code>asdamir new app X --no-db --no-secrets</code> in a scratch folder) over the old one. Then give the tokens your
+   tests mint the stamps a real one has: <code>token_use</code>, <code>app_code</code>, <code>tid</code>.
 2. Configure it: <code>Jwt:PublicKeyPem = &lt;the contents of jwt-public-key.pem&gt;</code>, keep <code>Jwt:Key</code>, add
    <code>Jwt:AcceptLegacySymmetric=true</code>, restart. The Gateway now accepts both the shared key and the new one.
 3. Give the app its service key: generate a pair, set the private key as <code>App:ServiceKeyPem</code> on the
