@@ -1776,7 +1776,9 @@
 </code></pre></div>
 <p>Apps scaffolded with <code>asdamir new app</code> ship this <strong>enforced by default</strong>: the Server wires <code>UseCspNonce</code> + a
 strict <code>script-src 'self' 'nonce-…'</code> policy, and its <code>App.razor</code> stamps the per-request nonce on its inline
-script. Keep page JavaScript out of per-page inline <code>&lt;script&gt;</code> blocks (fold it into that one nonced block, or
+script. The generated policy also carries <code>'wasm-unsafe-eval'</code>, which lets a page compile WebAssembly (the
+text-recognition component needs it) and nothing else — it does not permit <code>eval()</code>; remove it if the app
+does not use that component. Keep page JavaScript out of per-page inline <code>&lt;script&gt;</code> blocks (fold it into that one nonced block, or
 serve it from <code>wwwroot</code> under <code>script-src 'self'</code>) so the policy stays clean; likewise self-host fonts rather
 than importing them from a CDN.</p>
 <h2 id="rate-limiting">Rate limiting<a class="headerlink" href="#rate-limiting" title="Permanent link">&para;</a></h2>

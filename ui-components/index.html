@@ -1434,10 +1434,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#components-that-still-need-host-script" class="md-nav__link">
+  <a href="#barcode-scanner-asdamirbarcodescanner" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Components that still need host script
+        Barcode scanner (AsdamirBarcodeScanner)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#text-recognition-asdamirocrscanner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Text recognition (AsdamirOcrScanner)
       
     </span>
   </a>
@@ -1972,10 +1983,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#components-that-still-need-host-script" class="md-nav__link">
+  <a href="#barcode-scanner-asdamirbarcodescanner" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Components that still need host script
+        Barcode scanner (AsdamirBarcodeScanner)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#text-recognition-asdamirocrscanner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Text recognition (AsdamirOcrScanner)
       
     </span>
   </a>
@@ -2147,11 +2169,11 @@
 </tr>
 <tr>
 <td><code>BarcodeScanner</code></td>
-<td>Camera barcode scanning (Quagga) — <strong>the host must load its script</strong> (see below)</td>
+<td>Camera barcode scanning with the bundled Quagga reader — self-contained (see <a href="#barcode-scanner-asdamirbarcodescanner">Barcode scanner</a>)</td>
 </tr>
 <tr>
 <td><code>OCR</code></td>
-<td>In-browser OCR (Tesseract) — <strong>the host must load its script</strong> (see below)</td>
+<td>Read the text in an image or a camera photo, in the browser, with the bundled Tesseract engine — English, Turkish, Russian (see <a href="#text-recognition-asdamirocrscanner">Text recognition</a>)</td>
 </tr>
 <tr>
 <td><code>SignaturePad</code></td>
@@ -2416,8 +2438,107 @@
 </code></pre></div>
 <p>The package <strong>bundles Chart.js</strong> (v4.4.9, MIT — see <code>_content/Asdamir.Web/js/THIRD-PARTY-NOTICES.txt</code>) and the component loads it through its own module, <code>_content/Asdamir.Web/js/asdamir-chart.js</code>, from your application's origin. A host needs <strong>no script tag and no CDN allowance</strong>, and it works under an enforced <code>script-src 'self'</code>. If the library cannot be loaded the component shows an error note with a <em>Retry</em> button rather than an empty box.</p>
 <p><strong>Date axes.</strong> With <code>UseTimeScale = true</code> the X values are sent as labels formatted with <code>DateFormat</code> (default <code>MMM dd</code>, current culture) on a category axis — evenly spaced points, in the order given. A proportional time axis needs a Chart.js date-adapter library, which the package does not carry.</p>
-<h3 id="components-that-still-need-host-script">Components that still need host script<a class="headerlink" href="#components-that-still-need-host-script" title="Permanent link">&para;</a></h3>
-<p><code>BarcodeScanner</code> and <code>OCR</code> are <strong>not self-contained yet</strong>: they call browser functions (<code>BarcodeReader.*</code>, <code>OCRComponent.*</code>) that live in scripts under <code>_content/Asdamir.Web/js/</code> which the components do not load themselves. On a page that has not loaded those scripts the component renders and then fails on first use. Until they are moved onto the import-your-own-module pattern above, treat them as components that need page-level setup.</p>
+<h3 id="barcode-scanner-asdamirbarcodescanner">Barcode scanner (<code>AsdamirBarcodeScanner</code>)<a class="headerlink" href="#barcode-scanner-asdamirbarcodescanner" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>&lt;AsdamirBarcodeScanner OnDetected=&quot;OnCode&quot; OnError=&quot;OnScannerError&quot; /&gt;
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>@code {
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>    private void OnCode(string code) { /* look the item up */ }
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>    private void OnScannerError(string reason) { /* denied | nocamera | unsupported | library | failed */ }
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>}
+</code></pre></div>
+<p>The package <strong>bundles the Quagga reader</strong> (v0.12.1, MIT — see <code>_content/Asdamir.Web/js/THIRD-PARTY-NOTICES.txt</code>) and the component loads it through its own module, <code>_content/Asdamir.Web/js/asdamir-barcode.js</code>, from your application's origin. A host needs <strong>no script tag</strong>, and it works under an enforced <code>script-src 'self'</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>OnDetected</code></td>
+<td>Raised with each decoded code. A code that stays in view is reported <strong>once</strong>, and again only after a different code or a 1.5-second pause.</td>
+</tr>
+<tr>
+<td><code>OnError</code></td>
+<td>Raised when the scanner cannot start, with the reason. The component also shows a message under the viewport.</td>
+</tr>
+<tr>
+<td><code>Readers</code></td>
+<td>Formats to read, as Quagga reader names. Default: <code>code_128_reader</code>, <code>ean_reader</code>, <code>ean_8_reader</code>. List only the formats you expect — fewer formats means fewer misreads.</td>
+</tr>
+<tr>
+<td><code>Width</code> / <code>Height</code></td>
+<td>Viewport size in pixels (default 640 × 360).</td>
+</tr>
+</tbody>
+</table>
+<p>Things to know:</p>
+<ul>
+<li><strong>The camera needs a secure origin</strong> — <code>https://</code> or <code>localhost</code>. Elsewhere the browser offers no camera and the component reports <code>unsupported</code>.</li>
+<li><strong>A <code>Permissions-Policy</code> that names <code>camera=()</code> switches the camera off for the page.</strong> The framework's default policy does not; if you tightened <code>Security:Headers:PermissionsPolicyValue</code>, allow <code>camera=(self)</code> on pages that scan.</li>
+<li><strong>One scanner is live at a time per page.</strong> Starting a second one stops the first.</li>
+<li><strong>Stop releases the camera</strong> (the browser's camera indicator goes off); so does leaving the page.</li>
+<li>Button text and messages resolve through <code>IComponentLocalizer</code> when the host registers one (keys <code>BarcodeScanner.Action.Start</code> / <code>.Stop</code>, <code>BarcodeScanner.Error.Denied</code> / <code>.NoCamera</code> / <code>.Unsupported</code> / <code>.Library</code> / <code>.Failed</code>) and fall back to English otherwise.</li>
+<li>1D barcodes only — no QR codes.</li>
+</ul>
+<h3 id="text-recognition-asdamirocrscanner">Text recognition (<code>AsdamirOcrScanner</code>)<a class="headerlink" href="#text-recognition-asdamirocrscanner" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>&lt;AsdamirOcrScanner Language=&quot;tur&quot; OnTextExtracted=&quot;OnText&quot; OnError=&quot;OnOcrError&quot; /&gt;
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>@code {
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>    private void OnText(string text) { /* use the recognised text */ }
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>    private void OnOcrError(string reason) { /* policy | engine | filetype | filesize | upload | denied | nocamera | unsupported | failed */ }
+<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a>}
+</code></pre></div>
+<p>The user picks an image (PNG, JPEG, BMP, GIF or WebP, up to 10 MB) or photographs a document with the device's camera, presses <em>Read text</em>, and gets the text, the lines with their confidence and position, and a JSON export.</p>
+<p><strong>Recognition runs in the browser.</strong> The package bundles Tesseract.js 7.0.0, its WebAssembly engine and the language data (Apache-2.0 — see <code>_content/Asdamir.Web/js/THIRD-PARTY-NOTICES.txt</code>) under <code>_content/Asdamir.Web/js/ocr/</code>, and the component loads them from your application's origin. Nothing is fetched from a CDN and <strong>the image is not sent to a recognition service</strong>. (Like any file chosen in a Blazor Server app, the image does travel to your own server — that is how <code>OnImageProcessed</code> can hand you its bytes.)</p>
+<p><strong>Your script policy must allow WebAssembly.</strong> The engine is a WebAssembly module, which a Content-Security-Policy has to permit explicitly: add <strong><code>'wasm-unsafe-eval'</code></strong> to <code>script-src</code>. Despite the name it allows compiling WebAssembly only — it does <strong>not</strong> allow <code>eval()</code> or running strings as script. Apps generated by <code>asdamir new app</code> (Tools 2.1.3 and later) carry it; in an app generated earlier, add it to the policy in the Server's <code>Program.cs</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>script-src &#39;self&#39; &#39;nonce-…&#39; &#39;wasm-unsafe-eval&#39;
+</code></pre></div>
+<p>Without it the component does not hang: it shows a message naming the missing directive and raises <code>OnError("policy")</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Language</code></td>
+<td><code>eng</code>, <code>tur</code> or <code>rus</code> — the three languages whose data ships in the package. Default: from the current UI culture (Turkish, Russian, otherwise English). The user can change it in the picker.</td>
+</tr>
+<tr>
+<td><code>OnTextExtracted</code></td>
+<td>Raised with the text after each reading — an empty string when the image holds no text.</td>
+</tr>
+<tr>
+<td><code>OnImageProcessed</code></td>
+<td>Raised after each reading with the bytes of the image that was read.</td>
+</tr>
+<tr>
+<td><code>OnError</code></td>
+<td>Raised with the reason when something cannot be done; the component also shows a message.</td>
+</tr>
+<tr>
+<td><code>ShowConfiguration</code> / <code>ShowPreview</code> / <code>ShowResults</code></td>
+<td>Hide the language picker, the image preview, or the result tabs (to present the result yourself).</td>
+</tr>
+<tr>
+<td><code>ApiEndpoint</code> / <code>ApiKey</code></td>
+<td><strong>Not used.</strong> Kept so existing markup compiles.</td>
+</tr>
+</tbody>
+</table>
+<p>Things to know:</p>
+<ul>
+<li><strong>Choose the right language.</strong> Turkish text read as English comes back without ş, ğ, ı — the English data does not contain those letters.</li>
+<li><strong>First use downloads the engine and one language</strong> from your own server: about 4 MB for the engine and 2–3 MB per language, cached by the browser afterwards. The package itself is about 12 MB larger for carrying them.</li>
+<li><strong>Quality follows the picture.</strong> Clean, straight, well-lit print reads well; handwriting, skewed photos and low-resolution scans do not. Check the confidence figure before trusting a result.</li>
+<li><strong>No PDF or TIFF.</strong> Convert a document page to an image first.</li>
+<li>The camera needs a secure origin and a <code>Permissions-Policy</code> that does not switch it off — the same conditions as the barcode scanner above.</li>
+<li>Button text and messages resolve through <code>IComponentLocalizer</code> when the host registers one (keys under <code>Ocr.*</code>) and fall back to English otherwise.</li>
+</ul>
 <h3 id="csv-export-and-formula-injection">CSV export and formula injection<a class="headerlink" href="#csv-export-and-formula-injection" title="Permanent link">&para;</a></h3>
 <p>CSV produced by <code>IExportService</code> (and the grid's CSV download) neutralises cells a spreadsheet would evaluate as a formula: a <strong>text</strong> cell starting with <code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>, TAB or CR is prefixed with a single quote (<code>'</code>), which makes Excel, LibreOffice and Google Sheets treat it as text. Two things are deliberately left alone: typed numeric values, and text made up only of an optional sign, digits, <code>.</code>/<code>,</code> separators and spaces (<code>-12.50</code>, <code>+90 532 123 45 67</code>) — prefixing those would deface every negative amount and phone number in an export.</p>
 <h2 id="framework-ui-components-fluentui-isolation-inputs">Framework UI Components (FluentUI-isolation inputs)<a class="headerlink" href="#framework-ui-components-fluentui-isolation-inputs" title="Permanent link">&para;</a></h2>
@@ -2496,11 +2617,11 @@
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>&lt;AsdamirTextInput @bind-Value=&quot;model.Code&quot;
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>                  Label=&quot;@L[&quot;Field.Order.Code&quot;]&quot;
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>                  MaxLength=&quot;12&quot;
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>                  AllowedCharacter=&quot;ch =&gt; char.IsLetterOrDigit(ch)&quot;
-<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>                  autocomplete=&quot;off&quot; /&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>&lt;AsdamirTextInput @bind-Value=&quot;model.Code&quot;
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>                  Label=&quot;@L[&quot;Field.Order.Code&quot;]&quot;
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>                  MaxLength=&quot;12&quot;
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>                  AllowedCharacter=&quot;ch =&gt; char.IsLetterOrDigit(ch)&quot;
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>                  autocomplete=&quot;off&quot; /&gt;
 </code></pre></div>
 <h3 id="asdamirnumberinputtvalue"><code>AsdamirNumberInput&lt;TValue&gt;</code><a class="headerlink" href="#asdamirnumberinputtvalue" title="Permanent link">&para;</a></h3>
 <p><code>TValue</code> is constrained to <code>decimal</code> / <code>int</code> / <code>long</code> (nullable variants allowed). <strong><code>double</code>/<code>float</code> are rejected at runtime</strong> with a clear <code>NotSupportedException</code> — binary floating point cannot represent decimal money exactly, and exact decimal capture is the whole point of a numeric entry field.</p>
@@ -2588,9 +2709,9 @@
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>&lt;AsdamirNumberInput TValue=&quot;decimal&quot; @bind-Value=&quot;model.UnitPrice&quot;
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>                    Label=&quot;@L[&quot;Field.OrderItem.UnitPrice&quot;]&quot;
-<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>                    Decimals=&quot;2&quot; Min=&quot;0&quot; MaxIntegerDigits=&quot;9&quot; /&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>&lt;AsdamirNumberInput TValue=&quot;decimal&quot; @bind-Value=&quot;model.UnitPrice&quot;
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>                    Label=&quot;@L[&quot;Field.OrderItem.UnitPrice&quot;]&quot;
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>                    Decimals=&quot;2&quot; Min=&quot;0&quot; MaxIntegerDigits=&quot;9&quot; /&gt;
 </code></pre></div>
 <p><strong>Why <code>type="text"</code> + <code>inputmode="decimal"</code>, NOT <code>type="number"</code>.</strong> A native <code>type="number"</code> input (1) reinterprets the decimal separator per the <strong>browser's</strong> locale, not the app culture — a <code>tr-TR</code> user typing <code>1234,56</code> against an <code>en-US</code> browser silently loses the fraction; (2) ignores <code>maxlength</code>; (3) lets the <strong>mouse wheel</strong> change the value; (4) accepts <code>e</code>/<code>+</code>/<code>-</code> and scientific notation. <code>AsdamirNumberInput</code> instead uses <code>type="text"</code> + <code>inputmode="decimal"</code> (mobile numeric keypad) and a controlled, <strong>culture-aware</strong> parse/format we own: the decimal separator comes from <code>CultureInfo.CurrentCulture.NumberFormat</code>, the group separator is tolerated on parse, and the wheel is neutralized with Blazor's <code>@onwheel:preventDefault</code> (an attribute directive, not inline JS — no CSP concern). Filtering covers <strong>both</strong> typing and paste/IME so a pasted <code>$1,299.99</code> (or an IME commit) is sanitized the same as keystrokes.</p>
 <p><strong>Why these are not FluentUI wrappers (isolation).</strong> Both components carry <strong>zero</strong> <code>Microsoft.FluentUI.*</code> references — they render a native <code>&lt;input&gt;</code> and read only the shared <code>--asd-*</code> / Fluent-2 design tokens. The goal is to let consumer code (generated apps, AppManagement pages) bind to a framework field <strong>without</strong> taking a dependency on the FluentUI component API, so the FluentUI surface can evolve (or be swapped) behind the framework boundary without touching every page. Visually they sit alongside the FluentUI fields unchanged: same tokens, same focus ring/hover, same error treatment, same label alignment.</p>
