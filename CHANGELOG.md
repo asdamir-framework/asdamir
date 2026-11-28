@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.1.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
 | `Asdamir.Tools` | `2.1.2` | `2.1.3` built, pending publish |
-| `Asdamir.Web` | `2.5.0` | `2.6.0` built, pending publish |
+| `Asdamir.Web` | `2.6.0` | `2.7.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -31,7 +31,47 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Web 2.6.0 · Tools 2.1.3] — 2026-11-28 — *pending publish* — the barcode scanner works
+## [Web 2.7.0 · Tools 2.1.3] — 2026-11-28 — *pending publish* — text recognition works
+
+### Fixed
+- **The component did not read the image.** Its *Process* step waited, then showed fixed sample text with
+  random confidence figures, whatever image it was given; the engine picker selected nothing. It also
+  called a script no page loaded and used `eval`. It now reads the image with Tesseract.js 7.0.0, shipped
+  in the package (library, worker, WebAssembly engine, and language data for English, Turkish and Russian)
+  and loaded from the application's own origin. Nothing is fetched from a CDN and the image is not sent to
+  a recognition service.
+
+### Changed
+- **A host's script policy must allow WebAssembly: `'wasm-unsafe-eval'` in `script-src`.** It permits
+  compiling WebAssembly only, not `eval()`. Without it the component shows a message naming the directive
+  and raises `OnError("policy")`. **Tools 2.1.3 adds it to the generated Server's policy**; add it by hand
+  in an app generated earlier that uses this component.
+- The engine picker (Azure / AWS / Google), processing mode, confidence threshold, preprocessing and
+  spell-check controls are gone: none of them did anything. `ApiEndpoint` / `ApiKey` remain as parameters
+  and are ignored.
+- Accepted files are PNG, JPEG, BMP, GIF and WebP. PDF and TIFF were offered before and cannot be read.
+- The Asdamir.Web package is about 12 MB larger (it was under 1 MB): the engine is ~4 MB and each language
+  2–3 MB.
+
+### Added
+- `Language` (`eng` / `tur` / `rus`, default from the UI culture), `OnError`, and real `OnTextExtracted` /
+  `OnImageProcessed` callbacks (both existed and were never raised). `ShowConfiguration`, `ShowPreview`
+  and `ShowResults` now do what they say.
+- Text and messages resolve through an optional `IComponentLocalizer` (`Ocr.*` keys), English otherwise.
+- Licence texts for Tesseract.js, its engine and the language data in `js/THIRD-PARTY-NOTICES.txt`.
+
+### Removed
+- `js/ocr.js`, `js/ocr-component.js` and the old `js/tesseract.min.js` (replaced by `js/ocr/`).
+
+### Known gaps
+- Verified in Chromium on synthetic images (clean printed text) and a simulated camera. Not measured:
+  real photographs, handwriting, phones, Safari, Firefox.
+- Three languages only; a host cannot add another without rebuilding the package.
+
+**Tools 2.1.3** pins Web 2.7.0 in generated apps and adds `'wasm-unsafe-eval'` to the generated Server's
+script policy. No command changed.
+
+## [Web 2.6.0] — 2026-11-28 — published 2026-11-28 — the barcode scanner works
 
 ### Fixed
 - **`AsdamirBarcodeScanner` did not work in any application that had not been set up by hand, and did not
@@ -58,11 +98,8 @@ commercial customers.
 
 ### Known gaps
 - Verified in Chromium with a simulated camera; not measured on a physical camera, a phone, Safari or Firefox.
-- `AsdamirOcrScanner` is **not functional**: beyond needing host script, its *Process* step shows sample
-  text and made-up confidence figures instead of reading the image. The documentation now says so.
+- `AsdamirOcrScanner` did not read images in this version (fixed in 2.7.0).
 - `AsdamirPhoneInput` still requires the host to register `IComponentLocalizer`.
-
-**Tools 2.1.3** pins Web 2.6.0 in generated apps; no command or template behaviour changed.
 
 ## [Data 2.1.0 · Web 2.5.0 · Tools 2.1.2] — 2026-11-28 — published 2026-11-28 — charts work; encrypted configuration values are decrypted
 

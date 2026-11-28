@@ -72,3 +72,8 @@
 }
 .ocr-metric-v { font-size: 1.5rem; font-weight: 800; color: var(--asd-ink, #222); }
 .ocr-metric-l { margin-top: 4px; font-size: .78rem; color: var(--asd-ink-soft, #8a8278); }
+
+/* Kept in the page (the script module needs the element) but not shown. */
+.ocr-offscreen { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.ocr-pane { position: relative; }
+.ocr-error { text-align: center; }

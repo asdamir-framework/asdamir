@@ -1,154 +1,138 @@
-@using Microsoft.JSInterop
-@using System.ComponentModel.DataAnnotations
+@using System.Globalization
+@using System.Text.Json
 @using Microsoft.AspNetCore.Components.Forms
-@inject IJSRuntime JSRuntime
+@using Microsoft.Extensions.DependencyInjection
+@using Microsoft.Extensions.Logging
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+@inject IServiceProvider Services
+@inject ILogger<AsdamirOcrScanner> Logger
+@implements IAsyncDisposable
 
 @*
     OCR — INSPINIA-styled (Asdamir design system). FluentUI-free: .asd-card panels, .asd-input
-    config controls, a scoped tab strip (replaces FluentTabs), an .asd-table detailed-results grid
-    and scoped analytics cards. The OCRComponent JS interop is unchanged.
-*@
+    controls, a scoped tab strip, an .asd-table line grid and scoped summary cards.
 
-@code {
-    [Parameter] public string? ApiEndpoint { get; set; }
-    [Parameter] public string? ApiKey { get; set; }
-    [Parameter] public bool ShowConfiguration { get; set; } = true;
-    [Parameter] public bool ShowPreview { get; set; } = true;
-    [Parameter] public bool ShowResults { get; set; } = true;
-    [Parameter] public EventCallback<string> OnTextExtracted { get; set; }
-    [Parameter] public EventCallback<byte[]> OnImageProcessed { get; set; }
-}
+    Self-sufficient: the component imports its own script module, which runs Tesseract.js from files
+    shipped in this package (engine, worker and language data for English, Turkish and Russian). The image
+    is read in the browser; it is not sent to any service. The host's script policy must allow
+    WebAssembly ('wasm-unsafe-eval' in script-src) — see docs/ui-components.md.
+*@
 
 <div class="ocr-component">
     <div class="asd-card ocr-root">
         <div class="ocr-head">
             <svg class="ocr-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-            <h2 class="ocr-title">Enterprise OCR Engine</h2>
-            <span class="asd-pill info">v2.1.0</span>
+            <h2 class="ocr-title">@Text("Ocr.Title", "Text recognition")</h2>
         </div>
 
-        <div class="asd-card ocr-config">
-            <div class="ocr-sub">⚙️ OCR Settings</div>
-            <div class="ocr-config-grid">
-                <div>
-                    <div class="asd-section-label">OCR Engine</div>
-                    <select class="asd-input asd-form-w" @bind="selectedEngine">
-                        <option value="tesseract">Tesseract 5.x</option>
-                        <option value="azure-vision">Azure Computer Vision</option>
-                        <option value="aws-textract">AWS Textract</option>
-                        <option value="google-vision">Google Vision API</option>
-                    </select>
+        @if (ShowConfiguration)
+        {
+            <div class="asd-card ocr-config">
+                <div class="ocr-config-grid">
+                    <div>
+                        <div class="asd-section-label">@Text("Ocr.Language", "Language of the text")</div>
+                        <select class="asd-input asd-form-w ocr-language" value="@_language" disabled="@_processing" @onchange="OnLanguageChanged">
+                            <option value="eng">@Text("Ocr.Language.English", "English")</option>
+                            <option value="tur">@Text("Ocr.Language.Turkish", "Turkish")</option>
+                            <option value="rus">@Text("Ocr.Language.Russian", "Russian")</option>
+                        </select>
+                    </div>
                 </div>
-                <div>
-                    <div class="asd-section-label">Language</div>
-                    <select class="asd-input asd-form-w" @bind="selectedLanguage">
-                        <option value="eng">English</option>
-                        <option value="tur">Turkish</option>
-                        <option value="deu">German</option>
-                        <option value="fra">French</option>
-                        <option value="spa">Spanish</option>
-                        <option value="rus">Russian</option>
-                        <option value="ara">Arabic</option>
-                        <option value="chi_sim">Chinese (Simplified)</option>
-                    </select>
-                </div>
-                <div>
-                    <div class="asd-section-label">Processing Mode</div>
-                    <select class="asd-input asd-form-w" @bind="processingMode">
-                        <option value="fast">Fast (Speed optimized)</option>
-                        <option value="accurate">Accurate (Quality optimized)</option>
-                        <option value="balanced">Balanced</option>
-                    </select>
-                </div>
-                <div>
-                    <div class="asd-section-label">Confidence Threshold</div>
-                    <input class="asd-input asd-form-w" type="number" min="0" max="100" step="5" @bind="confidenceThreshold" />
-                </div>
-                <label class="asd-chk"><input type="checkbox" @bind="enablePreprocessing" /> Enable Image Preprocessing</label>
-                <label class="asd-chk"><input type="checkbox" @bind="enableSpellcheck" /> Enable Spell Check</label>
             </div>
-        </div>
+        }
 
         <div class="ocr-uploads">
             <div class="asd-card ocr-pane">
-                @if (isProcessing)
+                @if (_imageUrl is not null)
                 {
-                    <div class="asd-tnote">Processing image with @selectedEngine...<div>@processingStatus</div></div>
-                }
-                else if (!string.IsNullOrEmpty(uploadedImageUrl))
-                {
-                    <img src="@uploadedImageUrl" class="ocr-preview" alt="Uploaded" />
-                    <button type="button" class="asd-btn asd-btn-ghost" @onclick="ClearImage">🗑️ Clear Image</button>
+                    <img @ref="_imageElement" src="@_imageUrl" class="ocr-preview @(ShowPreview ? "" : "ocr-offscreen")" alt="@Text("Ocr.Image.Alt", "Image to read")" />
+                    @if (_processing)
+                    {
+                        <div class="asd-tnote ocr-progress" role="status">@_status</div>
+                    }
+                    else
+                    {
+                        <button type="button" class="asd-btn asd-btn-ghost ocr-clear" @onclick="ClearImage">@Text("Ocr.Action.Clear", "Remove image")</button>
+                    }
                 }
                 else
                 {
                     <svg class="ocr-pane-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 16l-4-4-4 4"/><path d="M12 12v9"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
-                    <div class="ocr-pane-title">Drop image here or click to upload</div>
-                    <div class="ocr-pane-sub">Supports: PNG, JPEG, PDF, TIFF · Max size: 10MB</div>
-                    <InputFile OnChange="HandleFileSelected" accept=".png,.jpg,.jpeg,.pdf,.tiff,.bmp" class="ocr-hidden-input" id="@fileInputId" />
-                    <button type="button" class="asd-btn asd-btn-primary" @onclick="TriggerFileInput">📂 Select File</button>
+                    <div class="ocr-pane-title">@Text("Ocr.Upload.Title", "Choose an image")</div>
+                    <div class="ocr-pane-sub">@Text("Ocr.Upload.Hint", "PNG, JPEG, BMP, GIF or WebP · up to 10 MB")</div>
+                    <InputFile OnChange="HandleFileSelected" accept="image/png,image/jpeg,image/bmp,image/gif,image/webp" class="ocr-hidden-input" id="@_fileInputId" />
+                    <label for="@_fileInputId" class="asd-btn asd-btn-primary">@Text("Ocr.Action.Select", "Select file")</label>
                 }
             </div>
 
             <div class="asd-card ocr-pane">
-                @if (isCameraActive)
+                @* The <video> is always in the page so the script module can attach the camera to it. *@
+                <video @ref="_videoElement" autoplay playsinline muted class="ocr-video @(_cameraActive ? "" : "ocr-offscreen")"></video>
+                @if (_cameraActive)
                 {
-                    <video id="camera-preview" autoplay class="ocr-video"></video>
                     <div class="ocr-pane-actions">
-                        <button type="button" class="asd-btn asd-btn-primary" @onclick="CaptureImage">📷 Capture</button>
-                        <button type="button" class="asd-btn asd-btn-ghost" @onclick="StopCamera">⏹ Stop</button>
+                        <button type="button" class="asd-btn asd-btn-primary ocr-capture" @onclick="CaptureImage">@Text("Ocr.Action.Capture", "Capture")</button>
+                        <button type="button" class="asd-btn asd-btn-ghost" @onclick="StopCamera">@Text("Ocr.Action.StopCamera", "Stop")</button>
                     </div>
                 }
                 else
                 {
                     <svg class="ocr-pane-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
-                    <div class="ocr-pane-title">Live Camera Capture</div>
-                    <div class="ocr-pane-sub">Capture documents directly from camera</div>
-                    <button type="button" class="asd-btn asd-btn-primary" @onclick="StartCamera">＋ Start Camera</button>
+                    <div class="ocr-pane-title">@Text("Ocr.Camera.Title", "Use the camera")</div>
+                    <div class="ocr-pane-sub">@Text("Ocr.Camera.Hint", "Photograph a document with this device's camera")</div>
+                    <button type="button" class="asd-btn asd-btn-primary ocr-start-camera" @onclick="StartCamera">@Text("Ocr.Action.StartCamera", "Start camera")</button>
                 }
             </div>
         </div>
 
+        @if (_error is not null)
+        {
+            <div class="asd-tnote asd-tnote-err ocr-error" role="alert">@_error</div>
+        }
+
         <div class="ocr-actions">
-            <button type="button" class="asd-btn asd-btn-primary" disabled="@(string.IsNullOrEmpty(uploadedImageUrl) || isProcessing)" @onclick="ProcessImage">▶ Start OCR Processing</button>
-            <button type="button" class="asd-btn asd-btn-ghost" disabled="@(string.IsNullOrEmpty(extractedText))" @onclick="CopyToClipboard">⧉ Copy Text</button>
-            <button type="button" class="asd-btn asd-btn-ghost" disabled="@(string.IsNullOrEmpty(extractedText))" @onclick="ExportResults">⬇ Export</button>
+            <button type="button" class="asd-btn asd-btn-primary ocr-run" disabled="@(_imageUrl is null || _processing)" @onclick="ProcessImage">@Text("Ocr.Action.Read", "Read text")</button>
+            <button type="button" class="asd-btn asd-btn-ghost" disabled="@(_result is null)" @onclick="CopyToClipboard">@Text("Ocr.Action.Copy", "Copy text")</button>
+            <button type="button" class="asd-btn asd-btn-ghost ocr-export" disabled="@(_result is null)" @onclick="ExportResults">@Text("Ocr.Action.Export", "Export")</button>
         </div>
 
-        @if (!string.IsNullOrEmpty(extractedText) || ocrResults.Any())
+        @if (ShowResults && _result is not null)
         {
             <div class="pm-tabs ocr-tabs">
-                <button type="button" class="pm-tab @(activeTab == "text" ? "active" : "")" @onclick='() => activeTab = "text"'>Extracted Text</button>
-                <button type="button" class="pm-tab @(activeTab == "detail" ? "active" : "")" @onclick='() => activeTab = "detail"'>Detailed Results</button>
-                <button type="button" class="pm-tab @(activeTab == "analytics" ? "active" : "")" @onclick='() => activeTab = "analytics"'>Analytics</button>
+                <button type="button" class="pm-tab @(_tab == "text" ? "active" : "")" @onclick='() => _tab = "text"'>@Text("Ocr.Tab.Text", "Text")</button>
+                <button type="button" class="pm-tab @(_tab == "lines" ? "active" : "")" @onclick='() => _tab = "lines"'>@Text("Ocr.Tab.Lines", "Lines")</button>
+                <button type="button" class="pm-tab @(_tab == "summary" ? "active" : "")" @onclick='() => _tab = "summary"'>@Text("Ocr.Tab.Summary", "Summary")</button>
             </div>
 
-            @if (activeTab == "text")
+            @if (_tab == "text")
             {
                 <div class="ocr-tabpanel">
                     <div class="ocr-results-head">
-                        <span class="ocr-sub">Extracted Text (@extractedText.Length characters)</span>
-                        @if (overallConfidence > 0)
-                        {
-                            <span class="asd-pill @ConfidencePill(overallConfidence)">@overallConfidence.ToString("F1")% confidence</span>
-                        }
+                        <span class="asd-pill @ConfidencePill(_result.Confidence) ocr-confidence">@_result.Confidence.ToString("F0", CultureInfo.CurrentCulture)% @Text("Ocr.Confidence", "confidence")</span>
                     </div>
-                    <textarea class="asd-input ocr-textarea" @bind="extractedText" placeholder="Extracted text will appear here..."></textarea>
+                    @if (_result.Text.Length == 0)
+                    {
+                        <div class="asd-tnote ocr-empty">@Text("Ocr.NoText", "No text was found in the image.")</div>
+                    }
+                    else
+                    {
+                        <textarea class="asd-input ocr-textarea" readonly value="@_result.Text"></textarea>
+                    }
                 </div>
             }
-            else if (activeTab == "detail")
+            else if (_tab == "lines")
             {
                 <div class="ocr-tabpanel">
                     <table class="asd-table">
-                        <thead><tr><th>Text</th><th class="num">Confidence</th><th>Position</th><th>Language</th></tr></thead>
+                        <thead><tr><th>@Text("Ocr.Lines.Text", "Text")</th><th class="num">@Text("Ocr.Lines.Confidence", "Confidence")</th><th>@Text("Ocr.Lines.Position", "Position")</th></tr></thead>
                         <tbody>
-                            @foreach (var r in ocrResults)
+                            @foreach (var line in _result.Lines)
                             {
                                 <tr>
-                                    <td class="wrap">@r.Text</td>
-                                    <td class="num">@r.Confidence.ToString("F1")</td>
-                                    <td class="muted">@r.BoundingBox</td>
-                                    <td>@r.Language</td>
+                                    <td class="wrap">@line.Text</td>
+                                    <td class="num">@line.Confidence.ToString("F0", CultureInfo.CurrentCulture)%</td>
+                                    <td class="muted">@line.BoundingBox</td>
                                 </tr>
                             }
                         </tbody>
@@ -159,10 +143,10 @@
             {
                 <div class="ocr-tabpanel">
                     <div class="ocr-analytics">
-                        <div class="ocr-metric"><div class="ocr-metric-v">@extractedText.Split(' ').Length</div><div class="ocr-metric-l">Words Detected</div></div>
-                        <div class="ocr-metric"><div class="ocr-metric-v">@extractedText.Split('\n').Length</div><div class="ocr-metric-l">Lines Detected</div></div>
-                        <div class="ocr-metric"><div class="ocr-metric-v">@processingTime</div><div class="ocr-metric-l">Processing Time</div></div>
-                        <div class="ocr-metric"><div class="ocr-metric-v">@overallConfidence.ToString("F1")%</div><div class="ocr-metric-l">Overall Confidence</div></div>
+                        <div class="ocr-metric"><div class="ocr-metric-v">@WordCount(_result.Text)</div><div class="ocr-metric-l">@Text("Ocr.Summary.Words", "Words")</div></div>
+                        <div class="ocr-metric"><div class="ocr-metric-v">@_result.Lines.Count</div><div class="ocr-metric-l">@Text("Ocr.Summary.Lines", "Lines")</div></div>
+                        <div class="ocr-metric"><div class="ocr-metric-v">@((_result.Milliseconds / 1000.0).ToString("F1", CultureInfo.CurrentCulture)) s</div><div class="ocr-metric-l">@Text("Ocr.Summary.Time", "Reading time")</div></div>
+                        <div class="ocr-metric"><div class="ocr-metric-v">@_result.Confidence.ToString("F0", CultureInfo.CurrentCulture)%</div><div class="ocr-metric-l">@Text("Ocr.Summary.Confidence", "Confidence")</div></div>
                     </div>
                 </div>
             }
@@ -171,248 +155,281 @@
 </div>
 
 @code {
-    private string selectedEngine = "tesseract";
-    private string selectedLanguage = "eng";
-    private string processingMode = "balanced";
-    private int confidenceThreshold = 75;
-    private bool enablePreprocessing = true;
-    private bool enableSpellcheck = false;
-    private string activeTab = "text";
+    /// <summary>Address of the script module this component imports. Public so a test can name it.</summary>
+    public const string OcrModulePath = "./_content/Asdamir.Web/js/asdamir-ocr.js";
+    private const string DownloadModulePath = "./_content/Asdamir.Web/js/asdamir-download.js";
 
-    private string uploadedImageUrl = string.Empty;
-    private bool isProcessing = false;
-    private bool isCameraActive = false;
-    private string processingStatus = string.Empty;
+    private const long MaxImageBytes = 10 * 1024 * 1024;
+    private static readonly string[] AllowedTypes = ["image/png", "image/jpeg", "image/bmp", "image/gif", "image/webp"];
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
-    private string extractedText = string.Empty;
-    private double overallConfidence = 0;
-    private string processingTime = "0ms";
+    /// <summary>Not used. Recognition runs in the browser; the image is not sent to a service.</summary>
+    [Parameter] public string? ApiEndpoint { get; set; }
+    /// <summary>Not used. Recognition runs in the browser; no key is needed and none is sent anywhere.</summary>
+    [Parameter] public string? ApiKey { get; set; }
+    /// <summary>Show the language picker. Default <c>true</c>.</summary>
+    [Parameter] public bool ShowConfiguration { get; set; } = true;
+    /// <summary>Show the chosen image. Default <c>true</c>.</summary>
+    [Parameter] public bool ShowPreview { get; set; } = true;
+    /// <summary>Show the recognised text, lines and summary. Default <c>true</c>; turn off to handle the result yourself through <see cref="OnTextExtracted"/>.</summary>
+    [Parameter] public bool ShowResults { get; set; } = true;
+    /// <summary>
+    /// Language of the text: <c>eng</c>, <c>tur</c> or <c>rus</c> — the three whose data ships in the package.
+    /// Default: chosen from the current UI culture (Turkish, Russian, otherwise English).
+    /// </summary>
+    [Parameter] public string? Language { get; set; }
+    /// <summary>Raised with the recognised text after each reading (empty when the image holds no text).</summary>
+    [Parameter] public EventCallback<string> OnTextExtracted { get; set; }
+    /// <summary>Raised after each reading with the bytes of the image that was read.</summary>
+    [Parameter] public EventCallback<byte[]> OnImageProcessed { get; set; }
+    /// <summary>
+    /// Raised when something cannot be done, with the reason: <c>policy</c> (the page's script policy does
+    /// not allow WebAssembly), <c>engine</c> (recognition failed),
+    /// <c>filetype</c>, <c>filesize</c>, <c>upload</c>, or a camera reason (<c>denied</c>, <c>nocamera</c>,
+    /// <c>unsupported</c>, <c>failed</c>). The component also shows a message.
+    /// </summary>
+    [Parameter] public EventCallback<string> OnError { get; set; }
 
-    private List<OCRResult> ocrResults = new();
-    private readonly string fileInputId = Guid.NewGuid().ToString();
+    private readonly string _fileInputId = $"ocr_{Guid.NewGuid():N}";
+    private ElementReference _imageElement;
+    private ElementReference _videoElement;
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<AsdamirOcrScanner>? _dotNetRef;
+    private Asdamir.Web.UI.Services.IComponentLocalizer? _localizer;
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    private string _language = "eng";
+    private string _tab = "text";
+    private byte[]? _image;
+    private string? _imageUrl;
+    private bool _processing;
+    private bool _cameraActive;
+    private string _status = "";
+    private string? _error;
+    private Reading? _result;
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
     {
-        if (firstRender)
-        {
-            await JSRuntime.InvokeVoidAsync("OCRComponent.initialize", fileInputId);
-        }
+        _dotNetRef = DotNetObjectReference.Create(this);
+        // Optional: a host that registers no component localizer gets the English text.
+        _localizer = Services.GetService<Asdamir.Web.UI.Services.IComponentLocalizer>();
+        _language = Language is "eng" or "tur" or "rus"
+            ? Language
+            : CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch { "tr" => "tur", "ru" => "rus", _ => "eng" };
     }
 
-    private async Task TriggerFileInput()
+    private string Text(string key, string fallback)
     {
-        await JSRuntime.InvokeVoidAsync("eval", $"document.getElementById('{fileInputId}').click()");
+        var value = _localizer?[key];
+        return string.IsNullOrEmpty(value) || value == key ? fallback : value;
+    }
+
+    private async Task<IJSObjectReference> ModuleAsync() =>
+        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", OcrModulePath);
+
+    private void OnLanguageChanged(ChangeEventArgs e)
+    {
+        if (e.Value is "eng" or "tur" or "rus") _language = (string)e.Value;
+    }
+
+    private async Task FailAsync(string reason, string message)
+    {
+        _error = message;
+        if (OnError.HasDelegate) await OnError.InvokeAsync(reason);
+    }
+
+    private void SetImage(byte[] bytes, string contentType)
+    {
+        _image = bytes;
+        _imageUrl = $"data:{contentType};base64,{Convert.ToBase64String(bytes)}";
+        _result = null;
+        _error = null;
     }
 
     private async Task HandleFileSelected(InputFileChangeEventArgs e)
     {
         var file = e.File;
-        if (file != null)
+        _error = null;
+        if (!AllowedTypes.Contains(file.ContentType))
         {
-            if (file.Size > 10 * 1024 * 1024)
-            {
-                await ShowToast("File size exceeds 10MB limit", ToastType.Error);
-                return;
-            }
+            await FailAsync("filetype", Text("Ocr.Error.FileType", "This file type cannot be read. Choose a PNG, JPEG, BMP, GIF or WebP image."));
+            return;
+        }
+        if (file.Size > MaxImageBytes)
+        {
+            await FailAsync("filesize", Text("Ocr.Error.FileSize", "The image is larger than 10 MB."));
+            return;
+        }
 
-            var allowedTypes = new[] { "image/png", "image/jpeg", "image/jpg", "application/pdf", "image/tiff", "image/bmp" };
-            if (!allowedTypes.Contains(file.ContentType))
-            {
-                await ShowToast("Unsupported file type. Please use PNG, JPEG, PDF, or TIFF.", ToastType.Error);
-                return;
-            }
-
-            try
-            {
-                using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
-                var buffer = new byte[stream.Length];
-                await stream.ReadAsync(buffer);
-
-                var base64 = Convert.ToBase64String(buffer);
-                uploadedImageUrl = $"data:{file.ContentType};base64,{base64}";
-
-                StateHasChanged();
-                await ShowToast($"File '{file.Name}' uploaded successfully", ToastType.Success);
-            }
-            catch (Exception ex)
-            {
-                await ShowToast($"Error uploading file: {ex.Message}", ToastType.Error);
-            }
+        try
+        {
+            await using var stream = file.OpenReadStream(MaxImageBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            SetImage(buffer.ToArray(), file.ContentType);
+        }
+        catch (IOException ex)
+        {
+            Logger.LogWarning(ex, "The image could not be received from the browser");
+            await FailAsync("upload", Text("Ocr.Error.Upload", "The image could not be loaded. Try again."));
         }
     }
 
     private async Task StartCamera()
     {
+        _error = null;
+        string outcome;
         try
         {
-            await JSRuntime.InvokeVoidAsync("OCRComponent.startCamera");
-            isCameraActive = true;
+            outcome = await (await ModuleAsync()).InvokeAsync<string>("startCamera", _videoElement);
         }
-        catch (Exception ex)
+        catch (JSDisconnectedException) { return; }
+        catch (JSException ex)
         {
-            await ShowToast($"Camera error: {ex.Message}", ToastType.Error);
+            Logger.LogError(ex, "The camera could not be started");
+            outcome = "failed";
         }
+
+        _cameraActive = outcome == "started";
+        if (_cameraActive) return;
+
+        await FailAsync(outcome, outcome switch
+        {
+            "denied" => Text("Ocr.Error.CameraDenied", "Camera permission was refused. Allow camera access for this site and try again."),
+            "nocamera" => Text("Ocr.Error.NoCamera", "No camera is available, or it is in use by another application."),
+            "unsupported" => Text("Ocr.Error.CameraUnsupported", "This browser cannot open the camera here. The page must be served over https."),
+            _ => Text("Ocr.Error.CameraFailed", "The camera could not be started."),
+        });
     }
 
     private async Task StopCamera()
     {
-        await JSRuntime.InvokeVoidAsync("OCRComponent.stopCamera");
-        isCameraActive = false;
+        _cameraActive = false;
+        if (_module is null) return;
+        try { await _module.InvokeVoidAsync("stopCamera", _videoElement); }
+        catch (JSDisconnectedException) { /* circuit gone */ }
     }
 
     private async Task CaptureImage()
     {
         try
         {
-            uploadedImageUrl = await JSRuntime.InvokeAsync<string>("OCRComponent.captureImage");
+            var frame = await (await ModuleAsync()).InvokeAsync<IJSStreamReference?>("capture", _videoElement);
+            if (frame is null) return;      // the camera has not delivered a frame yet
+            await using (frame)
+            {
+                await using var stream = await frame.OpenReadStreamAsync(MaxImageBytes);
+                using var buffer = new MemoryStream();
+                await stream.CopyToAsync(buffer);
+                SetImage(buffer.ToArray(), "image/jpeg");
+            }
             await StopCamera();
-            await ShowToast("Image captured successfully", ToastType.Success);
         }
-        catch (Exception ex)
+        catch (JSDisconnectedException) { /* circuit gone */ }
+        catch (JSException ex)
         {
-            await ShowToast($"Capture error: {ex.Message}", ToastType.Error);
+            Logger.LogError(ex, "The camera frame could not be captured");
+            await FailAsync("failed", Text("Ocr.Error.CameraFailed", "The camera could not be started."));
         }
     }
 
     private void ClearImage()
     {
-        uploadedImageUrl = string.Empty;
-        extractedText = string.Empty;
-        ocrResults.Clear();
-        overallConfidence = 0;
-        processingTime = "0ms";
+        _image = null;
+        _imageUrl = null;
+        _result = null;
+        _error = null;
+    }
+
+    /// <summary>Called by the script module while it reads.</summary>
+    [JSInvokable]
+    public Task OnOcrProgress(string status, double progress)
+    {
+        _status = status switch
+        {
+            "recognizing text" => $"{Text("Ocr.Status.Reading", "Reading")} {progress:P0}",
+            _ => Text("Ocr.Status.Preparing", "Preparing the reader…"),
+        };
+        return InvokeAsync(StateHasChanged);
     }
 
     private async Task ProcessImage()
     {
-        if (string.IsNullOrEmpty(uploadedImageUrl))
-        {
-            await ShowToast("Please upload an image first", ToastType.Warning);
-            return;
-        }
+        if (_imageUrl is null || _image is null || _processing) return;
 
-        isProcessing = true;
-        processingStatus = "Initializing OCR engine...";
+        _processing = true;
+        _error = null;
+        _result = null;
+        _status = Text("Ocr.Status.Preparing", "Preparing the reader…");
         StateHasChanged();
 
         try
         {
-            var startTime = DateTime.Now;
-
-            await SimulateOCRProcessing();
-
-            var endTime = DateTime.Now;
-            processingTime = $"{(endTime - startTime).TotalMilliseconds:F0}ms";
-
-            await ShowToast("OCR processing completed successfully", ToastType.Success);
+            var module = await ModuleAsync();
+            if (await module.InvokeAsync<string>("check") == "policy")
+            {
+                await FailAsync("policy", Text("Ocr.Error.Policy", "This page's script policy does not allow the recognition engine (WebAssembly). The application must add 'wasm-unsafe-eval' to script-src."));
+                return;
+            }
+            var payload = await module.InvokeAsync<IJSStreamReference>("recognize", _imageElement, _language, _dotNetRef);
+            await using (payload)
+            {
+                await using var stream = await payload.OpenReadStreamAsync(MaxImageBytes);
+                var read = await JsonSerializer.DeserializeAsync<ReadingDto>(stream, Web) ?? new ReadingDto();
+                _result = new Reading(read.Text ?? "", read.Confidence, read.Milliseconds,
+                    (read.Lines ?? []).Select(l => new OCRResult
+                    {
+                        Text = l.Text ?? "",
+                        Confidence = l.Confidence,
+                        BoundingBox = $"({l.X}, {l.Y}, {l.Width}, {l.Height})",
+                        Language = _language,
+                    }).ToList());
+            }
+            _tab = "text";
         }
-        catch (Exception ex)
+        catch (JSDisconnectedException) { return; }
+        catch (JSException ex)
         {
-            await ShowToast($"OCR processing failed: {ex.Message}", ToastType.Error);
+            Logger.LogError(ex, "Text recognition failed");
+            await FailAsync("engine", Text("Ocr.Error.Engine", "The text could not be read."));
+            return;
         }
         finally
         {
-            isProcessing = false;
-            processingStatus = string.Empty;
-            StateHasChanged();
-        }
-    }
-
-    private async Task SimulateOCRProcessing()
-    {
-        if (enablePreprocessing)
-        {
-            processingStatus = "Preprocessing image (noise reduction, rotation correction)...";
-            StateHasChanged();
-            await Task.Delay(800);
+            _processing = false;
         }
 
-        processingStatus = "Detecting text regions...";
-        StateHasChanged();
-        await Task.Delay(600);
-
-        processingStatus = $"Performing OCR with {selectedEngine}...";
-        StateHasChanged();
-        await Task.Delay(1200);
-
-        if (enableSpellcheck)
-        {
-            processingStatus = "Running spell check and validation...";
-            StateHasChanged();
-            await Task.Delay(400);
-        }
-
-        await GenerateSampleResults();
-    }
-
-    private async Task GenerateSampleResults()
-    {
-        var sampleTexts = new[]
-        {
-            "Enterprise Document Management System",
-            "Invoice Number: INV-2024-001234",
-            "Date: October 3, 2025",
-            "Amount: $1,250.00",
-            "Description: Professional OCR Processing Service",
-            "Terms: Net 30 days",
-            "Thank you for your business!"
-        };
-
-        extractedText = string.Join(Environment.NewLine, sampleTexts);
-
-        ocrResults.Clear();
-        var random = new Random();
-
-        foreach (var text in sampleTexts)
-        {
-            var confidence = selectedEngine switch
-            {
-                "azure-vision" => random.Next(85, 98),
-                "aws-textract" => random.Next(82, 96),
-                "google-vision" => random.Next(88, 99),
-                _ => random.Next(70, 90) // tesseract
-            };
-
-            ocrResults.Add(new OCRResult
-            {
-                Text = text,
-                Confidence = confidence,
-                BoundingBox = $"({random.Next(10, 100)}, {random.Next(10, 100)}, {random.Next(200, 400)}, {random.Next(20, 40)})",
-                Language = selectedLanguage
-            });
-        }
-
-        overallConfidence = ocrResults.Average(r => r.Confidence);
-        await Task.CompletedTask;
+        if (OnTextExtracted.HasDelegate) await OnTextExtracted.InvokeAsync(_result.Text);
+        if (OnImageProcessed.HasDelegate) await OnImageProcessed.InvokeAsync(_image);
     }
 
     private async Task CopyToClipboard()
     {
-        await JSRuntime.InvokeVoidAsync("navigator.clipboard.writeText", extractedText);
-        await ShowToast("Text copied to clipboard", ToastType.Success);
+        if (_result is null) return;
+        try { await JS.InvokeVoidAsync("navigator.clipboard.writeText", _result.Text); }
+        catch (JSException ex) { Logger.LogWarning(ex, "The text could not be copied to the clipboard"); }
     }
 
     private async Task ExportResults()
     {
-        var exportData = new
+        if (_result is null) return;
+        var json = JsonSerializer.Serialize(new
         {
-            ExtractedText = extractedText,
-            OverallConfidence = overallConfidence,
-            ProcessingTime = processingTime,
-            Engine = selectedEngine,
-            Language = selectedLanguage,
-            Results = ocrResults,
-            ExportedAt = DateTime.Now
-        };
+            _result.Text,
+            _result.Confidence,
+            _result.Milliseconds,
+            Language = _language,
+            _result.Lines,
+            ExportedAtUtc = DateTime.UtcNow,
+        }, new JsonSerializerOptions { WriteIndented = true });
 
-        var json = System.Text.Json.JsonSerializer.Serialize(exportData, new System.Text.Json.JsonSerializerOptions
-        {
-            WriteIndented = true
-        });
-
-        await JSRuntime.InvokeVoidAsync("OCRComponent.downloadFile", json, $"ocr-results-{DateTime.Now:yyyyMMdd-HHmmss}.json", "application/json");
-        await ShowToast("Results exported successfully", ToastType.Success);
+        var download = await JS.InvokeAsync<IJSObjectReference>("import", DownloadModulePath);
+        await using (download)
+            await download.InvokeVoidAsync("downloadText", $"ocr-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json", json, "application/json");
     }
+
+    private static int WordCount(string text) =>
+        text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
 
     private static string ConfidencePill(double confidence) => confidence switch
     {
@@ -421,24 +438,70 @@
         _ => "neutral"
     };
 
-    private async Task ShowToast(string message, ToastType type)
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
     {
-        await JSRuntime.InvokeVoidAsync("console.log", $"{type}: {message}");
+        try
+        {
+            if (_module is not null)
+            {
+                await _module.InvokeVoidAsync("stopCamera", _videoElement);
+                await _module.InvokeVoidAsync("dispose");
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException) { /* circuit gone — the browser side is already torn down */ }
+        catch (JSException) { /* tolerate script errors during teardown */ }
+        finally
+        {
+            _dotNetRef?.Dispose();
+            _dotNetRef = null;
+        }
     }
 
+    private sealed record Reading(string Text, double Confidence, long Milliseconds, List<OCRResult> Lines);
+
+    private sealed class ReadingDto
+    {
+        public string? Text { get; set; }
+        public double Confidence { get; set; }
+        public long Milliseconds { get; set; }
+        public List<LineDto>? Lines { get; set; }
+    }
+
+    private sealed class LineDto
+    {
+        public string? Text { get; set; }
+        public double Confidence { get; set; }
+        public int X { get; set; }
+        public int Y { get; set; }
+        public int Width { get; set; }
+        public int Height { get; set; }
+    }
+
+    /// <summary>Kept for source compatibility; the component no longer uses it.</summary>
     public enum ToastType
     {
+        /// <summary>Success.</summary>
         Success,
+        /// <summary>Warning.</summary>
         Warning,
+        /// <summary>Error.</summary>
         Error,
+        /// <summary>Information.</summary>
         Info
     }
 
+    /// <summary>One recognised line of text.</summary>
     public class OCRResult
     {
+        /// <summary>The line's text.</summary>
         public string Text { get; set; } = string.Empty;
+        /// <summary>The engine's confidence in the line, 0–100.</summary>
         public double Confidence { get; set; }
+        /// <summary>Where the line is in the image, in pixels: <c>(x, y, width, height)</c>.</summary>
         public string BoundingBox { get; set; } = string.Empty;
+        /// <summary>The language the line was read in.</summary>
         public string Language { get; set; } = string.Empty;
     }
 }

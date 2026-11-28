@@ -97,6 +97,15 @@ Notify.ShowLoading("Importing…"); /* … */ Notify.HideLoading();
 rendered, `ConfirmAsync`/`ConfirmDangerAsync` return `false`** (deny) — a destructive action never
 proceeds un-confirmed.
 
+## Components that bring their own script (chart, signature, barcode, text recognition)
+`AsdamirChart`, `AsdamirSignaturePad`, `AsdamirBarcodeScanner` and `AsdamirOcrScanner` import their own
+module from `_content/Asdamir.Web/js/` and load any library they need from the package. **Add no script
+tag for them.** Two host conditions exist and both are reported by the component instead of failing
+silently:
+- **Text recognition needs `'wasm-unsafe-eval'` in `script-src`** (WebAssembly only — not `eval`). Apps from
+  `asdamir new app` (Tools 2.1.3+) have it; an older app adds it in the Server's `Program.cs`.
+- **Barcode and camera capture need a secure origin** and a `Permissions-Policy` that does not name `camera=()`.
+
 ## Localization & culture
 User-facing strings are DB-backed — use `@L["Key"]`; see the `asdamir-localization` skill. Theme / dark
 mode / culture are held in cookies / `UiState`; don't reinvent the selectors.
