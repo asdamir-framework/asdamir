@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.1.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.1.2` | `2.1.3` built, pending publish |
+| `Asdamir.Tools` | `2.1.3` | — |
 | `Asdamir.Web` | `2.7.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,7 +31,7 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Web 2.7.0 · Tools 2.1.3] — 2026-11-28 — Web published 2026-11-28, Tools 2.1.3 *pending publish* — text recognition works
+## [Web 2.7.0 · Tools 2.1.3] — 2026-11-28 — published 2026-11-28 — text recognition works
 
 ### Fixed
 - **The component did not read the image.** Its *Process* step waited, then showed fixed sample text with
