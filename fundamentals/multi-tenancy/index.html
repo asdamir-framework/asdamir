@@ -1910,20 +1910,46 @@ behaviour explicitly:</p>
 <li>Custom <code>ITenantContext</code> implementations keep compiling (<code>IsResolved</code> has a default implementation).
    Code that relied on <code>TenantContext.TenantId</code> returning <code>""</code> now gets an exception — check <code>IsResolved</code>.</li>
 </ol>
+<p><strong>The build will not tell you what changed.</strong> Two applications were upgraded from 1.x: both compiled with no
+warnings and one of them would have answered 500 on every data request. Check these by hand:</p>
+<ul>
+<li><strong>Is <code>app.UseMultiTenancy()</code> in the pipeline — after <code>UseAuthentication()</code>?</strong> An app generated before the
+  2.0 templates may call <code>AddMultiTenancy()</code> and never the middleware. On 1.x that was invisible (every request
+  ran as <code>default</code>); on 2.0 the first read of the tenant throws. Register <code>ClaimsTenantResolver</code> <em>before</em>
+  <code>AddMultiTenancy()</code> as well, or the tenant is taken from a request header any caller can set:</li>
+</ul>
+<p><div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddSingleton</span><span class="o">&lt;</span><span class="n">ITenantResolver</span><span class="o">&gt;</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">ClaimsTenantResolver</span><span class="p">());</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddMultiTenancy</span><span class="p">();</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="err">…</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">app</span><span class="p">.</span><span class="n">UseAuthentication</span><span class="p">();</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="n">app</span><span class="p">.</span><span class="n">UseMultiTenancy</span><span class="p">();</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="n">app</span><span class="p">.</span><span class="n">UseAuthorization</span><span class="p">();</span>
+</code></pre></div>
+- <strong>Endpoints a control plane calls</strong> (<code>gateway/admin/…</code>, client-credentials token, no <code>tid</code>) need
+  <code>[AllowWithoutTenant]</code>, or they answer 403.
+- <strong>Seed <code>error.tenant.unresolved</code></strong> in the app's localization (three cultures) — it is the message a user sees.
+- <strong>Give your test tokens a <code>tid</code> claim.</strong> A tenant-less token is refused with <strong>403 — the same status a
+  missing permission gives.</strong> A test that says <em>"without the permission → 403"</em> keeps passing with a
+  tenant-less token even if the permission rule is deleted, and a test that says <em>"with the permission → not
+  403"</em> goes red. Add <code>tid</code> to the tokens your tests mint, and assert a tenant refusal by its error key
+  (<code>tenant.unresolved</code>), not by the status code.
+- <strong>Drive at least one request through the real pipeline</strong> (a <code>WebApplicationFactory</code> test with a signed
+  token). Repository tests that construct a fake <code>ITenantContext</code> prove the repository and nothing about the
+  middleware — which is how the missing call survived.</p>
 <h2 id="using-the-tenant-context">Using the tenant context<a class="headerlink" href="#using-the-tenant-context" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">public</span><span class="w"> </span><span class="k">sealed</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nf">ReportService</span><span class="p">(</span><span class="n">ITenantContext</span><span class="w"> </span><span class="n">tenant</span><span class="p">)</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="p">{</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="k">public</span><span class="w"> </span><span class="n">Task</span><span class="o">&lt;</span><span class="n">Report</span><span class="o">&gt;</span><span class="w"> </span><span class="n">BuildAsync</span><span class="p">()</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="p">{</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">        </span><span class="kt">var</span><span class="w"> </span><span class="n">tenantId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">tenant</span><span class="p">.</span><span class="n">TenantId</span><span class="p">;</span><span class="w">   </span><span class="c1">// ambient, per-request</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">        </span><span class="c1">// scope queries / configuration to this tenant …</span>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">public</span><span class="w"> </span><span class="k">sealed</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nf">ReportService</span><span class="p">(</span><span class="n">ITenantContext</span><span class="w"> </span><span class="n">tenant</span><span class="p">)</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="p">{</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="k">public</span><span class="w"> </span><span class="n">Task</span><span class="o">&lt;</span><span class="n">Report</span><span class="o">&gt;</span><span class="w"> </span><span class="n">BuildAsync</span><span class="p">()</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">        </span><span class="kt">var</span><span class="w"> </span><span class="n">tenantId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">tenant</span><span class="p">.</span><span class="n">TenantId</span><span class="p">;</span><span class="w">   </span><span class="c1">// ambient, per-request</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">        </span><span class="c1">// scope queries / configuration to this tenant …</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="p">}</span>
 </code></pre></div>
 <h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>&quot;Tenancy&quot;: {
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>  &quot;HeaderName&quot;: &quot;X-Tenant-Id&quot;
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>&quot;Tenancy&quot;: {
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>  &quot;HeaderName&quot;: &quot;X-Tenant-Id&quot;
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>}
 </code></pre></div>
 <p>Bind options through <code>AddMultiTenancy</code> (it accepts an optional <code>Action&lt;TenancyOptions&gt;</code>).</p>
 <h2 id="tenant-aware-features">Tenant-aware features<a class="headerlink" href="#tenant-aware-features" title="Permanent link">&para;</a></h2>
@@ -1932,10 +1958,10 @@ behaviour explicitly:</p>
 <p>The framework primitives above (<code>ITenantResolver</code>/<code>ITenantContext</code>) are the generic, request-scoped
 tenant abstraction. <strong>AppManagement</strong> builds a concrete multi-company control plane on top of them —
 one management database per company, every app's admin data sliced by <code>AppId</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>Company (firma)                         one management DB per company
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>  └── App            (Apps row)         CLI-registered; `asdamir app register`
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>        └── User                        company-unique identity
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>              └── Permissions           role + menu, scoped by AppId (Tier-2)
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>Company (firma)                         one management DB per company
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>  └── App            (Apps row)         CLI-registered; `asdamir app register`
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>        └── User                        company-unique identity
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>              └── Permissions           role + menu, scoped by AppId (Tier-2)
 </code></pre></div>
 <p>How a request resolves its slice:</p>
 <table>
