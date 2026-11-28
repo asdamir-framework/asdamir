@@ -2633,7 +2633,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.2.0</code></td>
+<td><code>2.2.1</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -2751,6 +2751,12 @@ without the ledger) exits <strong><code>64</code></strong> with <em>"could not r
 nothing, so it is neither a finding (<code>1</code> would read as "invalid signatures") nor an internal error (it used to
 escape as <code>70</code>, "please report it"). <strong><code>secrets check-gateways</code></strong> follows the same rule for a vault it cannot
 read: <code>64</code>, so its <code>1</code> keeps meaning "a Gateway does not trust the key yet".</p>
+<p><strong>A mistyped command line never prints argument values.</strong> A token the parser cannot place is reported by
+NAME only: <code>Unrecognized option '--kee'.</code> (whatever follows <code>=</code> or <code>:</code> is cut off), <code>Unrecognized command
+'encrypt-everything'.</code> for a wrong subcommand, and for anything else a count — <em>"2 further argument(s) could
+not be placed and are not shown (they may be values)"</em>. Before Tools 2.2.1 each such token was echoed in
+full, which after an unknown subcommand meant the connection string and the key. Exit <code>64</code>, then the help of
+the command that was reached.</p>
 <p>Every command that has a handler is under this contract, and the test suite derives that list from the real
 command tree — <code>audit verify-signatures</code> had simply never been added to a hand-kept list, and was the one
 command whose exit code was wrong.</p>
