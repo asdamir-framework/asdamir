@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.1.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
 | `Asdamir.Tools` | `2.1.3` | `2.1.4` built, pending publish |
-| `Asdamir.Web` | `2.7.0` | `2.7.1` built, pending publish |
+| `Asdamir.Web` | `2.7.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -31,7 +31,7 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Web 2.7.1 · Tools 2.1.4] — 2026-11-28 — *pending publish* — the inactivity sign-out works; the phone input renders everywhere
+## [Web 2.7.1 · Tools 2.1.4] — 2026-11-28 — Web published 2026-11-28, Tools 2.1.4 *pending publish* — the inactivity sign-out works; the phone input renders everywhere
 
 ### Fixed
 - **The inactivity sign-out (`SessionActivityTracker` + `AutoLogoutService`) did nothing.** It called a
