@@ -14,6 +14,14 @@ memory `2026-06-14-secrets-rotation-and-health-probes`.
 ## Security:EncryptionKey (at-rest encryption) — re-encrypt FIRST
 Rotating this key without re-encrypting bricks every encrypted value (`Apps.EncryptedClientSecret`,
 `AppConfigurations` rows with `IsEncrypted=1`). Use `asdamir secrets rotate-key`:
+
+**First, encrypt anything still stored as plaintext** — `rotate-key` only re-encrypts ciphertext, and stops
+on a row that is flagged encrypted but holds plaintext:
+```bash
+asdamir secrets encrypt-plaintext --connection "<vault>" --key "<CURRENT key>"          # dry-run (names only)
+asdamir secrets encrypt-plaintext --connection "<vault>" --key "<CURRENT key>" --apply
+```
+Then rotate:
 ```bash
 # 0) BACK UP AsdamirVault first.
 export ASDAMIR_OLD_ENCRYPTION_KEY='<current key>'

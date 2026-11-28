@@ -66,6 +66,19 @@ asdamir secrets rotate-key --server <sql> --database AsdamirVault --user <login>
 Auth flags work like `db apply`: `--connection "<connstr>"` (wins over the parts) or
 `--server/--database/--user/--password`; omit `--user` on Windows for integrated auth.
 
+### Before you rotate: encrypt what is still plaintext
+
+`rotate-key` re-encrypts ciphertext. A secret setting that is stored as **plaintext** — saved before the
+console encrypted on save, or written by a seed or a script — is not ciphertext under any key:
+
+```bash
+asdamir secrets encrypt-plaintext --connection "<vault>" --key "<current key>"           # dry-run
+asdamir secrets encrypt-plaintext --connection "<vault>" --key "<current key>" --apply
+```
+
+Run it under the **current** key, then rotate. `rotate-key` stops with a message naming the row if it meets
+one that is flagged encrypted but holds plaintext, and prints the number of plaintext secrets it left alone.
+
 ### Not covered by the tool (do these manually)
 - **Companies connection strings in `appsettings.json`** (multi-company catalog, `v2:`-prefixed): produce
   new ciphertext under the new key with `asdamir secrets encrypt` and paste it in.

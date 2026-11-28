@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.1.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.1.5` | — |
+| `Asdamir.Tools` | `2.1.5` | `2.2.0` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,23 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.2.0] — 2026-11-28 — *pending publish* — encrypt the secrets that are still plaintext
+
+### Added
+- **`asdamir secrets encrypt-plaintext`** — encrypts every secret setting in AsdamirVault that is still
+  stored as plaintext (saved before the console encrypted on save, or written by a seed or script) and
+  flags it encrypted. Dry-run by default, one transaction with `--apply`, values never printed. Exit `1`
+  when a setting is encrypted under a different key (named, left untouched). Idempotent.
+
+### Fixed
+- **`secrets rotate-key` ignored the database named in `--connection`.** `--database` defaulted to
+  `AsdamirVault` and a non-empty value overrides the connection string's catalog, so with a full connection
+  string the command always worked on a database called `AsdamirVault` on that server. A vault under another
+  name was never rotated (or the wrong database was). `--database` now overrides only when given.
+- `rotate-key` meeting a row flagged encrypted but holding plaintext aborted with *"cannot be decrypted with
+  the OLD key… check --old-key"* — the key was not the problem. It now names the row and the command that
+  fixes it, and prints how many plaintext secret settings were outside the rotation.
 
 ## [Web 2.8.0 · Tools 2.1.5] — 2026-11-28 — published 2026-11-28 — generated apps show component text in their own language
 

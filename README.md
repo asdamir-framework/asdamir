@@ -222,7 +222,7 @@ dotnet run --project src/Asdamir.Tools -- <command>      # or from source
 | `new feature <Name>` | One command: entity + page + menu/permission seed (optionally applied) — the full-CRUD fast path |
 | `rollback <Name>` | Tear down a generated feature (code + DB table + menu/permissions); interactive confirm by default |
 | `db apply` | Journaled, idempotent SQL migration runner |
-| `secrets rotate-key` · `secrets encrypt` | At-rest key rotation + value encryption |
+| `secrets rotate-key` · `secrets encrypt-plaintext` · `secrets encrypt` | At-rest key rotation · encrypt secret settings still stored as plaintext · value encryption |
 | `audit lint` | Static anti-pattern gate (run it before every push) |
 | `audit verify-archive` | Verify a folded agent-audit segment **offline** — no database, no network, no licence |
 | `app register` | Register a managed app into AppManagement |

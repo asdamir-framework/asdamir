@@ -40,9 +40,10 @@ public static class SecretsCommand
     public static Command Build()
     {
         var cmd = new Command("secrets",
-            "Secret tooling: re-encrypt stored secrets on Security:EncryptionKey rotation, produce an encrypted value, generate a JWT signing key pair, or check that every Gateway trusts a new signing key.");
+            "Secret tooling: re-encrypt stored secrets on Security:EncryptionKey rotation, encrypt secret settings still stored as plaintext, produce an encrypted value, generate a JWT signing key pair, or check that every Gateway trusts a new signing key.");
         cmd.AddCommand(BuildRotateKey());
         cmd.AddCommand(BuildEncrypt());
+        cmd.AddCommand(BuildEncryptPlaintext());
         cmd.AddCommand(BuildNewSigningKey());
         cmd.AddCommand(GatewayKeyCheckCommand.Build());
         return cmd;
@@ -55,7 +56,7 @@ public static class SecretsCommand
         var connOpt = new Option<string>(new[] { "--connection", "-c" },
             () => "", "Full ADO.NET connection string to AsdamirVault. Wins over --server/--database/--user/--password.");
         var serverOpt = new Option<string>(new[] { "--server", "-S" }, () => "localhost", "SQL Server instance (when --connection is omitted).");
-        var databaseOpt = new Option<string>(new[] { "--database", "-d" }, () => "AsdamirVault", "AsdamirVault database name (when --connection is omitted).");
+        var databaseOpt = new Option<string>(new[] { "--database", "-d" }, () => "", "Database name. Default: the one named in --connection, or AsdamirVault with --server.");
         var userOpt = new Option<string>(new[] { "--user", "-U" }, () => "", "SQL login (SQL auth). Omit for Windows integrated auth.");
         var passwordOpt = new Option<string>(new[] { "--password", "-P" }, () => "", "Password for --user.");
 
@@ -77,7 +78,7 @@ public static class SecretsCommand
             var p = ctx.ParseResult;
             ctx.ExitCode = await RotateAsync(
                 p.GetValueForOption(connOpt) ?? "", p.GetValueForOption(serverOpt) ?? "localhost",
-                p.GetValueForOption(databaseOpt) ?? "AsdamirVault", p.GetValueForOption(userOpt) ?? "",
+                p.GetValueForOption(databaseOpt) ?? "", p.GetValueForOption(userOpt) ?? "",
                 p.GetValueForOption(passwordOpt) ?? "",
                 Resolve(p.GetValueForOption(oldKeyOpt), EnvOldKey), Resolve(p.GetValueForOption(oldSaltOpt), EnvOldSalt),
                 Resolve(p.GetValueForOption(newKeyOpt), EnvNewKey), Resolve(p.GetValueForOption(newSaltOpt), EnvNewSalt),
@@ -131,13 +132,17 @@ public static class SecretsCommand
             var apps = await RotateTableAsync(conn, tx, oldSvc, newSvc, apply,
                 table: "dbo.Apps", keyCol: "AppId", valueCol: "EncryptedClientSecret", filter: null);
             var cfgs = await RotateTableAsync(conn, tx, oldSvc, newSvc, apply,
-                table: "dbo.AppConfigurations", keyCol: "Id", valueCol: "Value", filter: "IsEncrypted = 1");
+                table: "dbo.AppConfigurations", keyCol: "Id", valueCol: "Value", filter: "IsEncrypted = 1", plaintextIsAnError: true);
+            var plaintextSecrets = await CountPlaintextSecretsAsync(conn, tx);
 
             if (apply) await tx.CommitAsync(); else await tx.RollbackAsync();
 
             Console.WriteLine();
             Console.WriteLine($"Apps.EncryptedClientSecret : {apps.Rotated} re-encrypted, {apps.AlreadyNew} already on new key, {apps.Total} total.");
             Console.WriteLine($"AppConfigurations (IsEncrypted=1): {cfgs.Rotated} re-encrypted, {cfgs.AlreadyNew} already on new key, {cfgs.Total} total.");
+            if (plaintextSecrets > 0)
+                Console.WriteLine($"Note: {plaintextSecrets} secret setting(s) are stored as PLAINTEXT and were not part of this rotation. " +
+                                  "Encrypt them with `asdamir secrets encrypt-plaintext` (under the key that will be live).");
             Console.WriteLine(apply
                 ? "\n✅ Committed. Now deploy the NEW key as Security:EncryptionKey and restart AppManagement."
                 : "\n(DRY-RUN ok — re-run with --apply to commit. Back up the database first.)");
@@ -161,7 +166,7 @@ public static class SecretsCommand
     /// <summary>Re-encrypts one table's encrypted column. Idempotent: rows already on the new key are skipped.</summary>
     private static async Task<TableResult> RotateTableAsync(
         SqlConnection conn, SqlTransaction tx, SecretCrypto oldSvc, SecretCrypto newSvc,
-        bool apply, string table, string keyCol, string valueCol, string? filter)
+        bool apply, string table, string keyCol, string valueCol, string? filter, bool plaintextIsAnError = false)
     {
         // Read the (key, cipher) pairs first, then update — so the read cursor isn't open during writes.
         var rows = new List<(object Key, string Cipher)>();
@@ -182,6 +187,14 @@ public static class SecretsCommand
         int rotated = 0, alreadyNew = 0;
         foreach (var (key, cipher) in rows)
         {
+            // A settings row can be flagged encrypted while holding plaintext (flagged by hand, or seeded
+            // "encrypted, empty until configured" and then filled in directly). It is not ciphertext under
+            // either key, so say what it is instead of blaming the old key.
+            if (plaintextIsAnError && !cipher.StartsWith(CipherPrefix, StringComparison.Ordinal))
+                throw new RotationException(
+                    $"{table}.{valueCol} for {keyCol}={key} is flagged as encrypted but holds a PLAINTEXT value, so there is nothing to re-encrypt. " +
+                    "Encrypt it under the OLD key first: `asdamir secrets encrypt-plaintext --key <old key> --apply`, then run rotate-key again.");
+
             string plain;
             try
             {
@@ -217,6 +230,154 @@ public static class SecretsCommand
             rotated++;
         }
         return new TableResult(rows.Count, rotated, alreadyNew);
+    }
+
+    private const string CipherPrefix = "v2:";
+
+    /// <summary>Secret settings (not flagged encrypted) whose value is not ciphertext.</summary>
+    private static async Task<int> CountPlaintextSecretsAsync(SqlConnection conn, SqlTransaction tx)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "SELECT COUNT(*) FROM dbo.AppConfigurations WHERE IsSecret = 1 AND ISNULL(IsEncrypted, 0) = 0 " +
+                          "AND [Value] IS NOT NULL AND [Value] <> N'' AND LEFT([Value], 3) COLLATE Latin1_General_BIN2 <> N'v2:';";
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    // ───────────────────────────── encrypt-plaintext ─────────────────────────────
+
+    private static Command BuildEncryptPlaintext()
+    {
+        var connOpt = new Option<string>(new[] { "--connection", "-c" },
+            () => "", "Full ADO.NET connection string to AsdamirVault. Wins over --server/--database/--user/--password.");
+        var serverOpt = new Option<string>(new[] { "--server", "-S" }, () => "localhost", "SQL Server instance (when --connection is omitted).");
+        var databaseOpt = new Option<string>(new[] { "--database", "-d" }, () => "", "Database name. Default: the one named in --connection, or AsdamirVault with --server.");
+        var userOpt = new Option<string>(new[] { "--user", "-U" }, () => "", "SQL login (SQL auth). Omit for Windows integrated auth.");
+        var passwordOpt = new Option<string>(new[] { "--password", "-P" }, () => "", "Password for --user.");
+        var keyOpt = new Option<string>("--key", () => "", $"The deployment's Security:EncryptionKey (≥32 chars). Default: ${EnvKey}.");
+        var saltOpt = new Option<string>("--salt", () => "", $"Encryption salt (if you use Security:EncryptionSalt). Default: ${EnvSalt}.");
+        var applyOpt = new Option<bool>("--apply", () => false, "Write the encrypted values. Without it, runs a DRY-RUN that lists what would change.");
+
+        var cmd = new Command("encrypt-plaintext",
+            "Encrypt every secret setting in AsdamirVault that is still stored as plaintext (AppConfigurations where IsSecret=1 or IsEncrypted=1 and the value is not ciphertext), and flag it encrypted. Dry-run unless --apply. Values are never printed.")
+        {
+            connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, keyOpt, saltOpt, applyOpt,
+        };
+
+        cmd.SetHandler(async ctx =>
+        {
+            var p = ctx.ParseResult;
+            ctx.ExitCode = await EncryptPlaintextAsync(
+                p.GetValueForOption(connOpt) ?? "", p.GetValueForOption(serverOpt) ?? "localhost",
+                p.GetValueForOption(databaseOpt) ?? "", p.GetValueForOption(userOpt) ?? "",
+                p.GetValueForOption(passwordOpt) ?? "",
+                Resolve(p.GetValueForOption(keyOpt), EnvKey), Resolve(p.GetValueForOption(saltOpt), EnvSalt),
+                p.GetValueForOption(applyOpt));
+        });
+        return cmd;
+    }
+
+    /// <summary>
+    /// Encrypts secret settings stored as plaintext. Exit 0: every secret setting is ciphertext readable
+    /// with the given key (after this run, or already). Exit 1: at least one row is ciphertext this key
+    /// cannot read — the key is wrong for that row, and nothing about it was changed.
+    /// </summary>
+    private static async Task<int> EncryptPlaintextAsync(
+        string connection, string server, string database, string user, string password,
+        string key, string salt, bool apply)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            Console.Error.WriteLine($"The encryption key is required. Set --key or the {EnvKey} env var (the deployment's Security:EncryptionKey).");
+            return ExitCodes.Usage;
+        }
+
+        SecretCrypto svc;
+        try { svc = MakeService(key, salt); }
+        catch (Exception ex) { Console.Error.WriteLine($"Invalid key/salt: {ex.Message}"); return ExitCodes.Usage; }
+
+        string connStr;
+        try { connStr = BuildConnString(connection, server, database, user, password); }
+        catch (Exception ex) { Console.Error.WriteLine($"Invalid connection settings: {ex.Message}"); return ExitCodes.Usage; }
+
+        Console.WriteLine(apply
+            ? "Encrypting plaintext secret settings (APPLY — single transaction)."
+            : "Encrypting plaintext secret settings (DRY-RUN — no writes; pass --apply to commit).");
+
+        try
+        {
+            // One-shot maintenance tool; IDbConnectionFactory is a runtime multi-tenant abstraction.
+            await using var conn = new SqlConnection(connStr); // audit-lint:ignore AUD002
+            await conn.OpenAsync();
+            await using var tx = (SqlTransaction)await conn.BeginTransactionAsync();
+
+            var rows = new List<(int Id, string Name, string Value)>();
+            await using (var read = conn.CreateCommand())
+            {
+                read.Transaction = tx;
+                read.CommandText = "SELECT Id, [Key], [Value] FROM dbo.AppConfigurations " +
+                                   "WHERE (IsSecret = 1 OR IsEncrypted = 1) AND [Value] IS NOT NULL AND [Value] <> N'' ORDER BY [Key];";
+                await using var r = await read.ExecuteReaderAsync();
+                while (await r.ReadAsync())
+                    rows.Add((Convert.ToInt32(r.GetValue(0), System.Globalization.CultureInfo.InvariantCulture), r.GetString(1), r.GetString(2)));
+            }
+
+            int encrypted = 0, already = 0;
+            var foreign = new List<string>();
+            foreach (var (id, name, value) in rows)
+            {
+                // Only the v2: form is ciphertext. Anything else is the secret itself.
+                if (value.StartsWith(CipherPrefix, StringComparison.Ordinal))
+                {
+                    try { svc.Decrypt(value); already++; }
+                    catch (InvalidOperationException) { foreign.Add(name); }
+                    continue;
+                }
+
+                var cipher = svc.Encrypt(value);
+                if (svc.Decrypt(cipher) != value)
+                    throw new RotationException($"dbo.AppConfigurations '{name}': the encrypted value failed verification.");
+
+                Console.WriteLine($"  {(apply ? "encrypted" : "would encrypt")}: {name}");
+                if (apply)
+                {
+                    await using var upd = conn.CreateCommand();
+                    upd.Transaction = tx;
+                    upd.CommandText = "UPDATE dbo.AppConfigurations SET [Value] = @v, IsEncrypted = 1 WHERE Id = @k;";
+                    upd.Parameters.AddWithValue("@v", cipher);
+                    upd.Parameters.AddWithValue("@k", id);
+                    await upd.ExecuteNonQueryAsync();
+                }
+                encrypted++;
+            }
+
+            if (apply) await tx.CommitAsync(); else await tx.RollbackAsync();
+
+            Console.WriteLine();
+            Console.WriteLine($"Secret settings: {(apply ? "encrypted" : "to encrypt")} {encrypted}, already encrypted {already}, total {rows.Count}.");
+            if (foreign.Count > 0)
+            {
+                Console.Error.WriteLine($"\n❌ {foreign.Count} setting(s) are encrypted under a DIFFERENT key and cannot be read with this one — they were not changed:");
+                foreach (var name in foreign) Console.Error.WriteLine($"  {name}");
+                Console.Error.WriteLine("Check --key/--salt against the deployment's Security:EncryptionKey, or re-enter those settings in the console.");
+                return 1;
+            }
+            Console.WriteLine(apply
+                ? "\n✅ Committed. Restart AppManagement so it reloads its settings."
+                : "\n(DRY-RUN ok — re-run with --apply to commit. Back up the database first.)");
+            return 0;
+        }
+        catch (RotationException ex)
+        {
+            Console.Error.WriteLine($"\n❌ {ex.Message}");
+            Console.Error.WriteLine("No changes were committed (transaction rolled back).");
+            return 1;
+        }
+        catch (SqlException ex)
+        {
+            Console.Error.WriteLine($"SQL error: {ex.Message}");
+            return 1;
+        }
     }
 
     // ───────────────────────────── encrypt ─────────────────────────────
@@ -353,8 +514,11 @@ public static class SecretsCommand
             if (!string.IsNullOrWhiteSpace(database)) b.InitialCatalog = database;
             return b.ConnectionString;
         }
-        if (string.IsNullOrWhiteSpace(database))
-            throw new ArgumentException("Provide --database (with --server) or a full --connection string.");
+        // --database is empty unless the operator gave it. It used to default to "AsdamirVault", and since a
+        // non-empty value overrides the catalog above, the database named in a full connection string was
+        // ALWAYS replaced — the command ran against a database called AsdamirVault on that server, whatever
+        // the connection string said.
+        if (string.IsNullOrWhiteSpace(database)) database = "AsdamirVault";
         var sb = new SqlConnectionStringBuilder { DataSource = server, InitialCatalog = database, TrustServerCertificate = true };
         if (!string.IsNullOrWhiteSpace(user)) { sb.UserID = user; sb.Password = password; }
         else sb.IntegratedSecurity = true;

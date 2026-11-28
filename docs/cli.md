@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.1.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.1.5` | — |
+| `Asdamir.Tools` | `2.1.5` | `2.2.0` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -1373,6 +1373,40 @@ asdamir secrets rotate-key --server <sql> --database AsdamirVault --user <login>
 Connection flags match `db apply` (`--connection` / `--server`+`--database`+`--user`+`--password`; omit
 `--user` for Windows integrated auth). Keys/salts: `--old-key`/`--new-key` (+ `--old-salt`/`--new-salt`)
 or the `ASDAMIR_OLD_ENCRYPTION_KEY` / `ASDAMIR_NEW_ENCRYPTION_KEY` (+ `…_SALT`) env vars.
+
+- **`--connection` decides the database.** With a full connection string the command works on the database
+  that string names; `--database` overrides it only when you pass it. (Before Tools 2.2.0 it always used a
+  database called `AsdamirVault` on that server, whatever the connection string said.) With `--server` alone
+  the database defaults to `AsdamirVault`.
+- **A row flagged encrypted that holds plaintext stops the rotation**, with a message naming the row —
+  there is nothing to re-encrypt. Run `secrets encrypt-plaintext` under the old key first, then rotate.
+- **Secret settings stored as plaintext are not part of a rotation**; the command prints how many there
+  are. Encrypt them with `secrets encrypt-plaintext`.
+
+### `secrets encrypt-plaintext`
+
+Encrypts every **secret setting that is still stored as plaintext** in AsdamirVault and flags it encrypted:
+`AppConfigurations` rows marked `IsSecret` or `IsEncrypted` whose value is not `v2:` ciphertext. These are
+secrets saved before the console started encrypting on save, or written directly by a seed or a script.
+**Dry-run by default** — it lists the setting names it would change; `--apply` commits in one transaction.
+Values are never printed.
+
+```bash
+export ASDAMIR_ENCRYPTION_KEY='<the deployment's Security:EncryptionKey>'
+asdamir secrets encrypt-plaintext --connection "<vault connection string>"           # dry-run: names only
+asdamir secrets encrypt-plaintext --connection "<vault connection string>" --apply   # commit
+```
+
+| Exit | Meaning |
+|---|---|
+| `0` | every secret setting is ciphertext this key can read (after this run, or already) |
+| `1` | at least one setting is encrypted under a **different** key. It is named and left untouched; the plaintext ones were still encrypted. Check the key, or re-enter that setting in the console. |
+| `64` | missing key or connection |
+
+Use the key the deployment runs with (`--key` or `ASDAMIR_ENCRYPTION_KEY`; `--salt` if you set
+`Security:EncryptionSalt`). Restart AppManagement afterwards — it loads its settings at startup. Idempotent:
+a second run changes nothing. A non-secret setting is never touched.
+
 
 ### `secrets encrypt`
 
