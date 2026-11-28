@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.1.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.3.0` | — |
+| `Asdamir.Tools` | `2.3.0` | `2.3.1` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,19 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.3.1] — 2026-11-28 — *pending publish* — a new commercial app passes the framework's own lint
+
+### Fixed
+- **A freshly generated commercial app failed `asdamir audit lint`** — `AUD001` (bare `new HttpClient`) on a
+  line of the generated Gateway's `Program.cs`, since the 2.0 templates. The line is deliberate (one client
+  for the process lifetime, created before the DI container exists, to fetch the control plane's key set in
+  Development); it now carries the suppression and its reason. Free-mode apps were not affected. A test now
+  runs the lint over the real output of `new app` in both modes.
+
+### Docs
+- `docs/secret-rotation.md` → step 1: what an app generated **before** 2.0 needs besides `JwtKeyMaterial` —
+  the app-boundary check (such a Gateway accepts another app's user token) and the orchestration audience.
 
 ## [Unreleased] — docs — what the 1.x → 2.0 upgrade guide did not say
 

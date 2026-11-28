@@ -188,10 +188,12 @@ string[] jwtKeySettings = ["Jwt:JwksUrl", "Jwt:PublicKeyPem", "Jwt:SigningKeyPem
 if (jwtKeySettings.All(k => string.IsNullOrWhiteSpace(builder.Configuration[k])))
     builder.Configuration["Jwt:JwksUrl"] = adminConsoleApi.TrimEnd('/') + "/.well-known/jwks.json";
 // Development only: AppManagement runs on the ASP.NET dev certificate, which this process may not trust.
+// (The client below is created by hand, not through IHttpClientFactory: it lives for the whole process and is
+// needed BEFORE the DI container exists, to load the key material that configures authentication.)
 HttpClient? jwksClient = null;
 if (builder.Environment.IsDevelopment())
 {
-    jwksClient = new HttpClient(new HttpClientHandler
+    jwksClient = new HttpClient(new HttpClientHandler // audit-lint:ignore AUD001
     {
         ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator,
     });

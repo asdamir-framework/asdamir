@@ -196,6 +196,20 @@ Then, for each managed app, on Asdamir 2.0 packages:
 
    and pass the service key to the log sink: `ServiceKeyPem = ctx.Configuration["App:ServiceKeyPem"]` in
    `AppLogForwardOptions`. (A freshly generated app already has both.)
+
+   **An app generated before 2.0 needs two more things from the current template, or it stays open in one
+   way and breaks in another** (measured on two such apps):
+   - *The app boundary.* Key, issuer and audience are the same for every app a control plane manages, and
+     the old template checked nothing else — such a Gateway accepts **another app's user token** as an
+     identity. Add the `OnTokenValidated` handler of the current `Program.cs`: a user token must carry
+     `token_use=app` and this app's `app_code`.
+   - *The orchestration audience.* After step 2 the control plane calls `gateway/admin/*` with an
+     orchestration token under its own audience. List it beside the user audience
+     (`ValidAudiences = [jwtAudience, orchestrationAudience]`) and let the same handler accept a `client_id`
+     token only when `OrchestrationToken.IsFor(principal, appCode, orchestrationAudience)`.
+   The quickest way is to copy the JWT section of a freshly generated commercial Gateway
+   (`asdamir new app X --no-db --no-secrets` in a scratch folder) over the old one. Then give the tokens your
+   tests mint the stamps a real one has: `token_use`, `app_code`, `tid`.
 2. Configure it: `Jwt:PublicKeyPem = <the contents of jwt-public-key.pem>`, keep `Jwt:Key`, add
    `Jwt:AcceptLegacySymmetric=true`, restart. The Gateway now accepts both the shared key and the new one.
 3. Give the app its service key: generate a pair, set the private key as `App:ServiceKeyPem` on the
