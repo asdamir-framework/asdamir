@@ -115,6 +115,10 @@ builder.Services.AddHttpClient("AdminApi", c => c.BaseAddress = new Uri(gatewayU
 builder.Services.AddFrameworkLocalization(gatewayUrl);
 builder.Services.AddSingleton<ILocalizationCacheGeneration, LocalizationCacheGeneration>();
 builder.Services.AddSingleton<ApiStringLocalizer>();
+// The framework's own UI components (barcode scanner, text recognition, phone input) ask the host for
+// their text by key. This answers from the same localization as L["Key"]; without it they show English
+// in every culture.
+builder.Services.AddSingleton<Asdamir.Web.UI.Services.IComponentLocalizer, ApiComponentLocalizer>();
 builder.Services.AddHostedService<{{ ServerNamespace }}.Services.LocalizationWarmupService>();
 // Interactive (@rendermode InteractiveServer) pages run their render loop on a circuit whose async
 // context does NOT inherit the SSR request thread's culture, so ApiStringLocalizer (which reads

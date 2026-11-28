@@ -208,6 +208,12 @@ The package **bundles Chart.js** (v4.4.9, MIT — see `_content/Asdamir.Web/js/T
 
 **Date axes.** With `UseTimeScale = true` the X values are sent as labels formatted with `DateFormat` (default `MMM dd`, current culture) on a category axis — evenly spaced points, in the order given. A proportional time axis needs a Chart.js date-adapter library, which the package does not carry.
 
+### Language of component text
+
+The components below carry their own text (buttons, messages, country names). They show it in the
+application's language when the host registers a component localizer — `asdamir new app` does (Tools 2.1.5+) —
+and in English otherwise. See [Localization → Text of the framework's own components](fundamentals/localization.md#text-of-the-frameworks-own-components).
+
 ### Barcode scanner (`AsdamirBarcodeScanner`)
 
 ```razor

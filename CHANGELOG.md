@@ -18,8 +18,8 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.1.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.1.4` | — |
-| `Asdamir.Web` | `2.7.1` | — |
+| `Asdamir.Tools` | `2.1.4` | `2.1.5` built, pending publish |
+| `Asdamir.Web` | `2.7.1` | `2.8.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,32 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.8.0 · Tools 2.1.5] — 2026-11-28 — *pending publish* — generated apps show component text in their own language
+
+### Added
+- **`ApiComponentLocalizer`** (Asdamir.Web): an `IComponentLocalizer` that answers from the application's
+  DB-backed `ApiStringLocalizer`. With it registered, the framework's own components — barcode scanner, text
+  recognition, phone input — show their buttons, messages and country names in the current culture. A key
+  that is not seeded still falls back to the component's English text.
+- **Tools 2.1.5: `asdamir new app` registers it** in the generated Server, and `--mode free` seeds the 156
+  component text keys (tr-TR / en-US / ru-RU) into the app's own database.
+
+### Fixed
+- A generated app showed this text in English in every culture: the generated Server registered no
+  component localizer, and nothing seeded the keys for it.
+
+### Upgrade
+- An app generated earlier: add
+  `builder.Services.AddSingleton<IComponentLocalizer, ApiComponentLocalizer>();` next to
+  `AddSingleton<ApiStringLocalizer>()`. A managed app needs nothing else once its control plane has applied
+  `AsdamirVault_160`; a free-mode app also needs the component rows in its own `LocalizationResource`
+  (copy them from a freshly generated app's `db/` seed).
+
+### Known gaps
+- Not driven in a browser inside a generated app: no generated page uses these components. The bridge, the
+  seeds and the inheritance are each tested (unit, gate, real SQL); the composition is covered only by the
+  generated app compiling with the registration.
 
 ## [Web 2.7.1 · Tools 2.1.4] — 2026-11-28 — published 2026-11-28 — the inactivity sign-out works; the phone input renders everywhere
 

@@ -45,11 +45,34 @@ The console reads with `AppId = SelfApp` and therefore does **not** inherit glob
 always stored against the self-app explicitly. That asymmetry is deliberate — it is what stops a row left
 global by one application from silently becoming part of the operator console's vocabulary.
 
-**`NULL` is empty by design, and nothing seeds it.** `AsdamirVault_137` moved every stranded row onto the
-self-app, and no migration writes a global row on purpose. The slot stays open because
-`Localization_GetMapForApp` genuinely implements inheritance and that mechanism is worth keeping for
-framework-wide strings — but a key that lands there **by accident** is invisible to the console and visible to
+**`NULL` holds exactly one thing: the text of the framework's own UI components.** `AsdamirVault_137` moved
+every stranded row onto the self-app; `AsdamirVault_160` then seeded, on purpose, the ~156 keys that the
+package's components ask for (`BarcodeScanner.*`, `Ocr.*`, `IntPhone.*`, `Country.*`). They belong to the
+framework, are identical for every application, and so every managed app inherits them through
+`Localization_GetMapForApp` with no per-app rows — including apps registered long before. An app that wants
+its own wording upserts the same key under its own `AppId`; its row wins.
+
+Nothing else is global. A key that lands there **by accident** is invisible to the console and visible to
 every app at once, which is exactly the defect 137 repaired. **If you seed a global row, mean it.**
+
+### Text of the framework's own components
+
+Components shipped in `Asdamir.Web` do not use `L["…"]`; they ask the host for text by key through
+`IComponentLocalizer` and fall back to built-in English when the host has none or returns the key. A generated
+app (Tools 2.1.5+) registers the bridge to its DB-backed localization:
+
+```csharp
+builder.Services.AddSingleton<ApiStringLocalizer>();
+builder.Services.AddSingleton<IComponentLocalizer, ApiComponentLocalizer>();   // Asdamir.Web 2.8.0+
+```
+
+| App | Where the component text comes from |
+|---|---|
+| Managed (commercial) | the control plane's global rows (`AsdamirVault_160`) — nothing to seed per app |
+| Free mode | the app's own seed (`FreeModeManagementSeed`, emitted by `asdamir new app --mode free`) |
+| An app generated before Tools 2.1.5 | add the registration line above; a free-mode app also needs the component rows in its own `LocalizationResource` |
+
+Without the registration the components still work — in English, in every culture.
 
 `(AppId, Key, Culture)` is **unique**. That mirrors the canonical writer's own MERGE key, so the same key can
 never exist twice for one scope — the state in which an edit updates one copy while a reader serves another,

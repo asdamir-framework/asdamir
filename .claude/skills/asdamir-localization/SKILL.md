@@ -19,21 +19,35 @@ for `Persistence:UseInMemory=true` (dev/test). Deep reference: `docs/fundamental
 1. **Pick a dot-namespaced key** — e.g. `Apps.Subtitle`, `App.Dash.Welcome`. Reuse an existing namespace.
 
 2. **Seed it in a migration** (AsdamirVault). Add a new file
-   `AppManagement/db/migrations/MSSQL/AsdamirVault_0XX__<slug>_localization.sql` (next number — see the
-   `asdamir-migration` skill) inserting the key for **all three cultures**, idempotently. Scope by
-   `AppId`: `NULL` for global / admin-pool strings; the app's `AppId` for an app-specific string.
+   `AppManagement/db/migrations/MSSQL/AsdamirVault_0XX__<slug>.sql` (next number — see the
+   `asdamir-migration` skill) with the key in **all three cultures**. There is exactly **one approved form**
+   (the `audit seeds` gate fails any other): a `@Seed` table fed through the upsert procedure.
    ```sql
-   MERGE dbo.LocalizationResource AS t
-   USING (VALUES
-     (N'Apps.Subtitle', N'tr-TR', N'<TR metni>'),
-     (N'Apps.Subtitle', N'en-US', N'<EN text>'),
-     (N'Apps.Subtitle', N'ru-RU', N'<RU текст>')
-   ) AS s([Key],[Culture],[Value])
-     ON t.[Key]=s.[Key] AND t.[Culture]=s.[Culture] AND t.[AppId] IS NULL
-   WHEN NOT MATCHED THEN INSERT([Key],[Culture],[Value],[AppId]) VALUES(s.[Key],s.[Culture],s.[Value],NULL);
+   DECLARE @SelfApp UNIQUEIDENTIFIER = '2826118B-646E-4824-833B-6DF8F903DED7';
+   DECLARE @Seed TABLE ([Key] NVARCHAR(200), [Culture] NVARCHAR(20), [Value] NVARCHAR(MAX));
+   INSERT INTO @Seed ([Key], [Culture], [Value]) VALUES
+       (N'Apps.Subtitle', N'tr-TR', N'<TR metni>'),
+       (N'Apps.Subtitle', N'en-US', N'<EN text>'),
+       (N'Apps.Subtitle', N'ru-RU', N'<RU текст>');
+   DECLARE @Key NVARCHAR(200), @Culture NVARCHAR(20), @Value NVARCHAR(MAX);
+   DECLARE c CURSOR LOCAL FAST_FORWARD FOR SELECT [Key], [Culture], [Value] FROM @Seed;
+   OPEN c; FETCH NEXT FROM c INTO @Key, @Culture, @Value;
+   WHILE @@FETCH_STATUS = 0
+   BEGIN
+       EXEC dbo.LocalizationResource_UpsertValue
+           @appId = @SelfApp, @key = @Key, @category = N'AdminConsole.UI', @culture = @Culture, @value = @Value;
+       FETCH NEXT FROM c INTO @Key, @Culture, @Value;
+   END
+   CLOSE c; DEALLOCATE c;
    ```
-   (Match the exact column/proc shapes already in `AppManagement/db/migrations/MSSQL/AsdamirVault_001…` and the
-   most recent `*_localization.sql`.)
+   **Scope (`@appId`) decides who reads it:** the self-app id above → the admin console; a managed app's id →
+   that app only; `NULL` → **global, inherited by every managed app and not read by the console** — used for
+   one thing only, the text of the framework's own components. Never write a raw `INSERT`/`MERGE` at the table.
+
+   **Text of a package component** (`BarcodeScanner.*`, `Ocr.*`, `IntPhone.*`, `Country.*` — resolved through
+   `IComponentLocalizer`, not `L["…"]`) has an English fallback in code, so a missing seed shows no symptom.
+   A new component key is seeded in **three** places: the console (`@appId = @SelfApp`), globally
+   (`@appId = NULL`), and the free-mode template `FreeModeManagementSeed.sbn`.
 
 3. **Add the same key to the in-memory seed mirror** so `UseInMemory` (dev/test, and the AdminConsole's
    default mode) sees it — `AppManagement/src/Asdamir.AdminConsole.Api/Localization/UiLocalization.cs`
