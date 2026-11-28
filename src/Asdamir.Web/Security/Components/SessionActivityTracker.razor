@@ -3,7 +3,6 @@
 @implements IAsyncDisposable
 @inject AuthState AuthState
 @inject AutoLogoutService AutoLogout
-@inject IJSRuntime JS
 
 @* Bu component otomatik olarak sayfalara eklenmeli *@
 
@@ -12,10 +11,9 @@
     {
         if (firstRender && AuthState.IsAuthenticated)
         {
+            // Timer callbacks must run on this circuit's synchronization context.
+            AutoLogout.SetCircuitInvoker(work => InvokeAsync(work));
             await AutoLogout.StartMonitoringAsync();
-            
-            // Initialize security framework JS
-            await JS.InvokeVoidAsync("SecurityFramework.requestNotificationPermission");
         }
     }
 

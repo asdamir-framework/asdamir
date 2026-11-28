@@ -61,6 +61,10 @@ public class AutoLogoutService : IAsyncDisposable
     private bool _disposed = false;
     private bool _isMonitoring = false;
     private DotNetObjectReference<AutoLogoutService>? _dotNetObjectRef;
+    private IJSObjectReference? _activityModule;
+
+    /// <summary>Address of the script module that reports browser activity. Public so a test can name it.</summary>
+    public const string ActivityModulePath = "./_content/Asdamir.Web/js/asdamir-session-activity.js";
 
     // Audit fix: timer callbacks run off the Blazor sync context. Any JS interop /
     // NavigationManager / event raising MUST be marshalled through the Dispatcher so the
@@ -71,6 +75,16 @@ public class AutoLogoutService : IAsyncDisposable
     /// <summary>Registers the hosting circuit's <see cref="Dispatcher"/> so timer callbacks are marshalled onto the Blazor synchronization context; must be called by the consuming component after construction.</summary>
     /// <param name="dispatcher">The circuit dispatcher to marshal activity checks through.</param>
     public void SetDispatcher(Dispatcher dispatcher) => _dispatcher = dispatcher;
+
+    private Func<Func<Task>, Task>? _invoke;
+
+    /// <summary>
+    /// Registers how to run work on the hosting circuit — a component passes its own <c>InvokeAsync</c>.
+    /// Same purpose as <see cref="SetDispatcher"/>, for callers that have no <see cref="Dispatcher"/> to hand
+    /// (a <c>ComponentBase</c> does not expose one). <c>SessionActivityTracker</c> calls this.
+    /// </summary>
+    /// <param name="invoke">Runs the given work on the circuit's synchronization context.</param>
+    public void SetCircuitInvoker(Func<Func<Task>, Task> invoke) => _invoke = invoke;
 
     /// <summary>Raised when the warning threshold is crossed; the argument is the remaining time until auto-logout.</summary>
     public event EventHandler<TimeSpan>? WarningTimeReached;
@@ -114,7 +128,12 @@ public class AutoLogoutService : IAsyncDisposable
             }
 
             // Register JS activity listeners
-            await _jsRuntime.InvokeVoidAsync("SecurityFramework.registerActivityListeners", _dotNetObjectRef);
+            _activityModule ??= await _jsRuntime.InvokeAsync<IJSObjectReference>("import", ActivityModulePath);
+            await _activityModule.InvokeVoidAsync("register", _dotNetObjectRef);
+
+            // The inactivity clock starts when monitoring starts, not when the service was constructed.
+            _lastActivity = DateTime.UtcNow;
+            _warningShown = false;
 
             // Start activity timer
             _activityTimer = new Timer(CheckActivity, null, _options.CheckInterval, _options.CheckInterval);
@@ -141,7 +160,8 @@ public class AutoLogoutService : IAsyncDisposable
             _activityTimer?.Dispose();
             _activityTimer = null;
 
-            await _jsRuntime.InvokeVoidAsync("SecurityFramework.unregisterActivityListeners");
+            if (_activityModule is not null)
+                await _activityModule.InvokeVoidAsync("unregister");
             
             _isMonitoring = false;
             _logger.LogDebug("AutoLogoutService stopped monitoring");
@@ -223,7 +243,11 @@ public class AutoLogoutService : IAsyncDisposable
         // with the circuit's own renders — caught by the audit ("AutoLogoutService timer
         // callback'lerini Blazor Dispatcher üzerinden post et").
         var work = RunCheckAsync;
-        if (_dispatcher is { } dispatcher)
+        if (_invoke is { } invoke)
+        {
+            _ = invoke(work);
+        }
+        else if (_dispatcher is { } dispatcher)
         {
             _ = dispatcher.InvokeAsync(work);
         }
@@ -283,6 +307,13 @@ public class AutoLogoutService : IAsyncDisposable
         _disposed = true;
         await StopMonitoringAsync();
         
+        if (_activityModule is not null)
+        {
+            try { await _activityModule.DisposeAsync(); }
+            catch (JSDisconnectedException) { /* circuit gone */ }
+            _activityModule = null;
+        }
+
         // Dispose DotNetObjectReference
         _dotNetObjectRef?.Dispose();
         _dotNetObjectRef = null;

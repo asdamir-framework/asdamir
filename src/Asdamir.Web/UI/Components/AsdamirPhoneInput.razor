@@ -1,5 +1,6 @@
 @using System.Linq
-@inject Asdamir.Web.UI.Services.IComponentLocalizer Localizer
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
 
 @*
     IntPhone — INSPINIA-styled (Asdamir design system). FluentUI-free: a native country <select>
@@ -72,6 +73,48 @@
     private string PhoneNumber { get; set; } = string.Empty;
     public string? ErrorMessage { get; set; }
     
+    // The host's component localizer when it registers one; English text otherwise, and for any key the
+    // host has not translated. The component used to @inject the localizer, which the package does not
+    // register — so in a host without one it failed to render at all.
+    private Texts? _texts;
+    private Texts Localizer => _texts ??= new Texts(Services.GetService<Asdamir.Web.UI.Services.IComponentLocalizer>());
+
+    private sealed class Texts(Asdamir.Web.UI.Services.IComponentLocalizer? host)
+    {
+        private static readonly Dictionary<string, string> English = new()
+        {
+            ["IntPhone.Error.Required"] = "Phone number is required",
+            ["IntPhone.Error.MinLength"] = "Must be at least {0} digits",
+            ["IntPhone.Error.MaxLength"] = "Must be at most {0} digits",
+            ["IntPhone.Error.CountryMinLength"] = "{0} must be at least {1} digits",
+            ["IntPhone.Error.CountryMaxLength"] = "{0} must be at most {1} digits",
+            ["IntPhone.Error.InvalidFormat"] = "The phone number is not in a valid format",
+            ["IntPhone.Error.TurkeyFormat"] = "A Turkish mobile number starts with 5 and has 10 digits",
+            ["Country.UK"] = "United Kingdom",
+            ["Country.UAE"] = "United Arab Emirates",
+            ["Country.Czechia"] = "Czech Republic",
+            ["Country.BosniaHerzegovina"] = "Bosnia and Herzegovina",
+        };
+
+        public string this[string key]
+        {
+            get
+            {
+                var value = host?[key];
+                return string.IsNullOrEmpty(value) || value == key ? Fallback(key) : value;
+            }
+        }
+
+        /// <summary>English text for a key: the table above, else a country key spelled out ("Country.SouthKorea" → "South Korea").</summary>
+        internal static string Fallback(string key)
+        {
+            if (English.TryGetValue(key, out var text)) return text;
+            if (!key.StartsWith("Country.", StringComparison.Ordinal)) return key;
+            var name = key["Country.".Length..];
+            return System.Text.RegularExpressions.Regex.Replace(name, "(?<=[a-z])(?=[A-Z])", " ");
+        }
+    }
+
     private List<CountryCode> CountryCodes => new()
     {
         // Popüler ülkeler

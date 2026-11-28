@@ -30,7 +30,7 @@ In `_Imports.razor`:
 | `Notification` | Toast / inline notifications |
 | `ContentCard` | Consistent card/section layout |
 | `DataExporter` | Export grids to **Excel** (ClosedXML), **PDF** (QuestPDF) and **CSV** |
-| `IntPhone` | International phone input (libphonenumber-validated) |
+| `IntPhone` | International phone input (libphonenumber-validated). Country names and messages resolve through `IComponentLocalizer` when the host registers one (`Country.*`, `IntPhone.Error.*`) and are English otherwise |
 | `BarcodeScanner` | Camera barcode scanning with the bundled Quagga reader — self-contained (see [Barcode scanner](#barcode-scanner-asdamirbarcodescanner)) |
 | `OCR` | Read the text in an image or a camera photo, in the browser, with the bundled Tesseract engine — English, Turkish, Russian (see [Text recognition](#text-recognition-asdamirocrscanner)) |
 | `SignaturePad` | Draw a signature with mouse, pen or finger; undo/redo, templates, PNG / SVG / PDF export — self-contained (see [Signature pad](#signature-pad-asdamirsignaturepad)) |
