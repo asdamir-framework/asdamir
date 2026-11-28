@@ -1816,6 +1816,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#secrets-encrypt-plaintext" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        secrets encrypt-plaintext
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#secrets-encrypt" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2506,6 +2517,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#secrets-encrypt-plaintext" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        secrets encrypt-plaintext
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#secrets-encrypt" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2611,7 +2633,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.1.5</code></td>
+<td><code>2.2.0</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -4176,19 +4198,64 @@ can't be decrypted with the old key.</p>
 <p>Connection flags match <code>db apply</code> (<code>--connection</code> / <code>--server</code>+<code>--database</code>+<code>--user</code>+<code>--password</code>; omit
 <code>--user</code> for Windows integrated auth). Keys/salts: <code>--old-key</code>/<code>--new-key</code> (+ <code>--old-salt</code>/<code>--new-salt</code>)
 or the <code>ASDAMIR_OLD_ENCRYPTION_KEY</code> / <code>ASDAMIR_NEW_ENCRYPTION_KEY</code> (+ <code>…_SALT</code>) env vars.</p>
+<ul>
+<li><strong><code>--connection</code> decides the database.</strong> With a full connection string the command works on the database
+  that string names; <code>--database</code> overrides it only when you pass it. (Before Tools 2.2.0 it always used a
+  database called <code>AsdamirVault</code> on that server, whatever the connection string said.) With <code>--server</code> alone
+  the database defaults to <code>AsdamirVault</code>.</li>
+<li><strong>A row flagged encrypted that holds plaintext stops the rotation</strong>, with a message naming the row —
+  there is nothing to re-encrypt. Run <code>secrets encrypt-plaintext</code> under the old key first, then rotate.</li>
+<li><strong>Secret settings stored as plaintext are not part of a rotation</strong>; the command prints how many there
+  are. Encrypt them with <code>secrets encrypt-plaintext</code>.</li>
+</ul>
+<h3 id="secrets-encrypt-plaintext"><code>secrets encrypt-plaintext</code><a class="headerlink" href="#secrets-encrypt-plaintext" title="Permanent link">&para;</a></h3>
+<p>Encrypts every <strong>secret setting that is still stored as plaintext</strong> in AsdamirVault and flags it encrypted:
+<code>AppConfigurations</code> rows marked <code>IsSecret</code> or <code>IsEncrypted</code> whose value is not <code>v2:</code> ciphertext. These are
+secrets saved before the console started encrypting on save, or written directly by a seed or a script.
+<strong>Dry-run by default</strong> — it lists the setting names it would change; <code>--apply</code> commits in one transaction.
+Values are never printed.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;the deployment&#39;</span>s<span class="w"> </span>Security:EncryptionKey&gt;<span class="err">&#39;</span>
+<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt-plaintext<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;vault connection string&gt;&quot;</span><span class="w">           </span><span class="c1"># dry-run: names only</span>
+<a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt-plaintext<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;vault connection string&gt;&quot;</span><span class="w"> </span>--apply<span class="w">   </span><span class="c1"># commit</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Exit</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>every secret setting is ciphertext this key can read (after this run, or already)</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>at least one setting is encrypted under a <strong>different</strong> key. It is named and left untouched; the plaintext ones were still encrypted. Check the key, or re-enter that setting in the console.</td>
+</tr>
+<tr>
+<td><code>64</code></td>
+<td>missing key or connection</td>
+</tr>
+</tbody>
+</table>
+<p>Use the key the deployment runs with (<code>--key</code> or <code>ASDAMIR_ENCRYPTION_KEY</code>; <code>--salt</code> if you set
+<code>Security:EncryptionSalt</code>). Restart AppManagement afterwards — it loads its settings at startup. Idempotent:
+a second run changes nothing. A non-secret setting is never touched.</p>
 <h3 id="secrets-encrypt"><code>secrets encrypt</code><a class="headerlink" href="#secrets-encrypt" title="Permanent link">&para;</a></h3>
 <p>Encrypts a value with <code>Security:EncryptionKey</code> and prints the <code>v2:</code> ciphertext — to seed an encrypted
 <code>AppConfigurations</code> value or a <code>v2:</code> Companies connection string. (There is no <code>decrypt</code> — it never prints
 a stored secret back.)</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;key&gt;&#39;</span>
-<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt<span class="w"> </span>--value<span class="w"> </span><span class="s1">&#39;the-plaintext&#39;</span><span class="w">     </span><span class="c1"># or: echo &#39;the-plaintext&#39; | asdamir secrets encrypt</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;key&gt;&#39;</span>
+<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt<span class="w"> </span>--value<span class="w"> </span><span class="s1">&#39;the-plaintext&#39;</span><span class="w">     </span><span class="c1"># or: echo &#39;the-plaintext&#39; | asdamir secrets encrypt</span>
 </code></pre></div>
 <h3 id="secrets-new-signing-key"><code>secrets new-signing-key</code><a class="headerlink" href="#secrets-new-signing-key" title="Permanent link">&para;</a></h3>
 <p>Generates an EC P-256 key pair for <code>ES256</code> token signing. The <strong>private</strong> key is the issuer's
 <code>Jwt:SigningKeyPem</code>; the <strong>public</strong> key is every validating host's <code>Jwt:PublicKeyPem</code>. See
 <a href="../fundamentals/authentication/#signing-keys-symmetric-or-asymmetric">Authentication → Signing keys</a>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w"> </span>--out<span class="w"> </span>./keys<span class="w">   </span><span class="c1"># writes jwt-signing-key.pem (owner-only) + jwt-public-key.pem</span>
-<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w">                </span><span class="c1"># prints both PEMs instead</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w"> </span>--out<span class="w"> </span>./keys<span class="w">   </span><span class="c1"># writes jwt-signing-key.pem (owner-only) + jwt-public-key.pem</span>
+<a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w">                </span><span class="c1"># prints both PEMs instead</span>
 </code></pre></div>
 <p>With <code>--out</code>, existing key files are not overwritten unless <code>--force</code> is passed (replacing a signing key
 in use invalidates every token it signed). Exit codes: <code>0</code> written/printed · <code>1</code> generation or I/O failure ·
@@ -4199,19 +4266,19 @@ before AppManagement starts signing with a new <code>Jwt:SigningKeyPem</code>, i
 whether it already trusts that key. For each <strong>active</strong> row of <code>dbo.Apps</code> (the control plane's own row is
 skipped) it signs one short-lived token with the new key and sends <strong>one</strong> GET to the app's Gateway. Nothing
 is written — no database row, no configuration, no file.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w"> </span>--out<span class="w"> </span>./keys<span class="w">                       </span><span class="c1"># step 1: the NEW pair</span>
-<a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>check-gateways<span class="w"> </span>--key-file<span class="w"> </span>./keys/jwt-signing-key.pem<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a><span class="w">  </span>--connection<span class="w"> </span><span class="s2">&quot;Server=&lt;sql&gt;;Database=AsdamirVault;User ID=&lt;login&gt;;Password=&lt;pwd&gt;;TrustServerCertificate=true&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w"> </span>--out<span class="w"> </span>./keys<span class="w">                       </span><span class="c1"># step 1: the NEW pair</span>
+<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>check-gateways<span class="w"> </span>--key-file<span class="w"> </span>./keys/jwt-signing-key.pem<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="w">  </span>--connection<span class="w"> </span><span class="s2">&quot;Server=&lt;sql&gt;;Database=AsdamirVault;User ID=&lt;login&gt;;Password=&lt;pwd&gt;;TrustServerCertificate=true&quot;</span>
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>Probing with the key in --key-file (kid H7Y7OZSAGxVo…) — iss &#39;asdamir-adminconsole-api&#39;, aud &#39;asdamir-adminconsole-clients&#39;, GET gateway/admin/audittrail?limit=1
-<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>
-<a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a>APP          GATEWAY URL                 RESULT        DETAIL
-<a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a>Billing      https://billing.example/    ACCEPTED      403 after authentication (refused by authorization, as designed)
-<a id="__codelineno-30-5" name="__codelineno-30-5" href="#__codelineno-30-5"></a>Orders       https://orders.example/     REFUSED       401: The signature key was not found
-<a id="__codelineno-30-6" name="__codelineno-30-6" href="#__codelineno-30-6"></a>Reports      https://reports.example/    UNREACHABLE   connection failed: Connection refused (reports.example:443)
-<a id="__codelineno-30-7" name="__codelineno-30-7" href="#__codelineno-30-7"></a>Shop         https://shop.example/       INCONCLUSIVE  401 for a reason other than the key: The issuer &#39;x&#39; is invalid
-<a id="__codelineno-30-8" name="__codelineno-30-8" href="#__codelineno-30-8"></a>
-<a id="__codelineno-30-9" name="__codelineno-30-9" href="#__codelineno-30-9"></a>1 of 4 Gateway(s) trust the new key. Do NOT switch AppManagement yet.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>Probing with the key in --key-file (kid H7Y7OZSAGxVo…) — iss &#39;asdamir-adminconsole-api&#39;, aud &#39;asdamir-adminconsole-clients&#39;, GET gateway/admin/audittrail?limit=1
+<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a>
+<a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a>APP          GATEWAY URL                 RESULT        DETAIL
+<a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a>Billing      https://billing.example/    ACCEPTED      403 after authentication (refused by authorization, as designed)
+<a id="__codelineno-31-5" name="__codelineno-31-5" href="#__codelineno-31-5"></a>Orders       https://orders.example/     REFUSED       401: The signature key was not found
+<a id="__codelineno-31-6" name="__codelineno-31-6" href="#__codelineno-31-6"></a>Reports      https://reports.example/    UNREACHABLE   connection failed: Connection refused (reports.example:443)
+<a id="__codelineno-31-7" name="__codelineno-31-7" href="#__codelineno-31-7"></a>Shop         https://shop.example/       INCONCLUSIVE  401 for a reason other than the key: The issuer &#39;x&#39; is invalid
+<a id="__codelineno-31-8" name="__codelineno-31-8" href="#__codelineno-31-8"></a>
+<a id="__codelineno-31-9" name="__codelineno-31-9" href="#__codelineno-31-9"></a>1 of 4 Gateway(s) trust the new key. Do NOT switch AppManagement yet.
 </code></pre></div>
 <table>
 <thead>

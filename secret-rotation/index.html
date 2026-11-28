@@ -1422,6 +1422,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#before-you-rotate-encrypt-what-is-still-plaintext" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Before you rotate: encrypt what is still plaintext
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#not-covered-by-the-tool-do-these-manually" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1784,6 +1795,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#before-you-rotate-encrypt-what-is-still-plaintext" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Before you rotate: encrypt what is still plaintext
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#not-covered-by-the-tool-do-these-manually" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2080,6 +2102,14 @@ safe to re-run. If a row can't be decrypted with the old key (and isn't already 
 </code></pre></div>
 <p>Auth flags work like <code>db apply</code>: <code>--connection "&lt;connstr&gt;"</code> (wins over the parts) or
 <code>--server/--database/--user/--password</code>; omit <code>--user</code> on Windows for integrated auth.</p>
+<h3 id="before-you-rotate-encrypt-what-is-still-plaintext">Before you rotate: encrypt what is still plaintext<a class="headerlink" href="#before-you-rotate-encrypt-what-is-still-plaintext" title="Permanent link">&para;</a></h3>
+<p><code>rotate-key</code> re-encrypts ciphertext. A secret setting that is stored as <strong>plaintext</strong> — saved before the
+console encrypted on save, or written by a seed or a script — is not ciphertext under any key:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt-plaintext<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;vault&gt;&quot;</span><span class="w"> </span>--key<span class="w"> </span><span class="s2">&quot;&lt;current key&gt;&quot;</span><span class="w">           </span><span class="c1"># dry-run</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt-plaintext<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;vault&gt;&quot;</span><span class="w"> </span>--key<span class="w"> </span><span class="s2">&quot;&lt;current key&gt;&quot;</span><span class="w"> </span>--apply
+</code></pre></div>
+<p>Run it under the <strong>current</strong> key, then rotate. <code>rotate-key</code> stops with a message naming the row if it meets
+one that is flagged encrypted but holds plaintext, and prints the number of plaintext secrets it left alone.</p>
 <h3 id="not-covered-by-the-tool-do-these-manually">Not covered by the tool (do these manually)<a class="headerlink" href="#not-covered-by-the-tool-do-these-manually" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Companies connection strings in <code>appsettings.json</code></strong> (multi-company catalog, <code>v2:</code>-prefixed): produce
@@ -2093,9 +2123,9 @@ safe to re-run. If a row can't be decrypted with the old key (and isn't already 
 <hr />
 <h2 id="producing-an-encrypted-value-secrets-encrypt">Producing an encrypted value (<code>secrets encrypt</code>)<a class="headerlink" href="#producing-an-encrypted-value-secrets-encrypt" title="Permanent link">&para;</a></h2>
 <p>To seed an encrypted <code>AppConfigurations</code> value or a <code>v2:</code> Companies connection string:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;Security:EncryptionKey&gt;&#39;</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt<span class="w"> </span>--value<span class="w"> </span><span class="s1">&#39;the-plaintext&#39;</span><span class="w">      </span><span class="c1"># prints: v2:....</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">&#39;the-plaintext&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt<span class="w">        </span><span class="c1"># or pipe it on stdin</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;Security:EncryptionKey&gt;&#39;</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt<span class="w"> </span>--value<span class="w"> </span><span class="s1">&#39;the-plaintext&#39;</span><span class="w">      </span><span class="c1"># prints: v2:....</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">&#39;the-plaintext&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt<span class="w">        </span><span class="c1"># or pipe it on stdin</span>
 </code></pre></div>
 <p>The output uses the exact format the runtime expects (v2 AES-GCM), so it decrypts in-app with no further
 steps. There is intentionally <strong>no</strong> <code>decrypt</code> command — the tool never prints a stored secret back.</p>
@@ -2105,7 +2135,7 @@ steps. There is intentionally <strong>no</strong> <code>decrypt</code> command �
 <code>/.well-known/jwks.json</code>. Gateways fetch that document (hourly, and when a token names a key they do not
 know), so a rotation is a change on AppManagement alone.</p>
 <h3 id="planned-rotation-no-request-fails">Planned rotation — no request fails<a class="headerlink" href="#planned-rotation-no-request-fails" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w"> </span>--out<span class="w"> </span>./new-key<span class="w">     </span><span class="c1"># jwt-signing-key.pem + jwt-public-key.pem</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w"> </span>--out<span class="w"> </span>./new-key<span class="w">     </span><span class="c1"># jwt-signing-key.pem + jwt-public-key.pem</span>
 </code></pre></div>
 <ol>
 <li><strong>Announce.</strong> Add the NEW public key to <code>Jwt:AdditionalPublicKeysPem</code> on AppManagement and restart it.
@@ -2201,16 +2231,16 @@ with a <strong>check between step 1 and step 2</strong>, and no step logs anyone
 <h3 id="step-1-every-gateway-accepts-both">Step 1 — every Gateway accepts both<a class="headerlink" href="#step-1-every-gateway-accepts-both" title="Permanent link">&para;</a></h3>
 <p>First generate the new signing key pair — <strong>now, not at step 2</strong>, because every Gateway must trust its
 public half before AppManagement signs anything with it:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w"> </span>--out<span class="w"> </span>./keys<span class="w">   </span><span class="c1"># jwt-signing-key.pem (keep secret) + jwt-public-key.pem</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w"> </span>--out<span class="w"> </span>./keys<span class="w">   </span><span class="c1"># jwt-signing-key.pem (keep secret) + jwt-public-key.pem</span>
 </code></pre></div>
 <p>Then, for each managed app, on Asdamir 2.0 packages:</p>
 <ol>
 <li>Make the Gateway validate through the framework. An app generated before 2.0 builds the key by hand in
    <code>Program.cs</code>; replace that with:</li>
 </ol>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kt">var</span><span class="w"> </span><span class="n">jwtKeys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">JwtKeyMaterial</span><span class="p">.</span><span class="n">FromConfiguration</span><span class="p">(</span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">);</span><span class="w">   </span><span class="c1">// Asdamir.Core.Services</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="c1">// …inside AddJwtBearer, after TokenValidationParameters is assigned (remove IssuerSigningKey from it):</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">jwtKeys</span><span class="p">.</span><span class="n">ApplyTo</span><span class="p">(</span><span class="n">opts</span><span class="p">.</span><span class="n">TokenValidationParameters</span><span class="p">);</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kt">var</span><span class="w"> </span><span class="n">jwtKeys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">JwtKeyMaterial</span><span class="p">.</span><span class="n">FromConfiguration</span><span class="p">(</span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">);</span><span class="w">   </span><span class="c1">// Asdamir.Core.Services</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="c1">// …inside AddJwtBearer, after TokenValidationParameters is assigned (remove IssuerSigningKey from it):</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">jwtKeys</span><span class="p">.</span><span class="n">ApplyTo</span><span class="p">(</span><span class="n">opts</span><span class="p">.</span><span class="n">TokenValidationParameters</span><span class="p">);</span>
 </code></pre></div>
 <p>and pass the service key to the log sink: <code>ServiceKeyPem = ctx.Configuration["App:ServiceKeyPem"]</code> in
    <code>AppLogForwardOptions</code>. (A freshly generated app already has both.)
@@ -2226,7 +2256,7 @@ switch is refused while it fetches the key. A pinned key is trusted from the res
 below can confirm it. The Gateway moves to the published key set at step 3.</p>
 <p>AppManagement has not changed; the Gateways keep validating its tokens with the shared key.</p>
 <h3 id="check-every-gateway-trusts-the-new-key-the-gate-to-step-2">Check — every Gateway trusts the new key (the gate to step 2)<a class="headerlink" href="#check-every-gateway-trusts-the-new-key-the-gate-to-step-2" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>check-gateways<span class="w"> </span>--key-file<span class="w"> </span>./keys/jwt-signing-key.pem<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;AsdamirVault connection&gt;&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>check-gateways<span class="w"> </span>--key-file<span class="w"> </span>./keys/jwt-signing-key.pem<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;AsdamirVault connection&gt;&quot;</span>
 </code></pre></div>
 <p>It is read-only: for every active app in <code>dbo.Apps</code> it signs one two-minute token with the new key and
 sends one GET to that app's Gateway, then prints <code>ACCEPTED</code>, <code>REFUSED</code>, <code>UNREACHABLE</code> or <code>INCONCLUSIVE</code> per
