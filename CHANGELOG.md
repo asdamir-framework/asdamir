@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.5.1` | `2.5.2` built, pending publish |
+| `Asdamir.Tools` | `2.5.2` | — |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,7 +31,7 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Tools 2.5.2] — 2026-11-29 — *pending publish* — apps on one host no longer sign each other out
+## [Tools 2.5.2] — 2026-11-29 — — apps on one host no longer sign each other out
 
 ### Fixed
 - **One session cookie was shared by every Asdamir app on a host.** A browser keeps cookies per HOST — not per
