@@ -15,11 +15,11 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.2.0` | `2.2.1` built, pending publish |
+| `Asdamir.Core` | `2.2.1` | — |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
 | `Asdamir.Tools` | `2.7.0` | `2.8.0` built, pending publish |
-| `Asdamir.Web` | `2.8.1` | `2.9.0` built, pending publish |
+| `Asdamir.Web` | `2.9.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -31,7 +31,7 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Tools 2.8.0] — 2026-11-29 — *pending publish (after Web 2.9.0)* — a generated app's sign-in limit counts each user
+## [Tools 2.8.0] — 2026-11-29 — *pending publish* — a generated app's sign-in limit counts each user
 
 ### Fixed
 - **In a generated app, the Gateway's "per-address" sign-in limit was one bucket for every web user.** The
@@ -43,13 +43,13 @@ commercial customers.
   Empty, the Gateway behaves as before and logs that it ignored a forwarded address.
 
 ### Changed
-- Generated apps pin **Core 2.2.0** and **Web 2.9.0**.
+- Generated apps pin **Core 2.2.1** and **Web 2.9.0**.
 
 ### Existing apps
 - `asdamir app doctor` lists the missing lines; add them as a freshly generated app has them, raise the pins,
   and set `ReverseProxy:KnownProxies` on the Gateway.
 
-## [Core 2.2.1] — 2026-11-29 — *pending publish* — a background handler's scope has no tenant: say so
+## [Core 2.2.1] — 2026-11-29 — a background handler's scope has no tenant: say so
 
 ### Corrected (documentation in the package — no code change)
 - `BackgroundRunContext.TenantId` said scoped services "resolve tenant-correct data". They do in the runner's
@@ -57,7 +57,7 @@ commercial customers.
   The comment now says so, with the lines to write. Found on a live app whose runs had all been failing since
   its upgrade. (Handing the handler the run's scope is tracked in the roadmap; it needs Core and Data together.)
 
-## [Web 2.9.0] — 2026-11-29 — *pending publish* — alternating grid rows; a form on a page
+## [Web 2.9.0] — 2026-11-29 — alternating grid rows; a form on a page
 
 ### Added (shared theme, CSS only)
 - **Alternating rows in every grid.** Every second row of an `.asd-table` is tinted, in every skin (the tint

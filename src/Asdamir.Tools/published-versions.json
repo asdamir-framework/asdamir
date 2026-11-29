@@ -23,9 +23,9 @@
     "clone — it would need a second copy, which is the duplication this file exists to remove."
   ],
   "packages": {
-    "Asdamir.Core": "2.2.0",
+    "Asdamir.Core": "2.2.1",
     "Asdamir.Data": "2.3.0",
-    "Asdamir.Web": "2.8.1",
+    "Asdamir.Web": "2.9.0",
     "Asdamir.Payments": "1.3.1",
     "Asdamir.Tools": "2.7.0"
   }
