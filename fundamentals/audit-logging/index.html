@@ -1057,6 +1057,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#sign-in-and-the-other-auth-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sign-in and the other auth actions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#where-the-entry-is-stored" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1728,6 +1739,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#sign-in-and-the-other-auth-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sign-in and the other auth actions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#where-the-entry-is-stored" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1853,6 +1875,48 @@ file, <code>AuditRefusalMiddleware</code> (Tools 2.4.1+), registered in <code>Pr
   a <strong>success</strong>: those results carry no status code until they execute, and the filter read the untouched 200.</li>
 </ul>
 <p>Not recorded: a request rejected by automatic model validation (<code>400</code>) or by the rate limiter (<code>429</code>).</p>
+<h3 id="sign-in-and-the-other-auth-actions">Sign-in and the other auth actions<a class="headerlink" href="#sign-in-and-the-other-auth-actions" title="Permanent link">&para;</a></h3>
+<p>Nobody is signed in on a sign-in request, so the filter has no user to record. The generated auth controller
+(Tools 2.5.1+) therefore labels each action and names the account it was about:</p>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Label</th>
+<th>User recorded</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST gateway/auth/login</code></td>
+<td><code>auth.login</code></td>
+<td>the e-mail submitted</td>
+</tr>
+<tr>
+<td><code>POST gateway/auth/twofactor/verify</code></td>
+<td><code>auth.twofactor</code></td>
+<td>none (the request carries a token and a code)</td>
+</tr>
+<tr>
+<td><code>POST gateway/auth/change-password</code></td>
+<td><code>auth.change-password</code></td>
+<td>the e-mail submitted (commercial) / the signed-in user (free)</td>
+</tr>
+<tr>
+<td><code>POST gateway/auth/forgot-password</code></td>
+<td><code>auth.forgot-password</code></td>
+<td>the e-mail submitted</td>
+</tr>
+<tr>
+<td><code>POST gateway/auth/refresh</code></td>
+<td>— not audited (<code>[SkipAudit]</code>)</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>An endpoint of your own that is reached before sign-in does the same with one call —
+<code>AuditRequest.NameSubmittedUser(HttpContext, email)</code> — and must pass an e-mail or user name only, never a
+password or a code. Before 2.5.1 all five were <code>auth.post</code> with an empty user.</p>
 <p><strong>Adding the spool to an app generated before Tools 2.5.0:</strong> raise <code>Asdamir.Data</code> to 2.3.0, add the
 <code>o.SpoolDirectory = …</code> line shown below to <code>AddCentralAuditForwarding</code>, add <code>audit-spool/</code> to <code>.gitignore</code>,
 and give test hosts their own directory (<code>Audit:SpoolDirectory</code> → a temporary path).</p>
