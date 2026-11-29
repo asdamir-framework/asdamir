@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.5.0` | `2.5.1` built, pending publish |
+| `Asdamir.Tools` | `2.5.1` | — |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,7 +31,7 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Tools 2.5.1] — 2026-11-29 — *pending publish* — two defects of generated apps, seen on a running install
+## [Tools 2.5.1] — 2026-11-29 — — two defects of generated apps, seen on a running install
 
 ### Fixed
 - **A commercial app ignored the session timeout an operator set for it.** The generated Server asks its
