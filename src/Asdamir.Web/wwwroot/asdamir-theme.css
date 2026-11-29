@@ -661,9 +661,14 @@ h1:focus { outline: none; }
    Derived from the skin's own tokens (half-way between the surface and the hover tone), so every skin —
    light or dark — gets it without a rule of its own, and a hovered or selected row still stands out
    (those rules come after this one and win). Until Web 2.9.0 the rows were all one colour on screen; only
-   the PRINT view of the grid had alternating rows. */
-.asd-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--asd-surface-muted) 50%, var(--asd-surface)); }
-.asd-table tbody tr:hover { background: var(--asd-surface-muted); }
+   the PRINT view of the grid had alternating rows.
+   NEVER make a <td> a flex box to lay out its buttons: it stops being a table cell, the row's bottom border
+   breaks at that column and the row colour loses its alignment. Wrap the buttons: <td><div class="asd-rowactions">. */
+.asd-table tbody tr:nth-child(even) { background: var(--asd-surface-muted); }
+/* 2.9.1: the alternate row takes the skin's muted surface in full — at half strength (2.9.0) it measured
+   #f9fafc on white and could not be told apart on an ordinary screen. Hover therefore moves to a tone that
+   differs from BOTH row colours: the muted surface with a little of the skin's accent. */
+.asd-table tbody tr:hover { background: color-mix(in srgb, var(--asd-accent) 9%, var(--asd-surface-muted)); }
 .asd-table tbody tr:last-child td { border-bottom: none; }
 /* The row for the app currently selected in the top-bar — accent tint + left bar so it's obvious
    which app every "add/delete is scoped to" action will target. */

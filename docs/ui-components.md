@@ -61,7 +61,9 @@ Several `Asdamir.Web/UI/Components` types are **facades**: they wrap a FluentUI 
 
 **Alternating rows.** Every table the framework renders (`.asd-table` — `AsdamirGrid`, and any table you write
 with that class) tints every second row. The tint is derived from the active skin's own tokens, so it follows
-light and dark skins; a hovered or selected row still stands out. Nothing to enable.
+light and dark skins; a hovered or selected row still stands out. Nothing to enable. Lay out a row's buttons
+inside a wrapper (`<td><div class="asd-rowactions">…</div></td>`) — a `<td>` styled `display: flex` is no longer a
+table cell, and the row's bottom border breaks at that column.
 
 **A form written straight into a page.** A panel has no inner padding of its own (a modal's body does), so a
 form placed in a page's panel sits flush against the edge unless you pad it. Use the shared pieces instead of
