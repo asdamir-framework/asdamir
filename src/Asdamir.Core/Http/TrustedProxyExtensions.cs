@@ -110,13 +110,53 @@ public static class TrustedProxyExtensions
         {
             logger.LogInformation(
                 "No trusted reverse proxy is configured (ReverseProxy:KnownProxies / KnownNetworks): forwarded headers are ignored and the client address is the connection's.");
-            return app;
+        }
+        else
+        {
+            logger.LogInformation(
+                "Forwarded headers are honoured from {Proxies} proxy address(es) and {Networks} network(s), forward limit {Limit}.",
+                options.Proxies.Count, options.Networks.Count, options.ForwardLimit);
+            app.UseForwardedHeaders();
         }
 
-        logger.LogInformation(
-            "Forwarded headers are honoured from {Proxies} proxy address(es) and {Networks} network(s), forward limit {Limit}.",
-            options.Proxies.Count, options.Networks.Count, options.ForwardLimit);
-        return app.UseForwardedHeaders();
+        // A forwarded address that was NOT believed is worth one line: it is either a caller trying its luck or
+        // — far more often — a proxy or UI host nobody listed, in which case every client behind it is being
+        // counted as one. Said once per sender every ten minutes, so it cannot be used to flood the log.
+        // On a developer's machine the UI host and the API are both loopback and nothing is listed: the line
+        // is true there too, but not worth a warning (which a generated app also forwards to the central log).
+        var level = app.ApplicationServices.GetService<Microsoft.Extensions.Hosting.IHostEnvironment>()?.EnvironmentName == "Development"
+            ? LogLevel.Information : LogLevel.Warning;
+        var ignored = new IgnoredForwarders();
+        return app.Use(async (context, next) =>
+        {
+            // The framework marks a request whose forwarded address it applied with X-Original-For.
+            if (context.Request.Headers.ContainsKey("X-Forwarded-For") && !context.Request.Headers.ContainsKey("X-Original-For"))
+            {
+                var sender = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                if (ignored.FirstInWindow(sender, DateTime.UtcNow))
+                    logger.Log(level,
+                        "A forwarded client address from {Sender} was ignored: that address is not a listed reverse proxy. If {Sender} is your proxy or your UI host, add it to ReverseProxy:KnownProxies — until then every client behind it is counted as one address.",
+                        sender, sender);
+            }
+            await next(context);
+        });
+    }
+
+    // Remembers when each sender was last reported. Bounded: cleared rather than grown without limit.
+    private sealed class IgnoredForwarders
+    {
+        private static readonly long Window = TimeSpan.FromMinutes(10).Ticks;
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> _lastReported = new();
+
+        public bool FirstInWindow(string sender, DateTime nowUtc)
+        {
+            if (_lastReported.Count > 5_000) _lastReported.Clear();
+            var now = nowUtc.Ticks;
+            var reported = false;
+            _lastReported.AddOrUpdate(sender, _ => { reported = true; return now; },
+                (_, last) => { if (now - last < Window) return last; reported = true; return now; });
+            return reported;
+        }
     }
 
     internal static TrustedProxyOptions Read(IConfiguration configuration)

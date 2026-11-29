@@ -15,7 +15,7 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.1.0` | — |
+| `Asdamir.Core` | `2.1.0` | `2.2.0` built, pending publish |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
 | `Asdamir.Tools` | `2.7.0` | — |
@@ -30,6 +30,26 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Core 2.2.0] — 2026-11-29 — *pending publish* — a web UI passes its client's address to its API
+
+### Why
+- A web UI built on the framework calls its API server-side, so the API sees ONE address — the UI host's — for
+  every web user. Whatever the API does per address is then done once for everybody: a per-address sign-in
+  limit is a single bucket (a few bad attempts by anyone lock everyone out), and the audit trail records the
+  UI host. This is so with or without a reverse proxy.
+
+### Added (`Asdamir.Core.Http`)
+- `ForwardClientAddress()` on an HTTP client, `AddClientAddressForwarding()`, `UseClientAddressForwarding()`,
+  `ClientAddress.Current`: the UI host sends the address it saw (`X-Forwarded-For`) to its own API — inside a
+  request and inside an interactive circuit. A value the browser claims, or the calling code sets, is never
+  passed on. The API believes it once the UI host is listed in its `ReverseProxy:KnownProxies`.
+- `UseTrustedProxies` logs a forwarded address it **ignored**, once per sender every ten minutes — an unlisted
+  proxy or UI host used to be completely silent.
+- See `docs/web-security.md` → *A web UI that calls its API server-side*.
+
+### Not yet
+- Generated apps: the template wiring ships with the next Tools release, after this Core is published.
 
 ## [Tools 2.7.0] — 2026-11-29 — generated apps honour a listed reverse proxy
 

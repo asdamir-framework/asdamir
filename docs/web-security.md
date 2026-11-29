@@ -102,11 +102,38 @@ app.UseTrustedProxies();   // FIRST: before HTTPS redirection, rate limiting, au
 pipeline; an app generated earlier adds the two lines by hand (`asdamir app doctor` lists them as missing
 wiring). Set `ReverseProxy:KnownProxies` on each tier that sits behind the proxy.
 
-**What this does not cover.** A sign-in made through the web UI reaches the Gateway from the app's own
-**Server**, not from the browser — the Server calls the Gateway on the user's behalf and does not pass the
-browser's address on. So for web sign-ins the Gateway's per-address limit counts the Server: one bucket for
-every web user, with or without a proxy. Clients that call the Gateway directly (a mobile app, an
-integration) are counted per address as described above.
+### A web UI that calls its API server-side — pass the browser's address on
+
+A web UI built on the framework does not let the browser call the API: the UI host (the Server tier, the
+AdminConsole) calls it. The API therefore sees **one** address — the UI host's — for every web user, and
+whatever it does per address is done once for everybody: the sign-in limit is a single bucket (a few bad
+attempts from anyone lock everyone out), and the audit trail records the UI host. This is so with or without
+a reverse proxy.
+
+`Asdamir.Core` 2.2.0 closes it in two halves:
+
+```csharp
+// UI host
+builder.Services.AddHttpClient("api", c => c.BaseAddress = new Uri(apiUrl))
+    .ForwardClientAddress();          // on every client that calls YOUR OWN API — never a third party
+...
+app.UseTrustedProxies();
+app.UseClientAddressForwarding();     // after UseTrustedProxies
+```
+
+```text
+# API tier — list the UI host as a proxy it believes
+ReverseProxy__KnownProxies=<the address the API sees the UI host connect from>
+```
+
+- The UI host sends the address **it saw** (`X-Forwarded-For`), inside a request and inside an interactive
+  circuit alike. A value the browser claims for itself, or one the calling code set, is never passed on.
+- The API believes it only from the listed UI host — the same rule as for any proxy. Until the UI host is
+  listed nothing changes, and the API says so: *"A forwarded client address from … was ignored: that address is
+  not a listed reverse proxy"* — a warning, once per sender every ten minutes (informational in Development).
+- Same machine: list both spellings of loopback, `127.0.0.1,::1`.
+- With a reverse proxy in front of the UI host as well, each tier lists the hop in front of it: the UI host
+  lists the proxy, the API lists the UI host.
 
 Set `ForwardLimit` to the number of proxies you actually run: too low and you record your own inner proxy;
 too high and a client can supply the extra hops itself.
