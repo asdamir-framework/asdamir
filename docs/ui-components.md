@@ -57,6 +57,36 @@ In `_Imports.razor`:
 
 Several `Asdamir.Web/UI/Components` types are **facades**: they wrap a FluentUI component (or service) *inside* the framework so **calling code never references `Microsoft.FluentUI.*`**. When FluentUI ships a breaking major (v5 removes/renames these), the migration is a handful of facade files instead of every page — the callers (AppManagement pages/layouts and every generated app) are untouched.
 
+### A form on a page, and alternating grid rows (Web 2.9.0)
+
+**Alternating rows.** Every table the framework renders (`.asd-table` — `AsdamirGrid`, and any table you write
+with that class) tints every second row. The tint is derived from the active skin's own tokens, so it follows
+light and dark skins; a hovered or selected row still stands out. Nothing to enable.
+
+**A form written straight into a page.** A panel has no inner padding of its own (a modal's body does), so a
+form placed in a page's panel sits flush against the edge unless you pad it. Use the shared pieces instead of
+writing page CSS:
+
+```razor
+<div class="asd-panel asd-panel-body asd-form">
+    <label class="asd-field">
+        <span class="asd-field-label">@L["Report.Period"]</span>
+        <select class="asd-field-control" @bind="_periodId" autocomplete="off">…</select>
+    </label>
+    <div class="asd-form-actions">
+        <AsdamirButton Variant="AsdamirButton.ButtonVariant.Primary" OnClick="RunAsync">@L["Common.Save"]</AsdamirButton>
+    </div>
+</div>
+```
+
+| Class | For |
+|---|---|
+| `asd-panel-body` | Inner padding for a panel whose content is not a table. |
+| `asd-form` (`asd-form-wide`) | A vertical form, capped at a readable width (or not). |
+| `asd-field`, `asd-field-label`, `asd-field-hint`, `asd-field-error` | One labelled field. |
+| `asd-field-control` (+ `.invalid`) | A native `select` / `input` / `textarea`, bounded by the field border token. |
+| `asd-form-actions` | The button row — keeps a button from stretching across the form. |
+
 ### `AsdamirThemeProvider` — the design-theme facade
 
 Wraps FluentUI's `FluentDesignTheme` and owns the whole skin→accent-hex map + the light/dark decision, reading the `data-skin` / `data-bs-theme` attributes `App.razor` stamps on `<html>`. Render it once (usually behind a layout-local `AppTheme` alias):

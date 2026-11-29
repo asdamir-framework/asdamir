@@ -114,3 +114,11 @@ mode / culture are held in cookies / `UiState`; don't reinvent the selectors.
 - No inline `style=`; no `z-index` on a wrapper containing a select; no `using Asdamir.Web.UI;` in a host.
 - Don't render more than one `<AsdamirNotificationHost />` (global overlays would collide).
 - Don't hardcode user-facing text — localize it.
+
+## A form written straight into a page (Web 2.9.0)
+
+A panel has no inner padding (a modal body does). Do not write page CSS for a form — use the shared classes:
+`asd-panel asd-panel-body asd-form` on the container, `asd-field` + `asd-field-label` per field,
+`asd-field-control` on a native `select`/`input`/`textarea`, `asd-form-actions` around the buttons (a button
+that is a direct child of the form column stretches across it). Grids alternate row colours on their own.
+See `docs/ui-components.md` → *A form on a page, and alternating grid rows*.

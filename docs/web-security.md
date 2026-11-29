@@ -102,6 +102,11 @@ app.UseTrustedProxies();   // FIRST: before HTTPS redirection, rate limiting, au
 pipeline; an app generated earlier adds the two lines by hand (`asdamir app doctor` lists them as missing
 wiring). Set `ReverseProxy:KnownProxies` on each tier that sits behind the proxy.
 
+**Generated apps (Tools 2.8.0+)** also pass the user's address from the Server to the Gateway (next section),
+and the generated Gateway's `appsettings.json` carries an empty `ReverseProxy:KnownProxies` with the
+explanation beside it. **Fill it in** — with the address the Gateway sees the Server connect from — or every
+web user is still counted as one address.
+
 ### A web UI that calls its API server-side — pass the browser's address on
 
 A web UI built on the framework does not let the browser call the API: the UI host (the Server tier, the

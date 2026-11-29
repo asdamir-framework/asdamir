@@ -103,11 +103,18 @@ builder.Services.Configure<RequestLocalizationOptions>(opts =>
 // the framework's Core.Localization package looks up.
 var gatewayUrl = builder.Configuration["Gateway:BaseUrl"]
     ?? throw new InvalidOperationException("Gateway:BaseUrl is required.");
-builder.Services.AddHttpClient("gatewayNoAuth", c => c.BaseAddress = new Uri(gatewayUrl));
+// Both Gateway clients pass the USER's address on (X-Forwarded-For). This Server calls the Gateway on the
+// user's behalf, so without it the Gateway sees ONE address — this Server's — for every web user: its
+// per-address sign-in limit is a single bucket (a few bad attempts by anyone lock everyone out) and the audit
+// trail records the Server. The Gateway believes the header only when this Server's address is listed in the
+// GATEWAY's ReverseProxy:KnownProxies (same machine: 127.0.0.1,::1).
+builder.Services.AddHttpClient("gatewayNoAuth", c => c.BaseAddress = new Uri(gatewayUrl))
+    .ForwardClientAddress();
 // Authenticated client used by the generated CRUD pages: same Gateway base address; each page attaches
 // the signed-in user's access token (the `access_token` claim — kept current by
 // GatewayTokenAuthenticationStateProvider) as Bearer per call.
-builder.Services.AddHttpClient("AdminApi", c => c.BaseAddress = new Uri(gatewayUrl));
+builder.Services.AddHttpClient("AdminApi", c => c.BaseAddress = new Uri(gatewayUrl))
+    .ForwardClientAddress();
 
 // DB-backed UI localization, consumed from the framework: the app's strings live CENTRALLY in
 // AppManagement (LocalizationResource scoped to this app's AppId). AddFrameworkLocalization wires
@@ -196,6 +203,8 @@ var app = builder.Build();
 
 // First in the pipeline: everything after it — HTTPS redirection, secure cookies — must see the client, not the proxy.
 app.UseTrustedProxies();
+// After it, so that behind a proxy the address passed on to the Gateway is the user's, not the proxy's.
+app.UseClientAddressForwarding();
 
 if (!app.Environment.IsDevelopment())
 {

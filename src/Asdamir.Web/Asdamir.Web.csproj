@@ -47,7 +47,10 @@
          axis (UseTimeScale) is sent as formatted category labels. New public member: ChartModulePath. -->
     <!-- 2.8.1 (PATCH): AsdamirThemeProvider brings its own script (js/asdamir-theme.js) and no longer calls
          window.asdGetAttr, a global each host had to define. No public surface change. -->
-    <Version>2.8.1</Version>
+    <!-- 2.9.0 (MINOR): shared theme — alternating grid rows (.asd-table, every skin) and "a form on a page"
+         classes (asd-panel-body, asd-form, asd-field, asd-field-label, asd-field-control, asd-form-actions).
+         CSS only; no public type changed. VISUAL CHANGE: every second grid row is tinted. -->
+    <Version>2.9.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Web/UI for Asdamir: Blazor + FluentUI component library (DataGrid, dialogs, layout), API-backed localization (3 cultures), and admin pool security (JWT + DataProtection + cookie/bearer handler).</Description>
     <PackageTags>blazor;fluentui;localization;authorization;jwt;data-protection;ui-components</PackageTags>

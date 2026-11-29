@@ -28,9 +28,20 @@ namespace Asdamir.Core.BackgroundRuns;
 /// business record to the framework's <c>BackgroundRuns</c> row.
 /// </param>
 /// <param name="TenantId">
-/// The tenant this run belongs to. The runner has already re-established the ambient tenant scope from
-/// this value, so scoped services (stores, repositories) resolve tenant-correct data; it is exposed
-/// here for logging / back-link rows that need the tenant explicitly.
+/// The tenant this run belongs to. The runner sets it on the tenant context of ITS OWN scope — the one it
+/// reads and updates the run's record through. <b>A handler is a singleton and is not handed that scope:</b>
+/// when it creates a scope to resolve its own scoped services (repositories, an engine), that scope has NO
+/// tenant, and since Core 2.0 reading one throws instead of silently yielding a default. Set it first:
+/// <code>
+/// using var scope = scopeFactory.CreateScope();
+/// if (scope.ServiceProvider.GetRequiredService&lt;ITenantContext&gt;() is TenantContext tenant)
+/// {
+///     tenant.TenantId = context.TenantId;
+///     tenant.IsMultiTenant = true;
+/// }
+/// </code>
+/// (Until 2.2.0 this text said scoped services "resolve tenant-correct data" without saying which scope; an
+/// app whose handler relied on that had every run fail after upgrading to 2.0.)
 /// </param>
 /// <param name="Payload">
 /// The opaque, app-defined input from <see cref="BackgroundRunRequest.Payload"/>, handed verbatim to

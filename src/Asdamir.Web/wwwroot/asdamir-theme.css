@@ -657,6 +657,12 @@ h1:focus { outline: none; }
 .asd-table thead th { position: sticky; top: 0; z-index: 1; text-align: left; padding: 12px 16px; font-size: .7rem; text-transform: uppercase; letter-spacing: .4px; font-weight: 700; color: color-mix(in srgb, var(--asd-ink) 78%, var(--asd-ink-soft)); background: var(--asd-surface); border-bottom: 1px solid var(--asd-border-strong); }
 .asd-table tbody td { padding: 10px 16px; border-bottom: 1px solid var(--asd-border); color: var(--asd-ink); font-weight: 500; vertical-align: middle; }
 .asd-table tbody td.muted { color: var(--asd-ink-soft); font-weight: 400; }
+/* Alternating rows: every second row carries a faint tint so the eye can follow a wide row across the grid.
+   Derived from the skin's own tokens (half-way between the surface and the hover tone), so every skin —
+   light or dark — gets it without a rule of its own, and a hovered or selected row still stands out
+   (those rules come after this one and win). Until Web 2.9.0 the rows were all one colour on screen; only
+   the PRINT view of the grid had alternating rows. */
+.asd-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--asd-surface-muted) 50%, var(--asd-surface)); }
 .asd-table tbody tr:hover { background: var(--asd-surface-muted); }
 .asd-table tbody tr:last-child td { border-bottom: none; }
 /* The row for the app currently selected in the top-bar — accent tint + left bar so it's obvious
@@ -956,6 +962,34 @@ h1:focus { outline: none; }
 .asd-select:disabled { opacity: .45; cursor: not-allowed; }
 .asd-chk { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; font-size: .8rem; color: var(--asd-ink); }
 .asd-confirm-body { color: var(--asd-ink); font-size: .9rem; line-height: 1.6; }
+
+/* ════════════════ A form ON A PAGE (not in a modal) ════════════════
+   A panel has no inner padding of its own (its head/foot bring theirs), and a modal's body does — so a form
+   written straight into a page's panel sat flush against the panel's edge unless the page remembered to pad
+   it. Three hand-written pages of one app each invented their own form CSS; two forgot. These are the shared
+   pieces, so a page writes:
+
+       <div class="asd-panel asd-panel-body asd-form">
+           <label class="asd-field"><span class="asd-field-label">Period</span>
+               <select class="asd-field-control">…</select></label>
+           <div class="asd-form-actions"><AsdamirButton …/></div>
+       </div>
+*/
+.asd-panel-body { padding: 24px; }
+.asd-form { display: flex; flex-direction: column; gap: 20px; max-width: 46rem; }
+.asd-form-wide { max-width: none; }
+.asd-form-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.asd-field { display: flex; flex-direction: column; gap: 8px; }
+.asd-field-label { font-size: .82rem; font-weight: 600; color: var(--asd-ink-soft); }
+.asd-field-hint { font-size: .78rem; color: var(--asd-ink-soft); }
+.asd-field-error { font-size: .8rem; color: var(--asd-danger); }
+/* A control the user operates: bounded by --asd-border-field (≥3:1), never the decorative tone. */
+.asd-field-control { height: 40px; padding: 0 12px; border: 1px solid var(--asd-border-field); border-radius: 9px;
+    background: var(--asd-surface); color: var(--asd-ink); font: inherit; font-size: .9rem; outline: none; max-width: 100%; }
+textarea.asd-field-control { height: auto; min-height: 96px; padding: 10px 12px; line-height: 1.5; }
+.asd-field-control:focus { border-color: var(--asd-accent); }
+.asd-field-control:disabled { opacity: .55; cursor: not-allowed; }
+.asd-field-control.invalid { border-color: var(--asd-danger); }
 
 /* editor form layout (AsdamirModal body) */
 .asd-form-grid { display: flex; flex-direction: column; gap: 14px; }

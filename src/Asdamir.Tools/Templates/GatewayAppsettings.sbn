@@ -6,6 +6,11 @@
     }
   },
   "AllowedHosts": "*",
+  "ReverseProxy": {
+    "_comment": "Whose word this API takes for a client's address (X-Forwarded-For). EMPTY = nobody: every request is counted at the address it connects from. List the address this API sees your app's Server connect from (same machine: 127.0.0.1,::1) so the sign-in limit and the audit trail see each web user, not the Server; list a reverse proxy in front of this API the same way. Never list an address clients can connect from directly. Until it is set, this API logs 'A forwarded client address from … was ignored'.",
+    "KnownProxies": "",
+    "KnownNetworks": ""
+  },
   "App": {
     "_comment": "This app's registered code in AppManagement (Apps.Code). Login is scoped to it.",
     "Code": "{{ AppName }}"

@@ -15,11 +15,11 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.1.0` | `2.2.0` built, pending publish |
+| `Asdamir.Core` | `2.2.0` | `2.2.1` built, pending publish |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.7.0` | — |
-| `Asdamir.Web` | `2.8.1` | — |
+| `Asdamir.Tools` | `2.7.0` | `2.8.0` built, pending publish |
+| `Asdamir.Web` | `2.8.1` | `2.9.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -31,7 +31,48 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Core 2.2.0] — 2026-11-29 — *pending publish* — a web UI passes its client's address to its API
+## [Tools 2.8.0] — 2026-11-29 — *pending publish (after Web 2.9.0)* — a generated app's sign-in limit counts each user
+
+### Fixed
+- **In a generated app, the Gateway's "per-address" sign-in limit was one bucket for every web user.** The
+  Server calls the Gateway on the user's behalf and passed no address on, so a few bad attempts by anyone
+  locked everyone out, and the audit trail recorded the Server. The generated Server now passes the user's
+  address on (`ForwardClientAddress()` on its Gateway clients, `UseClientAddressForwarding()`), using Core 2.2.0.
+- **It takes effect once the Gateway lists the Server** in `ReverseProxy:KnownProxies` — a new, empty setting
+  in the generated Gateway's `appsettings.json` with the explanation beside it (same machine: `127.0.0.1,::1`).
+  Empty, the Gateway behaves as before and logs that it ignored a forwarded address.
+
+### Changed
+- Generated apps pin **Core 2.2.0** and **Web 2.9.0**.
+
+### Existing apps
+- `asdamir app doctor` lists the missing lines; add them as a freshly generated app has them, raise the pins,
+  and set `ReverseProxy:KnownProxies` on the Gateway.
+
+## [Core 2.2.1] — 2026-11-29 — *pending publish* — a background handler's scope has no tenant: say so
+
+### Corrected (documentation in the package — no code change)
+- `BackgroundRunContext.TenantId` said scoped services "resolve tenant-correct data". They do in the runner's
+  own scope; a handler that opens a scope must set the tenant on it, or — since Core 2.0 — every run fails.
+  The comment now says so, with the lines to write. Found on a live app whose runs had all been failing since
+  its upgrade. (Handing the handler the run's scope is tracked in the roadmap; it needs Core and Data together.)
+
+## [Web 2.9.0] — 2026-11-29 — *pending publish* — alternating grid rows; a form on a page
+
+### Added (shared theme, CSS only)
+- **Alternating rows in every grid.** Every second row of an `.asd-table` is tinted, in every skin (the tint
+  is derived from the skin's own tokens); hover and selection still stand out. Until now all rows were one
+  colour on screen — only the grid's PRINT view alternated. **This is a visible change in every app.**
+- **A form on a page:** `asd-panel-body`, `asd-form`, `asd-field`, `asd-field-label`, `asd-field-hint`,
+  `asd-field-error`, `asd-field-control`, `asd-form-actions`. A panel has no padding of its own; pages that
+  put a form straight into one each invented their own CSS, and some forgot the padding (labels flush against
+  the panel edge, a button stretched across the form). `asd-field-control` is under the border-contrast gate.
+
+### Verification
+- Browser test on the component harness, light and dark skin: odd rows share a colour, even rows share
+  another, the selected row keeps its own. Red with the rule removed.
+
+## [Core 2.2.0] — 2026-11-29 — a web UI passes its client's address to its API
 
 ### Why
 - A web UI built on the framework calls its API server-side, so the API sees ONE address — the UI host's — for
