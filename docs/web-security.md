@@ -63,6 +63,44 @@ across instances. AppManagement does this in Dapper mode: a `SqlRateLimitService
 so the limit holds across all API instances. Swap the registered `IRateLimitService` to choose per-host
 vs. shared.
 
+## Behind a reverse proxy — the client's real address
+
+Behind a reverse proxy or load balancer every request reaches the application from the **proxy's** address.
+A per-address rate limit then becomes one bucket shared by everybody, and the audit trail records the proxy.
+The proxy passes the real address in `X-Forwarded-For` — but so can any client, and an application that
+believes that header from any sender lets a caller choose its own address: a fresh set of sign-in attempts
+with every request, and any address it likes in the audit trail.
+
+`Asdamir.Core` 2.1.0 ships the pair that gets this right:
+
+```csharp
+builder.Services.AddTrustedProxies(builder.Configuration);   // using Asdamir.Core.Http;
+var app = builder.Build();
+app.UseTrustedProxies();   // FIRST: before HTTPS redirection, rate limiting, authentication, audit
+```
+
+| Setting | Meaning |
+|---|---|
+| `ReverseProxy:KnownProxies` | The address(es) the application sees the proxy connect **from**. Comma-separated, or a JSON list. |
+| `ReverseProxy:KnownNetworks` | Networks whose every address is a trusted proxy, in CIDR form (`10.0.0.0/24`). |
+| `ReverseProxy:ForwardLimit` | How many proxies stand in front. Default `1`; 1–10. |
+
+- **With neither list set — the default — nothing changes:** forwarded headers are ignored and the address is
+  the connection's. Turning it on is a deployment decision; the application never guesses.
+- **Nothing is trusted implicitly.** ASP.NET Core's own defaults trust loopback; these do not. A proxy on the
+  same machine is listed like any other (`127.0.0.1`).
+- The header is honoured **only** when the request comes from a listed address; from anyone else it is
+  ignored. With one proxy in front, only the last entry of `X-Forwarded-For` — the one the proxy itself
+  appended — is believed, so a client cannot slip its own in front.
+- A value that is not an address or a network, or a limit outside 1–10, **stops the application at startup**.
+- Set these in `appsettings` or the environment (`ReverseProxy__KnownProxies=10.0.0.5`). They are read once,
+  when the application starts.
+- `X-Forwarded-Proto` is honoured under the same rule, so HTTPS redirection and secure cookies behave
+  correctly when the proxy terminates TLS.
+
+Set `ForwardLimit` to the number of proxies you actually run: too low and you record your own inner proxy;
+too high and a client can supply the extra hops itself.
+
 ## Data Protection keys (cookies + antiforgery)
 
 Auth cookies and antiforgery tokens are encrypted with ASP.NET **Data Protection** keys. By default

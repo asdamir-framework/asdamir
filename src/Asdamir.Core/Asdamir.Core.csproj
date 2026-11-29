@@ -31,7 +31,10 @@
          ES256, JWKS publication and validation, AppServiceKey, OrchestrationToken) and AllowWithoutTenant.
          No public type removed. Upgrade order is in CHANGELOG.md. -->
     <!-- PATCH 2.0.0 -> 2.0.1: dependency refresh only (Microsoft.* 10.0.15, IdentityModel 8.23.0, OpenTelemetry 1.21.0, SqlClient 6.1.8 and the rest of the in-major updates). No API or behaviour change. -->
-    <Version>2.0.1</Version>
+    <!-- MINOR 2.0.1 -> 2.1.0: new public API Asdamir.Core.Http.TrustedProxyExtensions (AddTrustedProxies /
+         UseTrustedProxies) + TrustedProxyOptions. Off unless ReverseProxy:KnownProxies / KnownNetworks is set.
+         No existing member changed. -->
+    <Version>2.1.0</Version>
     <Description>Core foundation for Asdamir: shared models, abstractions, modules, error handling, and Serilog/Polly wiring.</Description>
     <PackageTags>blazor;fluentui;shared;models;dtos;constants;utilities;abstractions;error-handling;modules</PackageTags>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>

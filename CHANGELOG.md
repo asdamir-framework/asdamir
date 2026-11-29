@@ -15,7 +15,7 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.0.1` | — |
+| `Asdamir.Core` | `2.0.1` | `2.1.0` built, pending publish |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
 | `Asdamir.Tools` | `2.6.3` | — |
@@ -30,6 +30,23 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Core 2.1.0] — 2026-11-29 — *pending publish* — the client's real address behind a reverse proxy
+
+### Added
+- **`AddTrustedProxies` / `UseTrustedProxies`** (`Asdamir.Core.Http`). Behind a reverse proxy the connection's
+  address is the proxy's: a per-address sign-in limit collapses into one bucket for everybody and the audit
+  trail records the proxy. The forwarded address is now honoured — **only** from the addresses listed in
+  `ReverseProxy:KnownProxies` / `ReverseProxy:KnownNetworks`. With none listed (the default) nothing changes.
+  Loopback is not trusted implicitly; a setting that cannot be read stops the application at startup.
+  See `docs/web-security.md` → *Behind a reverse proxy*.
+
+### Why it is off by default
+- An application that believes `X-Forwarded-For` from any sender lets a caller choose its own address — a
+  fresh set of sign-in attempts per request, and any address in the audit trail.
+
+### Not yet
+- Generated apps: the template wiring ships with the next Tools release, after this Core is published.
 
 ## [Tools 2.6.3] — 2026-11-29 — generated apps pin Web 2.8.1
 
