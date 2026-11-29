@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.6.1` | `2.6.2` built, pending publish |
+| `Asdamir.Tools` | `2.6.2` | — |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,7 +31,7 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Tools 2.6.2] — 2026-11-29 — *pending publish* — throttled sign-in attempts are in the audit trail
+## [Tools 2.6.2] — 2026-11-29 — throttled sign-in attempts are in the audit trail
 
 ### Fixed
 - **A request the rate limiter turned away (`429`) left no audit entry in a generated app.** A
