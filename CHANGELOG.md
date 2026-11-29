@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.6.0` | — |
+| `Asdamir.Tools` | `2.6.0` | `2.6.1` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,26 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.6.1] — 2026-11-29 — *pending publish* — generated tests that pass off the generating machine
+
+### Fixed
+- **A free-mode app's generated Gateway tests failed on every machine except the one that generated the app.**
+  The host refuses to start without `Security:EncryptionKey`, `new app` puts that key into the developer's
+  user secrets, and the generated test host set no value of its own — so a fresh clone or a build server saw
+  ten red tests in an untouched app. The generated `SmokeFactory` now sets a test value. **Existing free-mode
+  apps:** add one line to `tests/<Api>.Tests/SmokeFactory.cs` —
+  `builder.UseSetting("Security:EncryptionKey", "smoke-test-encryption-key-not-a-secret-0123456789");`.
+
+### Added
+- **`SignInRateLimitTests` in every generated app (both modes):** the eleventh request to
+  `gateway/auth/login` within a minute answers 429, the first ten are answered by the endpoint, and an
+  endpoint outside the credential controller is not limited. It fails when the `"auth"` policy or
+  `app.UseRateLimiter()` is removed from `Program.cs`.
+
+### Verification
+- The scaffold suite now runs a free-mode app's tests (it only built the Gateway before), generated with
+  `--no-secrets`; proven red with the fix removed.
 
 ## [Tools 2.6.0] — 2026-11-29 — `asdamir app doctor`: what an older app is missing
 

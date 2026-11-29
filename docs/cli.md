@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.6.0` | — |
+| `Asdamir.Tools` | `2.6.0` | `2.6.1` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -204,6 +204,11 @@ setup — see [free vs commercial mode](#asdamir-new-app-free-vs-commercial-mode
 | `new module <Name>` | A self-registering [module](fundamentals/modules.md) project |
 | `new mobile <Name>` | A .NET MAUI **Blazor Hybrid** app — `.Mobile` (Android host) + `.Mobile.Shared` (UI) + `.Mobile.Data` (SQLite) + tests. Login, left nav drawer, dashboard; talks to the app's Gateway. See [Mobile App](mobile.md). |
 | `add field <Name>` | Adds **one column**: patches the entity + DTO and writes + applies an **idempotent** `ALTER TABLE` (`--no-db` to skip). **A partial operation** — the stored procedures, repository, service, validator, page and localization are **not** updated, and until they are the new value is dropped on save. See [below](#asdamir-add-field-a-partial-operation). |
+
+**Generated tests run with no secrets and no database.** `new app` emits a Gateway test project whose host
+brings every setting it needs (`SmokeFactory`), so `./run-tests.sh` is green on a fresh clone and on a build
+server, in both modes. Besides the health and audit-trail tests it pins the sign-in attempt limit
+(`SignInRateLimitTests`: the eleventh request to `gateway/auth/login` within a minute answers 429).
 
 > The verb comes first: **`asdamir new app|entity|page|feature|module|mobile`**, **`asdamir add field`**, **`asdamir rollback`** (the inverse of `new feature`), and **`asdamir rollback app`** (the inverse of `new app` — whole-app teardown).
 

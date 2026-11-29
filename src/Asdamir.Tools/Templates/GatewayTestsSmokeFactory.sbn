@@ -27,6 +27,12 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
         // Portable SQL-auth placeholder (never actually connected — the health endpoint doesn't touch the DB);
         // kept cross-platform (no Windows-only Trusted_Connection) so the tree is consistent on Linux/macOS.
         builder.UseSetting("ConnectionStrings:Default", "Server=localhost,1433;Database=smoke;User Id=sa;Password=smoke;TrustServerCertificate=True;");
+{{ if IsFreeMode ~}}
+        // The host refuses to start without an at-rest key. On the machine that generated the app the key is in
+        // user secrets, so these tests passed there — and failed, every one, on a fresh clone or a build
+        // server. A test host brings its own settings; this value only has to exist.
+        builder.UseSetting("Security:EncryptionKey", "smoke-test-encryption-key-not-a-secret-0123456789");
+{{ end ~}}
         builder.UseSetting("AdminConsole:ClientId", "smoke");
         builder.UseSetting("AdminConsole:BaseUrl", "https://localhost:5202/");
         // Never the app's own ./audit-spool: a test host that found the developer's waiting entries there would
