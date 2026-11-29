@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.1.0` | — |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.6.3` | — |
+| `Asdamir.Tools` | `2.6.3` | `2.7.0` built, pending publish |
 | `Asdamir.Web` | `2.8.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,26 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.7.0] — 2026-11-29 — *pending publish* — generated apps honour a listed reverse proxy
+
+### Added
+- **Both tiers of a generated app call `AddTrustedProxies` / `UseTrustedProxies`** (Core 2.1.0), first in the
+  pipeline. Behind a reverse proxy, set `ReverseProxy:KnownProxies` (or `KnownNetworks`) and the Gateway's
+  per-address sign-in limit and its audit entries see the client; with nothing set, nothing changes.
+- **Generated `TrustedProxyTests`** (both modes): behind a listed proxy one client's attempts do not lock out
+  another; with no proxy listed, or from a caller that is not the proxy, a forwarded address buys no new
+  attempts. Red when `app.UseTrustedProxies()` is removed.
+- Generated apps pin **Core 2.1.0**.
+
+### Existing apps
+- `asdamir app doctor` reports the two lines as missing wiring; add them as a freshly generated app has them
+  and raise the `Asdamir.Core` pin to 2.1.0.
+
+### Known gap, stated plainly
+- A sign-in made through the web UI reaches the Gateway from the app's own Server, which does not pass the
+  browser's address on: for web sign-ins the per-address limit is one bucket for all users. Tracked; the fix
+  builds on this release.
 
 ## [Core 2.1.0] — 2026-11-29 — the client's real address behind a reverse proxy
 

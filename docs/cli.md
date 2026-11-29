@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.1.0` | — |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.6.3` | — |
+| `Asdamir.Tools` | `2.6.3` | `2.7.0` built, pending publish |
 | `Asdamir.Web` | `2.8.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -208,7 +208,9 @@ setup — see [free vs commercial mode](#asdamir-new-app-free-vs-commercial-mode
 **Generated tests run with no secrets and no database.** `new app` emits a Gateway test project whose host
 brings every setting it needs (`SmokeFactory`), so `./run-tests.sh` is green on a fresh clone and on a build
 server, in both modes. Besides the health and audit-trail tests it pins the sign-in attempt limit
-(`SignInRateLimitTests`: the eleventh request to `gateway/auth/login` within a minute answers 429).
+(`SignInRateLimitTests`: the eleventh request to `gateway/auth/login` within a minute answers 429) and, since
+Tools 2.7.0, the reverse-proxy wiring (`TrustedProxyTests`: behind a listed proxy each client has its own
+limit; a forwarded address from anyone else is ignored).
 
 > The verb comes first: **`asdamir new app|entity|page|feature|module|mobile`**, **`asdamir add field`**, **`asdamir rollback`** (the inverse of `new feature`), and **`asdamir rollback app`** (the inverse of `new app` — whole-app teardown).
 

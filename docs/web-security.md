@@ -98,6 +98,16 @@ app.UseTrustedProxies();   // FIRST: before HTTPS redirection, rate limiting, au
 - `X-Forwarded-Proto` is honoured under the same rule, so HTTPS redirection and secure cookies behave
   correctly when the proxy terminates TLS.
 
+**Generated apps (Tools 2.7.0+)** call the pair in both tiers — the Gateway and the Server — first in the
+pipeline; an app generated earlier adds the two lines by hand (`asdamir app doctor` lists them as missing
+wiring). Set `ReverseProxy:KnownProxies` on each tier that sits behind the proxy.
+
+**What this does not cover.** A sign-in made through the web UI reaches the Gateway from the app's own
+**Server**, not from the browser — the Server calls the Gateway on the user's behalf and does not pass the
+browser's address on. So for web sign-ins the Gateway's per-address limit counts the Server: one bucket for
+every web user, with or without a proxy. Clients that call the Gateway directly (a mobile app, an
+integration) are counted per address as described above.
+
 Set `ForwardLimit` to the number of proxies you actually run: too low and you record your own inner proxy;
 too high and a client can supply the extra hops itself.
 
