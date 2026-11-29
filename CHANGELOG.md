@@ -18,8 +18,8 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.6.2` | — |
-| `Asdamir.Web` | `2.8.0` | `2.8.1` built, pending publish |
+| `Asdamir.Tools` | `2.6.2` | `2.6.3` built, pending publish |
+| `Asdamir.Web` | `2.8.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -31,7 +31,11 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Web 2.8.1] — 2026-11-29 — *pending publish* — the theme provider needs no host script
+## [Tools 2.6.3] — 2026-11-29 — *pending publish* — generated apps pin Web 2.8.1
+
+- `asdamir new app` pins `Asdamir.Web` **2.8.1** (the theme provider needs no host script). No other change.
+
+## [Web 2.8.1] — 2026-11-29 — the theme provider needs no host script
 
 ### Fixed
 - **`AsdamirThemeProvider` threw on first render in a host that did not define `window.asdGetAttr`.** The
