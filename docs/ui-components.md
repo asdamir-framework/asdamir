@@ -70,6 +70,13 @@ Wraps FluentUI's `FluentDesignTheme` and owns the whole skin→accent-hex map + 
 | `DefaultAccent` | `string` | `#8e7fe0` | Accent used before the first client read and when the active skin has no map entry. |
 | `SkinAccents` | `IReadOnlyDictionary<string,string>?` | `null` (built-in map) | Optional override of the skin→accent map (keys matched case-insensitively). |
 
+**No host script (Web 2.8.1+).** The component reads those attributes through the package's own module
+(`_content/Asdamir.Web/js/asdamir-theme.js`), which it imports itself. Up to 2.8.0 it called a global,
+`window.asdGetAttr`, that the host's `App.razor` had to define — in a host that did not, the first render
+threw. A generated app's `App.razor` still defines that global; it is unused from 2.8.1 on and harmless. Place
+the component in the statically rendered part of the page (a layout, or `App.razor`): it carries its own
+interactive render mode.
+
 **Why a facade:** in v5, `FluentDesignTheme` is removed in favour of a CSS-variable brand ramp. With this facade, that change lands *inside* `AsdamirThemeProvider.razor` only; `AppTheme.razor` and the generator's `ServerAppTheme.sbn` stay `<AsdamirThemeProvider />`. It also collapses the skin→accent map that was previously copy-pasted into every app's `AppTheme.razor` into one source.
 
 ### `AsdamirAppProviders` — the overlay-providers facade

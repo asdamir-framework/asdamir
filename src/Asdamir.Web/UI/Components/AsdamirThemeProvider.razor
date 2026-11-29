@@ -14,7 +14,11 @@
     and never see the underlying design-system component (today FluentUI's FluentDesignTheme; in a
     future major it changes INSIDE this facade only). The skin→accent map + the JS attribute read live
     here once, instead of being copy-pasted into every app's AppTheme.razor / the generator template.
+
+    The attribute read is the package's own module (js/asdamir-theme.js), imported here — the host defines
+    no script for it. (Up to Web 2.8.0 it called a global, window.asdGetAttr, the host had to provide.)
 *@
+@implements IAsyncDisposable
 <FluentDesignTheme Mode="_mode" CustomColor="@_accent" />
 
 @code {
@@ -30,6 +34,9 @@
     /// matched case-insensitively.
     /// </summary>
     [Parameter] public IReadOnlyDictionary<string, string>? SkinAccents { get; set; }
+
+    private const string ThemeModulePath = "./_content/Asdamir.Web/js/asdamir-theme.js";
+    private IJSObjectReference? _module;
 
     private DesignThemeModes _mode = DesignThemeModes.Light;
     private string _accent = "#8e7fe0";
@@ -49,8 +56,9 @@
     {
         if (!firstRender) return;
         var map = SkinAccents ?? Accents;
-        var skin = await JS.InvokeAsync<string?>("asdGetAttr", "data-skin") ?? "pixel";
-        var theme = await JS.InvokeAsync<string?>("asdGetAttr", "data-bs-theme") ?? "light";
+        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", ThemeModulePath);
+        var skin = await _module.InvokeAsync<string?>("rootAttribute", "data-skin") ?? "pixel";
+        var theme = await _module.InvokeAsync<string?>("rootAttribute", "data-bs-theme") ?? "light";
 
         var accent = map.TryGetValue(skin, out var a) ? a : DefaultAccent;
         // The "dark" SKIN is itself a full dark theme, so flip to Dark mode for it too (not only when
@@ -65,5 +73,15 @@
             _mode = mode;
             StateHasChanged();
         }
+    }
+
+    /// <summary>Releases the imported module.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is null) return;
+        try { await _module.DisposeAsync(); }
+        catch (JSDisconnectedException) { /* the circuit is already gone */ }
+        catch (OperationCanceledException) { /* shutting down */ }
+        _module = null;
     }
 }

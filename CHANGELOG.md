@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
 | `Asdamir.Tools` | `2.6.2` | — |
-| `Asdamir.Web` | `2.8.0` | — |
+| `Asdamir.Web` | `2.8.0` | `2.8.1` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,20 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.8.1] — 2026-11-29 — *pending publish* — the theme provider needs no host script
+
+### Fixed
+- **`AsdamirThemeProvider` threw on first render in a host that did not define `window.asdGetAttr`.** The
+  component read the page's skin and mode through that global, which every host's `App.razor` had to define
+  by hand. It now imports the package's own module (`js/asdamir-theme.js`). No change for existing hosts: a
+  host that still defines the global is unaffected.
+
+### Verification
+- Browser tests on the component harness, in a host with no such global: three skins give their accent and
+  mode on the design-theme element AND on the design token components read; a page declaring no skin keeps
+  the default (control). With the old call restored, all four fail.
+- The list of package components that depend on host-provided script is now **empty**.
 
 ## [Tools 2.6.2] — 2026-11-29 — throttled sign-in attempts are in the audit trail
 
