@@ -139,6 +139,11 @@ builder.Services
     {
         opts.LoginPath = "/login";
         opts.AccessDeniedPath = "/access-denied";
+        // This app's OWN cookie name. A browser keeps cookies per HOST, not per port or path: with the default
+        // name (".AspNetCore.Cookies") every Asdamir app reachable under one host name shares a single session
+        // cookie, and signing in to one silently signs the user out of the others — the next click lands on
+        // the login page with no warning. (Changing the name signs everybody out once.)
+        opts.Cookie.Name = "asd_session_{{ AppNameLower }}";
         opts.Cookie.HttpOnly = true;
         opts.Cookie.SecurePolicy = CookieSecurePolicy.Always;
         opts.Cookie.SameSite = SameSiteMode.Strict;

@@ -41,19 +41,52 @@
         // Inactivity tracker for the session-timeout warning (see Components/Layout/SessionTimeout.razor).
         // Resets on real user activity; after the idle window with no activity it invokes .NET OnIdle.
         window.asdIdle = {
-            _t: null, _reset: null,
+            _t: null, _reset: null, _active: null, _dotnet: null, _bc: null, _last: 0, _wired: false,
             start: (dotnet, idleMs) => {
-                const reset = () => {
-                    clearTimeout(window.asdIdle._t);
-                    window.asdIdle._t = setTimeout(() => dotnet.invokeMethodAsync('OnIdle'), idleMs);
+                const idle = window.asdIdle;
+                idle._dotnet = dotnet;
+                const arm = () => {
+                    clearTimeout(idle._t);
+                    idle._t = setTimeout(() => dotnet.invokeMethodAsync('OnIdle'), idleMs);
                 };
-                window.asdIdle._reset = reset;
-                ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'].forEach(e =>
-                    document.addEventListener(e, reset, { passive: true }));
-                reset();
+                // Activity in THIS tab: re-arm, and tell this app's other tabs (at most once a second).
+                idle._active = () => {
+                    arm();
+                    const now = Date.now();
+                    if (idle._bc && now - idle._last > 1000) {
+                        idle._last = now;
+                        try { idle._bc.postMessage('active'); } catch (e) { }
+                    }
+                };
+                idle._reset = arm; // re-arm WITHOUT telling the other tabs (used for what they told us)
+                if (!idle._wired) {
+                    idle._wired = true;
+                    // Only what a PERSON does counts: pointer, keyboard, wheel/trackpad, touch — in the capture
+                    // phase, so a handler that stops propagation cannot hide it. Deliberately NOT `scroll`: it
+                    // also fires when the page scrolls something by itself (a refreshing feed, layout shifting
+                    // under scroll anchoring), and a page that does that would then never time out. Before, a
+                    // bubble-phase `scroll` listener was the only thing covering scrolling, and `scroll` does not
+                    // bubble — so reading a long list with the wheel counted as doing nothing.
+                    ['mousemove', 'mousedown', 'keydown', 'click', 'wheel', 'touchstart', 'touchmove'].forEach(e =>
+                        document.addEventListener(e, () => { if (idle._active) idle._active(); }, { passive: true, capture: true }));
+                    // One channel per ORIGIN (scheme + host + port), which is to say per app: working in one tab
+                    // keeps the app's other tabs signed in, and closes a warning one of them is already showing.
+                    try {
+                        idle._bc = new BroadcastChannel('asd-idle');
+                        idle._bc.onmessage = () => {
+                            if (idle._reset) idle._reset();
+                            if (idle._dotnet) idle._dotnet.invokeMethodAsync('OnActivityElsewhere').catch(() => { });
+                        };
+                    } catch (e) { idle._bc = null; }
+                }
+                arm();
             },
-            ping: () => { if (window.asdIdle._reset) window.asdIdle._reset(); },
-            stop: () => { clearTimeout(window.asdIdle._t); }
+            ping: () => { if (window.asdIdle._active) window.asdIdle._active(); },
+            stop: () => {
+                const idle = window.asdIdle;
+                clearTimeout(idle._t);
+                idle._active = null; idle._reset = null; idle._dotnet = null;
+            }
         };
 
         // Password-visibility toggle (delegated — works on ANY page, incl. change-password): one document

@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.5.1` | — |
+| `Asdamir.Tools` | `2.5.1` | `2.5.2` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -354,12 +354,21 @@ a re-create and land on the dashboard with no login.
 - *Single instance:* the registry is in-memory, so a scale-out deployment needs a shared store — the same
   caveat as `DataProtection:KeyPath`.
 
-> **Known gap (commercial mode): the idle/countdown values are not app-configurable yet.** The dialog reads
-> `gateway/client-settings`. A free-mode Gateway serves it from the app's own `AppConfigurations`; a
-> **commercial** Gateway does not have that endpoint (and AppManagement has no per-app client-settings
-> endpoint to proxy to), so the request fails, a warning is logged and the built-in defaults apply (5 minutes
-> idle, 30 seconds countdown). The `Session:*` rows `register_<app>.sql` seeds for the app are therefore not
-> yet read at runtime.
+- **The idle and countdown values are the app's own, in both modes (Tools 2.5.1+).** The dialog reads
+  `gateway/client-settings`. A free-mode Gateway serves it from the app's own `AppConfigurations`; a commercial
+  Gateway relays the control plane's answer for the app (`Session:IdleSeconds` / `Session:CountdownSeconds` under
+  the app in App Config). Until 2.5.1 the commercial Gateway had no such route — a gap this section used to
+  list — so the request failed and the built-in defaults applied (5 minutes idle, 30 seconds countdown).
+- **The session cookie is the app's own: `asd_session_<app>` (Tools 2.5.2+).** A browser keeps cookies per
+  HOST, not per port or path. With the default name every Asdamir app reachable under one host name — the
+  console and two apps on `localhost`, or two apps behind one production host — shared a single session
+  cookie, and signing in to one silently signed the user out of the others: the next click landed on the
+  login page with no warning. Upgrading an app to the new name signs its users out once.
+- **What counts as activity (Tools 2.5.2+).** Pointer, keyboard, wheel/trackpad and touch input, heard in the
+  capture phase. Turning the wheel over a list now counts (it did not: the detector listened for `scroll` in
+  the bubble phase, and `scroll` does not bubble). Script-driven scrolling deliberately does not count, or a
+  page with a refreshing feed would never time out. Activity in one tab keeps the app's other tabs signed in
+  and closes a warning one of them is showing (`BroadcastChannel`, which is per origin and therefore per app).
 
 **What the generated Gateway enforces (BOTH modes).**
 

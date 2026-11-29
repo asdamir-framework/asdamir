@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.5.1` | — |
+| `Asdamir.Tools` | `2.5.1` | `2.5.2` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,21 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.5.2] — 2026-11-29 — *pending publish* — apps on one host no longer sign each other out
+
+### Fixed
+- **One session cookie was shared by every Asdamir app on a host.** A browser keeps cookies per HOST — not per
+  port, not per path — and every generated app used the default name. Signing in to one overwrote the others'
+  session; their next request was redirected to the login page with no warning. A generated app's cookie is
+  now its own, `asd_session_<app>`. **Users are signed out once** when an app moves to the new name.
+- **Reading a long list counted as doing nothing.** The inactivity detector now counts wheel / trackpad and
+  touch input; it listened for `scroll` in the bubble phase, and `scroll` does not bubble. Script-driven
+  scrolling deliberately does not count.
+- **Working in one tab did not keep the app's other tabs signed in.** Tabs of one app now share activity.
+
+### Not changed
+- The default idle time stays 5 minutes (+30 seconds warning); it is the app's own setting since 2.5.1.
 
 ## [Tools 2.5.1] — 2026-11-29 — — two defects of generated apps, seen on a running install
 

@@ -78,6 +78,21 @@
         StateHasChanged();
     });
 
+    /// <summary>
+    /// The user is working in ANOTHER tab of this app. The idle clock here was already re-armed by the script;
+    /// if this tab is showing the warning, close it — otherwise it would count down and sign every tab out
+    /// while the user is busy in one of them.
+    /// </summary>
+    [JSInvokable]
+    public Task OnActivityElsewhere()
+    {
+        if (!_show) return Task.CompletedTask;
+        StopCountdown();
+        _show = false;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
     private async Task StayAsync()
     {
         StopCountdown();
