@@ -2623,7 +2623,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Data</code></td>
-<td><code>2.1.0</code></td>
+<td><code>2.2.0</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -2633,7 +2633,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.3.1</code></td>
+<td><code>2.4.0</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -4326,9 +4326,19 @@ is written — no database row, no configuration, no file.</p>
 </tr>
 </tbody>
 </table>
+<p><strong>An app that does not serve the probe endpoint.</strong> <code>gateway/admin/audittrail</code> is served by a free-mode app and
+by a commercial app generated before Tools 2.4.0. A commercial app generated since then keeps its audit trail
+centrally and serves no such endpoint — for it, this is the normal path. The probe then gets a <code>404</code>, which
+alone says nothing about the key. The check
+decides it with a <strong>control request</strong> (Tools 2.3.2+): the same GET, signed with a key generated on the spot
+that no Gateway knows. If the Gateway refuses the control with a <code>401</code> naming the signature while the real
+token got the <code>404</code>, authentication ran on that route and told the two keys apart — the row is <code>ACCEPTED</code>,
+and the detail says so. If the control gets the same <code>404</code>, authentication did not judge either token and the
+row stays <code>INCONCLUSIVE</code>. The control request is sent only after a <code>404</code>, is equally read-only, and carries a
+token that is valid nowhere.</p>
 <p><strong>What is sent, and why.</strong> A user-shaped app token — <code>token_use=app</code>, <code>app_code</code> = the app's registered
 code, <code>aud</code> = <code>--audience</code>, a <code>tid</code>, ES256 with the key's RFC 7638 <code>kid</code>, valid two minutes — to
-<code>gateway/admin/audittrail?limit=1</code>. A generated Gateway guards that endpoint with the <code>AppMgmtClient</code> policy,
+<code>gateway/admin/audittrail?limit=1</code>. A Gateway that serves that endpoint guards it with the <code>AppMgmtClient</code> policy,
 which requires a <code>client_id</code> the probe deliberately does not carry, so a trusted token is refused by
 <strong>authorization</strong> (<code>403</code>) before the controller runs and an untrusted one by <strong>authentication</strong> (<code>401</code>). An
 orchestration token is not used: a Gateway generated before 2.0, or a hand-written one, does not know the

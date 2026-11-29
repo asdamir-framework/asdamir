@@ -1879,7 +1879,7 @@ explicitly; <code>asdamir new app</code> emits exactly that, and the generated s
 several tenants, pass each user's tenant — nothing downstream changes. Seed <code>error.tenant.unresolved</code> for
 the user-facing message (the scaffold does, in all three cultures).</p>
 <p><strong>An endpoint for a caller that belongs to no tenant.</strong> Some endpoints serve the application as a whole
-and are called by a principal no tenant owns — a control plane reading the app's audit trail, for example.
+and are called by a principal no tenant owns — a control plane calling an operations endpoint, for example.
 Mark such an endpoint (controller or action) with <code>[AllowWithoutTenant]</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="na">[Authorize(Policy = &quot;AppMgmtClient&quot;)]</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="na">[AllowWithoutTenant]</span>
@@ -1890,7 +1890,7 @@ Mark such an endpoint (controller or action) with <code>[AllowWithoutTenant]</co
 that reads <code>TenantId</code> still gets the 403) and it authorizes nothing, so pair it with a policy that names
 the tenant-less caller. The middleware reads it from the matched endpoint: routing must have run before
 <code>UseMultiTenancy()</code>, which is the case in a <code>WebApplication</code> that does not call <code>UseRouting()</code> itself.
-Where it has not, the attribute is not seen and the request is refused. The generated Gateway's
+Where it has not, the attribute is not seen and the request is refused. A free-mode app's
 <code>gateway/admin/audittrail</code> carries it.</p>
 <p><strong>Opting out.</strong> A host that is single-tenant by design and cannot change its issuer may restore the old
 behaviour explicitly:</p>

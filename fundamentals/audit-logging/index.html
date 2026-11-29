@@ -1034,6 +1034,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-generated-apps-audit-trail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A generated app's audit trail
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="A generated app&#39;s audit trail">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#moving-an-existing-commercial-app-to-the-central-trail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Moving an existing commercial app to the central trail
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#viewing-the-trail" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1655,6 +1683,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-generated-apps-audit-trail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A generated app's audit trail
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="A generated app&#39;s audit trail">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#moving-an-existing-commercial-app-to-the-central-trail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Moving an existing commercial app to the central trail
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#viewing-the-trail" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1697,7 +1753,7 @@
 
 
 <h1 id="audit-logging">Audit Logging<a class="headerlink" href="#audit-logging" title="Permanent link">&para;</a></h1>
-<p><strong>Packages:</strong> <code>Asdamir.Core</code> (contracts, <code>AuditEntry</code>), <code>Asdamir.Web</code> (audit middleware)</p>
+<p><strong>Packages:</strong> <code>Asdamir.Core</code> (contracts, <code>AuditEntry</code>), <code>Asdamir.Web</code> (audit middleware), <code>Asdamir.Data</code> (central delivery for a managed app)</p>
 <h2 id="introduction">Introduction<a class="headerlink" href="#introduction" title="Permanent link">&para;</a></h2>
 <p>Audit logging records <strong>security-relevant actions</strong> — who did what, to which entity, when, and from where — into a durable audit trail, separate from operational logs. It answers "who changed this order?" months later.</p>
 <h2 id="the-audit-entry">The audit entry<a class="headerlink" href="#the-audit-entry" title="Permanent link">&para;</a></h2>
@@ -1723,8 +1779,84 @@
 <p>Configure it via <code>AuditLoggingOptions</code>. The middleware caps the request body it reads (it does not buffer unbounded streams) and records authorization decisions (grant/deny) for security review.</p>
 <h2 id="pii-safety">PII safety<a class="headerlink" href="#pii-safety" title="Permanent link">&para;</a></h2>
 <p>Audit records flow through the framework's <strong>recipient masking</strong> and <strong>HTML sanitization</strong> helpers (<code>Asdamir.Core.Sanitization</code>) so emails/phone numbers and markup are stored safely.</p>
+<h2 id="a-generated-apps-audit-trail">A generated app's audit trail<a class="headerlink" href="#a-generated-apps-audit-trail" title="Permanent link">&para;</a></h2>
+<p><code>asdamir new app</code> gives the Gateway a global action filter (<code>Audit/Audit.cs</code>) that records every
+state-changing request (<code>POST</code> / <code>PUT</code> / <code>PATCH</code> / <code>DELETE</code>): who, what, which target, and the outcome,
+written after the action ran. <code>[AuditAction("orders.approve", "Order")]</code> names an action; <code>[SkipAudit]</code> opts an
+endpoint or a controller out. Where the entry goes depends on the app's mode:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Commercial (default)</th>
+<th>Free (<code>--mode free</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stored in</td>
+<td>the control plane's central audit trail, under the app's id</td>
+<td>the app's own <code>dbo.AuditLog</code></td>
+</tr>
+<tr>
+<td>Written by</td>
+<td><code>ICentralAuditWriter</code> (<code>Asdamir.Data.Audit</code>) → <code>POST api/admin/audit/ingest</code></td>
+<td>the <code>AuditLog_Insert</code> procedure</td>
+</tr>
+<tr>
+<td>Read at</td>
+<td>the console's <strong>Audit Trail</strong> screen</td>
+<td><code>GET gateway/admin/audittrail</code></td>
+</tr>
+<tr>
+<td>Audit objects in the app's database</td>
+<td>none</td>
+<td>table + two procedures</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Central delivery</strong> (commercial, Data 2.2.0+) is registered by the generated <code>Program.cs</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddCentralAuditForwarding</span><span class="p">(</span><span class="n">o</span><span class="w"> </span><span class="o">=&gt;</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="p">{</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">AppCode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">[</span><span class="s">&quot;App:Code&quot;</span><span class="p">]</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="s">&quot;Orders&quot;</span><span class="p">;</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">ServiceKeyPem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">[</span><span class="n">AppServiceKey</span><span class="p">.</span><span class="n">ConfigurationKey</span><span class="p">];</span><span class="w"> </span><span class="c1">// the app&#39;s own service key</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">Issuer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">[</span><span class="s">&quot;Jwt:Issuer&quot;</span><span class="p">];</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">Audience</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">[</span><span class="s">&quot;Jwt:Audience&quot;</span><span class="p">];</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="p">});</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddHttpClient</span><span class="p">(</span><span class="n">CentralAuditForwarder</span><span class="p">.</span><span class="n">HttpClientName</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">BaseAddress</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">Uri</span><span class="p">(</span><span class="n">adminConsoleApi</span><span class="p">));</span>
+</code></pre></div>
+<p>What it guarantees, and what it does not:</p>
+<ul>
+<li>A request never waits for the delivery and never fails because of it.</li>
+<li>The app is taken from the <strong>service token</strong> (<code>token_use=app-audit</code>), never from the request body, so an app
+  can add to its own trail only. A user's token, a log-forwarding token and an agent-audit token are refused.</li>
+<li>A failed delivery is retried, with a growing pause, for as long as the host runs. Every entry carries its
+  own id, so a retry cannot store it twice.</li>
+<li>An entry the process gives up on is written to the application log at <code>Error</code>, in full, as
+  <code>AUDIT ENTRY NOT DELIVERED …</code>. That happens in three cases: the in-memory queue is full
+  (<code>QueueCapacity</code>, default 5000), the control plane refuses the entry as malformed, or the host stops before
+  the control plane came back (<code>ShutdownFlush</code>, default 5 s).</li>
+<li>The queue is in memory. Entries still queued when the process is <strong>killed</strong> rather than stopped are lost
+  without a log line.</li>
+</ul>
+<h3 id="moving-an-existing-commercial-app-to-the-central-trail">Moving an existing commercial app to the central trail<a class="headerlink" href="#moving-an-existing-commercial-app-to-the-central-trail" title="Permanent link">&para;</a></h3>
+<p>An app generated before Tools 2.4.0 writes its trail to its own database, where no console screen reads it.
+To move it:</p>
+<ol>
+<li>Bring the control plane to a release that serves <code>api/admin/audit/ingest</code>, and apply its database
+   migrations.</li>
+<li>Raise the app's <code>Asdamir.Data</code> to 2.2.0 or later.</li>
+<li>In the Gateway's <code>Program.cs</code>, add the registration above and replace the <code>IAuditLogStore</code> registration
+   with a store that calls <code>ICentralAuditWriter.Write(...)</code> — copy <code>CentralAuditLogStore</code> from a freshly
+   generated app's <code>Audit/Audit.cs</code>.</li>
+<li>Remove <code>Controllers/AuditTrailController.cs</code>. Leave the old <code>dbo.AuditLog</code> table in place until its rows
+   are no longer needed; nothing writes to it afterwards. Existing rows are not copied to the control plane.</li>
+</ol>
+<p>The app needs a way to sign the delivery: its service key (<code>App:ServiceKeyPem</code>, with the public half
+registered on the control plane) or, on a deployment that still shares one key, <code>Jwt:Key</code>.</p>
 <h2 id="viewing-the-trail">Viewing the trail<a class="headerlink" href="#viewing-the-trail" title="Permanent link">&para;</a></h2>
-<p>The AdminConsole exposes an <strong>Audit Trail</strong> page with filtering by user, app, action and time window.</p>
+<p>The AdminConsole exposes an <strong>Audit Trail</strong> page with filtering by user, app, action and time window. It shows
+the console's own entries and those of every managed app that delivers its trail centrally.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../authorization/">Authorization</a> · <a href="../observability/">Observability</a> · <a href="../../web-security/">Web Security</a></li>
