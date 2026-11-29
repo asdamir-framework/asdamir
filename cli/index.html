@@ -2655,7 +2655,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.6.0</code></td>
+<td><code>2.6.1</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -2932,6 +2932,10 @@ setup — see <a href="#asdamir-new-app-free-vs-commercial-mode">free vs commerc
 </tr>
 </tbody>
 </table>
+<p><strong>Generated tests run with no secrets and no database.</strong> <code>new app</code> emits a Gateway test project whose host
+brings every setting it needs (<code>SmokeFactory</code>), so <code>./run-tests.sh</code> is green on a fresh clone and on a build
+server, in both modes. Besides the health and audit-trail tests it pins the sign-in attempt limit
+(<code>SignInRateLimitTests</code>: the eleventh request to <code>gateway/auth/login</code> within a minute answers 429).</p>
 <blockquote>
 <p>The verb comes first: <strong><code>asdamir new app|entity|page|feature|module|mobile</code></strong>, <strong><code>asdamir add field</code></strong>, <strong><code>asdamir rollback</code></strong> (the inverse of <code>new feature</code>), and <strong><code>asdamir rollback app</code></strong> (the inverse of <code>new app</code> — whole-app teardown).</p>
 </blockquote>
