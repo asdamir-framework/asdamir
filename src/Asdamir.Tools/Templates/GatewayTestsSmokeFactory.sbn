@@ -41,6 +41,11 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
             services.AddSingleton<IAuditLogStore>(sp => sp.GetRequiredService<RecordingAuditLogStore>());
             // Test-only controllers in this assembly (AuditProbeController).
             services.AddControllers().AddApplicationPart(typeof(SmokeFactory).Assembly);
+{{ if !IsFreeMode ~}}
+            // AppManagement is never called from a test: the host's settings may point at a running one, and a
+            // sign-in test would become a real failed sign-in there. This stands in for it.
+            services.AddHttpClient("appmgmt").ConfigurePrimaryHttpMessageHandler(() => new AppManagementStub());
+{{ end ~}}
         });
     }
 
@@ -48,6 +53,28 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
     public IReadOnlyList<AuditLogEntry> AuditEntries => Services.GetRequiredService<RecordingAuditLogStore>().Entries;
 }
 
+{{ if !IsFreeMode ~}}
+/// <summary>
+/// Stands in for AppManagement in tests: every sign-in is refused, and the client settings it serves are
+/// deliberately NOT the defaults (777 / 77), so a test can tell "relayed from AppManagement" from "fell back".
+/// </summary>
+public sealed class AppManagementStub : HttpMessageHandler
+{
+    /// <inheritdoc />
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        var path = request.RequestUri!.AbsolutePath;
+        var (status, json) = path.EndsWith("/app-client-settings", StringComparison.Ordinal)
+            ? (System.Net.HttpStatusCode.OK, """{"idleSeconds":777,"countdownSeconds":77,"otpCodeLifetimeSeconds":120}""")
+            : (System.Net.HttpStatusCode.Unauthorized, """{"error":"Invalid credentials"}""");
+        return Task.FromResult(new HttpResponseMessage(status)
+        {
+            Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
+        });
+    }
+}
+
+{{ end ~}}
 /// <summary>The test host's audit store: keeps entries in memory and sends them nowhere.</summary>
 public sealed class RecordingAuditLogStore : IAuditLogStore
 {

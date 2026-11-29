@@ -76,6 +76,23 @@ app.UseGlobalExceptionHandling();
 
 Not recorded: a request rejected by automatic model validation (`400`) or by the rate limiter (`429`).
 
+### Sign-in and the other auth actions
+
+Nobody is signed in on a sign-in request, so the filter has no user to record. The generated auth controller
+(Tools 2.5.1+) therefore labels each action and names the account it was about:
+
+| Action | Label | User recorded |
+|---|---|---|
+| `POST gateway/auth/login` | `auth.login` | the e-mail submitted |
+| `POST gateway/auth/twofactor/verify` | `auth.twofactor` | none (the request carries a token and a code) |
+| `POST gateway/auth/change-password` | `auth.change-password` | the e-mail submitted (commercial) / the signed-in user (free) |
+| `POST gateway/auth/forgot-password` | `auth.forgot-password` | the e-mail submitted |
+| `POST gateway/auth/refresh` | — not audited (`[SkipAudit]`) | |
+
+An endpoint of your own that is reached before sign-in does the same with one call —
+`AuditRequest.NameSubmittedUser(HttpContext, email)` — and must pass an e-mail or user name only, never a
+password or a code. Before 2.5.1 all five were `auth.post` with an empty user.
+
 **Adding the spool to an app generated before Tools 2.5.0:** raise `Asdamir.Data` to 2.3.0, add the
 `o.SpoolDirectory = …` line shown below to `AddCentralAuditForwarding`, add `audit-spool/` to `.gitignore`,
 and give test hosts their own directory (`Audit:SpoolDirectory` → a temporary path).

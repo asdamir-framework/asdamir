@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.5.0` | — |
+| `Asdamir.Tools` | `2.5.0` | `2.5.1` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,26 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.5.1] — 2026-11-29 — *pending publish* — two defects of generated apps, seen on a running install
+
+### Fixed
+- **A commercial app ignored the session timeout an operator set for it.** The generated Server asks its
+  Gateway for `gateway/client-settings` on every page; a commercial Gateway had no such route, the call was
+  refused (401), and the Server silently used its defaults (5 minutes / 30 seconds). The generated Gateway now
+  relays the control plane's answer for the app. Unreachable → the defaults, never an error. Requires a control
+  plane that serves `api/admin/auth/app-client-settings`.
+- **A sign-in was audited as `auth.post`, by nobody.** Every action of the generated auth controller had the
+  same label and an empty user. They are now `auth.login`, `auth.twofactor`, `auth.change-password` and
+  `auth.forgot-password`, and the ones that carry an e-mail name that account. Renewing a token is no longer
+  audited. Both modes.
+
+### Changed
+- Generated tests never call the control plane: the test host answers for it.
+
+### Not covered
+- The action and reason texts in the trail are stored as written, not translated.
+- An app generated earlier needs these by hand; see *Audit Logging*.
 
 ## [Data 2.3.0 · Tools 2.5.0] — 2026-11-29 — audit entries survive a killed process
 

@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using {{ GatewayNamespace }}.Audit;
 
 namespace {{ GatewayNamespace }}.Controllers;
 
@@ -44,22 +45,28 @@ public sealed class AuthController : ControllerBase
     // users granted a role on THIS app (or super admins) can sign in.
     private string AppCode => _config["App:Code"] ?? "{{ AppName }}";
 
+    // Audit: each action here has its own label (they used to be one indistinguishable "auth.post"), and the
+    // ones nobody is signed in to yet name the account they were asked about — otherwise the trail cannot say
+    // who tried to sign in. Refresh is opted out: it is the client renewing a token, many times an hour.
     [HttpPost("login")]
+    [AuditAction("auth.login", "User")]
     public Task<IActionResult> Login([FromBody] LoginRequest req, CancellationToken ct)
-        => ProxyAsync("api/admin/auth/app-login",
+        => ProxyAsync(req.Email, "api/admin/auth/app-login",
             new { email = req.Email, password = req.Password, appCode = AppCode }, ct);
 
     [HttpPost("twofactor/verify")]
+    [AuditAction("auth.twofactor", "User")]
     public Task<IActionResult> VerifyTwoFactor([FromBody] TwoFactorVerifyRequest req, CancellationToken ct)
-        => ProxyAsync("api/admin/auth/app-twofactor/verify",
+        => ProxyAsync(null, "api/admin/auth/app-twofactor/verify",
             new { twoFactorToken = req.TwoFactorToken, code = req.Code, appCode = AppCode }, ct);
 
     // Refresh: rotate the (single-use) refresh token for a new access token, app-scoped. AppManagement
     // re-issues exactly this app's permissions. Lets the client recover from an expired access token
     // without forcing a re-login.
     [HttpPost("refresh")]
+    [SkipAudit]
     public Task<IActionResult> Refresh([FromBody] RefreshRequest req, CancellationToken ct)
-        => ProxyAsync("api/admin/auth/app-refresh",
+        => ProxyAsync(null, "api/admin/auth/app-refresh",
             new { refreshToken = req.RefreshToken, appCode = AppCode }, ct);
 
     // Self-service password change (the profile menu's page posts here). The credential is CENTRAL, so
@@ -68,19 +75,22 @@ public sealed class AuthController : ControllerBase
     // come back as ONE opaque localized ProblemDetails (error.auth.change_password_invalid), and success
     // revokes every refresh token centrally.
     [HttpPost("change-password")]
+    [AuditAction("auth.change-password", "User")]
     public Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest req, CancellationToken ct)
-        => ProxyAsync("api/admin/auth/app-change-password",
+        => ProxyAsync(req.Email, "api/admin/auth/app-change-password",
             new { email = req.Email, currentPassword = req.CurrentPassword, newPassword = req.NewPassword, appCode = AppCode }, ct);
 
     // Identity (and thus password reset) is central — forward to AppManagement, which always answers
     // generically so callers can't probe which emails exist.
     [HttpPost("forgot-password")]
+    [AuditAction("auth.forgot-password", "User")]
     public Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest req, CancellationToken ct)
-        => ProxyAsync("api/admin/auth/forgot-password", new { email = req.Email }, ct);
+        => ProxyAsync(req.Email, "api/admin/auth/forgot-password", new { email = req.Email }, ct);
 
     /// <summary>Forwards the request to AppManagement and relays its JSON response verbatim.</summary>
-    private async Task<IActionResult> ProxyAsync(string path, object body, CancellationToken ct)
+    private async Task<IActionResult> ProxyAsync(string? account, string path, object body, CancellationToken ct)
     {
+        AuditRequest.NameSubmittedUser(HttpContext, account);
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var client = _httpFactory.CreateClient("appmgmt");

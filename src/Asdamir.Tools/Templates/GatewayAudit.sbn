@@ -154,7 +154,7 @@ public sealed class AuditActionFilter(IAuditLogStore audit, ILogger<AuditActionF
         var targetType = meta?.TargetType ?? d.ControllerName;
         var targetId = RouteValue(context, "id") ?? RouteValue(context, "code") ?? RouteValue(context, "key");
 
-        var (userId, userName) = AuditRequest.Actor(http.User);
+        var (userId, userName) = AuditRequest.Actor(http);
         var (ok, error) = Outcome(executed, http);
 
         // Marked BEFORE the write: the action ran, so this request is this filter's to record — the refusal
@@ -231,7 +231,7 @@ public sealed class AuditRefusalMiddleware(RequestDelegate next, ILogger<AuditRe
         var targetId = RouteValue(http, "id") ?? RouteValue(http, "code") ?? RouteValue(http, "key")
             ?? (d is null ? http.Request.Path.Value : null);
 
-        var (userId, userName) = AuditRequest.Actor(http.User);
+        var (userId, userName) = AuditRequest.Actor(http);
         var ip = http.Connection.RemoteIpAddress?.ToString();
         var reason = status == StatusCodes.Status401Unauthorized
             ? "401 — refused before the action ran: not signed in"
@@ -297,12 +297,30 @@ internal static class AuditRequest
 
     public static bool IsStateChanging(string method) => StateChangingMethods.Contains(method);
 
-    /// <summary>The signed-in user of the request; both empty for a request nobody signed.</summary>
-    public static (int? UserId, string? UserName) Actor(ClaimsPrincipal user)
+    /// <summary><c>HttpContext.Items</c> key under which a sign-in endpoint names the account it was asked about.</summary>
+    public const string SubmittedUserKey = "__audit.submitted-user";
+
+    /// <summary>
+    /// For an endpoint nobody is signed in to yet (sign-in, forgotten password): records WHICH account the
+    /// request was about, so the trail can answer "who tried to sign in". Without it every such entry has an
+    /// empty user. Call it with the submitted e-mail only — never with a password or a code.
+    /// </summary>
+    public static void NameSubmittedUser(HttpContext http, string? email)
     {
+        if (!string.IsNullOrWhiteSpace(email)) http.Items[SubmittedUserKey] = email.Trim();
+    }
+
+    /// <summary>
+    /// Who the entry is about: the signed-in user of the request, or — for a request nobody signed — the
+    /// account a sign-in endpoint named with <see cref="NameSubmittedUser"/>.
+    /// </summary>
+    public static (int? UserId, string? UserName) Actor(HttpContext http)
+    {
+        var user = http.User;
         var sub = user.FindFirst("sub")?.Value ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         int? userId = int.TryParse(sub, out var uid) ? uid : null;
-        var userName = user.FindFirstValue("email") ?? user.FindFirstValue(ClaimTypes.Email) ?? user.Identity?.Name;
+        var userName = user.FindFirstValue("email") ?? user.FindFirstValue(ClaimTypes.Email) ?? user.Identity?.Name
+            ?? http.Items[SubmittedUserKey] as string;
         return (userId, userName);
     }
 }

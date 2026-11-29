@@ -462,6 +462,12 @@ public static class AppCommand
         // Free mode keeps its audit trail locally, so it also gets the endpoint that reads it.
         if (isFreeMode)
             outputs = [.. outputs, ($"src/{gatewayProject}/Controllers/AuditTrailController.cs", "GatewayAuditTrailController")];
+        // Commercial: client settings (session timeout) are central, so the Gateway relays AppManagement's
+        // answer for this app. (Free mode serves its own — FreeGatewayClientSettingsController, written below.)
+        // The generated Server has always called gateway/client-settings; until Tools 2.5.1 a commercial
+        // Gateway had no such route, the call was refused, and an operator's setting never took effect.
+        else
+            outputs = [.. outputs, ($"src/{gatewayProject}/Controllers/ClientSettingsController.cs", "GatewayClientSettingsController")];
 
         var written = 0;
         foreach (var (relPath, templateName) in outputs)

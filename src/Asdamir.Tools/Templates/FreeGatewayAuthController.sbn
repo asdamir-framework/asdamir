@@ -17,6 +17,7 @@ using Asdamir.Core.Models;
 using Asdamir.Core.Services;
 using {{ GatewayNamespace }}.Auth;
 
+using {{ GatewayNamespace }}.Audit;
 namespace {{ GatewayNamespace }}.Controllers;
 
 public sealed record LoginRequest([Required, EmailAddress] string Email, [Required] string Password);
@@ -70,10 +71,14 @@ public sealed class AuthController : ControllerBase
     // This app's own code — stamped into the JWT (token_use=app, app_code) exactly like the central flow.
     private string AppCode => _config["App:Code"] ?? "{{ AppName }}";
 
+    // Audit: each action here has its own label, and the ones nobody is signed in to yet name the account
+    // they were asked about — otherwise the trail cannot say who tried to sign in. Refresh is opted out.
     [HttpPost("login")]
     [AllowAnonymous]
+    [AuditAction("auth.login", "User")]
     public async Task<IActionResult> Login([FromBody] LoginRequest req, CancellationToken ct)
     {
+        AuditRequest.NameSubmittedUser(HttpContext, req.Email);
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var user = await _identity.FindByEmailAsync(req.Email, ct);
@@ -121,6 +126,7 @@ public sealed class AuthController : ControllerBase
 
     [HttpPost("twofactor/verify")]
     [AllowAnonymous]
+    [AuditAction("auth.twofactor", "User")]
     public async Task<IActionResult> VerifyTwoFactor([FromBody] TwoFactorVerifyRequest req, CancellationToken ct)
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
@@ -141,6 +147,7 @@ public sealed class AuthController : ControllerBase
     // token without a re-login. Reuse of an already-rotated token revokes the whole chain (theft guard).
     [HttpPost("refresh")]
     [AllowAnonymous]
+    [SkipAudit]
     public async Task<IActionResult> Refresh([FromBody] RefreshRequest req, CancellationToken ct)
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
@@ -157,8 +164,10 @@ public sealed class AuthController : ControllerBase
     // reset email is the app's to do (free mode ships no mail transport by default).
     [HttpPost("forgot-password")]
     [AllowAnonymous]
+    [AuditAction("auth.forgot-password", "User")]
     public IActionResult ForgotPassword([FromBody] ForgotPasswordRequest req)
     {
+        AuditRequest.NameSubmittedUser(HttpContext, req.Email);
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
         return Ok(new { message = "If an account exists for that email, reset instructions have been sent." });
     }
@@ -168,6 +177,7 @@ public sealed class AuthController : ControllerBase
     // runs only under the user's own bearer token. Verifies the current password with the SAME audited
     // PBKDF2 primitive as login, writes the new hash, then revokes every refresh token (other sessions die).
     [HttpPost("change-password")]
+    [AuditAction("auth.change-password", "User")]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest req, CancellationToken ct)
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
