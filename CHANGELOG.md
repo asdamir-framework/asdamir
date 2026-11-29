@@ -16,7 +16,7 @@ sentence that was, when this was written, three releases stale.
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
 | `Asdamir.Core` | `2.0.1` | — |
-| `Asdamir.Data` | `2.2.0` | `2.3.0` built, pending publish |
+| `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
 | `Asdamir.Tools` | `2.4.1` | `2.5.0` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
@@ -31,7 +31,7 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Data 2.3.0 · Tools 2.5.0] — 2026-11-29 — *pending publish* — audit entries survive a killed process
+## [Data 2.3.0 · Tools 2.5.0] — 2026-11-29 — *Data published; Tools pending publish* — audit entries survive a killed process
 
 A managed app held its undelivered audit entries in memory. A clean stop wrote them to the log; a **kill** — an
 out-of-memory kill, a crashed container, a forced redeploy — lost them without a line.
