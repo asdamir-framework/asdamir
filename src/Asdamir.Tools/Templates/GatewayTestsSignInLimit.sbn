@@ -32,6 +32,27 @@ public sealed class SignInRateLimitTests
     }
 
     [Fact]
+    public async Task Throttled_sign_in_attempts_leave_one_audit_entry_a_minute_not_one_each()
+    {
+        using var factory = new SmokeFactory();
+        var client = factory.CreateClient();
+
+        // Ten are let through (and refused by validation, which is not audited); five more are throttled.
+        for (var i = 0; i < 15; i++) await client.PostAsJsonAsync("gateway/auth/login", new { });
+
+        var throttled = factory.AuditEntries
+            .Where(e => e.ErrorMessage == "429 — refused before the action ran: too many requests from this address (recorded once a minute)")
+            .ToList();
+        // One when all five fall in one clock minute, two when the loop straddles a minute boundary — never five.
+        Assert.InRange(throttled.Count, 1, 2);
+        Assert.All(throttled, e =>
+        {
+            Assert.Equal("auth.login", e.Action);
+            Assert.Equal("failure", e.Result);
+        });
+    }
+
+    [Fact]
     public async Task An_endpoint_outside_the_credential_controller_is_not_limited()
     {
         using var factory = new SmokeFactory();

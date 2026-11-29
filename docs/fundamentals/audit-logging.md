@@ -70,6 +70,13 @@ app.UseGlobalExceptionHandling();
 - **Unsigned** refusals are bounded to 20 a minute per address — anyone on the network can send unsigned
   writes, and each would otherwise become an entry. The twentieth says the limit was reached. A signed-in
   user's refusals are never dropped. The bound is in memory, per process.
+- **A request the rate limiter turns away (`429`) is recorded once a minute per address** (Tools 2.6.2+), with
+  the reason `429 — refused before the action ran: too many requests from this address (recorded once a
+  minute)` and the action of the endpoint it was aimed at (`auth.login`, …). The first refusal tells an
+  operator that an address is hammering the sign-in; the thousand after it would say nothing new. An endpoint
+  marked `[SkipAudit]` (token renewal) stays out.
+- **A request rejected by validation (`400`) is not recorded, on purpose.** Nothing was attempted against the
+  data and nobody was refused access; recording every malformed body would fill the trail with client bugs.
 - A write the action (or an inner filter) refuses with `Forbid()` or `Challenge()` is recorded as a failure
   with the reason `403 — not permitted` / `401 — not signed in`. Before Tools 2.4.1 the filter recorded it as
   a **success**: those results carry no status code until they execute, and the filter read the untouched 200.

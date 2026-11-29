@@ -203,6 +203,9 @@ public sealed class AuditRefusalMiddleware(RequestDelegate next, ILogger<AuditRe
 {
     // One per application (a middleware instance lives as long as the pipeline), so the bound is the app's own.
     private readonly UnsignedRefusals _unsigned = new();
+    // A throttled address is recorded ONCE a minute: the first refusal says an attack (or a broken client) is
+    // under way; the thousand that follow say nothing new and would bury everything else in the trail.
+    private readonly UnsignedRefusals _throttled = new(perMinute: 1);
 
     public async Task InvokeAsync(HttpContext http)
     {
@@ -214,7 +217,8 @@ public sealed class AuditRefusalMiddleware(RequestDelegate next, ILogger<AuditRe
     private async Task MaybeAuditAsync(HttpContext http)
     {
         var status = http.Response.StatusCode;
-        if (status is not (StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden)) return;
+        var throttledRequest = status == StatusCodes.Status429TooManyRequests;
+        if (!throttledRequest && status is not (StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden)) return;
         if (!AuditRequest.IsStateChanging(http.Request.Method)) return;
         if (http.Items.ContainsKey(AuditRequest.RecordedKey)) return;
 
@@ -233,13 +237,19 @@ public sealed class AuditRefusalMiddleware(RequestDelegate next, ILogger<AuditRe
 
         var (userId, userName) = AuditRequest.Actor(http);
         var ip = http.Connection.RemoteIpAddress?.ToString();
-        var reason = status == StatusCodes.Status401Unauthorized
-            ? "401 — refused before the action ran: not signed in"
-            : "403 — refused before the action ran: not permitted";
+        var reason = throttledRequest ? AuditRequest.ThrottledReason
+            : status == StatusCodes.Status401Unauthorized
+                ? "401 — refused before the action ran: not signed in"
+                : "403 — refused before the action ran: not permitted";
 
+        if (throttledRequest)
+        {
+            // The rate limiter turned the request away (sign-in attempts, mostly). Once a minute per address.
+            if (_throttled.Admit(ip ?? "unknown", DateTime.UtcNow) == UnsignedRefusals.Verdict.Drop) return;
+        }
         // A caller nobody can be held to account for is bounded: anyone on the network can send unsigned
         // writes, and each would otherwise become an audit entry. A signed-in user's refusals are never dropped.
-        if (http.User.Identity?.IsAuthenticated != true)
+        else if (http.User.Identity?.IsAuthenticated != true)
         {
             switch (_unsigned.Admit(ip ?? "unknown", DateTime.UtcNow))
             {
@@ -267,7 +277,7 @@ public sealed class AuditRefusalMiddleware(RequestDelegate next, ILogger<AuditRe
 /// minute, the last of which says so. In memory, one per application — a bound on noise, not a rate limiter (the
 /// request itself was already refused).
 /// </summary>
-internal sealed class UnsignedRefusals
+internal sealed class UnsignedRefusals(int perMinute = UnsignedRefusals.PerMinute)
 {
     public const int PerMinute = 20;
     private const int MaxTrackedAddresses = 10_000;
@@ -282,13 +292,16 @@ internal sealed class UnsignedRefusals
         if (_seen.Count > MaxTrackedAddresses) _seen.Clear();   // many addresses at once: start over rather than grow
         var (_, count) = _seen.AddOrUpdate(address, _ => (minute, 1),
             (_, seen) => seen.Minute == minute ? (minute, seen.Count + 1) : (minute, 1));
-        return count < PerMinute ? Verdict.Record : count == PerMinute ? Verdict.Last : Verdict.Drop;
+        return count < perMinute ? Verdict.Record : count == perMinute ? Verdict.Last : Verdict.Drop;
     }
 }
 
 /// <summary>What the filter and the refusal middleware must agree on.</summary>
 internal static class AuditRequest
 {
+    /// <summary>The stored reason of a request the rate limiter turned away. Stable text: the console maps it to the operator's language.</summary>
+    public const string ThrottledReason = "429 — refused before the action ran: too many requests from this address (recorded once a minute)";
+
     /// <summary><c>HttpContext.Items</c> key the filter sets once it has taken a request.</summary>
     public const string RecordedKey = "__audit.recorded";
 

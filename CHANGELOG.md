@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.6.1` | — |
+| `Asdamir.Tools` | `2.6.1` | `2.6.2` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,25 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.6.2] — 2026-11-29 — *pending publish* — throttled sign-in attempts are in the audit trail
+
+### Fixed
+- **A request the rate limiter turned away (`429`) left no audit entry in a generated app.** A
+  password-guessing run that hit the limit was invisible in the trail from that moment on: the attempts before
+  the limit were recorded as failed sign-ins, the hundreds after it as nothing. The generated refusal
+  middleware now records it **once a minute per address**, as a `failure` under the action it was aimed at
+  (`auth.login`), with the reason
+  `429 — refused before the action ran: too many requests from this address (recorded once a minute)`.
+  A new generated test pins it.
+
+### Decided
+- A request rejected by validation (`400`) stays out of the trail: nothing was attempted against the data and
+  nobody was refused access.
+
+### Existing generated apps
+- Take the current `src/<App>.Gateway/Audit/Audit.cs` from a freshly generated app (`asdamir app doctor`
+  lists the file as different).
 
 ## [Tools 2.6.1] — 2026-11-29 — generated tests that pass off the generating machine
 
