@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.1.0` | — |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.6.3` | `2.7.0` built, pending publish |
+| `Asdamir.Tools` | `2.7.0` | — |
 | `Asdamir.Web` | `2.8.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,7 +31,7 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Tools 2.7.0] — 2026-11-29 — *pending publish* — generated apps honour a listed reverse proxy
+## [Tools 2.7.0] — 2026-11-29 — generated apps honour a listed reverse proxy
 
 ### Added
 - **Both tiers of a generated app call `AddTrustedProxies` / `UseTrustedProxies`** (Core 2.1.0), first in the
