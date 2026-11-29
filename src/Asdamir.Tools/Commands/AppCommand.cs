@@ -123,6 +123,39 @@ public static class AppCommand
         return appCmd;
     }
 
+    /// <summary>
+    /// Templates whose output is the FRAMEWORK'S plumbing rather than the application's own code: a developer
+    /// is not expected to edit these files, so when the template changes, an app generated earlier is simply
+    /// behind. <c>asdamir app doctor</c> compares exactly these files with what the current tool generates.
+    /// Everything else (Program.cs, pages, the demo controller) is the app's to change and is compared by its
+    /// wiring calls, not byte for byte. A name here that is not a template fails a test.
+    /// </summary>
+    internal static readonly HashSet<string> FrameworkOwnedTemplates = new(StringComparer.Ordinal)
+    {
+        "GatewayAudit", "GatewayAuditTrailController", "GatewayClientSettingsController", "FreeGatewayClientSettingsController",
+        "GatewayHealthController", "GatewayMenuController", "FreeGatewayMenuController",
+        "GatewayLocalizationController", "FreeGatewayLocalizationController", "GatewayBackgroundRunsController",
+        "ServerAppUserSessionStore", "ServerAuthEndpoints", "ServerGatewayTokenAuthStateProvider",
+        "ServerSessionTimeout", "ServerCultureCircuitHandler", "ServerLocalizationWarmup", "ServerThemeEndpoints",
+        "RunTestsSh", "RestartSh",
+    };
+
+    /// <summary>Where a generated app records how it was generated (read by <c>asdamir app doctor</c>).</summary>
+    internal const string ManifestPath = ".asdamir/template.json";
+
+    /// <summary>This tool's own version, as <c>asdamir --version</c> prints it.</summary>
+    internal static string ToolVersion =>
+        (System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(
+            typeof(AppCommand).Assembly)?.InformationalVersion ?? "0.0.0").Split('+')[0];
+
+    // The framework-owned files written by the current run, relative to the app root.
+    [ThreadStatic] private static List<string>? _ownedThisRun;
+
+    private static void NoteOwned(string relPath, string templateName)
+    {
+        if (FrameworkOwnedTemplates.Contains(templateName)) (_ownedThisRun ??= []).Add(relPath.Replace('\\', '/'));
+    }
+
     private sealed record RawInputs(
         string Name, DirectoryInfo Output, string NsOverride, string LocalFeed, string FrameworkVersion,
         string ServerName, string ApiName, string Database, string DbServer,
@@ -469,6 +502,7 @@ public static class AppCommand
         else
             outputs = [.. outputs, ($"src/{gatewayProject}/Controllers/ClientSettingsController.cs", "GatewayClientSettingsController")];
 
+        _ownedThisRun = [];
         var written = 0;
         foreach (var (relPath, templateName) in outputs)
         {
@@ -476,6 +510,7 @@ public static class AppCommand
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             if (File.Exists(target)) { Console.WriteLine($"  SKIP (exists): {relPath}"); continue; }
             File.WriteAllText(target, TemplateRenderer.Render(templateName, model));
+            NoteOwned(relPath, templateName);
             // Shell scripts (run-tests.sh) need the executable bit so `./run-tests.sh` works out of the box.
             if (!OperatingSystem.IsWindows() && relPath.EndsWith(".sh", StringComparison.Ordinal))
                 File.SetUnixFileMode(target, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
@@ -558,6 +593,25 @@ public static class AppCommand
         written += WriteAsset(appRoot, $"db/migrations/V{model.BackgroundRunsStamp}__background_runs.sql", "BackgroundRuns.sql");
 
         Console.WriteLine();
+        // How this app was generated — the tool version, the mode, and which files are the framework's own.
+        // `asdamir app doctor` reads it to tell, later, what the app is missing compared with a newer tool.
+        var manifest = Path.Combine(appRoot, ManifestPath);
+        if (!File.Exists(manifest))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(manifest)!);
+            File.WriteAllText(manifest, System.Text.Json.JsonSerializer.Serialize(new
+            {
+                tool = ToolVersion,
+                app = name,
+                mode = isFreeMode ? "free" : "commercial",
+                billing = hasBilling,
+                gateway = gatewayProject,
+                server = serverProject,
+                frameworkOwned = (_ownedThisRun ?? []).Order(StringComparer.Ordinal).ToArray(),
+            }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine);
+            written++;
+        }
+
         Console.WriteLine($"Done. {written} files written to '{appRoot}'.");
         Console.WriteLine();
 
@@ -799,6 +853,7 @@ public static class AppCommand
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         if (File.Exists(target)) { Console.WriteLine($"  SKIP (exists): {relPath}"); return 0; }
         File.WriteAllText(target, TemplateRenderer.Render(templateName, model));
+        NoteOwned(relPath, templateName);
         Console.WriteLine($"  WROTE: {relPath}");
         return 1;
     }

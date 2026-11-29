@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.5.2` | — |
+| `Asdamir.Tools` | `2.5.2` | `2.6.0` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,28 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.6.0] — 2026-11-29 — *pending publish* — `asdamir app doctor`: what an older app is missing
+
+A fix made in a template reaches only the apps generated afterwards.
+
+### Added
+- **`asdamir app doctor`** — read-only. Generates a reference app with the same name and mode through the
+  real `new app` path and reports what the app lacks: framework-owned files (missing or different), wiring
+  calls of `Program.cs`, `gateway/…` routes the Server calls and the Gateway does not serve, browser helpers,
+  `Asdamir.*` pins behind. Exit `0` nothing missing, `1` something is, `64` usage. Deliberate differences go
+  into `.asdamir/doctor-accepted.txt` with a reason; an entry that matches nothing any more fails.
+- **`.asdamir/template.json`** in every generated app: the tool version, the mode and the list of
+  framework-owned files.
+
+### What it finds
+- On an app never upgraded since 1.0: 26 things missing (tenant middleware, audit plumbing, session store,
+  the app's own cookie name, the client-settings route, package pins, …).
+- On two apps that had been brought up to date by hand: the sign-in endpoints had no attempt limit — the auth
+  controller named a rate-limit policy that was never registered.
+
+### Not covered
+- Behaviour inside files the app owns; wiring done outside `Program.cs`; database content.
 
 ## [Tools 2.5.2] — 2026-11-29 — — apps on one host no longer sign each other out
 

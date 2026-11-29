@@ -213,6 +213,7 @@ public static class Program
     {
         var appCmd = new Command("app", "Manage apps registered in a company's AppManagement DB (via the running AdminConsole.Api).");
         appCmd.AddCommand(AppRegisterCommand.Build());
+        appCmd.AddCommand(AppDoctorCommand.Build());
         return appCmd;
     }
 
