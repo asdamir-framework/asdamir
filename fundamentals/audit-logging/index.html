@@ -1853,6 +1853,9 @@ file, <code>AuditRefusalMiddleware</code> (Tools 2.4.1+), registered in <code>Pr
   a <strong>success</strong>: those results carry no status code until they execute, and the filter read the untouched 200.</li>
 </ul>
 <p>Not recorded: a request rejected by automatic model validation (<code>400</code>) or by the rate limiter (<code>429</code>).</p>
+<p><strong>Adding the spool to an app generated before Tools 2.5.0:</strong> raise <code>Asdamir.Data</code> to 2.3.0, add the
+<code>o.SpoolDirectory = …</code> line shown below to <code>AddCentralAuditForwarding</code>, add <code>audit-spool/</code> to <code>.gitignore</code>,
+and give test hosts their own directory (<code>Audit:SpoolDirectory</code> → a temporary path).</p>
 <p><strong>Adding it to an app generated before Tools 2.4.1:</strong> copy <code>AuditRefusalMiddleware</code>, <code>UnsignedRefusals</code> and
 <code>AuditRequest</code> from a freshly generated app's <code>Audit/Audit.cs</code>, take the filter's <code>Outcome</code> and the
 <code>http.Items[AuditRequest.RecordedKey] = true;</code> line from the same file, and add the <code>UseMiddleware</code> line above.
@@ -1896,8 +1899,10 @@ The generated <code>tests/&lt;App&gt;.Gateway.Tests/AuditTrailTests.cs</code> me
 <a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">ServiceKeyPem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">[</span><span class="n">AppServiceKey</span><span class="p">.</span><span class="n">ConfigurationKey</span><span class="p">];</span><span class="w"> </span><span class="c1">// the app&#39;s own service key</span>
 <a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">Issuer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">[</span><span class="s">&quot;Jwt:Issuer&quot;</span><span class="p">];</span>
 <a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">Audience</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">[</span><span class="s">&quot;Jwt:Audience&quot;</span><span class="p">];</span>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="p">});</span>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddHttpClient</span><span class="p">(</span><span class="n">CentralAuditForwarder</span><span class="p">.</span><span class="n">HttpClientName</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">BaseAddress</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">Uri</span><span class="p">(</span><span class="n">adminConsoleApi</span><span class="p">));</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">SpoolDirectory</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Path</span><span class="p">.</span><span class="n">GetFullPath</span><span class="p">(</span><span class="w">                                     </span><span class="c1">// entries wait on disk</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">        </span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">[</span><span class="s">&quot;Audit:SpoolDirectory&quot;</span><span class="p">]</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="s">&quot;audit-spool&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">builder</span><span class="p">.</span><span class="n">Environment</span><span class="p">.</span><span class="n">ContentRootPath</span><span class="p">);</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="p">});</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddHttpClient</span><span class="p">(</span><span class="n">CentralAuditForwarder</span><span class="p">.</span><span class="n">HttpClientName</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">BaseAddress</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">Uri</span><span class="p">(</span><span class="n">adminConsoleApi</span><span class="p">));</span>
 </code></pre></div>
 <p>What it guarantees, and what it does not:</p>
 <ul>
@@ -1907,11 +1912,24 @@ The generated <code>tests/&lt;App&gt;.Gateway.Tests/AuditTrailTests.cs</code> me
 <li>A failed delivery is retried, with a growing pause, for as long as the host runs. Every entry carries its
   own id, so a retry cannot store it twice.</li>
 <li>An entry the process gives up on is written to the application log at <code>Error</code>, in full, as
-  <code>AUDIT ENTRY NOT DELIVERED …</code>. That happens in three cases: the in-memory queue is full
-  (<code>QueueCapacity</code>, default 5000), the control plane refuses the entry as malformed, or the host stops before
-  the control plane came back (<code>ShutdownFlush</code>, default 5 s).</li>
-<li>The queue is in memory. Entries still queued when the process is <strong>killed</strong> rather than stopped are lost
-  without a log line.</li>
+  <code>AUDIT ENTRY NOT DELIVERED …</code>. With a spool that happens when the spool is full or the control plane refuses
+  the entry as malformed. Without one it also happens when the in-memory queue is full (<code>QueueCapacity</code>,
+  default 5000) or the host stops before the control plane came back (<code>ShutdownFlush</code>, default 5 s).</li>
+<li><strong>Entries wait on disk</strong> (Data 2.3.0+, <code>SpoolDirectory</code>; a generated app sets it to <code>./audit-spool</code>,
+  override with <code>Audit:SpoolDirectory</code>). An entry is appended to a file before the request that produced it
+  returns, and the file is removed only after the control plane accepted every entry in it. Entries therefore
+  survive the process being <strong>killed</strong>, restarted or redeployed during an outage: the next start delivers what
+  is on disk, oldest first. A stopping host leaves undelivered entries there instead of writing them to the log.</li>
+<li>What the spool does not cover: the machine losing power in the same instant (a line is flushed to the
+  operating system, not forced to the device); a directory that does not outlive the process (a container's
+  own filesystem — mount a volume); and a full spool (<code>SpoolMaxBytes</code>, default 64 MB), beyond which a new
+  entry goes to the log as before. If the disk refuses a write, that entry falls back to the in-memory queue.</li>
+<li>The files hold what the audit trail holds — user names, addresses, targets. The directory and the files are
+  created readable by the process's user only, and the generated <code>.gitignore</code> excludes the directory.</li>
+<li>Two instances may share one directory: a file is delivered by whichever instance reaches it, and stored
+  once. An instance never touches the file another live instance is still writing.</li>
+<li>Without <code>SpoolDirectory</code> (an app that calls <code>AddCentralAuditForwarding</code> itself and does not set it) the queue
+  is in memory, and entries still queued when the process is killed are lost without a log line.</li>
 </ul>
 <h3 id="moving-an-existing-commercial-app-to-the-central-trail">Moving an existing commercial app to the central trail<a class="headerlink" href="#moving-an-existing-commercial-app-to-the-central-trail" title="Permanent link">&para;</a></h3>
 <p>An app generated before Tools 2.4.0 writes its trail to its own database, where no console screen reads it.
