@@ -450,6 +450,7 @@ public static class AppCommand
             ($"tests/{gatewayProject}.Tests/{gatewayProject}.Tests.csproj","GatewayTestsCsproj"),
             ($"tests/{gatewayProject}.Tests/SmokeFactory.cs",             "GatewayTestsSmokeFactory"),
             ($"tests/{gatewayProject}.Tests/HealthEndpointTests.cs",      "GatewayTestsHealth"),
+            ($"tests/{gatewayProject}.Tests/AuditTrailTests.cs",          "GatewayTestsAudit"),
             ($"tests/{gatewayProject}.Tests/Usings.cs",                   "GatewayTestsUsings"),
 
             // Migrations (rendered placeholder; schema/seed are static assets below)

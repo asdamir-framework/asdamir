@@ -129,12 +129,11 @@ public sealed class CentralAuditLogStore(ICentralAuditWriter central) : IAuditLo
 /// trail — who did what, to which target, with what outcome. Registered once in Program.cs. Endpoints opt out
 /// with <see cref="SkipAuditAttribute"/>; the label/target can be refined with <see cref="AuditActionAttribute"/>.
 /// An audit-write failure never surfaces to the caller (best-effort, logged).
+/// <para>A filter only runs when the action runs. A request refused earlier — 401, 403 — is recorded by
+/// <see cref="AuditRefusalMiddleware"/>; the two together cover every state-changing request once.</para>
 /// </summary>
 public sealed class AuditActionFilter(IAuditLogStore audit, ILogger<AuditActionFilter> logger) : IAsyncActionFilter
 {
-    private static readonly HashSet<string> MutationMethods =
-        new(StringComparer.OrdinalIgnoreCase) { "POST", "PUT", "PATCH", "DELETE" };
-
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var executed = await next(); // audit records the OUTCOME, so it writes AFTER the action
@@ -145,7 +144,7 @@ public sealed class AuditActionFilter(IAuditLogStore audit, ILogger<AuditActionF
     private async Task MaybeAuditAsync(ActionExecutingContext context, ActionExecutedContext executed)
     {
         var http = context.HttpContext;
-        if (!MutationMethods.Contains(http.Request.Method)) return;
+        if (!AuditRequest.IsStateChanging(http.Request.Method)) return;
         if (context.ActionDescriptor is not ControllerActionDescriptor d) return;
         if (d.MethodInfo.GetCustomAttribute<SkipAuditAttribute>() is not null ||
             d.ControllerTypeInfo.GetCustomAttribute<SkipAuditAttribute>() is not null) return;
@@ -155,12 +154,12 @@ public sealed class AuditActionFilter(IAuditLogStore audit, ILogger<AuditActionF
         var targetType = meta?.TargetType ?? d.ControllerName;
         var targetId = RouteValue(context, "id") ?? RouteValue(context, "code") ?? RouteValue(context, "key");
 
-        var user = http.User;
-        var sub = user.FindFirst("sub")?.Value ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        int? userId = int.TryParse(sub, out var uid) ? uid : null;
-        var userName = user.FindFirstValue("email") ?? user.FindFirstValue(ClaimTypes.Email) ?? user.Identity?.Name;
+        var (userId, userName) = AuditRequest.Actor(http.User);
         var (ok, error) = Outcome(executed, http);
 
+        // Marked BEFORE the write: the action ran, so this request is this filter's to record — the refusal
+        // middleware must not record it a second time when the action itself answered 401/403.
+        http.Items[AuditRequest.RecordedKey] = true;
         await audit.InsertAsync(new AuditLogEntry(
             Action: action, UserId: userId, UserName: userName, TargetType: targetType, TargetId: targetId,
             Result: ok ? "success" : "failure", IpAddress: http.Connection.RemoteIpAddress?.ToString(),
@@ -172,6 +171,12 @@ public sealed class AuditActionFilter(IAuditLogStore audit, ILogger<AuditActionF
     {
         if (executed.Exception is not null && !executed.ExceptionHandled)
             return (false, executed.Exception.Message);
+        // Forbid() / Challenge() carry no status code of their own: the status is written later, when the
+        // result executes, so at this point the response still reads 200. Without these two lines a write an
+        // inner filter or the action itself refused this way was recorded as a SUCCESS.
+        if (executed.Result is ForbidResult) return (false, "403 — not permitted");
+        if (executed.Result is ChallengeResult) return (false, "401 — not signed in");
+
         var status = (executed.Result as IStatusCodeActionResult)?.StatusCode ?? http.Response.StatusCode;
         var ok = status is >= 200 and < 300;
         string? error = null;
@@ -181,4 +186,123 @@ public sealed class AuditActionFilter(IAuditLogStore audit, ILogger<AuditActionF
 
     private static string? RouteValue(ActionExecutingContext ctx, string key)
         => ctx.RouteData.Values.TryGetValue(key, out var v) && v is not null ? v.ToString() : null;
+}
+
+/// <summary>
+/// Records a state-changing request that was REFUSED before its action ran — not signed in (401), not
+/// permitted, or carrying no tenant (403). <see cref="AuditActionFilter"/> cannot see these: authentication,
+/// the tenant check and authorization answer before any controller code (and so before any action filter)
+/// runs. Without this middleware an attempt to delete something by a user who may not would leave no entry.
+/// <para>It sits OUTSIDE the exception handler (registered before it in Program.cs) so that it sees the status
+/// the caller actually received, including a refusal that is raised as an exception and mapped to 403. It
+/// records only what the filter did not: a request whose action ran is the filter's. Reads are not recorded,
+/// like everywhere else in the trail, and neither is an endpoint marked <see cref="SkipAuditAttribute"/>.
+/// Unsigned refusals are bounded per address (<see cref="UnsignedRefusals"/>).</para>
+/// </summary>
+public sealed class AuditRefusalMiddleware(RequestDelegate next, ILogger<AuditRefusalMiddleware> logger)
+{
+    // One per application (a middleware instance lives as long as the pipeline), so the bound is the app's own.
+    private readonly UnsignedRefusals _unsigned = new();
+
+    public async Task InvokeAsync(HttpContext http)
+    {
+        await next(http);
+        try { await MaybeAuditAsync(http); }
+        catch (Exception ex) { logger.LogWarning(ex, "Audit-refusal write failed for {Path}", http.Request.Path); }
+    }
+
+    private async Task MaybeAuditAsync(HttpContext http)
+    {
+        var status = http.Response.StatusCode;
+        if (status is not (StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden)) return;
+        if (!AuditRequest.IsStateChanging(http.Request.Method)) return;
+        if (http.Items.ContainsKey(AuditRequest.RecordedKey)) return;
+
+        var endpoint = http.GetEndpoint();
+        if (endpoint?.Metadata.GetMetadata<SkipAuditAttribute>() is not null) return;
+
+        // A refused request still matched its endpoint (routing runs first), so it is labelled exactly as the
+        // filter would have labelled it. With no endpoint at all the path is the only thing known about it.
+        var d = endpoint?.Metadata.GetMetadata<ControllerActionDescriptor>();
+        var meta = endpoint?.Metadata.GetMetadata<AuditActionAttribute>();
+        var method = http.Request.Method.ToLowerInvariant();
+        var action = meta?.Action ?? (d is not null ? $"{d.ControllerName}.{method}".ToLowerInvariant() : $"request.{method}");
+        var targetType = meta?.TargetType ?? d?.ControllerName ?? "Request";
+        var targetId = RouteValue(http, "id") ?? RouteValue(http, "code") ?? RouteValue(http, "key")
+            ?? (d is null ? http.Request.Path.Value : null);
+
+        var (userId, userName) = AuditRequest.Actor(http.User);
+        var ip = http.Connection.RemoteIpAddress?.ToString();
+        var reason = status == StatusCodes.Status401Unauthorized
+            ? "401 — refused before the action ran: not signed in"
+            : "403 — refused before the action ran: not permitted";
+
+        // A caller nobody can be held to account for is bounded: anyone on the network can send unsigned
+        // writes, and each would otherwise become an audit entry. A signed-in user's refusals are never dropped.
+        if (http.User.Identity?.IsAuthenticated != true)
+        {
+            switch (_unsigned.Admit(ip ?? "unknown", DateTime.UtcNow))
+            {
+                case UnsignedRefusals.Verdict.Drop: return;
+                case UnsignedRefusals.Verdict.Last:
+                    reason += $" (limit of {UnsignedRefusals.PerMinute} a minute reached: further unsigned attempts from this address are not recorded until the next minute)";
+                    break;
+            }
+        }
+
+        var audit = http.RequestServices.GetRequiredService<IAuditLogStore>();
+        await audit.InsertAsync(new AuditLogEntry(
+            Action: action, UserId: userId, UserName: userName, TargetType: targetType, TargetId: targetId,
+            Result: "failure", IpAddress: ip,
+            UserAgent: http.Request.Headers.UserAgent.ToString() is { Length: > 0 } ua ? ua : null,
+            ErrorMessage: reason, CorrelationId: http.TraceIdentifier));
+    }
+
+    private static string? RouteValue(HttpContext http, string key)
+        => http.Request.RouteValues.TryGetValue(key, out var v) && v is not null ? v.ToString() : null;
+}
+
+/// <summary>
+/// Bounds how many refused UNSIGNED writes one address can turn into audit entries: <see cref="PerMinute"/> a
+/// minute, the last of which says so. In memory, one per application — a bound on noise, not a rate limiter (the
+/// request itself was already refused).
+/// </summary>
+internal sealed class UnsignedRefusals
+{
+    public const int PerMinute = 20;
+    private const int MaxTrackedAddresses = 10_000;
+
+    public enum Verdict { Record, Last, Drop }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (long Minute, int Count)> _seen = new();
+
+    public Verdict Admit(string address, DateTime nowUtc)
+    {
+        var minute = nowUtc.Ticks / TimeSpan.TicksPerMinute;
+        if (_seen.Count > MaxTrackedAddresses) _seen.Clear();   // many addresses at once: start over rather than grow
+        var (_, count) = _seen.AddOrUpdate(address, _ => (minute, 1),
+            (_, seen) => seen.Minute == minute ? (minute, seen.Count + 1) : (minute, 1));
+        return count < PerMinute ? Verdict.Record : count == PerMinute ? Verdict.Last : Verdict.Drop;
+    }
+}
+
+/// <summary>What the filter and the refusal middleware must agree on.</summary>
+internal static class AuditRequest
+{
+    /// <summary><c>HttpContext.Items</c> key the filter sets once it has taken a request.</summary>
+    public const string RecordedKey = "__audit.recorded";
+
+    private static readonly HashSet<string> StateChangingMethods =
+        new(StringComparer.OrdinalIgnoreCase) { "POST", "PUT", "PATCH", "DELETE" };
+
+    public static bool IsStateChanging(string method) => StateChangingMethods.Contains(method);
+
+    /// <summary>The signed-in user of the request; both empty for a request nobody signed.</summary>
+    public static (int? UserId, string? UserName) Actor(ClaimsPrincipal user)
+    {
+        var sub = user.FindFirst("sub")?.Value ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        int? userId = int.TryParse(sub, out var uid) ? uid : null;
+        var userName = user.FindFirstValue("email") ?? user.FindFirstValue(ClaimTypes.Email) ?? user.Identity?.Name;
+        return (userId, userName);
+    }
 }

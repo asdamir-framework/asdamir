@@ -482,6 +482,11 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+// Audit, second half: a state-changing request REFUSED before its action ran (401/403) never reaches the
+// action filter, so this middleware records it. It is registered BEFORE the exception handler on purpose —
+// from out here it sees the status the caller received, including a refusal raised as an exception (the
+// tenant check) and turned into 403 by the handler below. Moving it after authentication would lose those.
+app.UseMiddleware<{{ GatewayNamespace }}.Audit.AuditRefusalMiddleware>();
 // Early — wraps everything downstream so any unhandled exception is caught + logged.
 app.UseGlobalExceptionHandling();
 // Before auth so a brute-force burst is rejected (429) BEFORE any credential/JWT work. Endpoint routing has

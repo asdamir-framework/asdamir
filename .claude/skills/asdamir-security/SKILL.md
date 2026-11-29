@@ -108,6 +108,10 @@ phone number cannot sign in**. Default code lifetime **180 s** (`Security.Otp.Tt
 - **Don't store refresh tokens in plaintext / log raw tokens** — hashed only.
 - **Don't grant app permissions from the admin pool** — a managed app's perms come from `UserAppRoles`.
 - **Don't grant permissions directly to a user** — assign roles; permissions flow through roles.
+- **A refused write is audited — keep both halves.** The audit filter records requests whose action ran;
+  `AuditRefusalMiddleware` (in the generated Gateway) records the ones refused first (401/403). It must stay
+  registered BEFORE `UseGlobalExceptionHandling()`. When an action or filter refuses, return `Forbid()`/a 403
+  result — never a 200 with an error body, which the trail would record as a success.
 - **Don't add `[AllowAnonymous]`** without a comment justifying it (audit-lint / review flags it).
 - **Don't open `gateway/admin/*`** beyond the `AppMgmtClient` policy, or bypass `OrchestrationAppAccessFilter`.
 - **Don't add a mutating per-app endpoint without `[RequiresAppPermission]`** unless super-admin-only is the intent.

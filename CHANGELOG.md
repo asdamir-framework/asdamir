@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.0.1` | — |
 | `Asdamir.Data` | `2.2.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.4.0` | — |
+| `Asdamir.Tools` | `2.4.0` | `2.4.1` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,34 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.4.1] — 2026-11-29 — *pending publish* — a refused write is in the audit trail, and never as a success
+
+Two defects in a generated app's audit trail.
+
+**A write refused before its action ran left no entry.** The trail is written by an action filter, and a filter
+runs only when the action does: a request refused at authentication, at the tenant check or at authorization
+(401 / 403) never reached it. A user without the permission could attempt a delete and the trail would not
+show it.
+
+**A write refused with `Forbid()` was recorded as a success.** `Forbid()` and `Challenge()` carry no status
+code until they execute; the filter read the response's still-untouched 200.
+
+### Fixed
+- `AuditRefusalMiddleware` (both modes) records refused state-changing requests, from outside the exception
+  handler so that a refusal raised as an exception is seen too. One entry per request. Unsigned refusals are
+  bounded to 20 a minute per address; a signed-in user's are never dropped.
+- The filter reads `Forbid()`/`Challenge()` as failures.
+
+### Added
+- `tests/<App>.Gateway.Tests/AuditTrailTests.cs` (six tests, no database) and a test host that keeps audit
+  entries in memory — it runs in Development and would otherwise write into whatever that machine's settings
+  point at.
+
+### Not covered
+- Requests rejected by automatic model validation (400) or the rate limiter (429) are still not recorded.
+- An app generated earlier gets none of this until its Gateway is updated by hand
+  (*Audit Logging → Refused requests are recorded too*).
 
 ## [Data 2.2.0 · Tools 2.4.0] — 2026-11-29 — a managed app's audit trail reaches the console
 

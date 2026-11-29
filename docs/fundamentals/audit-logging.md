@@ -45,7 +45,43 @@ Audit records flow through the framework's **recipient masking** and **HTML sani
 `asdamir new app` gives the Gateway a global action filter (`Audit/Audit.cs`) that records every
 state-changing request (`POST` / `PUT` / `PATCH` / `DELETE`): who, what, which target, and the outcome,
 written after the action ran. `[AuditAction("orders.approve", "Order")]` names an action; `[SkipAudit]` opts an
-endpoint or a controller out. Where the entry goes depends on the app's mode:
+endpoint or a controller out. Where the entry goes depends on the app's mode (below).
+
+### Refused requests are recorded too
+
+A filter runs only when the action runs. A request refused **before** its action — not signed in (`401`), not
+permitted, or carrying no tenant (`403`) — never reaches it. Those are recorded by a second piece in the same
+file, `AuditRefusalMiddleware` (Tools 2.4.1+), registered in `Program.cs` **before**
+`UseGlobalExceptionHandling()`:
+
+```csharp
+app.UseMiddleware<Orders.Gateway.Audit.AuditRefusalMiddleware>();
+app.UseGlobalExceptionHandling();
+```
+
+- The entry is labelled like the filter would have labelled it (the request still matched its endpoint), with
+  result `failure` and the reason `401 — refused before the action ran: not signed in` or
+  `403 — refused before the action ran: not permitted`. A signed-in caller is named; an unsigned one is not.
+- It is placed outside the exception handler on purpose. The tenant check refuses by raising an exception that
+  the handler turns into `403`; only from outside does the middleware see that status. Moved after
+  `UseAuthentication()`, it misses those requests (the generated tests go red if it is moved).
+- A request is recorded **once**: the filter marks the requests it took, and the middleware skips them.
+- Reads are not recorded, and neither is an endpoint marked `[SkipAudit]`.
+- **Unsigned** refusals are bounded to 20 a minute per address — anyone on the network can send unsigned
+  writes, and each would otherwise become an entry. The twentieth says the limit was reached. A signed-in
+  user's refusals are never dropped. The bound is in memory, per process.
+- A write the action (or an inner filter) refuses with `Forbid()` or `Challenge()` is recorded as a failure
+  with the reason `403 — not permitted` / `401 — not signed in`. Before Tools 2.4.1 the filter recorded it as
+  a **success**: those results carry no status code until they execute, and the filter read the untouched 200.
+
+Not recorded: a request rejected by automatic model validation (`400`) or by the rate limiter (`429`).
+
+**Adding it to an app generated before Tools 2.4.1:** copy `AuditRefusalMiddleware`, `UnsignedRefusals` and
+`AuditRequest` from a freshly generated app's `Audit/Audit.cs`, take the filter's `Outcome` and the
+`http.Items[AuditRequest.RecordedKey] = true;` line from the same file, and add the `UseMiddleware` line above.
+The generated `tests/<App>.Gateway.Tests/AuditTrailTests.cs` measures all of it without a database.
+
+### Where the entry is stored
 
 | | Commercial (default) | Free (`--mode free`) |
 |---|---|---|
@@ -101,7 +137,9 @@ registered on the control plane) or, on a deployment that still shares one key, 
 ## Viewing the trail
 
 The AdminConsole exposes an **Audit Trail** page with filtering by user, app, action and time window. It shows
-the console's own entries and those of every managed app that delivers its trail centrally.
+the console's own entries and those of every managed app that delivers its trail centrally. The **Reason**
+column says why a request failed — for a refused attempt, that it was refused before the action ran. The
+console's own API records refused requests the same way as a generated app.
 
 ## See also
 
