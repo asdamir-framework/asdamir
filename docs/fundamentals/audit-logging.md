@@ -76,6 +76,10 @@ app.UseGlobalExceptionHandling();
 
 Not recorded: a request rejected by automatic model validation (`400`) or by the rate limiter (`429`).
 
+**Adding the spool to an app generated before Tools 2.5.0:** raise `Asdamir.Data` to 2.3.0, add the
+`o.SpoolDirectory = …` line shown below to `AddCentralAuditForwarding`, add `audit-spool/` to `.gitignore`,
+and give test hosts their own directory (`Audit:SpoolDirectory` → a temporary path).
+
 **Adding it to an app generated before Tools 2.4.1:** copy `AuditRefusalMiddleware`, `UnsignedRefusals` and
 `AuditRequest` from a freshly generated app's `Audit/Audit.cs`, take the filter's `Outcome` and the
 `http.Items[AuditRequest.RecordedKey] = true;` line from the same file, and add the `UseMiddleware` line above.
@@ -99,6 +103,8 @@ builder.Services.AddCentralAuditForwarding(o =>
     o.ServiceKeyPem = builder.Configuration[AppServiceKey.ConfigurationKey]; // the app's own service key
     o.Issuer = builder.Configuration["Jwt:Issuer"];
     o.Audience = builder.Configuration["Jwt:Audience"];
+    o.SpoolDirectory = Path.GetFullPath(                                     // entries wait on disk
+        builder.Configuration["Audit:SpoolDirectory"] ?? "audit-spool", builder.Environment.ContentRootPath);
 });
 builder.Services.AddHttpClient(CentralAuditForwarder.HttpClientName, c => c.BaseAddress = new Uri(adminConsoleApi));
 ```
@@ -111,11 +117,24 @@ What it guarantees, and what it does not:
 - A failed delivery is retried, with a growing pause, for as long as the host runs. Every entry carries its
   own id, so a retry cannot store it twice.
 - An entry the process gives up on is written to the application log at `Error`, in full, as
-  `AUDIT ENTRY NOT DELIVERED …`. That happens in three cases: the in-memory queue is full
-  (`QueueCapacity`, default 5000), the control plane refuses the entry as malformed, or the host stops before
-  the control plane came back (`ShutdownFlush`, default 5 s).
-- The queue is in memory. Entries still queued when the process is **killed** rather than stopped are lost
-  without a log line.
+  `AUDIT ENTRY NOT DELIVERED …`. With a spool that happens when the spool is full or the control plane refuses
+  the entry as malformed. Without one it also happens when the in-memory queue is full (`QueueCapacity`,
+  default 5000) or the host stops before the control plane came back (`ShutdownFlush`, default 5 s).
+- **Entries wait on disk** (Data 2.3.0+, `SpoolDirectory`; a generated app sets it to `./audit-spool`,
+  override with `Audit:SpoolDirectory`). An entry is appended to a file before the request that produced it
+  returns, and the file is removed only after the control plane accepted every entry in it. Entries therefore
+  survive the process being **killed**, restarted or redeployed during an outage: the next start delivers what
+  is on disk, oldest first. A stopping host leaves undelivered entries there instead of writing them to the log.
+- What the spool does not cover: the machine losing power in the same instant (a line is flushed to the
+  operating system, not forced to the device); a directory that does not outlive the process (a container's
+  own filesystem — mount a volume); and a full spool (`SpoolMaxBytes`, default 64 MB), beyond which a new
+  entry goes to the log as before. If the disk refuses a write, that entry falls back to the in-memory queue.
+- The files hold what the audit trail holds — user names, addresses, targets. The directory and the files are
+  created readable by the process's user only, and the generated `.gitignore` excludes the directory.
+- Two instances may share one directory: a file is delivered by whichever instance reaches it, and stored
+  once. An instance never touches the file another live instance is still writing.
+- Without `SpoolDirectory` (an app that calls `AddCentralAuditForwarding` itself and does not set it) the queue
+  is in memory, and entries still queued when the process is killed are lost without a log line.
 
 ### Moving an existing commercial app to the central trail
 

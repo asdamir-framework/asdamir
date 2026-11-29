@@ -15,7 +15,7 @@ namespace {{ ServerNamespace }}.Tests;
 /// impossible to write. The localizer is registered with an empty resource source, so L["..."] falls
 /// back to the key; the app-name literal in the dashboard heading is what we assert on (stable).
 /// </summary>
-public sealed class HomePageRenderTests : TestContext
+public sealed class HomePageRenderTests : BunitContext
 {
     public HomePageRenderTests()
     {
@@ -29,7 +29,7 @@ public sealed class HomePageRenderTests : TestContext
     [Fact]
     public void Home_Renders()
     {
-        var cut = RenderComponent<Home>();
+        var cut = Render<Home>();
         cut.Markup.Should().Contain("{{ AppName }}");
     }
 

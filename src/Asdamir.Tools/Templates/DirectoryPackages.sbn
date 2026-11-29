@@ -70,10 +70,7 @@
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
     <PackageVersion Include="FluentAssertions" Version="7.2.2" />
-    <PackageVersion Include="bunit" Version="1.40.0" />
-    <!-- NU1902 note: bunit 1.40.0 pulls AngleSharp < 1.5.0 (GHSA-pgww-w46g-26qg, mXSS — test-only, never
-         shipped). The patched AngleSharp ≥ 1.5.0 breaks bunit 1.x binarily, so the advisory is suppressed
-         via NuGetAuditSuppress in Directory.Build.props until a bunit v2 upgrade. -->
+    <PackageVersion Include="bunit" Version="2.15.2" />
     <PackageVersion Include="coverlet.collector" Version="6.0.4" />
     <!-- Transitively pin System.Security.Cryptography.Xml to close GHSA-23rf-6693-g89p / -8q5v-6pqq-x66h /
          -cvvh-rhrc-wg4q / -g8r8-53c2-pm3f (NU1903, high severity): Microsoft.AspNetCore.DataProtection pulls

@@ -30,8 +30,14 @@ namespace Asdamir.Data.Audit;
 /// entry twice, because each entry carries its own id. An entry this process gives up on is written to the
 /// application log at <c>Error</c> with its full content — that happens in three cases only: the queue is full,
 /// the control plane refuses the entry as malformed, or the host stops before the control plane came back.</para>
-/// <para><b>What it does not guarantee.</b> The queue is in memory. Entries still queued when the process is
-/// killed (not stopped) are lost without a log line.</para>
+/// <para><b>With a spool directory</b> (<see cref="CentralAuditOptions.SpoolDirectory"/>) every entry is written
+/// to disk before the request that produced it returns, and removed only after the control plane accepted it.
+/// Entries then survive the process being killed, restarted or redeployed during an outage: the next start
+/// delivers what is on disk. A stopping host leaves undelivered entries in the spool instead of writing them
+/// to the log. The log is used only when the spool is full or the disk refuses the write (the entry then
+/// falls back to the in-memory queue).</para>
+/// <para><b>Without one</b> the queue is in memory, and entries still queued when the process is killed (not
+/// stopped) are lost without a log line.</para>
 /// </summary>
 public sealed class CentralAuditForwarder : BackgroundService, ICentralAuditWriter
 {
@@ -46,6 +52,12 @@ public sealed class CentralAuditForwarder : BackgroundService, ICentralAuditWrit
     private readonly Channel<CentralAuditEntry> _queue;
     private readonly Lazy<SigningCredentials> _credentials;
     private readonly CancellationTokenSource _stopSending = new();
+    private readonly CentralAuditSpool? _spool;
+    // Wakes the loop. Capacity one, extra signals dropped: "there is work" needs saying once.
+    private readonly Channel<bool> _wake = Channel.CreateBounded<bool>(
+        new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
+    private bool _batchIsSpooled;   // the entries in _batch are also on disk: never log them as undelivered
+    private int _spoolFullReported; // 0/1 latch
     private bool _failing;
     private int _disposed;
 
@@ -66,34 +78,109 @@ public sealed class CentralAuditForwarder : BackgroundService, ICentralAuditWrit
         });
         // Resolved on the first delivery: a mis-set key must show up as failing deliveries, not stop the host.
         _credentials = new(() => AppServiceKey.CredentialsFor(_options.ServiceKeyPem, _options.SigningKey ?? string.Empty));
+        if (!string.IsNullOrWhiteSpace(_options.SpoolDirectory))
+            _spool = new CentralAuditSpool(_options.SpoolDirectory, _options.SpoolMaxBytes, logger);
     }
 
     /// <inheritdoc />
     public void Write(CentralAuditEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        if (!_queue.Writer.TryWrite(entry))
-            Undelivered([entry], "the delivery queue is full or closed");
+        if (_spool is not null)
+        {
+            switch (_spool.Append(entry))
+            {
+                case SpoolAppend.Written:
+                    _wake.Writer.TryWrite(true);
+                    return;
+                case SpoolAppend.Full:
+                    if (Interlocked.Exchange(ref _spoolFullReported, 1) == 0)
+                        _logger.LogError(
+                            "Central audit: the spool at {Directory} reached its cap of {Cap} bytes. Until the control "
+                            + "plane accepts what is waiting, new entries are written to this log instead.",
+                            _spool.Directory, _options.SpoolMaxBytes);
+                    Undelivered([entry], "the spool is full");
+                    return;
+                // Failed: the disk refused it (already logged). Memory is better than nothing.
+            }
+        }
+        if (_queue.Writer.TryWrite(entry)) _wake.Writer.TryWrite(true);
+        else Undelivered([entry], "the delivery queue is full or closed");
     }
 
     // The batch the loop is working on. A field, not a local: when the host stops, StopAsync must see it.
     private readonly List<CentralAuditEntry> _batch = [];
+
+    /// <summary>
+    /// Takes over what an earlier run left in the spool, then starts the delivery loop. The takeover happens
+    /// here, before the loop is scheduled and before the host serves a request: done inside the loop it raced
+    /// with the first writes and miscounted how much the spool holds.
+    /// </summary>
+    /// <param name="cancellationToken">The host's startup token.</param>
+    public override Task StartAsync(CancellationToken cancellationToken)
+    {
+        if (_spool is not null)
+        {
+            var waiting = _spool.Recover();
+            if (waiting > 0)
+                _logger.LogInformation(
+                    "Central audit: {Files} spool file(s) from an earlier run are waiting at {Directory}; delivering them first.",
+                    waiting, _spool.Directory);
+        }
+        return base.StartAsync(cancellationToken);
+    }
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         try
         {
-            while (await _queue.Reader.WaitToReadAsync(stoppingToken).ConfigureAwait(false))
+            while (true)
             {
+                stoppingToken.ThrowIfCancellationRequested();
+                var worked = _spool is not null && await DeliverSpoolAsync(stoppingToken).ConfigureAwait(false);
+
                 Fill(_batch);
-                await DeliverAsync(_batch, stoppingToken).ConfigureAwait(false);
+                if (_batch.Count > 0)
+                {
+                    await DeliverAsync(_batch, stoppingToken).ConfigureAwait(false);
+                    worked = true;
+                }
+
+                if (!worked) await _wake.Reader.ReadAsync(stoppingToken).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)
         {
             // Stopping. What is left — in _batch and in the queue — is settled by StopAsync.
         }
+        catch (ChannelClosedException)
+        {
+            // Disposed while idle.
+        }
+    }
+
+    // Delivers every file the spool has, oldest first. A file is removed only after all of its entries were
+    // settled, so a stop or a kill in the middle re-sends part of one file — stored once by the control plane.
+    private async Task<bool> DeliverSpoolAsync(CancellationToken ct)
+    {
+        var worked = false;
+        while (_spool!.Next() is { } file)
+        {
+            worked = true;
+            var max = Math.Clamp(_options.BatchSize, 1, 200);
+            for (var offset = 0; offset < file.Entries.Count; offset += max)
+            {
+                _batch.Clear();
+                _batch.AddRange(file.Entries.Skip(offset).Take(max));
+                _batchIsSpooled = true;
+                await DeliverAsync(_batch, ct).ConfigureAwait(false);
+                _batchIsSpooled = false;
+            }
+            _spool.Delete(file.Path);
+            Interlocked.Exchange(ref _spoolFullReported, 0);
+        }
+        return worked;
     }
 
     /// <summary>
@@ -115,19 +202,40 @@ public sealed class CentralAuditForwarder : BackgroundService, ICentralAuditWrit
             return;
         }
 
+        if (_batchIsSpooled)
+        {
+            // Cancelled in the middle of a spool file. Those entries are on disk; the next start delivers them.
+            _batch.Clear();
+            _batchIsSpooled = false;
+        }
+
         const string why = "the host stopped before the control plane accepted them";
         using var flush = new CancellationTokenSource(_options.ShutdownFlush);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(flush.Token, _stopSending.Token);
-        while (true)
+        var settled = false;
+        while (!settled)
         {
             if (_batch.Count == 0) Fill(_batch);
-            if (_batch.Count == 0) return;
+            if (_batch.Count == 0) { settled = true; break; }
             if (!await TrySendAsync(_batch, linked.Token).ConfigureAwait(false)) break;
             _batch.Clear();
         }
-        Undelivered(_batch, why);
-        _batch.Clear();
-        while (_queue.Reader.TryRead(out var rest)) Undelivered([rest], why);
+        if (!settled)
+        {
+            Undelivered(_batch, why);
+            _batch.Clear();
+            while (_queue.Reader.TryRead(out var rest)) Undelivered([rest], why);
+        }
+
+        if (_spool is not null)
+        {
+            var waiting = _spool.CountWaiting();
+            _spool.Dispose(); // seals the file being written, so the next start finds it ready
+            if (waiting > 0)
+                _logger.LogWarning(
+                    "Central audit: {Count} entr(y/ies) were not delivered before the host stopped. They are kept in "
+                    + "the spool at {Directory} and are delivered on the next start.", waiting, _spool.Directory);
+        }
     }
 
     private void Fill(List<CentralAuditEntry> batch)
@@ -201,9 +309,14 @@ public sealed class CentralAuditForwarder : BackgroundService, ICentralAuditWrit
     {
         if (_failing) return; // say it when it starts and when it ends, not on every retry
         _failing = true;
-        _logger.LogError(
-            "Central audit delivery is failing ({Reason}). Entries stay queued (up to {Capacity}) and are retried; "
-            + "beyond that they are written to this log.", reason, _options.QueueCapacity);
+        if (_spool is not null)
+            _logger.LogError(
+                "Central audit delivery is failing ({Reason}). Entries are kept on disk at {Directory} (up to {Cap} bytes) "
+                + "and are retried; beyond that they are written to this log.", reason, _spool.Directory, _options.SpoolMaxBytes);
+        else
+            _logger.LogError(
+                "Central audit delivery is failing ({Reason}). Entries stay queued (up to {Capacity}) and are retried; "
+                + "beyond that they are written to this log.", reason, _options.QueueCapacity);
     }
 
     private void Undelivered(IReadOnlyList<CentralAuditEntry> entries, string why)
@@ -221,6 +334,8 @@ public sealed class CentralAuditForwarder : BackgroundService, ICentralAuditWrit
         if (Interlocked.Exchange(ref _disposed, 1) == 1) return;
         _stopSending.Cancel();
         _stopSending.Dispose();
+        _wake.Writer.TryComplete();
+        _spool?.Dispose();
         base.Dispose();
     }
 }

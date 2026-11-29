@@ -16,9 +16,9 @@ sentence that was, when this was written, three releases stale.
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
 | `Asdamir.Core` | `2.0.1` | — |
-| `Asdamir.Data` | `2.2.0` | — |
+| `Asdamir.Data` | `2.2.0` | `2.3.0` built, pending publish |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.4.1` | — |
+| `Asdamir.Tools` | `2.4.1` | `2.5.0` built, pending publish |
 | `Asdamir.Web` | `2.8.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,30 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Data 2.3.0 · Tools 2.5.0] — 2026-11-29 — *pending publish* — audit entries survive a killed process
+
+A managed app held its undelivered audit entries in memory. A clean stop wrote them to the log; a **kill** — an
+out-of-memory kill, a crashed container, a forced redeploy — lost them without a line.
+
+### Added
+- **Data 2.3.0 — `CentralAuditOptions.SpoolDirectory` / `SpoolMaxBytes`.** With a directory set, every entry is
+  appended to a file before the request that produced it returns and removed only after the control plane
+  accepted it. The next start delivers what an earlier process left, including the file a killed process was
+  still writing. Files are readable by the process's user only. Without a directory nothing changes.
+- **Tools 2.5.0 — generated commercial apps use it** (`./audit-spool`, config `Audit:SpoolDirectory`); the
+  folder is in `.gitignore` and the generated test host uses a temporary one.
+
+### Changed
+- **Tools 2.5.0 — generated apps test with bunit 2.15.2** (was 1.40.0) and no longer suppress the AngleSharp
+  advisory `GHSA-pgww-w46g-26qg`. An existing app moves by raising the pin, renaming `TestContext` →
+  `BunitContext` and `RenderComponent` → `Render`, and deleting the `NuGetAuditSuppress` line.
+- **Tools 2.5.0 — the CLI runs on System.CommandLine 2.0.15** (was a 2022 beta). No command, flag or exit
+  code changed; help text is laid out by the new library and differs in spacing.
+
+### Not covered
+- Power loss in the instant of the write; a spool directory that does not outlive the process; a full spool
+  (64 MB by default), beyond which a new entry goes to the log as before.
 
 ## [Tools 2.4.1] — 2026-11-29 — a refused write is in the audit trail, and never as a success
 

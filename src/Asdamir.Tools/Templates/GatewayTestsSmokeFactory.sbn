@@ -29,6 +29,9 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Default", "Server=localhost,1433;Database=smoke;User Id=sa;Password=smoke;TrustServerCertificate=True;");
         builder.UseSetting("AdminConsole:ClientId", "smoke");
         builder.UseSetting("AdminConsole:BaseUrl", "https://localhost:5202/");
+        // Never the app's own ./audit-spool: a test host that found the developer's waiting entries there would
+        // deliver them, and one that wrote there would leave test entries for the real app to deliver.
+        builder.UseSetting("Audit:SpoolDirectory", Path.Combine(Path.GetTempPath(), "{{ AppName }}-tests-audit-spool", Guid.NewGuid().ToString("N")));
         builder.ConfigureTestServices(services =>
         {
             // Audit entries stay in this process. The host runs in Development, so it reads this machine's

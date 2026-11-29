@@ -9,11 +9,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU LGPL for more details.
 
 using System.CommandLine;
-using System.CommandLine.Builder;
-using System.CommandLine.Invocation;
 using System.CommandLine.Help;
-using System.CommandLine.IO;
-using System.CommandLine.Parsing;
 using Asdamir.Tools.Commands;
 
 namespace Asdamir.Tools;
@@ -55,84 +51,56 @@ public static class Program
         var handlerReached = new HandlerReached();
         var root = BuildRootCommand(handlerReached);
 
-        // ONE parser, built with UseDefaults(), used for the whole invocation.
-        //
-        // `root.Parse(args)` followed by `parseResult.InvokeAsync()` looks equivalent and is NOT: it runs
-        // WITHOUT the default middleware, so parse errors stop short-circuiting the pipeline. Measured, after
-        // making exactly that mistake: a mistyped command line ran the handler anyway and printed a real
-        // result, an option given without its value reached the handler and crashed it unhandled (exit 134),
-        // and — worst — `audit lint --bogus` stopped erroring and instead scanned 0 files and exited 0,
-        // turning a build gate green. Keep the builder.
-        //
-        // THE LAST MIDDLEWARE IS THE EXIT-CODE CONTRACT (see ExitCodes): only an invocation that actually
-        // reaches a command handler may keep the code that handler returned; everything else becomes Usage.
-        //
-        // TWO conditions, and BOTH were established by measurement rather than by reading the middleware
-        // ordering docs — the first attempt assumed position alone was enough and was wrong:
-        //
-        //   * POSITION (MiddlewareOrder.Default, i.e. last) excludes `--help` and `--version`. Those are
-        //     answered by earlier middleware that short-circuits, so this delegate never runs for them.
-        //   * `Errors.Count == 0` excludes parse failures. Measured: for a typo'd flag, an omitted required
-        //     option or a stray argument, System.CommandLine records the error and STILL runs the remaining
-        //     middleware, applying its ParseErrorResult afterwards — so position alone let `--bogus` keep
-        //     exit 1, which for a gate reads as "findings, build failed".
-        //
-        // Both conditions are POSITIVE — "the parser reported nothing wrong and we got as far as the handler
-        // stage" — not a list of the parse errors that happen to exist today. That distinction is the whole
-        // point: an enumerated list goes blind the moment the parser grows a new pre-handler outcome, which
-        // is exactly how the previous version of this rule went blind.
-        var parser = new CommandLineBuilder(root)
-            .UseDefaults()
-            .AddMiddleware(
-                async (ctx, next) =>
-                {
-                    if (ctx.ParseResult.Errors.Count == 0)
-                    {
-                        handlerReached.Value = true;
-                    }
-                    else
-                    {
-                        // Report the parse errors ourselves and stop here, so the parser's own reporter
-                        // (later in the pipeline) never runs: it prints every token it could not place,
-                        // and after an unknown subcommand that is every argument — values included.
-                        ctx.InvocationResult = new RedactedParseErrorResult();
-                        return;
-                    }
+        // Parse first, then decide. (System.CommandLine 2.0 has no middleware pipeline; the three things the
+        // beta's middleware did — refuse a command line with errors, print it WITHOUT its values, and turn an
+        // escaping exception into a one-line message — are done here, in the open.)
+        var parseResult = root.Parse(args);
 
-                    try
-                    {
-                        await next(ctx);
-                    }
-                    catch (Exception ex)
-                    {
-                        // NO STACK TRACE. A stack trace prints absolute source paths, internal namespaces and
-                        // dependency versions — noise for a user, and in an AUDIT tool a small disclosure a
-                        // third party did not ask for. It also reads as "the product is broken" for what were,
-                        // in both measured cases, simply mis-shaped arguments.
-                        handlerReached.Value = false;
+        // A command line the parser could not make sense of never reaches a handler. Its report is written by
+        // us, not by the library: the library echoes every token it could not place, and after a mistyped
+        // subcommand those tokens are the VALUES of the flags that followed — a connection string, a key.
+        if (parseResult.Errors.Count > 0)
+        {
+            WriteRedactedParseErrors(parseResult);
+            return ExitCodes.Usage;
+        }
 
-                        if (IsArgumentBindingFailure(ex))
-                        {
-                            // The parser accepted the token and the CONVERSION failed later, so ParseResult
-                            // has no error to short-circuit on: `--path ""` typed as DirectoryInfo took this
-                            // path and escaped as an unhandled exception. It is a usage error, and it is not
-                            // reachable through the Errors.Count check above — measured, not assumed.
-                            ctx.Console.Error.Write(ex.Message + Environment.NewLine);
-                            ctx.ExitCode = ExitCodes.Usage;
-                            return;
-                        }
+        // "Reached a handler" means the action about to run is the COMMAND'S OWN. `--help` and `--version`
+        // parse without errors too, but what runs for them is the library's action: they print and answer 0,
+        // and a script that reads 0 as "the gate passed" must not be able to get it from a help screen. Those
+        // exit Usage, as they always have (the last line of this method).
+        var own = parseResult.CommandResult.Command.Action;
+        handlerReached.Value = own is not null && ReferenceEquals(parseResult.Action, own);
+        int exitCode;
+        try
+        {
+            exitCode = await parseResult.InvokeAsync(new InvocationConfiguration
+            {
+                // Ours, below: the library's handler prints the full exception with its stack trace.
+                EnableDefaultExceptionHandler = false,
+                Output = Console.Out,
+                Error = Console.Error,
+            });
+        }
+        catch (Exception ex)
+        {
+            handlerReached.Value = false;
 
-                        ctx.Console.Error.Write($"asdamir: {ex.GetType().Name}: {ex.Message}{Environment.NewLine}");
-                        ctx.Console.Error.Write(
-                            "This is an internal error, not a usage problem — please report it with the command line you ran."
-                            + Environment.NewLine);
-                        ctx.ExitCode = ExitCodes.Internal;
-                    }
-                },
-                MiddlewareOrder.Default)
-            .Build();
+            // A value the parser accepted but could not convert when the handler asked for it is still the
+            // caller's mistake, not ours.
+            if (IsArgumentBindingFailure(ex))
+            {
+                Console.Error.Write(ex.Message + Environment.NewLine);
+                return ExitCodes.Usage;
+            }
 
-        var exitCode = await parser.InvokeAsync(args);
+            // No stack trace: in an audit tool it leaks absolute paths and internals, and it reads as a crash.
+            Console.Error.Write($"asdamir: {ex.GetType().Name}: {ex.Message}{Environment.NewLine}");
+            Console.Error.Write(
+                "This is an internal error, not a usage problem — please report it with the command line you ran."
+                + Environment.NewLine);
+            return ExitCodes.Internal;
+        }
 
         return handlerReached.Value ? exitCode : exitCode is ExitCodes.Internal ? exitCode : ExitCodes.Usage;
     }
@@ -181,62 +149,58 @@ public static class Program
     /// other token is counted, not shown.
     /// </para>
     /// </summary>
-    private sealed class RedactedParseErrorResult : IInvocationResult
+    private static void WriteRedactedParseErrors(ParseResult result)
     {
-        public void Apply(InvocationContext context)
+        var error = Console.Error;
+        var unmatched = result.UnmatchedTokens;
+        var unmatchedMessages = unmatched
+            .Select(t => result.Errors.FirstOrDefault(e => e.Message.Contains($"'{t}'", StringComparison.Ordinal))?.Message)
+            .Where(m => m is not null).ToHashSet();
+
+        foreach (var parseError in result.Errors)
+            if (!unmatchedMessages.Contains(parseError.Message))
+                error.Write(parseError.Message + Environment.NewLine);
+
+        var hidden = 0;
+        var subcommandExpected = result.CommandResult.Command.Subcommands.Count > 0;
+        for (var i = 0; i < unmatched.Count; i++)
         {
-            var result = context.ParseResult;
-            var unmatched = result.UnmatchedTokens;
-            var unmatchedMessages = unmatched
-                .Select(t => result.Errors.FirstOrDefault(e => e.Message.Contains($"'{t}'", StringComparison.Ordinal))?.Message)
-                .Where(m => m is not null).ToHashSet();
-
-            // Everything the parser said that is not about an unplaced token (a missing required option,
-            // a missing subcommand, a value of the wrong type) is passed on as it is.
-            foreach (var error in result.Errors)
-                if (!unmatchedMessages.Contains(error.Message))
-                    context.Console.Error.Write(error.Message + Environment.NewLine);
-
-            var hidden = 0;
-            var subcommandExpected = result.CommandResult.Command.Subcommands.Count > 0;
-            for (var i = 0; i < unmatched.Count; i++)
+            var token = unmatched[i];
+            if (token.StartsWith('-'))
             {
-                var token = unmatched[i];
-                if (token.StartsWith('-'))
-                {
-                    var cut = token.IndexOfAny(['=', ':']);
-                    context.Console.Error.Write($"Unrecognized option '{(cut > 0 ? token[..cut] : token)}'.{Environment.NewLine}");
-                }
-                else if (i == 0 && subcommandExpected && LooksLikeACommandName(token))
-                {
-                    context.Console.Error.Write($"Unrecognized command '{token}'.{Environment.NewLine}");
-                }
-                else
-                {
-                    hidden++;
-                }
+                var cut = token.IndexOfAny(['=', ':']);
+                error.Write($"Unrecognized option '{(cut > 0 ? token[..cut] : token)}'.{Environment.NewLine}");
             }
-
-            if (hidden > 0)
-                context.Console.Error.Write(
-                    $"{hidden} further argument(s) could not be placed and are not shown (they may be values).{Environment.NewLine}");
-
-            context.Console.Error.Write(Environment.NewLine);
-            context.HelpBuilder.Write(result.CommandResult.Command, context.Console.Out.CreateTextWriter());
-            context.ExitCode = ExitCodes.Usage;
+            else if (i == 0 && subcommandExpected && LooksLikeACommandName(token))
+            {
+                error.Write($"Unrecognized command '{token}'.{Environment.NewLine}");
+            }
+            else
+            {
+                hidden++;
+            }
         }
 
-        // Command names in this tool are lowercase words joined by hyphens; a connection string, a key or a
-        // path is not.
-        private static bool LooksLikeACommandName(string token)
-            => token.Length is > 0 and <= 40
-               && token.All(c => c is >= 'a' and <= 'z' or '-')
-               && token[0] != '-' && token[^1] != '-';
+        if (hidden > 0)
+            error.Write(
+                $"{hidden} further argument(s) could not be placed and are not shown (they may be values).{Environment.NewLine}");
+
+        error.Write(Environment.NewLine);
+        // The help of the command the parser stopped at, to standard output (the errors went to standard error).
+        result.InvocationConfiguration.Output = Console.Out;
+        new HelpAction().Invoke(result);
     }
+
+    private static bool LooksLikeACommandName(string token)
+        => token.Length is > 0 and <= 40
+           && token.All(c => c is >= 'a' and <= 'z' or '-')
+           && token[0] != '-' && token[^1] != '-';
 
     private static bool IsArgumentBindingFailure(Exception ex)
         => ex is InvalidOperationException
-           && (ex.StackTrace?.Contains("System.CommandLine.Binding", StringComparison.Ordinal) ?? false);
+           // Raised BY the library (the handler asked for a value it could not produce) — not merely passing
+           // through it: every handler runs under the library's invoke frames, so the stack trace is no test.
+           && (ex.TargetSite?.DeclaringType?.Namespace?.StartsWith("System.CommandLine", StringComparison.Ordinal) ?? false);
 
     private static Command BuildDbCommand()
     {

@@ -137,9 +137,24 @@ public sealed class CentralAuditOptions
 
     /// <summary>
     /// Entries held in memory while the control plane cannot be reached. Beyond this, a new entry is written to
-    /// the application log instead of being queued.
+    /// the application log instead of being queued. With a <see cref="SpoolDirectory"/> the memory queue is only
+    /// the fallback for an entry the disk refused.
     /// </summary>
     public int QueueCapacity { get; set; } = 5000;
+
+    /// <summary>
+    /// A directory in which entries are kept on disk until the control plane has accepted them. With it, entries
+    /// survive the process being killed or restarted during an outage; without it (the default, for
+    /// compatibility) they are held in memory only. The directory is created readable by its owner only — the
+    /// files hold what the audit trail holds (user names, addresses, targets). Give each app its own directory.
+    /// </summary>
+    public string? SpoolDirectory { get; set; }
+
+    /// <summary>
+    /// Most bytes the spool may hold. Beyond it, a new entry is written to the application log instead.
+    /// Default 64 MB — in the order of a hundred thousand entries.
+    /// </summary>
+    public long SpoolMaxBytes { get; set; } = 64L * 1024 * 1024;
 
     /// <summary>Wait before the first retry of a failed delivery; it doubles up to <see cref="MaxRetryDelay"/>.</summary>
     public TimeSpan RetryDelay { get; set; } = TimeSpan.FromSeconds(2);

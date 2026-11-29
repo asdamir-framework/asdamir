@@ -34,3 +34,6 @@ TestResults/
 ## OS
 .DS_Store
 Thumbs.db
+
+# Audit entries waiting to be delivered to AppManagement (they hold user names and addresses).
+audit-spool/

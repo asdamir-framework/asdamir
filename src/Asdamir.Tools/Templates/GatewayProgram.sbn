@@ -404,7 +404,7 @@ builder.Services.AddScoped<{{ GatewayNamespace }}.Audit.IAuditLogStore, {{ Gatew
 // Central audit: entries are delivered to AppManagement (POST api/admin/audit/ingest) in the background,
 // authenticated like the log forward above — a short-lived token signed with this app's service key, from
 // which AppManagement takes the app. This app's own database holds no audit table. With no key configured the
-// deliveries fail, which is reported in the log once and each undelivered entry is written there in full.
+// deliveries fail, which is reported in the log once; the entries wait on disk (below) until a key is set.
 builder.Services.AddCentralAuditForwarding(o =>
 {
     o.AppCode = builder.Configuration["App:Code"] ?? "{{ AppName }}";
@@ -412,6 +412,12 @@ builder.Services.AddCentralAuditForwarding(o =>
     o.SigningKey = builder.Configuration["Jwt:Key"];
     o.Issuer = builder.Configuration["Jwt:Issuer"];
     o.Audience = builder.Configuration["Jwt:Audience"];
+    // Entries are kept on disk until AppManagement has accepted them, so they survive this process being
+    // killed, restarted or redeployed while AppManagement is unreachable. Default: ./audit-spool beside the
+    // app; set Audit:SpoolDirectory to a path of your choice (a volume that outlives the container, for
+    // one). The files hold what the audit trail holds and are readable by this process's user only.
+    o.SpoolDirectory = Path.GetFullPath(
+        builder.Configuration["Audit:SpoolDirectory"] ?? "audit-spool", builder.Environment.ContentRootPath);
 });
 builder.Services.AddHttpClient(CentralAuditForwarder.HttpClientName, c =>
     {
