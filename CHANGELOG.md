@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.3.0` | — |
 | `Asdamir.Data` | `2.4.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.8.0` | `2.8.1` built, pending publish |
+| `Asdamir.Tools` | `2.8.1` | — |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,7 +31,7 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Core 2.3.0, Data 2.4.0, Tools 2.8.1] — 2026-11-30 — *Tools 2.8.1 pending publish* — a background job is handed its run's services
+## [Core 2.3.0, Data 2.4.0, Tools 2.8.1] — 2026-11-30 — a background job is handed its run's services
 
 ### Added
 - **`BackgroundRunContext.Services`** (Core 2.3.0; set by the runner in Data 2.4.0). The runner opens a
