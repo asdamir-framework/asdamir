@@ -824,6 +824,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="ProblemDetails mapping">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-request-the-caller-abandoned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A request the caller abandoned
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1663,6 +1680,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="ProblemDetails mapping">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-request-the-caller-abandoned" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A request the caller abandoned
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1768,6 +1802,15 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">throw</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="nf">DomainException</span><span class="p">(</span><span class="s">&quot;orders.not_found&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Order was not found.&quot;</span><span class="p">);</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="c1">// → 404 ProblemDetails { type, title (localized), extensions.code = &quot;orders.not_found&quot; }</span>
 </code></pre></div>
+<h3 id="a-request-the-caller-abandoned">A request the caller abandoned<a class="headerlink" href="#a-request-the-caller-abandoned" title="Permanent link">&para;</a></h3>
+<p>When the caller goes away mid-request — a closed tab, a navigation, a client process that stopped — the work
+waiting on the request's cancellation token ends in an <code>OperationCanceledException</code>. That is <strong>not an error</strong>:
+nothing failed and nobody is left to answer. The middleware logs it at <em>Information</em> ("Request abandoned by
+the caller"), records status <strong>499</strong> for request logs and metrics, and writes no error document. (Before
+Core 2.3.1 it was logged as an unhandled 500 with the key <code>network.timeout</code>, and so reached the central error
+list — one row for every app restart that caught a request in flight.)</p>
+<p>Only the <strong>caller's</strong> cancellation is treated this way. A cancellation from anywhere else — an outbound call
+that timed out while the caller is still waiting — is still handled as the error it is.</p>
 <h2 id="the-result-type">The <code>Result</code> type<a class="headerlink" href="#the-result-type" title="Permanent link">&para;</a></h2>
 <p>Use <code>Result</code> / <code>Result&lt;T&gt;</code> for expected, non-exceptional failures:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">public</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="n">Task</span><span class="o">&lt;</span><span class="n">Result</span><span class="o">&lt;</span><span class="n">Order</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">GetAsync</span><span class="p">(</span><span class="n">Guid</span><span class="w"> </span><span class="n">id</span><span class="p">)</span>
