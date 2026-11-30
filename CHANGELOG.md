@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
 | `Asdamir.Tools` | `2.7.0` | `2.8.0` built, pending publish |
-| `Asdamir.Web` | `2.9.0` | `2.9.1` built, pending publish |
+| `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -31,7 +31,7 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Web 2.9.1] — 2026-11-30 — *pending publish* — alternating rows you can actually see
+## [Web 2.9.1] — 2026-11-30 — alternating rows you can actually see
 
 ### Fixed
 - **2.9.0's alternate row could not be seen.** Measured in a real app: `#f9fafc` on white, 5 levels out of 255.
