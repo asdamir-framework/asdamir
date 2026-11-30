@@ -68,7 +68,10 @@ public interface IBackgroundJobHandler   // the app-supplied job BODY
 
 public sealed record BackgroundRunContext(   // everything the runner knows about the run
     Guid RunId, string TenantId, string? Payload,
-    IProgressReporter Progress, CancellationToken CancellationToken);
+    IProgressReporter Progress, CancellationToken CancellationToken)
+{
+    public IServiceProvider Services { get; init; }   // the run's own scope, tenant already set
+}
 ```
 
 ### Run context
@@ -79,10 +82,44 @@ context without another signature break:
 | Field | Meaning |
 | ----- | ------- |
 | `RunId` | The store record's run id — **identical** to the value `EnqueueAsync` returned and `GetStatusAsync(runId).RunId` reports. |
-| `TenantId` | The run's tenant; the runner has already re-established ambient tenant scope from it. |
+| `TenantId` | The run's tenant. Scoped services resolved from `Services` already run in it. |
 | `Payload` | The opaque input from `BackgroundRunRequest.Payload` (typically JSON), or `null`. |
 | `Progress` | The cheap, throttled progress sink (call `Report(done, total)` per unit of work). |
 | `CancellationToken` | Cooperative cancellation for shutdown / abort — honour it. |
+| `Services` | The run's own dependency-injection scope, with the run's tenant set, disposed when the handler returns or throws (Core 2.3.0 + Data 2.4.0). |
+
+### Resolving scoped services in a handler
+
+A handler is a **singleton**; repositories, an engine or a unit of work are **scoped**. Resolve them from
+`context.Services`:
+
+```csharp
+public sealed class ReconciliationHandler : IBackgroundJobHandler
+{
+    public string JobType => "reconciliation";
+
+    public async Task<string?> ExecuteAsync(BackgroundRunContext context)
+    {
+        var engine = context.Services.GetRequiredService<IReconciliationEngine>();   // runs in context.TenantId
+        var runId = await engine.RunAsync(context.Payload!, context.CancellationToken);
+        return runId.ToString();
+    }
+}
+```
+
+- **Do not open your own scope** (`IServiceScopeFactory.CreateScope()`) for this. A scope you create has **no
+  tenant**: the first tenant-scoped read throws `TenantNotResolvedException` and the run fails. (Under Core 1.x
+  such a scope silently ran as `"default"` — the wrong tenant for every other one.) If you genuinely need a
+  second scope, set the tenant on it yourself from `context.TenantId` before resolving anything.
+- **Keep nothing from `Services` past the end of `ExecuteAsync`** — the scope is disposed there.
+- The scope is the handler's alone. The runner records the run's state through a different one, so a unit of
+  work the handler left broken does not stop the failure from being recorded.
+- **In a unit test** that builds a context by hand, supply the services:
+  `new BackgroundRunContext(id, "tenant-a", payload, progress, ct) { Services = scope.ServiceProvider }`.
+  Reading `Services` on a context that has none throws with that instruction. Register tenancy in such a test
+  with the real `AddMultiTenancy()` and set the tenant on the scope — a fixture that hands every scope a
+  ready-made tenant cannot see a missing one.
+- Printing a context (`ToString()`) shows the run id and tenant only, never the payload.
 
 **`RunId` is the two-way back-link.** Because `context.RunId` is the same id the caller holds, the handler
 can persist it on its own business record (e.g. a domain "run" row) so traceability goes **both ways** — the

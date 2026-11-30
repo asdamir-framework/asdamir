@@ -28,20 +28,9 @@ namespace Asdamir.Core.BackgroundRuns;
 /// business record to the framework's <c>BackgroundRuns</c> row.
 /// </param>
 /// <param name="TenantId">
-/// The tenant this run belongs to. The runner sets it on the tenant context of ITS OWN scope — the one it
-/// reads and updates the run's record through. <b>A handler is a singleton and is not handed that scope:</b>
-/// when it creates a scope to resolve its own scoped services (repositories, an engine), that scope has NO
-/// tenant, and since Core 2.0 reading one throws instead of silently yielding a default. Set it first:
-/// <code>
-/// using var scope = scopeFactory.CreateScope();
-/// if (scope.ServiceProvider.GetRequiredService&lt;ITenantContext&gt;() is TenantContext tenant)
-/// {
-///     tenant.TenantId = context.TenantId;
-///     tenant.IsMultiTenant = true;
-/// }
-/// </code>
-/// (Until 2.2.0 this text said scoped services "resolve tenant-correct data" without saying which scope; an
-/// app whose handler relied on that had every run fail after upgrading to 2.0.)
+/// The tenant this run belongs to. Scoped services resolved from <see cref="Services"/> already run in
+/// this tenant. A scope the handler creates ITSELF (<c>IServiceScopeFactory.CreateScope()</c>) has NO tenant,
+/// and since Core 2.0 reading one throws instead of silently yielding a default — use <see cref="Services"/>.
 /// </param>
 /// <param name="Payload">
 /// The opaque, app-defined input from <see cref="BackgroundRunRequest.Payload"/>, handed verbatim to
@@ -54,4 +43,43 @@ public sealed record BackgroundRunContext(
     string TenantId,
     string? Payload,
     IProgressReporter Progress,
-    CancellationToken CancellationToken);
+    CancellationToken CancellationToken)
+{
+    private readonly IServiceProvider? _services;
+
+    /// <summary>
+    /// The services of THIS RUN: a dependency-injection scope the runner opened for the handler, with the
+    /// run's tenant already set on it, and disposed when the handler returns or throws. Resolve the run's
+    /// scoped services (repositories, an engine, a unit of work) from here:
+    /// <code>
+    /// var engine = context.Services.GetRequiredService&lt;IMyEngine&gt;();
+    /// </code>
+    /// A handler is a singleton, so it must not keep anything it resolved from here past the end of
+    /// <see cref="IBackgroundJobHandler.ExecuteAsync"/>. The scope is the handler's own: the runner records the
+    /// run's state through a different one, so a failed unit of work here cannot prevent the failure from
+    /// being recorded.
+    /// <para>
+    /// The runner always sets this. A context built by hand (a unit test) has none until the test supplies
+    /// one — <c>new BackgroundRunContext(…) { Services = scope.ServiceProvider }</c> — and reading it before
+    /// that throws <see cref="InvalidOperationException"/> rather than returning null. (Added in Core 2.3.0;
+    /// before it a handler had to create a scope and set the tenant on it by hand, and a handler that forgot
+    /// had every run fail after the upgrade to Core 2.0.)
+    /// </para>
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The context was built without services.</exception>
+    public IServiceProvider Services
+    {
+        get => _services ?? throw new InvalidOperationException(
+            "This BackgroundRunContext has no Services. The background-run runner sets them (Asdamir.Data 2.4.0 or later); "
+            + "a context built by hand must supply them: new BackgroundRunContext(...) { Services = scope.ServiceProvider }.");
+        init => _services = value ?? throw new ArgumentNullException(nameof(value));
+    }
+
+    // The compiler-written text of a record reads every public property; Services throws when it was not
+    // supplied, and the payload is app data that does not belong in a log line. Print the identity only.
+    private bool PrintMembers(System.Text.StringBuilder builder)
+    {
+        builder.Append("RunId = ").Append(RunId).Append(", TenantId = ").Append(TenantId);
+        return true;
+    }
+}

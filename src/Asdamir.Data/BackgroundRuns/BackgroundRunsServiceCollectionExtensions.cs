@@ -70,8 +70,8 @@ public static class BackgroundRunsServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Registers an app job handler. Handlers are singletons (they are stateless bodies that create
-    /// their own scopes for per-run work) and are discovered by the runner via their
+    /// Registers an app job handler. Handlers are singletons (stateless bodies; a run's scoped services come
+    /// from <c>BackgroundRunContext.Services</c>, which already carries the run's tenant) and are discovered by the runner via their
     /// <see cref="IBackgroundJobHandler.JobType"/>.
     /// </summary>
     /// <typeparam name="THandler">The handler implementation.</typeparam>

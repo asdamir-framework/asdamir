@@ -77,11 +77,7 @@ public sealed class BackgroundRunProcessor(
 
         // Re-establish the run's tenant scope inside this background scope. The scoped
         // ITenantContext is UNRESOLVED without an HttpContext (reading it would throw), so set it explicitly.
-        if (sp.GetRequiredService<ITenantContext>() is TenantContext tc)
-        {
-            tc.TenantId = item.TenantId;
-            tc.IsMultiTenant = true;
-        }
+        SetTenant(sp, item.TenantId);
 
         var store = sp.GetRequiredService<IBackgroundRunStore>();
 
@@ -114,8 +110,19 @@ public sealed class BackgroundRunProcessor(
             // Hand the handler ONE context carrying everything the runner already knows. context.RunId
             // is the store record's RunId (== the enqueued id == GetStatusAsync(runId).RunId), so the
             // handler can write a two-way back-link from its own business record to the run row.
-            var context = new BackgroundRunContext(item.RunId, item.TenantId, payload, reporter, ct);
-            var resultRef = await handler.ExecuteAsync(context);
+            // The handler gets a scope of its OWN, with the run's tenant set: its scoped services run in the
+            // right tenant with nothing to remember, and whatever state it leaves in them (a failed unit of
+            // work) is not the state the run's outcome is recorded through.
+            string? resultRef;
+            await using (var work = _scopes.CreateAsyncScope())
+            {
+                SetTenant(work.ServiceProvider, item.TenantId);
+                var context = new BackgroundRunContext(item.RunId, item.TenantId, payload, reporter, ct)
+                {
+                    Services = work.ServiceProvider,
+                };
+                resultRef = await handler.ExecuteAsync(context);
+            }
             await reporter.FlushFinalAsync(ct);
             await store.MarkCompletedAsync(item.RunId, resultRef, ct);
             _logger.LogInformation("BackgroundRun {RunId} ({JobType}) completed.", item.RunId, status.JobType);
@@ -130,6 +137,18 @@ public sealed class BackgroundRunProcessor(
             await reporter.FlushFinalAsync(CancellationToken.None);
             await store.MarkFailedAsync(item.RunId, ex.Message, CancellationToken.None);
             _logger.LogError(ex, "BackgroundRun {RunId} ({JobType}) failed.", item.RunId, status.JobType);
+        }
+    }
+
+    // A scope opened outside a request has an unresolved tenant (reading it throws); the run's tenant is set
+    // explicitly. A registration that is not the settable TenantContext (an app's own ITenantContext) is left
+    // as it is — that app decides its tenant itself.
+    private static void SetTenant(IServiceProvider services, string tenantId)
+    {
+        if (services.GetRequiredService<ITenantContext>() is TenantContext tenant)
+        {
+            tenant.TenantId = tenantId;
+            tenant.IsMultiTenant = true;
         }
     }
 }

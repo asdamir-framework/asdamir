@@ -15,10 +15,10 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.2.1` | — |
-| `Asdamir.Data` | `2.3.0` | — |
+| `Asdamir.Core` | `2.2.1` | `2.3.0` built, pending publish |
+| `Asdamir.Data` | `2.3.0` | `2.4.0` built, pending publish |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.8.0` | — |
+| `Asdamir.Tools` | `2.8.0` | `2.8.1` built, pending publish |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,30 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Core 2.3.0, Data 2.4.0, Tools 2.8.1] — 2026-11-30 — *pending publish* — a background job is handed its run's services
+
+### Added
+- **`BackgroundRunContext.Services`** (Core 2.3.0; set by the runner in Data 2.4.0). The runner opens a
+  dependency-injection scope for each run's handler, sets the run's tenant on it, and disposes it when the
+  handler returns or throws. A handler resolves its repositories or engine from `context.Services` and they
+  run in the right tenant with nothing to remember. Before this a handler — a singleton — had to create a
+  scope and set the tenant on it by hand; one that did not had every run fail after the upgrade to Core 2.0
+  ("No tenant was resolved for this scope"), with its own tests green.
+- The scope is separate from the one the runner records the run's state through.
+
+### Changed
+- `BackgroundRunContext.ToString()` prints the run id and the tenant only. It used to print every member,
+  the payload included.
+- Reading `Services` on a context built by hand without them throws `InvalidOperationException` naming the
+  fix (`new BackgroundRunContext(…) { Services = scope.ServiceProvider }`). Existing code that builds a
+  context positionally still compiles; only a handler changed to read `Services` needs its tests to supply them.
+
+### Upgrade
+- Not required. A handler that creates its own scope and sets the tenant keeps working. To simplify it,
+  replace that scope with `context.Services`. Both packages are needed: Core 2.3.0 alone compiles, and
+  `Services` then throws at run time because the older runner does not set it.
+- Tools 2.8.1 changes no template; it only makes `asdamir new app` pin these versions.
 
 ## [Web 2.9.1] — 2026-11-30 — alternating rows you can actually see
 

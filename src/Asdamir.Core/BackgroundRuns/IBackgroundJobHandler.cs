@@ -35,12 +35,13 @@ public interface IBackgroundJobHandler
     /// tenant, payload, a throttled progress sink and cancellation — arrives in the single
     /// <paramref name="context"/> (see <see cref="BackgroundRunContext"/>). Report progress via
     /// <c>context.Progress</c>, read input from <c>context.Payload</c>, honour
-    /// <c>context.CancellationToken</c>, and use <c>context.RunId</c> to write a back-link from your own
+    /// <c>context.CancellationToken</c>, resolve the run's scoped services from <c>context.Services</c> (they
+    /// already run in the run's tenant), and use <c>context.RunId</c> to write a back-link from your own
     /// business record to the framework's run row. Return an optional app-defined result pointer (stored
     /// as the run's <c>ResultRef</c>); THROW on failure — a thrown exception is what moves the run to
     /// <see cref="BackgroundRunState.Failed"/> with the error recorded.
     /// </summary>
-    /// <param name="context">The run context (id, tenant, payload, progress, cancellation).</param>
+    /// <param name="context">The run context (id, tenant, payload, progress, cancellation, services).</param>
     /// <returns>An optional result reference to record on the run, or <c>null</c>.</returns>
     Task<string?> ExecuteAsync(BackgroundRunContext context);
 }
