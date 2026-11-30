@@ -15,7 +15,7 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.3.0` | `2.3.1` built, pending publish |
+| `Asdamir.Core` | `2.3.1` | — |
 | `Asdamir.Data` | `2.4.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
 | `Asdamir.Tools` | `2.8.1` | `2.8.2` built, pending publish |
@@ -31,7 +31,7 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Core 2.3.1, Tools 2.8.2] — 2026-11-30 — *pending publish* — a request the caller abandoned is not an error
+## [Core 2.3.1, Tools 2.8.2] — 2026-11-30 — *Tools 2.8.2 pending publish* — a request the caller abandoned is not an error
 
 ### Fixed
 - **`GlobalExceptionMiddleware` logged and answered a request its caller had abandoned as an unhandled 500**
