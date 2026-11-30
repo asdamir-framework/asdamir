@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.2.1` | — |
 | `Asdamir.Data` | `2.3.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.7.0` | `2.8.0` built, pending publish |
+| `Asdamir.Tools` | `2.8.0` | — |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -44,7 +44,7 @@ commercial customers.
 - Never make a `<td>` a flex box to lay out its buttons: it stops being a table cell, and the row's bottom
   border breaks at that column. Wrap the buttons (`<td><div class="asd-rowactions">…`).
 
-## [Tools 2.8.0] — 2026-11-29 — *pending publish* — a generated app's sign-in limit counts each user
+## [Tools 2.8.0] — 2026-11-29 — a generated app's sign-in limit counts each user
 
 ### Fixed
 - **In a generated app, the Gateway's "per-address" sign-in limit was one bucket for every web user.** The
