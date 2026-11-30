@@ -153,25 +153,58 @@ BEGIN
 END
 GO
 
-CREATE OR ALTER PROCEDURE [dbo].[RefreshToken_GetActiveByHash]
+-- One statement decides who spends a refresh token. Reading it ("is it revoked?", "is it active?") and
+-- revoking it in separate calls lets two requests presenting the same token both pass the reads before
+-- either writes — both are then issued a fresh pair, and reuse is never noticed in the very race it exists
+-- to catch. Outcome: 1 = spent by this call, 2 = presented again after it was spent (every token of that
+-- user is revoked here), 0 = unknown, 3 = expired.
+CREATE OR ALTER PROCEDURE [dbo].[RefreshToken_ValidateAndRotate]
     @hash NVARCHAR(256)
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT TOP 1 Id, UserId, ExpiresAtUtc
-      FROM dbo.RefreshTokens
-     WHERE TokenHash = @hash AND RevokedAtUtc IS NULL;
-END
-GO
 
-CREATE OR ALTER PROCEDURE [dbo].[RefreshToken_RevokeById]
-    @id INT
-AS
-BEGIN
-    SET NOCOUNT ON;
+    DECLARE @now DATETIME2(7) = SYSUTCDATETIME();
+    DECLARE @claimed TABLE (UserId INT NOT NULL);
+
     UPDATE dbo.RefreshTokens
-       SET RevokedAtUtc = SYSUTCDATETIME()
-     WHERE Id = @id;
+       SET RevokedAtUtc = @now
+    OUTPUT inserted.UserId INTO @claimed (UserId)
+     WHERE TokenHash    = @hash
+       AND RevokedAtUtc IS NULL
+       AND ExpiresAtUtc > @now;
+
+    IF EXISTS (SELECT 1 FROM @claimed)
+    BEGIN
+        SELECT TOP 1 CAST(1 AS INT) AS Outcome, UserId FROM @claimed;
+        RETURN;
+    END
+
+    DECLARE @found BIT = 0, @userId INT, @revokedAt DATETIME2(7);
+
+    -- A revoked row wins over any other row with the same hash: presenting a spent token is reuse.
+    SELECT TOP 1 @found = 1, @userId = UserId, @revokedAt = RevokedAtUtc
+      FROM dbo.RefreshTokens
+     WHERE TokenHash = @hash
+     ORDER BY CASE WHEN RevokedAtUtc IS NOT NULL THEN 0 ELSE 1 END, Id DESC;
+
+    IF @found = 0
+    BEGIN
+        SELECT CAST(0 AS INT) AS Outcome, CAST(NULL AS INT) AS UserId;
+        RETURN;
+    END
+
+    IF @revokedAt IS NOT NULL
+    BEGIN
+        UPDATE dbo.RefreshTokens
+           SET RevokedAtUtc = @now
+         WHERE UserId = @userId AND RevokedAtUtc IS NULL;
+
+        SELECT CAST(2 AS INT) AS Outcome, @userId AS UserId;
+        RETURN;
+    END
+
+    SELECT CAST(3 AS INT) AS Outcome, @userId AS UserId;
 END
 GO
 
@@ -186,61 +219,56 @@ BEGIN
 END
 GO
 
-CREATE OR ALTER PROCEDURE [dbo].[RefreshToken_GetReusedUser]
-    @hash NVARCHAR(256)
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SELECT TOP 1 UserId FROM dbo.RefreshTokens
-     WHERE TokenHash = @hash AND RevokedAtUtc IS NOT NULL;
-END
-GO
-
 ------------------------------------------------------------------------------------------------------
--- Two-factor challenge (SMS code) — already AppId-free upstream.
+-- Two-factor challenge. dbo.TwoFactorCodes.Code holds a KEYED DIGEST of the one-time code (64 hex
+-- characters, computed by the Gateway with a key that never reaches the database) — never the code. A
+-- reader of the table (a backup, a support query) can neither read a live code nor find it by trying
+-- the million six-digit candidates.
 ------------------------------------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE [dbo].[TwoFactorChallenge_Create]
     @token     NVARCHAR(64),
     @userId    INT,
-    @code      NVARCHAR(10),
+    @code      NVARCHAR(64),
     @attempts  INT,
     @expiresAt DATETIME2(7)
 AS
 BEGIN
     SET NOCOUNT ON;
+
+    -- A shorter value is a caller that still sends the code itself; refuse it rather than store it.
+    IF @code IS NULL OR LEN(@code) <> 64
+    BEGIN
+        ;THROW 51570, 'TwoFactorChallenge_Create: @code must be the 64-character digest, not the code.', 1;
+    END
+
     INSERT INTO dbo.TwoFactorCodes (TwoFactorToken, UserId, Code, AttemptsRemaining, ExpiresAtUtc, IsUsed)
     VALUES (@token, @userId, @code, @attempts, @expiresAt, 0);
 END
 GO
 
-CREATE OR ALTER PROCEDURE [dbo].[TwoFactorChallenge_DecrementAttempt]
-    @token NVARCHAR(64)
-AS
-BEGIN
-    SET NOCOUNT ON;
-    UPDATE dbo.TwoFactorCodes
-       SET AttemptsRemaining = AttemptsRemaining - 1
-     WHERE TwoFactorToken    = @token
-       AND IsUsed            = 0
-       AND ExpiresAtUtc      > SYSUTCDATETIME()
-       AND AttemptsRemaining > 0;
-END
-GO
-
-CREATE OR ALTER PROCEDURE [dbo].[TwoFactorChallenge_Verify]
+-- One statement decides the attempt: a matching digest spends the challenge, anything else spends one of
+-- its attempts. Checking and counting in two calls would let requests sent together all pass the check
+-- before any of them was counted — more guesses than the challenge allows.
+CREATE OR ALTER PROCEDURE [dbo].[TwoFactorChallenge_Redeem]
     @token NVARCHAR(64),
-    @code  NVARCHAR(10)
+    @code  NVARCHAR(64)
 AS
 BEGIN
     SET NOCOUNT ON;
+    DECLARE @hit TABLE (UserId INT NULL);
+
     UPDATE dbo.TwoFactorCodes
-       SET IsUsed = 1
-    OUTPUT inserted.UserId
+       SET IsUsed            = CASE WHEN Code = @code THEN 1 ELSE 0 END,
+           UsedAtUtc         = CASE WHEN Code = @code THEN SYSUTCDATETIME() ELSE NULL END,
+           AttemptCount      = AttemptCount + 1,
+           AttemptsRemaining = AttemptsRemaining - CASE WHEN Code = @code THEN 0 ELSE 1 END
+    OUTPUT CASE WHEN inserted.IsUsed = 1 THEN inserted.UserId END INTO @hit (UserId)
      WHERE TwoFactorToken    = @token
-       AND Code              = @code
        AND IsUsed            = 0
        AND ExpiresAtUtc      > SYSUTCDATETIME()
        AND AttemptsRemaining > 0;
+
+    SELECT UserId FROM @hit WHERE UserId IS NOT NULL;
 END
 GO
 

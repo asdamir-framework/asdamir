@@ -76,7 +76,10 @@ refresh tokens **and** sets the session-revocation cutoff.
 (`console` or `app:<code>`, `AsdamirVault_144`) and redeemable only at that surface's verify endpoint; the
 console verify **re-checks the operator gate + lockout**; a **wrong code counts toward lockout**. Outside
 Development the code goes out by **SMS via the outbox** (`TwoFactor:SmsTemplate`), so a 2FA user **without a
-phone number cannot sign in**. Default code lifetime **180 s** (`Security.Otp.TtlMinutes`). Access/refresh
+phone number cannot sign in**. The code is **never stored** — only a keyed digest (HMAC-SHA256, key from
+`Security:EncryptionKey`), and one procedure decides each attempt. A **free-mode** app delivers the code
+through its own `ITwoFactorCodeSender` (`Auth/TwoFactorCodeSender.cs`); the generated default delivers nothing
+and refuses the sign-in. Default code lifetime **180 s** (`Security.Otp.TtlMinutes`). Access/refresh
 **lifetimes are DB-driven per app** (`AppConfigurations` → `Jwt:AccessTokenLifetimeMinutes` /
 `Jwt:RefreshTokenLifetimeDays`). Mobile keeps tokens in `ITokenStore` (SecureStorage) and auto-refreshes on 401.
 

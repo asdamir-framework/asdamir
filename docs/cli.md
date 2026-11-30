@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.3.1` | — |
 | `Asdamir.Data` | `2.4.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.8.2` | — |
+| `Asdamir.Tools` | `2.8.2` | `2.8.3` built, pending publish |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -329,6 +329,55 @@ proxies it to AppManagement's `app-change-password` (the credential is central; 
 opaque localized message so accounts can't be probed). On success **every refresh token is revoked** and the
 user is signed out to re-authenticate with the new password. Add features exactly as in commercial mode with
 `asdamir new feature …` (see the free-mode note under it).
+
+**Two-factor sign-in in free mode (Tools 2.8.3+).** A user with `IsTwoFactorEnabled = 1` gets a challenge after
+the password step. The six-digit code is **never stored**: `dbo.TwoFactorCodes.Code` holds a keyed digest of it
+(64 hex characters; the key is derived from `Security:EncryptionKey` and never reaches the database), and
+`dbo.TwoFactorChallenge_Redeem` decides each attempt in one statement — a match spends the challenge, anything
+else spends one of its attempts. The code leaves the app in exactly one place,
+`src/<Name>.Gateway/Auth/TwoFactorCodeSender.cs`:
+
+```csharp
+public sealed class SmsTwoFactorCodeSender(ISmsGateway sms) : ITwoFactorCodeSender   // your transport
+{
+    public async Task<bool> SendAsync(UserAuth user, string code, TimeSpan validFor, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(user.PhoneNumber)) return false;        // refused: nobody could answer it
+        await sms.SendAsync(user.PhoneNumber, $"Your code: {code}", ct);  // never log the code
+        return true;
+    }
+}
+// Program.cs — replace the generated registration:
+builder.Services.AddScoped<ITwoFactorCodeSender, SmsTwoFactorCodeSender>();
+```
+
+Free mode ships no SMS or mail transport, so the generated `UnconfiguredTwoFactorCodeSender` delivers nothing:
+until you register your own, a two-factor user is refused at sign-in (same opaque answer as a wrong password)
+and the Gateway log says a sender is missing. Changing `Security:EncryptionKey` only invalidates the challenges
+open at that moment.
+
+The same release makes **refresh-token rotation** one statement (`dbo.RefreshToken_ValidateAndRotate`): of two
+requests presenting the same refresh token, exactly one gets a new pair, and a token presented again after it
+was spent revokes every token of that user.
+
+*An app generated before 2.8.3* stored the code itself and counted a wrong attempt in a second call. It also rotated a refresh token in three calls. To bring
+it up to date: copy `Auth/TwoFactorCodeSender.cs`, `Auth/FreeIdentityRepository.cs`,
+`Controllers/AuthController.cs` and `tests/<Name>.Gateway.Tests/TwoFactorSignInTests.cs` from a freshly
+generated app (`asdamir app doctor` lists them), add the `ITwoFactorCodeSender` registration to `Program.cs`,
+and add ONE new migration to the app (never edit the applied ones):
+
+```sql
+ALTER TABLE dbo.TwoFactorCodes ALTER COLUMN [Code] NVARCHAR(64) NOT NULL;
+UPDATE dbo.TwoFactorCodes SET [Code] = N'', IsUsed = 1 WHERE LEN([Code]) <> 64;   -- no readable code stays at rest
+DROP PROCEDURE IF EXISTS dbo.TwoFactorChallenge_Verify;
+DROP PROCEDURE IF EXISTS dbo.TwoFactorChallenge_DecrementAttempt;
+DROP PROCEDURE IF EXISTS dbo.RefreshToken_GetActiveByHash;
+DROP PROCEDURE IF EXISTS dbo.RefreshToken_RevokeById;
+DROP PROCEDURE IF EXISTS dbo.RefreshToken_GetReusedUser;
+GO
+-- then TwoFactorChallenge_Create, TwoFactorChallenge_Redeem and RefreshToken_ValidateAndRotate, copied from the fresh app's
+-- db/migrations/V…__freemode_management_procs.sql
+```
 
 **Session lifetime — a restart (or a delete + re-create) ends every session.** The generated Server ties
 each auth cookie to a **server-side session registry** (`Auth/AppUserSessionStore.cs`, an in-memory

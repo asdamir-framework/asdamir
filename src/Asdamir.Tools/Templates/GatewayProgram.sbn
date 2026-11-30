@@ -466,6 +466,11 @@ foreach (var impl in typeof(Program).Assembly.GetTypes().Where(t => t is { IsCla
 // ILocalizationService, so error.<code> can't resolve and every error message shows a generic English string
 // instead of the seeded per-culture text (e.g. the checkout "Paddle not configured" message).
 builder.Services.AddSingleton<Asdamir.Core.Contracts.ILocalizationService, {{ GatewayNamespace }}.Auth.FreeLocalizationService>();
+
+// Two-factor code delivery. Free mode ships no SMS or mail transport, so the sender registered here delivers
+// nothing: a user with two-factor turned on is refused at sign-in and the log says why. Replace it with the
+// app's own ITwoFactorCodeSender (Auth/TwoFactorCodeSender.cs) to turn two-factor sign-in on.
+builder.Services.AddScoped<{{ GatewayNamespace }}.Auth.ITwoFactorCodeSender, {{ GatewayNamespace }}.Auth.UnconfiguredTwoFactorCodeSender>();
 {{ end ~}}
 {{ if HasLocalBilling ~}}
 

@@ -54,10 +54,13 @@ public sealed class AuthController : ControllerBase
     private readonly IConfiguration _config;
     private readonly ILogger<AuthController> _logger;
     private readonly CryptographyService _crypto;
+    private readonly ITwoFactorCodeSender _codeSender;
 
-    public AuthController(IFreeIdentityRepository identity, IJwtService jwt, IConfiguration config, ILogger<AuthController> logger)
+    public AuthController(IFreeIdentityRepository identity, IJwtService jwt, IConfiguration config, ILogger<AuthController> logger,
+        ITwoFactorCodeSender codeSender)
     {
         _identity = identity;
+        _codeSender = codeSender;
         _jwt = jwt;
         _config = config;
         _logger = logger;
@@ -105,8 +108,6 @@ public sealed class AuthController : ControllerBase
 
         if (user.IsTwoFactorEnabled)
         {
-            // Start a challenge — the code delivery (SMS) is the app's to wire; the token round-trips to
-            // gateway/auth/twofactor/verify. Kept minimal here so 2FA-off logins (the default) issue directly.
             // CSPRNG for both (matches AppManagement): a Guid reserves 6/16 bytes for version/variant and a
             // shared non-cryptographic PRNG is predictable — either lets a racing attacker guess an in-flight
             // challenge or code. RandomNumberGenerator gives full entropy.
@@ -116,7 +117,17 @@ public sealed class AuthController : ControllerBase
             var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString(); // 6 digits, inclusive of 999999
             var ttl = _config.GetValue<int?>("Security.Otp.TtlMinutes") ?? 3;
             var attempts = _config.GetValue<int?>("Security.Otp.MaxAttempts") ?? 3;
-            await _identity.CreateTwoFactorChallengeAsync(token, user.Id, code, attempts, DateTime.UtcNow.AddMinutes(ttl), ct);
+
+            // The database receives a keyed digest, never the code — so the code exists only here, and
+            // ITwoFactorCodeSender (Auth/TwoFactorCodeSender.cs) is the one place it can leave from.
+            await _identity.CreateTwoFactorChallengeAsync(token, user.Id, TwoFactorCodeDigest(token, code), attempts, DateTime.UtcNow.AddMinutes(ttl), ct);
+            if (!await _codeSender.SendAsync(user, code, TimeSpan.FromMinutes(ttl), ct))
+            {
+                // A challenge nobody can answer is not handed out: the caller gets the same opaque refusal as
+                // a wrong password, and the log says what is missing.
+                _logger.LogError("Two-factor is on for user {UserId} but the code could not be delivered; sign-in refused. Register an ITwoFactorCodeSender that delivers it (Auth/TwoFactorCodeSender.cs).", user.Id);
+                return Unauthorized(new { error = Opaque });
+            }
             _logger.LogInformation("2FA challenge started for user {UserId}", user.Id);
             return Ok(new AppLoginResponse(true, token, null, null));
         }
@@ -131,12 +142,9 @@ public sealed class AuthController : ControllerBase
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
-        var userId = await _identity.VerifyTwoFactorAsync(req.TwoFactorToken, req.Code, ct);
-        if (userId is null)
-        {
-            await _identity.DecrementTwoFactorAttemptAsync(req.TwoFactorToken, ct);
-            return Unauthorized(new { error = "Invalid or expired code" });
-        }
+        // One call decides the attempt (match → spent; otherwise one attempt fewer), see TwoFactorChallenge_Redeem.
+        var userId = await _identity.RedeemTwoFactorAsync(req.TwoFactorToken, TwoFactorCodeDigest(req.TwoFactorToken, req.Code), ct);
+        if (userId is null) return Unauthorized(new { error = "Invalid or expired code" });
 
         var user = await _identity.FindByIdAsync(userId.Value, ct);
         if (user is null) return Unauthorized(new { error = Opaque });
@@ -224,4 +232,7 @@ public sealed class AuthController : ControllerBase
 
     internal static string HashToken(string token)
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+
+    private string TwoFactorCodeDigest(string token, string code)
+        => TwoFactorCode.Digest(_config["Security:EncryptionKey"], token, code);
 }

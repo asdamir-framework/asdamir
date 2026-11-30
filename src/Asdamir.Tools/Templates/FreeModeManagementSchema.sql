@@ -128,7 +128,7 @@ BEGIN
     CREATE TABLE [dbo].[TwoFactorCodes](
         [Id]                [int] IDENTITY(1,1) NOT NULL CONSTRAINT [PK_TwoFactorCodes] PRIMARY KEY CLUSTERED,
         [UserId]            [int] NOT NULL,
-        [Code]              [nvarchar](10) NOT NULL,
+        [Code]              [nvarchar](64) NOT NULL, -- a keyed digest of the code (64 hex), never the code itself
         [PhoneNumber]       [nvarchar](20) NULL,
         [CreatedAtUtc]      [datetime2](7) NOT NULL CONSTRAINT [DF_TwoFactorCodes_CreatedAtUtc] DEFAULT (SYSUTCDATETIME()),
         [ExpiresAtUtc]      [datetime2](7) NOT NULL,

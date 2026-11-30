@@ -23,15 +23,19 @@ public interface IFreeIdentityRepository
     Task<IReadOnlyList<string>> GetPermissionsAsync(int userId, CancellationToken ct);
     Task CreateRefreshTokenAsync(int userId, string tokenHash, DateTime expiresAtUtc, CancellationToken ct);
     Task<int?> ValidateAndRotateRefreshAsync(string tokenHash, CancellationToken ct);
-    Task CreateTwoFactorChallengeAsync(string token, int userId, string code, int attempts, DateTime expiresAtUtc, CancellationToken ct);
-    Task<int?> VerifyTwoFactorAsync(string token, string code, CancellationToken ct);
-    Task DecrementTwoFactorAttemptAsync(string token, CancellationToken ct);
+    /// <summary>Stores a challenge. <paramref name="codeDigest"/> is the keyed digest of the code, never the code.</summary>
+    Task CreateTwoFactorChallengeAsync(string token, int userId, string codeDigest, int attempts, DateTime expiresAtUtc, CancellationToken ct);
+    /// <summary>
+    /// One attempt at a challenge, decided in one statement: a matching digest spends the challenge and
+    /// returns its user; anything else spends one of its attempts and returns <see langword="null"/>.
+    /// </summary>
+    Task<int?> RedeemTwoFactorAsync(string token, string codeDigest, CancellationToken ct);
 }
 
 /// <summary>
 /// Dapper implementation over the app's OWN DB via the canonical <see cref="IDbConnectionFactory"/>.
 /// All procs are the AppId-free free-mode variants (User_GetAuthByEmail / User_GetPermissions /
-/// RefreshToken_Create / TwoFactorChallenge_Create …) — single-tenant, no cross-app scoping.
+/// RefreshToken_Create / TwoFactorChallenge_Create / TwoFactorChallenge_Redeem …) — single-tenant, no cross-app scoping.
 /// </summary>
 public sealed class FreeIdentityRepository : IFreeIdentityRepository
 {
@@ -110,53 +114,31 @@ public sealed class FreeIdentityRepository : IFreeIdentityRepository
     {
         using var conn = await _factory.CreateAsync(ct);
 
-        // Reuse detection: a hash that maps to an ALREADY-revoked token means the token was replayed —
-        // revoke every token for that user and refuse (defense against refresh-token theft).
-        var reusedUserId = await conn.QuerySingleOrDefaultAsync<int?>("dbo.RefreshToken_GetReusedUser",
+        // ONE statement decides who spends the token (RefreshToken_ValidateAndRotate): of two requests that
+        // present the same token together, exactly one is given a new pair. A token presented again after it
+        // was spent means it was copied — the procedure revokes every token of that user, and this refuses.
+        var row = await conn.QuerySingleOrDefaultAsync<RotateRow>("dbo.RefreshToken_ValidateAndRotate",
             new { hash = tokenHash }, commandType: CommandType.StoredProcedure);
-        if (reusedUserId is not null)
-        {
-            await conn.ExecuteAsync("dbo.RefreshToken_RevokeAllByUser",
-                new { userId = reusedUserId }, commandType: CommandType.StoredProcedure);
-            return null;
-        }
-
-        var row = await conn.QuerySingleOrDefaultAsync<RefreshRow>("dbo.RefreshToken_GetActiveByHash",
-            new { hash = tokenHash }, commandType: CommandType.StoredProcedure);
-        if (row is null || row.ExpiresAtUtc <= DateTime.UtcNow) return null;
-
-        // Single-use: rotate by revoking the presented token; the caller issues + stores a fresh one.
-        await conn.ExecuteAsync("dbo.RefreshToken_RevokeById",
-            new { id = row.Id }, commandType: CommandType.StoredProcedure);
-        return row.UserId;
+        return row is { Outcome: 1, UserId: { } userId } ? userId : null; // unknown / reused / expired → refused
     }
 
-    public async Task CreateTwoFactorChallengeAsync(string token, int userId, string code, int attempts, DateTime expiresAtUtc, CancellationToken ct)
+    public async Task CreateTwoFactorChallengeAsync(string token, int userId, string codeDigest, int attempts, DateTime expiresAtUtc, CancellationToken ct)
     {
         using var conn = await _factory.CreateAsync(ct);
         await conn.ExecuteAsync("dbo.TwoFactorChallenge_Create",
-            new { token, userId, code, attempts, expiresAt = expiresAtUtc }, commandType: CommandType.StoredProcedure);
+            new { token, userId, code = codeDigest, attempts, expiresAt = expiresAtUtc }, commandType: CommandType.StoredProcedure);
     }
 
-    public async Task<int?> VerifyTwoFactorAsync(string token, string code, CancellationToken ct)
+    public async Task<int?> RedeemTwoFactorAsync(string token, string codeDigest, CancellationToken ct)
     {
         using var conn = await _factory.CreateAsync(ct);
-        // TwoFactorChallenge_Verify marks the code used and OUTPUTs the UserId on success; null otherwise.
-        return await conn.QuerySingleOrDefaultAsync<int?>("dbo.TwoFactorChallenge_Verify",
-            new { token, code }, commandType: CommandType.StoredProcedure);
+        return await conn.QuerySingleOrDefaultAsync<int?>("dbo.TwoFactorChallenge_Redeem",
+            new { token, code = codeDigest }, commandType: CommandType.StoredProcedure);
     }
 
-    public async Task DecrementTwoFactorAttemptAsync(string token, CancellationToken ct)
+    private sealed class RotateRow
     {
-        using var conn = await _factory.CreateAsync(ct);
-        await conn.ExecuteAsync("dbo.TwoFactorChallenge_DecrementAttempt",
-            new { token }, commandType: CommandType.StoredProcedure);
-    }
-
-    private sealed class RefreshRow
-    {
-        public int Id { get; set; }
-        public int UserId { get; set; }
-        public DateTime ExpiresAtUtc { get; set; }
+        public int Outcome { get; set; }
+        public int? UserId { get; set; }
     }
 }

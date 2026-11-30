@@ -219,6 +219,8 @@ and routes to `/login`. See [Mobile App](../mobile.md).
 - **A wrong code counts toward account lockout** exactly like a wrong password, and the failed-attempt counter is cleared only when authentication is complete (after the code step for a 2FA user).
 - **Delivery:** outside `Development` the code is sent by **SMS** through the [transactional outbox](outbox.md); the message body is the `TwoFactor:SmsTemplate` setting (`{0}` = the code), with a built-in default. In `Development` the code is only logged, never sent.
 - **A 2FA-enabled user without a phone number cannot sign in** outside `Development`: a challenge nobody can answer is not issued, and the login is refused with the same opaque failure as a wrong password.
+- **The code is never stored.** The database holds a keyed digest (HMAC-SHA256 over the challenge token and the code; the key is derived from `Security:EncryptionKey`), and one statement decides each attempt, so a reader of the table cannot read a live code and guesses sent together get no extra attempts.
+- **A free-mode app delivers the code itself**, through `ITwoFactorCodeSender` in its Gateway; the generated default delivers nothing and refuses the sign-in. See [the CLI guide](../cli.md#asdamir-new-app-free-vs-commercial-mode).
 - **Code lifetime** defaults to **180 seconds** (`Security.Otp.TtlMinutes`, default `3`, clamped to 30 s – 30 min) — the same value the login page counts down.
 
 ## Blazor: auth state & token propagation

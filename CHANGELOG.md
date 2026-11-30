@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.3.1` | — |
 | `Asdamir.Data` | `2.4.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.8.2` | — |
+| `Asdamir.Tools` | `2.8.2` | `2.8.3` built, pending publish |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,38 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.8.3] — 2026-12-01 — *pending publish* — free mode: two-factor codes stored as a digest, refresh rotation in one statement
+
+### Fixed
+- **A free-mode app stored its two-factor codes as the codes themselves** (`dbo.TwoFactorCodes.Code`,
+  10 characters). The commercial control plane already stored a digest; the free-mode templates, which
+  carry their own copy of the table and procedures, had not followed. Anyone able to read the table —
+  a backup, a support query — could read a live code. The generated Gateway now writes
+  HMAC-SHA256(key derived from `Security:EncryptionKey`, challenge token + code) as 64 hex characters, and
+  `TwoFactorChallenge_Create` refuses anything that is not 64 characters long.
+- **A wrong code was checked and counted in two calls** (`TwoFactorChallenge_Verify`, then
+  `TwoFactorChallenge_DecrementAttempt`), so guesses sent together could all pass the check before any was
+  counted. One procedure, `TwoFactorChallenge_Redeem`, now decides an attempt in one statement. Measured on a
+  real database: 24 wrong guesses at once leave exactly 3 examined and the counter at 0; the right code sent
+  12 times at once signs in once.
+- **A free-mode app rotated a refresh token in three calls** (was it reused? is it active? revoke it), so two
+  requests presenting the same token could both be given a new pair — single-use rotation was not single-use.
+  The commercial control plane already did this in one statement; the free-mode templates had not followed. One procedure,
+  `RefreshToken_ValidateAndRotate`, now spends the token in one statement; a token presented again after it
+  was spent revokes every token of that user. Measured: 12 requests at once with one token → 1 new session.
+- **A two-factor user of a free-mode app could never sign in, and nothing said why**: the code was generated,
+  stored and delivered nowhere. The code now leaves through `ITwoFactorCodeSender`
+  (`Auth/TwoFactorCodeSender.cs`). The generated default delivers nothing, so the sign-in is refused with the
+  same opaque answer as a wrong password and the log names what is missing. Register the app's own sender to
+  turn two-factor sign-in on.
+
+### Added
+- Generated free-mode test `TwoFactorSignInTests` (no database): the delivered code completes the sign-in, the
+  store never receives it, a wrong code costs an attempt, an undeliverable code refuses the sign-in.
+
+### Upgrading an existing free-mode app
+See `docs/cli.md` → *Two-factor sign-in in free mode*. Commercial apps need nothing.
 
 ## [Core 2.3.1, Tools 2.8.2] — 2026-11-30 — a request the caller abandoned is not an error
 

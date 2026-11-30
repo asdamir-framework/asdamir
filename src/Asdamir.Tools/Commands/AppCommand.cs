@@ -535,6 +535,10 @@ public static class AppCommand
             // Local identity data access (login/RBAC procs) — auto-registered by the Gateway's
             // DI-by-convention scan (IFreeIdentityRepository -> FreeIdentityRepository).
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/FreeIdentityRepository.cs", "FreeGatewayIdentityRepository", model);
+            // Where a two-factor code leaves the app. The database holds only a digest of it, so this is the
+            // app's one place to deliver it; the generated default delivers nothing and refuses the sign-in.
+            written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/TwoFactorCodeSender.cs", "FreeGatewayTwoFactorCodeSender", model);
+            written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/TwoFactorSignInTests.cs", "GatewayTestsTwoFactor", model);
             // Local menu / localization / config reads (auto-registered) + the client-settings controller
             // that the commercial Gateway never served (a gap) — all reading the app's OWN DB.
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/FreeManagementRepository.cs", "FreeGatewayManagementRepository", model);
