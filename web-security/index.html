@@ -1300,6 +1300,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#behind-a-reverse-proxy-the-clients-real-address" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Behind a reverse proxy — the client's real address
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Behind a reverse proxy — the client&#39;s real address">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-web-ui-that-calls-its-api-server-side-pass-the-browsers-address-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A web UI that calls its API server-side — pass the browser's address on
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#data-protection-keys-cookies-antiforgery" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1677,6 +1705,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#behind-a-reverse-proxy-the-clients-real-address" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Behind a reverse proxy — the client's real address
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Behind a reverse proxy — the client&#39;s real address">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-web-ui-that-calls-its-api-server-side-pass-the-browsers-address-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A web UI that calls its API server-side — pass the browser's address on
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#data-protection-keys-cookies-antiforgery" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1793,20 +1849,103 @@ across instances. AppManagement does this in Dapper mode: a <code>SqlRateLimitSe
 <code>dbo.RateLimitCounters</code>, atomic via the <code>dbo.RateLimit_TryAcquire</code> proc) guards the login, 2FA, token-refresh, forgot-password and reset-password endpoints
 so the limit holds across all API instances. Swap the registered <code>IRateLimitService</code> to choose per-host
 vs. shared.</p>
+<h2 id="behind-a-reverse-proxy-the-clients-real-address">Behind a reverse proxy — the client's real address<a class="headerlink" href="#behind-a-reverse-proxy-the-clients-real-address" title="Permanent link">&para;</a></h2>
+<p>Behind a reverse proxy or load balancer every request reaches the application from the <strong>proxy's</strong> address.
+A per-address rate limit then becomes one bucket shared by everybody, and the audit trail records the proxy.
+The proxy passes the real address in <code>X-Forwarded-For</code> — but so can any client, and an application that
+believes that header from any sender lets a caller choose its own address: a fresh set of sign-in attempts
+with every request, and any address it likes in the audit trail.</p>
+<p><code>Asdamir.Core</code> 2.1.0 ships the pair that gets this right:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddTrustedProxies</span><span class="p">(</span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">);</span><span class="w">   </span><span class="c1">// using Asdamir.Core.Http;</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kt">var</span><span class="w"> </span><span class="n">app</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">builder</span><span class="p">.</span><span class="n">Build</span><span class="p">();</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">app</span><span class="p">.</span><span class="n">UseTrustedProxies</span><span class="p">();</span><span class="w">   </span><span class="c1">// FIRST: before HTTPS redirection, rate limiting, authentication, audit</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ReverseProxy:KnownProxies</code></td>
+<td>The address(es) the application sees the proxy connect <strong>from</strong>. Comma-separated, or a JSON list.</td>
+</tr>
+<tr>
+<td><code>ReverseProxy:KnownNetworks</code></td>
+<td>Networks whose every address is a trusted proxy, in CIDR form (<code>10.0.0.0/24</code>).</td>
+</tr>
+<tr>
+<td><code>ReverseProxy:ForwardLimit</code></td>
+<td>How many proxies stand in front. Default <code>1</code>; 1–10.</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>With neither list set — the default — nothing changes:</strong> forwarded headers are ignored and the address is
+  the connection's. Turning it on is a deployment decision; the application never guesses.</li>
+<li><strong>Nothing is trusted implicitly.</strong> ASP.NET Core's own defaults trust loopback; these do not. A proxy on the
+  same machine is listed like any other (<code>127.0.0.1</code>).</li>
+<li>The header is honoured <strong>only</strong> when the request comes from a listed address; from anyone else it is
+  ignored. With one proxy in front, only the last entry of <code>X-Forwarded-For</code> — the one the proxy itself
+  appended — is believed, so a client cannot slip its own in front.</li>
+<li>A value that is not an address or a network, or a limit outside 1–10, <strong>stops the application at startup</strong>.</li>
+<li>Set these in <code>appsettings</code> or the environment (<code>ReverseProxy__KnownProxies=10.0.0.5</code>). They are read once,
+  when the application starts.</li>
+<li><code>X-Forwarded-Proto</code> is honoured under the same rule, so HTTPS redirection and secure cookies behave
+  correctly when the proxy terminates TLS.</li>
+</ul>
+<p><strong>Generated apps (Tools 2.7.0+)</strong> call the pair in both tiers — the Gateway and the Server — first in the
+pipeline; an app generated earlier adds the two lines by hand (<code>asdamir app doctor</code> lists them as missing
+wiring). Set <code>ReverseProxy:KnownProxies</code> on each tier that sits behind the proxy.</p>
+<p><strong>Generated apps (Tools 2.8.0+)</strong> also pass the user's address from the Server to the Gateway (next section),
+and the generated Gateway's <code>appsettings.json</code> carries an empty <code>ReverseProxy:KnownProxies</code> with the
+explanation beside it. <strong>Fill it in</strong> — with the address the Gateway sees the Server connect from — or every
+web user is still counted as one address.</p>
+<h3 id="a-web-ui-that-calls-its-api-server-side-pass-the-browsers-address-on">A web UI that calls its API server-side — pass the browser's address on<a class="headerlink" href="#a-web-ui-that-calls-its-api-server-side-pass-the-browsers-address-on" title="Permanent link">&para;</a></h3>
+<p>A web UI built on the framework does not let the browser call the API: the UI host (the Server tier, the
+AdminConsole) calls it. The API therefore sees <strong>one</strong> address — the UI host's — for every web user, and
+whatever it does per address is done once for everybody: the sign-in limit is a single bucket (a few bad
+attempts from anyone lock everyone out), and the audit trail records the UI host. This is so with or without
+a reverse proxy.</p>
+<p><code>Asdamir.Core</code> 2.2.0 closes it in two halves:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1">// UI host</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddHttpClient</span><span class="p">(</span><span class="s">&quot;api&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">BaseAddress</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">Uri</span><span class="p">(</span><span class="n">apiUrl</span><span class="p">))</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="p">.</span><span class="n">ForwardClientAddress</span><span class="p">();</span><span class="w">          </span><span class="c1">// on every client that calls YOUR OWN API — never a third party</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="p">...</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="n">app</span><span class="p">.</span><span class="n">UseTrustedProxies</span><span class="p">();</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="n">app</span><span class="p">.</span><span class="n">UseClientAddressForwarding</span><span class="p">();</span><span class="w">     </span><span class="c1">// after UseTrustedProxies</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a># API tier — list the UI host as a proxy it believes
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>ReverseProxy__KnownProxies=&lt;the address the API sees the UI host connect from&gt;
+</code></pre></div>
+<ul>
+<li>The UI host sends the address <strong>it saw</strong> (<code>X-Forwarded-For</code>), inside a request and inside an interactive
+  circuit alike. A value the browser claims for itself, or one the calling code set, is never passed on.</li>
+<li>The API believes it only from the listed UI host — the same rule as for any proxy. Until the UI host is
+  listed nothing changes, and the API says so: <em>"A forwarded client address from … was ignored: that address is
+  not a listed reverse proxy"</em> — a warning, once per sender every ten minutes (informational in Development).</li>
+<li>Same machine: list both spellings of loopback, <code>127.0.0.1,::1</code>.</li>
+<li>With a reverse proxy in front of the UI host as well, each tier lists the hop in front of it: the UI host
+  lists the proxy, the API lists the UI host.</li>
+</ul>
+<p>Set <code>ForwardLimit</code> to the number of proxies you actually run: too low and you record your own inner proxy;
+too high and a client can supply the extra hops itself.</p>
 <h2 id="data-protection-keys-cookies-antiforgery">Data Protection keys (cookies + antiforgery)<a class="headerlink" href="#data-protection-keys-cookies-antiforgery" title="Permanent link">&para;</a></h2>
 <p>Auth cookies and antiforgery tokens are encrypted with ASP.NET <strong>Data Protection</strong> keys. By default
 that key ring is per-host and <strong>ephemeral in containers</strong> — every restart silently logs users out and
 breaks antiforgery, and separate instances can't read each other's cookies (scale-out). Call
 <code>AddFrameworkDataProtection(builder.Configuration)</code> on each UI host to fix that:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>// appsettings.json (host)
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>&quot;DataProtection&quot;: {
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>  // Stable name so all instances share one key ring (the default discriminator is the content-root
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>  // path, which differs per deployment/container and would isolate the keys).
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>  &quot;ApplicationName&quot;: &quot;MyApp&quot;,
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>  // A durable, shared directory — a persistent / mounted volume in production. Empty = the ASP.NET
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>  // default location (fine for single-host dev). Filesystem keeps this UI-tier-friendly (no DB).
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>  &quot;KeyPath&quot;: &quot;/var/asdamir/dpkeys&quot;
-<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>// appsettings.json (host)
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>&quot;DataProtection&quot;: {
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>  // Stable name so all instances share one key ring (the default discriminator is the content-root
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>  // path, which differs per deployment/container and would isolate the keys).
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>  &quot;ApplicationName&quot;: &quot;MyApp&quot;,
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>  // A durable, shared directory — a persistent / mounted volume in production. Empty = the ASP.NET
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>  // default location (fine for single-host dev). Filesystem keeps this UI-tier-friendly (no DB).
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>  &quot;KeyPath&quot;: &quot;/var/asdamir/dpkeys&quot;
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>}
 </code></pre></div>
 <p>The generated app's Server and AppManagement's AdminConsole already call it; set <code>KeyPath</code> to a shared
 volume for restart-safe, multi-instance auth. (To encrypt the keys at rest or use a DB/Redis ring,

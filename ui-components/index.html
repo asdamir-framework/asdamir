@@ -1318,6 +1318,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#a-form-on-a-page-and-alternating-grid-rows-web-290" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A form on a page, and alternating grid rows (Web 2.9.0)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#asdamirthemeprovider-the-design-theme-facade" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1878,6 +1889,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#a-form-on-a-page-and-alternating-grid-rows-web-290" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A form on a page, and alternating grid rows (Web 2.9.0)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#asdamirthemeprovider-the-design-theme-facade" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2277,9 +2299,58 @@
 </table>
 <h2 id="isolation-facades-keep-callers-off-microsoftfluentui">Isolation facades — keep callers off <code>Microsoft.FluentUI.*</code><a class="headerlink" href="#isolation-facades-keep-callers-off-microsoftfluentui" title="Permanent link">&para;</a></h2>
 <p>Several <code>Asdamir.Web/UI/Components</code> types are <strong>facades</strong>: they wrap a FluentUI component (or service) <em>inside</em> the framework so <strong>calling code never references <code>Microsoft.FluentUI.*</code></strong>. When FluentUI ships a breaking major (v5 removes/renames these), the migration is a handful of facade files instead of every page — the callers (AppManagement pages/layouts and every generated app) are untouched.</p>
+<h3 id="a-form-on-a-page-and-alternating-grid-rows-web-290">A form on a page, and alternating grid rows (Web 2.9.0)<a class="headerlink" href="#a-form-on-a-page-and-alternating-grid-rows-web-290" title="Permanent link">&para;</a></h3>
+<p><strong>Alternating rows.</strong> Every table the framework renders (<code>.asd-table</code> — <code>AsdamirGrid</code>, and any table you write
+with that class) tints every second row. The tint is derived from the active skin's own tokens, so it follows
+light and dark skins; a hovered or selected row still stands out. Nothing to enable. Lay out a row's buttons
+inside a wrapper (<code>&lt;td&gt;&lt;div class="asd-rowactions"&gt;…&lt;/div&gt;&lt;/td&gt;</code>) — a <code>&lt;td&gt;</code> styled <code>display: flex</code> is no longer a
+table cell, and the row's bottom border breaks at that column.</p>
+<p><strong>A form written straight into a page.</strong> A panel has no inner padding of its own (a modal's body does), so a
+form placed in a page's panel sits flush against the edge unless you pad it. Use the shared pieces instead of
+writing page CSS:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>&lt;div class=&quot;asd-panel asd-panel-body asd-form&quot;&gt;
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    &lt;label class=&quot;asd-field&quot;&gt;
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>        &lt;span class=&quot;asd-field-label&quot;&gt;@L[&quot;Report.Period&quot;]&lt;/span&gt;
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>        &lt;select class=&quot;asd-field-control&quot; @bind=&quot;_periodId&quot; autocomplete=&quot;off&quot;&gt;…&lt;/select&gt;
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    &lt;/label&gt;
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    &lt;div class=&quot;asd-form-actions&quot;&gt;
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>        &lt;AsdamirButton Variant=&quot;AsdamirButton.ButtonVariant.Primary&quot; OnClick=&quot;RunAsync&quot;&gt;@L[&quot;Common.Save&quot;]&lt;/AsdamirButton&gt;
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    &lt;/div&gt;
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>&lt;/div&gt;
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Class</th>
+<th>For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>asd-panel-body</code></td>
+<td>Inner padding for a panel whose content is not a table.</td>
+</tr>
+<tr>
+<td><code>asd-form</code> (<code>asd-form-wide</code>)</td>
+<td>A vertical form, capped at a readable width (or not).</td>
+</tr>
+<tr>
+<td><code>asd-field</code>, <code>asd-field-label</code>, <code>asd-field-hint</code>, <code>asd-field-error</code></td>
+<td>One labelled field.</td>
+</tr>
+<tr>
+<td><code>asd-field-control</code> (+ <code>.invalid</code>)</td>
+<td>A native <code>select</code> / <code>input</code> / <code>textarea</code>, bounded by the field border token.</td>
+</tr>
+<tr>
+<td><code>asd-form-actions</code></td>
+<td>The button row — keeps a button from stretching across the form.</td>
+</tr>
+</tbody>
+</table>
 <h3 id="asdamirthemeprovider-the-design-theme-facade"><code>AsdamirThemeProvider</code> — the design-theme facade<a class="headerlink" href="#asdamirthemeprovider-the-design-theme-facade" title="Permanent link">&para;</a></h3>
 <p>Wraps FluentUI's <code>FluentDesignTheme</code> and owns the whole skin→accent-hex map + the light/dark decision, reading the <code>data-skin</code> / <code>data-bs-theme</code> attributes <code>App.razor</code> stamps on <code>&lt;html&gt;</code>. Render it once (usually behind a layout-local <code>AppTheme</code> alias):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>&lt;AsdamirThemeProvider /&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>&lt;AsdamirThemeProvider /&gt;
 </code></pre></div>
 <table>
 <thead>
@@ -2305,11 +2376,17 @@
 </tr>
 </tbody>
 </table>
+<p><strong>No host script (Web 2.8.1+).</strong> The component reads those attributes through the package's own module
+(<code>_content/Asdamir.Web/js/asdamir-theme.js</code>), which it imports itself. Up to 2.8.0 it called a global,
+<code>window.asdGetAttr</code>, that the host's <code>App.razor</code> had to define — in a host that did not, the first render
+threw. A generated app's <code>App.razor</code> still defines that global; it is unused from 2.8.1 on and harmless. Place
+the component in the statically rendered part of the page (a layout, or <code>App.razor</code>): it carries its own
+interactive render mode.</p>
 <p><strong>Why a facade:</strong> in v5, <code>FluentDesignTheme</code> is removed in favour of a CSS-variable brand ramp. With this facade, that change lands <em>inside</em> <code>AsdamirThemeProvider.razor</code> only; <code>AppTheme.razor</code> and the generator's <code>ServerAppTheme.sbn</code> stay <code>&lt;AsdamirThemeProvider /&gt;</code>. It also collapses the skin→accent map that was previously copy-pasted into every app's <code>AppTheme.razor</code> into one source.</p>
 <h3 id="asdamirappproviders-the-overlay-providers-facade"><code>AsdamirAppProviders</code> — the overlay-providers facade<a class="headerlink" href="#asdamirappproviders-the-overlay-providers-facade" title="Permanent link">&para;</a></h3>
 <p>Wraps the four FluentUI overlay providers (toast, dialog, tooltip, message bar) behind one component. Render it once near the end of a layout instead of listing the individual providers:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>&lt;AsdamirAppProviders /&gt;                                  @* all four *@
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>&lt;AsdamirAppProviders Dialog=&quot;false&quot; Tooltip=&quot;false&quot; /&gt;   @* auth screen: toast + message bar only *@
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>&lt;AsdamirAppProviders /&gt;                                  @* all four *@
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>&lt;AsdamirAppProviders Dialog=&quot;false&quot; Tooltip=&quot;false&quot; /&gt;   @* auth screen: toast + message bar only *@
 </code></pre></div>
 <table>
 <thead>
@@ -2350,11 +2427,11 @@
 <p>Each provider is opt-out so a layout keeps its exact set; an unused provider is a harmless empty overlay region.</p>
 <h3 id="toast-dialog-facade-services">Toast / dialog facade services<a class="headerlink" href="#toast-dialog-facade-services" title="Permanent link">&para;</a></h3>
 <p>For code that needs to raise a FluentUI toast or a framework dialog directly, inject the Asdamir-owned interfaces instead of FluentUI's <code>IToastService</code> / <code>IDialogService</code> — both are registered by <code>AddUIServices()</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">@inject</span><span class="w"> </span><span class="n">Asdamir</span><span class="p">.</span><span class="n">Web</span><span class="p">.</span><span class="n">UI</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">IAsdamirToastService</span><span class="w"> </span><span class="n">Toast</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">Toast</span><span class="p">.</span><span class="n">ShowSuccess</span><span class="p">(</span><span class="n">L</span><span class="p">[</span><span class="s">&quot;Saved&quot;</span><span class="p">].</span><span class="n">Value</span><span class="p">);</span><span class="w">   </span><span class="c1">// ShowSuccess / ShowError / ShowInfo</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">@inject</span><span class="w"> </span><span class="n">Asdamir</span><span class="p">.</span><span class="n">Web</span><span class="p">.</span><span class="n">UI</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">IAsdamirDialogService</span><span class="w"> </span><span class="n">Dialogs</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="k">await</span><span class="w"> </span><span class="n">Dialogs</span><span class="p">.</span><span class="n">ShowInfoAsync</span><span class="p">(</span><span class="n">title</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">);</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">@inject</span><span class="w"> </span><span class="n">Asdamir</span><span class="p">.</span><span class="n">Web</span><span class="p">.</span><span class="n">UI</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">IAsdamirToastService</span><span class="w"> </span><span class="n">Toast</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">Toast</span><span class="p">.</span><span class="n">ShowSuccess</span><span class="p">(</span><span class="n">L</span><span class="p">[</span><span class="s">&quot;Saved&quot;</span><span class="p">].</span><span class="n">Value</span><span class="p">);</span><span class="w">   </span><span class="c1">// ShowSuccess / ShowError / ShowInfo</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">@inject</span><span class="w"> </span><span class="n">Asdamir</span><span class="p">.</span><span class="n">Web</span><span class="p">.</span><span class="n">UI</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">IAsdamirDialogService</span><span class="w"> </span><span class="n">Dialogs</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="k">await</span><span class="w"> </span><span class="n">Dialogs</span><span class="p">.</span><span class="n">ShowInfoAsync</span><span class="p">(</span><span class="n">title</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">);</span>
 </code></pre></div>
 <blockquote>
 <p>Prefer <code>IAsdamirNotificationService</code> + <code>&lt;AsdamirNotificationHost /&gt;</code> (below) for app notifications — it is FluentUI-free and works in MAUI. The toast/dialog facades exist for the few framework components (Login, the route-authorization notice) that use FluentUI's toast/dialog directly; the facades keep those callers off <code>Microsoft.FluentUI.*</code>.</p>
@@ -2362,7 +2439,7 @@
 <p><strong>Why facades:</strong> a FluentUI major that removes/renames the providers and the toast/dialog services touches only <code>AsdamirAppProviders.razor</code> + <code>AsdamirToastService.cs</code> + <code>AsdamirDialogService.cs</code>, not the layouts and pages.</p>
 <h3 id="asdamirspinner-the-loading-spinner-facade"><code>AsdamirSpinner</code> — the loading-spinner facade<a class="headerlink" href="#asdamirspinner-the-loading-spinner-facade" title="Permanent link">&para;</a></h3>
 <p>The indeterminate loading spinner, wrapping FluentUI's <code>FluentProgressRing</code>. Every "loading…" placeholder on a page uses it:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>@if (_loading) { &lt;AsdamirSpinner /&gt; }
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>@if (_loading) { &lt;AsdamirSpinner /&gt; }
 </code></pre></div>
 <table>
 <thead>
@@ -2408,37 +2485,37 @@
 </tbody>
 </table>
 <p>It gained a <strong><code>Loading</code></strong> parameter (inline spinner + auto-disable) that mirrors <code>FluentButton.Loading</code>, so busy submit buttons carry over cleanly:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>&lt;AsdamirButton Type=&quot;submit&quot; Variant=&quot;AsdamirButton.ButtonVariant.Primary&quot; Loading=&quot;@_isSubmitting&quot;&gt;
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>    @L[&quot;Login.Submit&quot;]
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>&lt;/AsdamirButton&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>&lt;AsdamirButton Type=&quot;submit&quot; Variant=&quot;AsdamirButton.ButtonVariant.Primary&quot; Loading=&quot;@_isSubmitting&quot;&gt;
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>    @L[&quot;Login.Submit&quot;]
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>&lt;/AsdamirButton&gt;
 </code></pre></div>
 <p>For a full-width button use a <code>Class</code> (page/scoped CSS <code>width:100%</code>), never an inline <code>Style</code> — inline styles are gated (AUD013).</p>
 <h2 id="ui-services">UI services<a class="headerlink" href="#ui-services" title="Permanent link">&para;</a></h2>
 <p><code>AddUIServices()</code> registers, among others: <code>IDialogService</code>-style dialogs, <code>IAsdamirNotificationService</code>, <code>IExportService</code> (Excel/PDF/CSV), <code>LoadingService</code>, <code>IGlobalSearchService</code> and <code>ThemeService</code>.</p>
 <h3 id="notifications-confirmations-loading-iasdamirnotificationservice">Notifications, confirmations &amp; loading (<code>IAsdamirNotificationService</code>)<a class="headerlink" href="#notifications-confirmations-loading-iasdamirnotificationservice" title="Permanent link">&para;</a></h3>
 <p><code>IAsdamirNotificationService</code> raises events; the dependency-light <strong><code>&lt;AsdamirNotificationHost /&gt;</code></strong> renders them (toasts, confirmation dialogs, a loading overlay, action toasts). Drop <strong>one</strong> host in your layout — the generated app's <code>MainLayout</code> already includes it:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>&lt;AsdamirNotificationHost /&gt;   @* or: &lt;AsdamirNotificationHost CancelText=&quot;@L[&quot;Common.Cancel&quot;].Value&quot; ConfirmText=&quot;@L[&quot;Common.Confirm&quot;].Value&quot; /&gt; *@
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>&lt;AsdamirNotificationHost /&gt;   @* or: &lt;AsdamirNotificationHost CancelText=&quot;@L[&quot;Common.Cancel&quot;].Value&quot; ConfirmText=&quot;@L[&quot;Common.Confirm&quot;].Value&quot; /&gt; *@
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">@inject</span><span class="w"> </span><span class="n">IAsdamirNotificationService</span><span class="w"> </span><span class="n">Notify</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="n">Notify</span><span class="p">.</span><span class="n">ShowSuccess</span><span class="p">(</span><span class="s">&quot;Saved.&quot;</span><span class="p">);</span><span class="w">                          </span><span class="c1">// toast</span>
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">await</span><span class="w"> </span><span class="n">Notify</span><span class="p">.</span><span class="n">ConfirmDangerAsync</span><span class="p">(</span><span class="s">&quot;Delete this?&quot;</span><span class="p">))</span><span class="w">   </span><span class="c1">// awaits the user&#39;s choice</span>
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="w">    </span><span class="k">await</span><span class="w"> </span><span class="nf">Delete</span><span class="p">();</span>
-<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="n">Notify</span><span class="p">.</span><span class="n">ShowLoading</span><span class="p">(</span><span class="s">&quot;Importing…&quot;</span><span class="p">);</span><span class="w"> </span><span class="cm">/* … */</span><span class="w"> </span><span class="n">Notify</span><span class="p">.</span><span class="n">HideLoading</span><span class="p">();</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">@inject</span><span class="w"> </span><span class="n">IAsdamirNotificationService</span><span class="w"> </span><span class="n">Notify</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">Notify</span><span class="p">.</span><span class="n">ShowSuccess</span><span class="p">(</span><span class="s">&quot;Saved.&quot;</span><span class="p">);</span><span class="w">                          </span><span class="c1">// toast</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">await</span><span class="w"> </span><span class="n">Notify</span><span class="p">.</span><span class="n">ConfirmDangerAsync</span><span class="p">(</span><span class="s">&quot;Delete this?&quot;</span><span class="p">))</span><span class="w">   </span><span class="c1">// awaits the user&#39;s choice</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">    </span><span class="k">await</span><span class="w"> </span><span class="nf">Delete</span><span class="p">();</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="n">Notify</span><span class="p">.</span><span class="n">ShowLoading</span><span class="p">(</span><span class="s">&quot;Importing…&quot;</span><span class="p">);</span><span class="w"> </span><span class="cm">/* … */</span><span class="w"> </span><span class="n">Notify</span><span class="p">.</span><span class="n">HideLoading</span><span class="p">();</span>
 </code></pre></div>
 <p>The host is FluentUI-free, so it works inside a Blazor Web App interactive island and the MAUI Blazor-Hybrid app. <strong>Without a host rendered, <code>ConfirmAsync</code>/<code>ConfirmDangerAsync</code> return <code>false</code></strong> (deny) — a destructive action never proceeds un-confirmed.</p>
 <p><strong>Accessibility.</strong> An <strong>error</strong> toast is rendered with <code>role="alert"</code> (assertive — a screen reader interrupts to announce it); success and info toasts are <code>role="status"</code> (polite). <code>AsdamirModal</code> is a labelled dialog (<code>role="dialog"</code>, <code>aria-modal</code>, <code>aria-labelledby</code> its title): it <strong>takes focus when it opens</strong> and <strong>Escape closes it</strong>, through the same path as the ✕ button and the backdrop click.</p>
 <h3 id="grid-export-copy-and-print-asdamirgrid">Grid export, copy and print (<code>AsdamirGrid</code>)<a class="headerlink" href="#grid-export-copy-and-print-asdamirgrid" title="Permanent link">&para;</a></h3>
 <p><code>AsdamirGrid</code>'s Copy / Print / Download actions load the package's own ES module, <code>_content/Asdamir.Web/js/asdamir-grid.js</code>, on first use (an export click — never at render). A host therefore needs <strong>no script tag and no global functions</strong> for the grid; the module is a real file served under <code>script-src 'self'</code>, so it works under an enforced CSP. The other package scripts live beside it under <code>_content/Asdamir.Web/js/</code> — including <code>auth-guard.js</code>, the back-button guard imported by <code>AuthenticationGuard</code>.</p>
 <h3 id="signature-pad-asdamirsignaturepad">Signature pad (<code>AsdamirSignaturePad</code>)<a class="headerlink" href="#signature-pad-asdamirsignaturepad" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>&lt;AsdamirSignaturePad OnSignatureValidated=&quot;OnSigned&quot; /&gt;
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>@code {
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>    private void OnSigned(AsdamirSignaturePad.SignatureValidationResult r)
-<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>    {
-<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>        // r.SignerName, r.SignerTitle, r.SignerOrganization, r.SignatureDate, r.Purpose, r.StrokeCount
-<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>    }
-<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>&lt;AsdamirSignaturePad OnSignatureValidated=&quot;OnSigned&quot; /&gt;
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>@code {
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>    private void OnSigned(AsdamirSignaturePad.SignatureValidationResult r)
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>    {
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>        // r.SignerName, r.SignerTitle, r.SignerOrganization, r.SignatureDate, r.Purpose, r.StrokeCount
+<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>    }
+<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>}
 </code></pre></div>
 <p>The pad draws with mouse, pen or touch and keeps the signature as <strong>strokes</strong>, not pixels: undo and redo are exact, the SVG export is real vector paths, and the drawing survives the fullscreen toggle. <strong>PNG</strong> and <strong>SVG</strong> export the signature alone on a white background; <strong>PDF</strong> is a one-page A4 document with the signature and, when filled in, the signer / title / organization / date / purpose lines beneath it (rendered by the browser, so non-Latin names come out right). <em>Validate &amp; Save</em> asks for the signer's details, downloads that PDF and raises <code>OnSignatureValidated</code>. Templates are stored in the browser's <code>localStorage</code> — they are a per-browser convenience, not server data.</p>
 <p>Like the grid, the pad imports its own module — <code>_content/Asdamir.Web/js/asdamir-signature.js</code> — so a host needs <strong>no script tag</strong>, and it runs under an enforced <code>script-src 'self'</code>. <code>AsdamirRetryMonitor</code>'s and <code>SecurityDashboard</code>'s export buttons use the same mechanism (<code>asdamir-download.js</code>).</p>
@@ -2446,17 +2523,17 @@
 <p>A drawn signature is an image of a gesture. It is <strong>not</strong> an electronic signature in the legal sense — nothing here binds it to a document or proves who drew it. Use it where a visual acknowledgement is enough.</p>
 </blockquote>
 <h3 id="charts-asdamirchart">Charts (<code>AsdamirChart</code>)<a class="headerlink" href="#charts-asdamirchart" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>&lt;AsdamirChart TItem=&quot;Sale&quot; Series=&quot;_series&quot; Title=&quot;Sales&quot; Height=&quot;320px&quot;
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>              Options=&quot;@(new AsdamirChart&lt;Sale&gt;.ChartOptions { DefaultType = AsdamirChart&lt;Sale&gt;.ChartType.Bar })&quot; /&gt;
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>@code {
-<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>    private sealed record Sale(string Month, double Amount);
-<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>
-<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>    private readonly List&lt;AsdamirChart&lt;Sale&gt;.ChartSeries&lt;Sale&gt;&gt; _series =
-<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>    [
-<a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a>        new() { Name = &quot;Revenue&quot;, Data = [new(&quot;Jan&quot;, 120), new(&quot;Feb&quot;, 340)], XSelector = s =&gt; s.Month, YSelector = s =&gt; s.Amount },
-<a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a>    ];
-<a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>&lt;AsdamirChart TItem=&quot;Sale&quot; Series=&quot;_series&quot; Title=&quot;Sales&quot; Height=&quot;320px&quot;
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>              Options=&quot;@(new AsdamirChart&lt;Sale&gt;.ChartOptions { DefaultType = AsdamirChart&lt;Sale&gt;.ChartType.Bar })&quot; /&gt;
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>@code {
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>    private sealed record Sale(string Month, double Amount);
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>    private readonly List&lt;AsdamirChart&lt;Sale&gt;.ChartSeries&lt;Sale&gt;&gt; _series =
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a>    [
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a>        new() { Name = &quot;Revenue&quot;, Data = [new(&quot;Jan&quot;, 120), new(&quot;Feb&quot;, 340)], XSelector = s =&gt; s.Month, YSelector = s =&gt; s.Amount },
+<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a>    ];
+<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a>}
 </code></pre></div>
 <p>The package <strong>bundles Chart.js</strong> (v4.4.9, MIT — see <code>_content/Asdamir.Web/js/THIRD-PARTY-NOTICES.txt</code>) and the component loads it through its own module, <code>_content/Asdamir.Web/js/asdamir-chart.js</code>, from your application's origin. A host needs <strong>no script tag and no CDN allowance</strong>, and it works under an enforced <code>script-src 'self'</code>. If the library cannot be loaded the component shows an error note with a <em>Retry</em> button rather than an empty box.</p>
 <p><strong>Date axes.</strong> With <code>UseTimeScale = true</code> the X values are sent as labels formatted with <code>DateFormat</code> (default <code>MMM dd</code>, current culture) on a category axis — evenly spaced points, in the order given. A proportional time axis needs a Chart.js date-adapter library, which the package does not carry.</p>
@@ -2465,12 +2542,12 @@
 application's language when the host registers a component localizer — <code>asdamir new app</code> does (Tools 2.1.5+) —
 and in English otherwise. See <a href="../fundamentals/localization/#text-of-the-frameworks-own-components">Localization → Text of the framework's own components</a>.</p>
 <h3 id="barcode-scanner-asdamirbarcodescanner">Barcode scanner (<code>AsdamirBarcodeScanner</code>)<a class="headerlink" href="#barcode-scanner-asdamirbarcodescanner" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>&lt;AsdamirBarcodeScanner OnDetected=&quot;OnCode&quot; OnError=&quot;OnScannerError&quot; /&gt;
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>@code {
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>    private void OnCode(string code) { /* look the item up */ }
-<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>    private void OnScannerError(string reason) { /* denied | nocamera | unsupported | library | failed */ }
-<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>&lt;AsdamirBarcodeScanner OnDetected=&quot;OnCode&quot; OnError=&quot;OnScannerError&quot; /&gt;
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>@code {
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>    private void OnCode(string code) { /* look the item up */ }
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>    private void OnScannerError(string reason) { /* denied | nocamera | unsupported | library | failed */ }
+<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a>}
 </code></pre></div>
 <p>The package <strong>bundles the Quagga reader</strong> (v0.12.1, MIT — see <code>_content/Asdamir.Web/js/THIRD-PARTY-NOTICES.txt</code>) and the component loads it through its own module, <code>_content/Asdamir.Web/js/asdamir-barcode.js</code>, from your application's origin. A host needs <strong>no script tag</strong>, and it works under an enforced <code>script-src 'self'</code>.</p>
 <table>
@@ -2509,17 +2586,17 @@ and in English otherwise. See <a href="../fundamentals/localization/#text-of-the
 <li>1D barcodes only — no QR codes.</li>
 </ul>
 <h3 id="text-recognition-asdamirocrscanner">Text recognition (<code>AsdamirOcrScanner</code>)<a class="headerlink" href="#text-recognition-asdamirocrscanner" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>&lt;AsdamirOcrScanner Language=&quot;tur&quot; OnTextExtracted=&quot;OnText&quot; OnError=&quot;OnOcrError&quot; /&gt;
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>
-<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>@code {
-<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>    private void OnText(string text) { /* use the recognised text */ }
-<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>    private void OnOcrError(string reason) { /* policy | engine | filetype | filesize | upload | denied | nocamera | unsupported | failed */ }
-<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>&lt;AsdamirOcrScanner Language=&quot;tur&quot; OnTextExtracted=&quot;OnText&quot; OnError=&quot;OnOcrError&quot; /&gt;
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>@code {
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>    private void OnText(string text) { /* use the recognised text */ }
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>    private void OnOcrError(string reason) { /* policy | engine | filetype | filesize | upload | denied | nocamera | unsupported | failed */ }
+<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>}
 </code></pre></div>
 <p>The user picks an image (PNG, JPEG, BMP, GIF or WebP, up to 10 MB) or photographs a document with the device's camera, presses <em>Read text</em>, and gets the text, the lines with their confidence and position, and a JSON export.</p>
 <p><strong>Recognition runs in the browser.</strong> The package bundles Tesseract.js 7.0.0, its WebAssembly engine and the language data (Apache-2.0 — see <code>_content/Asdamir.Web/js/THIRD-PARTY-NOTICES.txt</code>) under <code>_content/Asdamir.Web/js/ocr/</code>, and the component loads them from your application's origin. Nothing is fetched from a CDN and <strong>the image is not sent to a recognition service</strong>. (Like any file chosen in a Blazor Server app, the image does travel to your own server — that is how <code>OnImageProcessed</code> can hand you its bytes.)</p>
 <p><strong>Your script policy must allow WebAssembly.</strong> The engine is a WebAssembly module, which a Content-Security-Policy has to permit explicitly: add <strong><code>'wasm-unsafe-eval'</code></strong> to <code>script-src</code>. Despite the name it allows compiling WebAssembly only — it does <strong>not</strong> allow <code>eval()</code> or running strings as script. Apps generated by <code>asdamir new app</code> (Tools 2.1.3 and later) carry it; in an app generated earlier, add it to the policy in the Server's <code>Program.cs</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>script-src &#39;self&#39; &#39;nonce-…&#39; &#39;wasm-unsafe-eval&#39;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>script-src &#39;self&#39; &#39;nonce-…&#39; &#39;wasm-unsafe-eval&#39;
 </code></pre></div>
 <p>Without it the component does not hang: it shows a message naming the missing directive and raises <code>OnError("policy")</code>.</p>
 <table>
@@ -2643,11 +2720,11 @@ and in English otherwise. See <a href="../fundamentals/localization/#text-of-the
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>&lt;AsdamirTextInput @bind-Value=&quot;model.Code&quot;
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>                  Label=&quot;@L[&quot;Field.Order.Code&quot;]&quot;
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>                  MaxLength=&quot;12&quot;
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>                  AllowedCharacter=&quot;ch =&gt; char.IsLetterOrDigit(ch)&quot;
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>                  autocomplete=&quot;off&quot; /&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>&lt;AsdamirTextInput @bind-Value=&quot;model.Code&quot;
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>                  Label=&quot;@L[&quot;Field.Order.Code&quot;]&quot;
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>                  MaxLength=&quot;12&quot;
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>                  AllowedCharacter=&quot;ch =&gt; char.IsLetterOrDigit(ch)&quot;
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>                  autocomplete=&quot;off&quot; /&gt;
 </code></pre></div>
 <h3 id="asdamirnumberinputtvalue"><code>AsdamirNumberInput&lt;TValue&gt;</code><a class="headerlink" href="#asdamirnumberinputtvalue" title="Permanent link">&para;</a></h3>
 <p><code>TValue</code> is constrained to <code>decimal</code> / <code>int</code> / <code>long</code> (nullable variants allowed). <strong><code>double</code>/<code>float</code> are rejected at runtime</strong> with a clear <code>NotSupportedException</code> — binary floating point cannot represent decimal money exactly, and exact decimal capture is the whole point of a numeric entry field.</p>
@@ -2735,9 +2812,9 @@ and in English otherwise. See <a href="../fundamentals/localization/#text-of-the
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>&lt;AsdamirNumberInput TValue=&quot;decimal&quot; @bind-Value=&quot;model.UnitPrice&quot;
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>                    Label=&quot;@L[&quot;Field.OrderItem.UnitPrice&quot;]&quot;
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>                    Decimals=&quot;2&quot; Min=&quot;0&quot; MaxIntegerDigits=&quot;9&quot; /&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>&lt;AsdamirNumberInput TValue=&quot;decimal&quot; @bind-Value=&quot;model.UnitPrice&quot;
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>                    Label=&quot;@L[&quot;Field.OrderItem.UnitPrice&quot;]&quot;
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>                    Decimals=&quot;2&quot; Min=&quot;0&quot; MaxIntegerDigits=&quot;9&quot; /&gt;
 </code></pre></div>
 <p><strong>Why <code>type="text"</code> + <code>inputmode="decimal"</code>, NOT <code>type="number"</code>.</strong> A native <code>type="number"</code> input (1) reinterprets the decimal separator per the <strong>browser's</strong> locale, not the app culture — a <code>tr-TR</code> user typing <code>1234,56</code> against an <code>en-US</code> browser silently loses the fraction; (2) ignores <code>maxlength</code>; (3) lets the <strong>mouse wheel</strong> change the value; (4) accepts <code>e</code>/<code>+</code>/<code>-</code> and scientific notation. <code>AsdamirNumberInput</code> instead uses <code>type="text"</code> + <code>inputmode="decimal"</code> (mobile numeric keypad) and a controlled, <strong>culture-aware</strong> parse/format we own: the decimal separator comes from <code>CultureInfo.CurrentCulture.NumberFormat</code>, the group separator is tolerated on parse, and the wheel is neutralized with Blazor's <code>@onwheel:preventDefault</code> (an attribute directive, not inline JS — no CSP concern). Filtering covers <strong>both</strong> typing and paste/IME so a pasted <code>$1,299.99</code> (or an IME commit) is sanitized the same as keystrokes.</p>
 <p><strong>Why these are not FluentUI wrappers (isolation).</strong> Both components carry <strong>zero</strong> <code>Microsoft.FluentUI.*</code> references — they render a native <code>&lt;input&gt;</code> and read only the shared <code>--asd-*</code> / Fluent-2 design tokens. The goal is to let consumer code (generated apps, AppManagement pages) bind to a framework field <strong>without</strong> taking a dependency on the FluentUI component API, so the FluentUI surface can evolve (or be swapped) behind the framework boundary without touching every page. Visually they sit alongside the FluentUI fields unchanged: same tokens, same focus ring/hover, same error treatment, same label alignment.</p>
