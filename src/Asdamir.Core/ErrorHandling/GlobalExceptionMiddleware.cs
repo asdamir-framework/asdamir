@@ -41,6 +41,12 @@ public class GlobalExceptionMiddleware
     private readonly IProblemDetailsMapper _mapper;
 
     /// <summary>
+    /// The status recorded for a request its caller abandoned (the de-facto "client closed request" code).
+    /// Nobody receives it; it is what request logs and metrics show instead of a 500.
+    /// </summary>
+    public const int ClientClosedRequest = 499;
+
+    /// <summary>
     /// Captures the pipeline continuation and resolves the <see cref="IProblemDetailsMapper"/> up front,
     /// so a missing or misconfigured mapper fails fast at startup rather than while handling a live error.
     /// </summary>
@@ -61,6 +67,9 @@ public class GlobalExceptionMiddleware
     /// Runs the rest of the pipeline and, on any unhandled exception, logs the full error for operators
     /// and writes a localized <c>application/problem+json</c> response to the caller instead of letting
     /// the exception escape as a bare 500.
+    /// <para>A request the CALLER abandoned (its <see cref="HttpContext.RequestAborted"/> token is cancelled
+    /// and the pipeline ended in an <see cref="OperationCanceledException"/>) is not an error: it is logged at
+    /// Information, given status <see cref="ClientClosedRequest"/>, and no error document is written.</para>
     /// <para>If the response has ALREADY started (a streamed body, a flushed header), no error document can be
     /// written any more: the exception is still logged in full and then rethrown, so the server aborts the
     /// connection instead of this middleware appending JSON to a half-sent body or failing on a status code it
@@ -73,6 +82,20 @@ public class GlobalExceptionMiddleware
         try
         {
             await _next(context);
+        }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            // The CALLER went away (closed the tab, navigated on, its process stopped) and the work it was
+            // waiting for was cancelled with it. Nothing failed: there is nobody to answer, and this is not
+            // an error for an operator to look at. Before Core 2.3.1 it was logged as an unhandled 500
+            // ("network.timeout") — on a control plane that meant an error row for every app restart.
+            // A cancellation that is NOT the caller's (an outbound call that timed out while the caller
+            // still waits) does not match this filter and is handled as the error it is.
+            _logger.LogInformation(
+                "Request abandoned by the caller before it completed - TraceId={TraceId}, Path={Path}",
+                context.TraceIdentifier, context.Request.Path);
+            if (!context.Response.HasStarted)
+                context.Response.StatusCode = ClientClosedRequest;
         }
         catch (Exception ex)
         {

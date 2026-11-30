@@ -15,10 +15,10 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.3.0` | — |
+| `Asdamir.Core` | `2.3.0` | `2.3.1` built, pending publish |
 | `Asdamir.Data` | `2.4.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.8.1` | — |
+| `Asdamir.Tools` | `2.8.1` | `2.8.2` built, pending publish |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,16 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Core 2.3.1, Tools 2.8.2] — 2026-11-30 — *pending publish* — a request the caller abandoned is not an error
+
+### Fixed
+- **`GlobalExceptionMiddleware` logged and answered a request its caller had abandoned as an unhandled 500**
+  (`network.timeout`). Found in a live control plane's log: two error rows in one evening, both an app that
+  restarted while a request of its was in flight. In a generated app the same row is forwarded to the central
+  error list. Such a request is now logged at Information, gets status 499 and no error document.
+  A cancellation that is not the caller's (an upstream call timing out) is still reported as an error.
+- Tools 2.8.2 changes no template; it makes `asdamir new app` pin Core 2.3.1.
 
 ## [Core 2.3.0, Data 2.4.0, Tools 2.8.1] — 2026-11-30 — a background job is handed its run's services
 

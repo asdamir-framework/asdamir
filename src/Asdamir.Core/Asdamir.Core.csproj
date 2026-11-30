@@ -40,7 +40,10 @@
          sender per ten minutes). No existing member changed. -->
     <!-- PATCH 2.2.0 -> 2.2.1: documentation only — BackgroundRunContext.TenantId's comment now states that a
          handler's own scope has no tenant and how to set it. -->
-    <Version>2.3.0</Version>
+    <!-- MINOR 2.2.1 -> 2.3.0: BackgroundRunContext.Services (the run's own scope, tenant set). -->
+    <!-- PATCH 2.3.0 -> 2.3.1: a request its caller abandoned is no longer logged and answered as an
+         unhandled 500 by GlobalExceptionMiddleware (Information + status 499, no body). -->
+    <Version>2.3.1</Version>
     <Description>Core foundation for Asdamir: shared models, abstractions, modules, error handling, and Serilog/Polly wiring.</Description>
     <PackageTags>blazor;fluentui;shared;models;dtos;constants;utilities;abstractions;error-handling;modules</PackageTags>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>

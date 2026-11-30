@@ -37,6 +37,18 @@ throw new DomainException("orders.not_found", "Order was not found.");
 // → 404 ProblemDetails { type, title (localized), extensions.code = "orders.not_found" }
 ```
 
+### A request the caller abandoned
+
+When the caller goes away mid-request — a closed tab, a navigation, a client process that stopped — the work
+waiting on the request's cancellation token ends in an `OperationCanceledException`. That is **not an error**:
+nothing failed and nobody is left to answer. The middleware logs it at *Information* ("Request abandoned by
+the caller"), records status **499** for request logs and metrics, and writes no error document. (Before
+Core 2.3.1 it was logged as an unhandled 500 with the key `network.timeout`, and so reached the central error
+list — one row for every app restart that caught a request in flight.)
+
+Only the **caller's** cancellation is treated this way. A cancellation from anywhere else — an outbound call
+that timed out while the caller is still waiting — is still handled as the error it is.
+
 ## The `Result` type
 
 Use `Result` / `Result<T>` for expected, non-exceptional failures:
