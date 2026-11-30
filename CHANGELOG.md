@@ -15,8 +15,8 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.2.1` | `2.3.0` built, pending publish |
-| `Asdamir.Data` | `2.3.0` | `2.4.0` built, pending publish |
+| `Asdamir.Core` | `2.3.0` | — |
+| `Asdamir.Data` | `2.4.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
 | `Asdamir.Tools` | `2.8.0` | `2.8.1` built, pending publish |
 | `Asdamir.Web` | `2.9.1` | — |
@@ -31,7 +31,7 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Core 2.3.0, Data 2.4.0, Tools 2.8.1] — 2026-11-30 — *pending publish* — a background job is handed its run's services
+## [Core 2.3.0, Data 2.4.0, Tools 2.8.1] — 2026-11-30 — *Tools 2.8.1 pending publish* — a background job is handed its run's services
 
 ### Added
 - **`BackgroundRunContext.Services`** (Core 2.3.0; set by the runner in Data 2.4.0). The runner opens a
