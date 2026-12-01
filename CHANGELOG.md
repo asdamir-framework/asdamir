@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.3.1` | — |
 | `Asdamir.Data` | `2.4.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.8.2` | `2.8.3` built, pending publish |
+| `Asdamir.Tools` | `2.8.3` | — |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,7 +31,7 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Tools 2.8.3] — 2026-12-01 — *pending publish* — free mode: two-factor codes stored as a digest, refresh rotation in one statement
+## [Tools 2.8.3] — 2026-12-01 — free mode: two-factor codes stored as a digest, refresh rotation in one statement
 
 ### Fixed
 - **A free-mode app stored its two-factor codes as the codes themselves** (`dbo.TwoFactorCodes.Code`,
