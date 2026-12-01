@@ -115,6 +115,8 @@ and refuses the sign-in. Default code lifetime **180 s** (`Security.Otp.TtlMinut
   `AuditRefusalMiddleware` (in the generated Gateway) records the ones refused first (401/403). It must stay
   registered BEFORE `UseGlobalExceptionHandling()`. When an action or filter refuses, return `Forbid()`/a 403
   result — never a 200 with an error body, which the trail would record as a success.
+- **A free-mode app reads its trail on its own page** (`/audit-trail` → `GET gateway/audittrail`, policy
+  `AuditView` = permission `audit.view`; Tools 2.9.0+). `gateway/admin/audittrail` takes a service token only.
 - **Don't add `[AllowAnonymous]`** without a comment justifying it (audit-lint / review flags it).
 - **Don't open `gateway/admin/*`** beyond the `AppMgmtClient` policy, or bypass `OrchestrationAppAccessFilter`.
 - **Don't add a mutating per-app endpoint without `[RequiresAppPermission]`** unless super-admin-only is the intent.

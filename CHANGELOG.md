@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.3.1` | — |
 | `Asdamir.Data` | `2.4.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.8.4` | — |
+| `Asdamir.Tools` | `2.8.4` | `2.9.0` built, pending publish |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,30 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.9.0] — 2026-12-01 — *pending publish* — free mode: the audit trail has a reader
+
+### Added
+- **An Audit Trail page in every new free-mode app** (`/audit-trail`, with its menu entry and texts in
+  tr/en/ru): time, user, action, target, result, the **reason** a request failed or was refused, and the
+  address; a search box and a "failures only" switch. It reads the new `GET gateway/audittrail`, which requires
+  the new permission `audit.view` (seeded, granted to the Admin role).
+- Generated `tests/<Name>.Gateway.Tests/AuditTrailViewTests.cs`: refused without the permission, answered with
+  it, and a refused request comes back with its reason.
+
+### Fixed
+- **A free-mode app's audit trail could not be read by anyone.** The Gateway recorded every state-changing
+  request and every refusal into `dbo.AuditLog`; the only endpoint that read it back was
+  `gateway/admin/audittrail`, which accepts a control plane's service token — and a free-mode app has no
+  control plane. No page, no report and no other endpoint used the table.
+- **The list did not return the reason.** `AuditLog.ErrorMessage` was stored for every failed or refused
+  request and `AuditLog_List` did not select it.
+  It is returned as `reason`.
+
+Proven in a browser on a freshly generated app: the page is opened from the menu and shows a refused write with
+a reason only the test knows, beside the flow's own password change (success, no reason). Red without the
+column, without the permission, and when the reason cannot wrap (the table then leaves the window).
+Commercial apps are unchanged. Existing free-mode apps: `docs/fundamentals/audit-logging.md`.
 
 ## [Tools 2.8.4] — 2026-12-01 — free mode: encrypted settings are decrypted, a row cannot replace a key
 

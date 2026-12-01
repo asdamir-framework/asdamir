@@ -28,3 +28,23 @@ public sealed class AuditTrailController(IAuditLogStore audit) : ControllerBase
         CancellationToken ct = default)
         => Ok(await audit.ListAsync(from, to, actor, action, limit, ct));
 }
+
+/// <summary>
+/// The audit trail for the people who run this app: <c>GET gateway/audittrail</c>, read by the Audit Trail
+/// page of the Server. Requires the <c>audit.view</c> permission (seeded, granted to the Admin role).
+/// The endpoint above is for a caller holding a service token; a free-mode app has no control plane, so
+/// without this one nothing a person uses could read what the filter records.
+/// </summary>
+[ApiController]
+[Authorize(Policy = "AuditView")]
+[Route("gateway/audittrail")]
+[SkipAudit] // reading the audit trail is not itself an audited action
+public sealed class AuditTrailViewController(IAuditLogStore audit) : ControllerBase
+{
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<AuditEntryView>>> List(
+        [FromQuery] DateTime? from, [FromQuery] DateTime? to,
+        [FromQuery] string? actor, [FromQuery] string? action, [FromQuery] int limit = 200,
+        CancellationToken ct = default)
+        => Ok(await audit.ListAsync(from, to, actor, action, limit, ct));
+}

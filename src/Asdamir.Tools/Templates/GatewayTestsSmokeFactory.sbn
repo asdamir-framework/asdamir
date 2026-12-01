@@ -100,6 +100,14 @@ public sealed class RecordingAuditLogStore : IAuditLogStore
     /// <inheritdoc />
     public Task<IReadOnlyList<AuditEntryView>> ListAsync(
         DateTime? fromUtc, DateTime? toUtc, string? actor, string? action, int limit, CancellationToken ct = default)
-        => Task.FromResult<IReadOnlyList<AuditEntryView>>([]);
+        => Task.FromResult<IReadOnlyList<AuditEntryView>>([.. _entries.Reverse()
+            .Where(e => action is null || e.Action == action)
+            .Take(limit)
+            .Select(e => new AuditEntryView
+            {
+                Id = Guid.NewGuid(), TimestampUtc = DateTime.UtcNow, Actor = e.UserName ?? "-", Action = e.Action,
+                TargetType = e.TargetType, TargetId = e.TargetId, Result = e.Result, IpAddress = e.IpAddress,
+                DetailsJson = e.PayloadJson, Reason = e.ErrorMessage,
+            })]);
 {{ end ~}}
 }

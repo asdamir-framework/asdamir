@@ -37,18 +37,27 @@ public sealed record AuditLogEntry(
     string? CorrelationId = null);
 
 {{ if IsFreeMode ~}}
-/// <summary>The read shape returned by <c>gateway/admin/audittrail</c> — the exact contract AppManagement's
-/// orchestration deserializes when it shows this app's audit trail in the console. Do not reshape.</summary>
-public sealed record AuditEntryView(
-    Guid Id,
-    DateTime TimestampUtc,
-    string Actor,
-    string Action,
-    string? TargetType,
-    string? TargetId,
-    string Result,
-    string? IpAddress,
-    string? DetailsJson);
+/// <summary>
+/// One row of the audit trail as it is read back: by this app's own Audit Trail page
+/// (<c>gateway/audittrail</c>) and by <c>gateway/admin/audittrail</c>. Settable properties on purpose: the
+/// row is filled from a procedure, and a positional record would stop loading the moment the procedure and
+/// this type disagree by one column.
+/// </summary>
+public sealed class AuditEntryView
+{
+    public Guid Id { get; set; }
+    public DateTime TimestampUtc { get; set; }
+    public string Actor { get; set; } = "-";
+    public string Action { get; set; } = "";
+    public string? TargetType { get; set; }
+    public string? TargetId { get; set; }
+    public string Result { get; set; } = "";
+    public string? IpAddress { get; set; }
+    public string? DetailsJson { get; set; }
+
+    /// <summary>Why the request failed or was refused; null for a success.</summary>
+    public string? Reason { get; set; }
+}
 
 {{ end ~}}
 /// <summary>Optional per-endpoint override for the audited <c>Action</c> label / target type.</summary>

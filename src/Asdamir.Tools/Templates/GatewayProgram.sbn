@@ -296,6 +296,12 @@ builder.Services.AddAuthorization(opts =>
         .RequireAuthenticatedUser()
         .RequireClaim("client_id", builder.Configuration["AdminConsole:ClientId"] ?? OrchestrationToken.DefaultClientId));
 
+{{ if IsFreeMode ~}}
+    // The app's own Audit Trail page (gateway/audittrail): the audit.view permission, seeded and granted to
+    // the Admin role by the free-mode migrations.
+    opts.AddPolicy("AuditView", p => p.RequireAuthenticatedUser().RequireClaim("perm", "audit.view"));
+
+{{ end ~}}
     // Fail-closed: every endpoint requires auth unless [AllowAnonymous] is explicit.
     opts.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()

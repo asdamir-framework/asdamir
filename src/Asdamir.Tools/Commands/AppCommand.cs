@@ -546,6 +546,11 @@ public static class AppCommand
             // messages (error.<code>); without it every error falls back to the generic English string.
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/FreeLocalizationService.cs", "FreeGatewayLocalizationService", model);
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Controllers/ClientSettingsController.cs", "FreeGatewayClientSettingsController", model);
+            // The reader of the app's own audit trail: a page in the Server (the Gateway half is in
+            // AuditTrailController.cs) and the test that pins permission + reason.
+            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/AuditTrail.razor", "ServerAuditTrailPage", model);
+            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/AuditTrail.razor.css", "ServerAuditTrailPageCss", model);
+            written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/AuditTrailViewTests.cs", "GatewayTestsAuditView", model);
         }
         else
         {

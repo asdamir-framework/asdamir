@@ -286,8 +286,10 @@ BEGIN
 END
 GO
 
--- Read side for gateway/admin/audittrail → AuditEntryView (Id, TimestampUtc, Actor, Action, TargetType,
--- TargetId, Result, IpAddress, DetailsJson). Actor is never null (falls back to '-').
+-- Read side for gateway/audittrail (the app's own Audit Trail page) and gateway/admin/audittrail →
+-- AuditEntryView (Id, TimestampUtc, Actor, Action, TargetType, TargetId, Result, IpAddress, DetailsJson,
+-- Reason). Actor is never null (falls back to '-'). Reason is the stored ErrorMessage: for a refused or
+-- failed request it is the only thing that says WHY.
 CREATE OR ALTER PROCEDURE dbo.AuditLog_List
     @FromUtc DATETIME2(3) = NULL, @ToUtc DATETIME2(3) = NULL,
     @Actor NVARCHAR(256) = NULL, @Action NVARCHAR(128) = NULL, @Limit INT = 200
@@ -303,12 +305,13 @@ BEGIN
         TargetId,
         Result,
         IpAddress,
-        PayloadJson          AS DetailsJson
+        PayloadJson          AS DetailsJson,
+        ErrorMessage         AS Reason
     FROM dbo.AuditLog
     WHERE (@FromUtc IS NULL OR CreatedAtUtc >= @FromUtc)
       AND (@ToUtc   IS NULL OR CreatedAtUtc <= @ToUtc)
       AND (@Actor   IS NULL OR UserName LIKE N'%' + @Actor + N'%')
       AND (@Action  IS NULL OR Action = @Action)
-    ORDER BY CreatedAtUtc DESC;
+    ORDER BY CreatedAtUtc DESC, Id DESC;
 END
 GO

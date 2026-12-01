@@ -15,14 +15,15 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 
--- 1) Permissions (admin.access + dashboard CRUD). Single-tenant → no AppId scoping.
+-- 1) Permissions (admin.access + dashboard CRUD + audit.view). Single-tenant → no AppId scoping.
 MERGE dbo.Permissions AS t
 USING (VALUES
     (N'admin.access',     N'Administrative access (sees every menu)'),
     (N'dashboard.view',   N'View the dashboard'),
     (N'dashboard.create', N'Create on the dashboard'),
     (N'dashboard.edit',   N'Edit on the dashboard'),
-    (N'dashboard.delete', N'Delete on the dashboard')
+    (N'dashboard.delete', N'Delete on the dashboard'),
+    (N'audit.view',       N'Read the audit trail')
 ) AS s(Name, Descr)
 ON t.Name = s.Name
 WHEN NOT MATCHED THEN INSERT (Name, Description) VALUES (s.Name, s.Descr);
@@ -58,6 +59,16 @@ DECLARE @MenuId INT = (SELECT Id FROM dbo.Menus WHERE Url = N'/');
 IF NOT EXISTS (SELECT 1 FROM dbo.UserMenuPermissions WHERE UserId = @UserId AND MenuId = @MenuId)
     INSERT INTO dbo.UserMenuPermissions (UserId, MenuId, CanView, CanCreate, CanEdit, CanDelete, CreatedBy)
     VALUES (@UserId, @MenuId, 1, 0, 0, 0, N'seed');
+
+-- 5b) Audit Trail menu (the page that reads dbo.AuditLog), guarded by audit.view.
+DECLARE @AuditPermId INT = (SELECT Id FROM dbo.Permissions WHERE Name = N'audit.view');
+IF NOT EXISTS (SELECT 1 FROM dbo.Menus WHERE Url = N'/audit-trail')
+    INSERT INTO dbo.Menus (Name, Description, Icon, Url, [Order], IsActive, IsVisible, PermissionId, CreatedBy)
+    VALUES (N'Audit Trail', N'Who changed what, and what was refused', N'history', N'/audit-trail', 90, 1, 1, @AuditPermId, N'seed');
+DECLARE @AuditMenuId INT = (SELECT Id FROM dbo.Menus WHERE Url = N'/audit-trail');
+IF NOT EXISTS (SELECT 1 FROM dbo.UserMenuPermissions WHERE UserId = @UserId AND MenuId = @AuditMenuId)
+    INSERT INTO dbo.UserMenuPermissions (UserId, MenuId, CanView, CanCreate, CanEdit, CanDelete, CreatedBy)
+    VALUES (@UserId, @AuditMenuId, 1, 0, 0, 0, N'seed');
 
 -- 6) App settings — a set-based idempotent MERGE (free has no AppConfiguration_UpsertForApp proc; the
 --    table's [Key] is unique in this single-app DB). Token lifetimes here feed the Gateway's local JWT.
@@ -113,6 +124,42 @@ GO
 -- 7) App UI localization — via the single-tenant proc dbo.LocalizationResource_UpsertValue (no @appId).
 DECLARE @Seed TABLE ([Key] NVARCHAR(200), [Culture] NVARCHAR(20), [Value] NVARCHAR(MAX));
 INSERT INTO @Seed ([Key],[Culture],[Value]) VALUES
+    (N'Menu.AuditTrail',               N'tr-TR', N'Denetim İzi'),
+    (N'Menu.AuditTrail',               N'en-US', N'Audit Trail'),
+    (N'Menu.AuditTrail',               N'ru-RU', N'Журнал аудита'),
+    (N'Audit.Page.Title',              N'tr-TR', N'Denetim İzi'),
+    (N'Audit.Page.Title',              N'en-US', N'Audit Trail'),
+    (N'Audit.Page.Title',              N'ru-RU', N'Журнал аудита'),
+    (N'Audit.Col.Time',                N'tr-TR', N'Zaman'),
+    (N'Audit.Col.Time',                N'en-US', N'Time'),
+    (N'Audit.Col.Time',                N'ru-RU', N'Время'),
+    (N'Audit.Col.Actor',               N'tr-TR', N'Kullanıcı'),
+    (N'Audit.Col.Actor',               N'en-US', N'User'),
+    (N'Audit.Col.Actor',               N'ru-RU', N'Пользователь'),
+    (N'Audit.Col.Action',              N'tr-TR', N'Eylem'),
+    (N'Audit.Col.Action',              N'en-US', N'Action'),
+    (N'Audit.Col.Action',              N'ru-RU', N'Действие'),
+    (N'Audit.Col.Target',              N'tr-TR', N'Hedef'),
+    (N'Audit.Col.Target',              N'en-US', N'Target'),
+    (N'Audit.Col.Target',              N'ru-RU', N'Объект'),
+    (N'Audit.Col.Result',              N'tr-TR', N'Sonuç'),
+    (N'Audit.Col.Result',              N'en-US', N'Result'),
+    (N'Audit.Col.Result',              N'ru-RU', N'Результат'),
+    (N'Audit.Col.Reason',              N'tr-TR', N'Neden'),
+    (N'Audit.Col.Reason',              N'en-US', N'Reason'),
+    (N'Audit.Col.Reason',              N'ru-RU', N'Причина'),
+    (N'Audit.Col.Address',             N'tr-TR', N'Adres'),
+    (N'Audit.Col.Address',             N'en-US', N'Address'),
+    (N'Audit.Col.Address',             N'ru-RU', N'Адрес'),
+    (N'Audit.Result.Success',          N'tr-TR', N'Başarılı'),
+    (N'Audit.Result.Success',          N'en-US', N'Success'),
+    (N'Audit.Result.Success',          N'ru-RU', N'Успешно'),
+    (N'Audit.Result.Failure',          N'tr-TR', N'Başarısız'),
+    (N'Audit.Result.Failure',          N'en-US', N'Failure'),
+    (N'Audit.Result.Failure',          N'ru-RU', N'Отказ'),
+    (N'Audit.Filter.FailuresOnly',     N'tr-TR', N'Yalnız başarısızlar'),
+    (N'Audit.Filter.FailuresOnly',     N'en-US', N'Failures only'),
+    (N'Audit.Filter.FailuresOnly',     N'ru-RU', N'Только отказы'),
     (N'App.Login.Subtitle',           N'tr-TR', N'Devam etmek için giriş yapın'),
     (N'App.Login.Subtitle',           N'en-US', N'Sign in to continue'),
     (N'App.Login.Subtitle',           N'ru-RU', N'Войдите, чтобы продолжить'),
