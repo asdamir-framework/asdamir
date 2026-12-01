@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.3.1` | — |
 | `Asdamir.Data` | `2.4.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.9.0` | — |
+| `Asdamir.Tools` | `2.9.0` | `2.9.1` built, pending publish |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -482,6 +482,13 @@ a re-create and land on the dashboard with no login.
   `[EnableRateLimiting("auth")]` in both, but the policy was registered only in free mode — in commercial mode
   the attribute named a policy that did not exist. The per-IP fixed window (`RateLimiting:Auth:PermitLimit` /
   `WindowSeconds`, default 10 / 60 s) is now registered and `UseRateLimiter()` is in the pipeline in both.
+
+**The starter admin's e-mail may already be in use (Tools 2.9.1+).** An e-mail identifies one person across
+the whole vault. When the address given to `new app` already belongs to a user there (another app's user, a
+console operator), `register_<app>.sql` creates **no** user: it grants that person `Admin` on the new app, and
+they sign in with the password they already have — the starter password `new app` printed does not apply. The
+script prints which case it was: `Starter admin: created.`, `… already exists - left unchanged`, or
+`… this e-mail already belongs to a user outside this app …`.
 
 **`register_<app>.sql` refuses to run with the placeholder secret.** It ships with
 `@ClientSecretEnc = N'<REPLACE_ME …>'` and MERGE-updates `dbo.Apps.EncryptedClientSecret` — so running it
@@ -1332,6 +1339,20 @@ own (the control-plane migrations, a loose folder of scripts) could pick up a **
 string and apply the migrations to that app's database. With no `.sln`/`.git` above the folder at all, only
 the folder itself is examined; an app with more than one `*.Gateway.csproj` resolves to nothing (pass explicit
 flags) rather than to "the first one found".
+
+**So a command with no password in it is possible for any database**, the control plane's included:
+
+```bash
+export ConnectionStrings__Default="<connection string, read from a secret store>"
+asdamir db apply --migrations <migrations folder>
+```
+
+The `Target:` line printed before anything is applied names the database and says the connection came from
+the environment. The "Provide --database …" error names this variable since Tools 2.9.1.
+
+**What a script prints is shown (Tools 2.9.1+).** Lines a migration or script writes with `PRINT` appear
+indented under its file name. Before, `db apply` dropped them — a script could report "the app already has a
+DIFFERENT key - left unchanged" and the run read as a plain success.
 
 **The migrations directory is not searched recursively.** A migrations root can hold one folder per database
 dialect (`MSSQL/`, `Oracle/`), and recursing would run every dialect's scripts against SQL Server. When the

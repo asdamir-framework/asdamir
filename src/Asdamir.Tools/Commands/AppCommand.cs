@@ -701,6 +701,9 @@ public static class AppCommand
         Console.WriteLine($"  │    Email:    {adminEmail,-58}│");
         Console.WriteLine($"  │    Password: {adminPassword,-58}│");
         Console.WriteLine("  └─────────────────────────────────────────────────────────────────────────┘");
+        Console.WriteLine("  If this e-mail already belongs to a user in AsdamirVault (another app's user, a console operator),");
+        Console.WriteLine("  no user is created: that person is granted Admin on this app and keeps the password they have.");
+        Console.WriteLine("  The registration script says which case it was.");
         Console.WriteLine();
         if (dbProvisioned) Console.WriteLine($"  ✓ App (business) database created + all migrations applied.");
         PrintConfigured(secrets, hasRealSecret, isFreeMode);

@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.3.1` | — |
 | `Asdamir.Data` | `2.4.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.9.0` | — |
+| `Asdamir.Tools` | `2.9.0` | `2.9.1` built, pending publish |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,27 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.9.1] — 2026-12-01 — `db apply` shows what a script prints; registration says when the starter admin already exists
+
+### Fixed
+- **`asdamir db apply` dropped every line a script wrote with `PRINT`.** A registration script reports its
+  outcome that way ("Service key: the app already has a DIFFERENT key - left unchanged"); run through
+  `db apply`, none of it reached the operator. The lines now appear indented under the file's name.
+- **Registering an app whose starter-admin e-mail is already in the vault said nothing.** No user is created
+  in that case (an e-mail identifies one person across the vault): the existing user is granted `Admin` on the
+  new app and keeps their password, so the starter password `new app` printed opens nothing.
+  `register_<app>.sql` now prints which of three cases it was (created · already this app's admin, left
+  unchanged · a user outside this app, starter password does not apply), and `new app` says so under the
+  starter-admin box.
+- **`db apply`'s "Provide --database …" error did not mention that the connection can come from the
+  environment** (`ConnectionStrings__Default`, read when no connection option is given — unchanged behaviour,
+  documented in `docs/cli.md`, missing from the message and from `--help`).
+
+Proven on a real vault (`RegisteringWithAnEmailAlreadyInTheVault_…`): with a console operator's e-mail the
+registration prints the "outside this app" line, creates no second user, leaves the password hash alone and
+grants `Admin`; registering the app's own admin again prints the other line. Red with the message handler
+disabled. Existing apps: nothing to do — the change is in what a newly generated script prints.
 
 ## [Tools 2.9.0] — 2026-12-01 — free mode: the audit trail has a reader
 

@@ -40,7 +40,7 @@ public static class DbApplyCommand
     {
         var connOpt = new Option<string>(
             new[] { "--connection", "-c" },
-            description: "Full ADO.NET connection string to the target database. Takes precedence over --server/--database/--user/--password.",
+            description: "Full ADO.NET connection string to the target database. Takes precedence over --server/--database/--user/--password. With no connection option at all, the ConnectionStrings__Default environment variable is read (keeps the password off the command line).",
             getDefaultValue: () => "");
 
         var serverOpt = new Option<string>(
@@ -142,6 +142,9 @@ public static class DbApplyCommand
                 if (string.IsNullOrWhiteSpace(database))
                 {
                     Console.Error.WriteLine("Provide --database (with --server) or a full --connection string.");
+                    Console.Error.WriteLine(
+                        "To keep the password off the command line, pass nothing and set the ConnectionStrings__Default "
+                        + "environment variable instead (an app's own migrations also read its Gateway user-secret).");
                     return ExitCodes.Usage;
                 }
                 builder = new SqlConnectionStringBuilder
@@ -200,6 +203,16 @@ public static class DbApplyCommand
             await using var conn = new SqlConnection(builder.ConnectionString); // audit-lint:ignore AUD002
             await conn.OpenAsync();
             Console.WriteLine($"Connected to '{dbName}' on '{builder.DataSource}'.");
+
+            // What a script PRINTs is part of its result ("Service key: the app already has a DIFFERENT key -
+            // left unchanged", "Starter admin: this e-mail already belongs to …"). Without this handler the
+            // runner dropped every such line, so a script could report a problem and the operator saw "applied".
+            conn.InfoMessage += (_, e) =>
+            {
+                foreach (SqlError message in e.Errors)
+                    if (message.Class <= 10 && !string.IsNullOrWhiteSpace(message.Message))
+                        Console.WriteLine($"      {message.Message}");
+            };
 
             // Say WHERE the migrations are about to land, and where that answer came from, BEFORE anything is
             // applied. The connection can be resolved implicitly (a Gateway user-secret, an environment

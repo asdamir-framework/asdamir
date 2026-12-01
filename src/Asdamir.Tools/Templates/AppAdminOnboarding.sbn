@@ -130,9 +130,21 @@ SELECT @RoleId, p.Id FROM dbo.Permissions p WHERE p.AppId = @AppId
   AND NOT EXISTS (SELECT 1 FROM dbo.RolePermissions rp WHERE rp.RoleId = @RoleId AND rp.PermissionId = p.Id);
 
 -- 3) Starter admin user (PBKDF2 hash from the scaffolder).
+--    An e-mail identifies ONE person across the whole vault (dbo.Users.Email is unique table-wide, and sign-in
+--    looks a user up by e-mail; what a person may enter is decided per app by dbo.UserAppRoles). So when the
+--    e-mail is already in use, no second user is created: that person is granted Admin on this app below and
+--    keeps the password they have. The script says which of the three cases it was - the password `new app`
+--    printed applies to the first only.
 IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE Email = N'{{ AdminEmail }}')
+BEGIN
     INSERT INTO dbo.Users (Email, Name, PasswordHash, IsActive, IsTwoFactorEnabled, AppId)
     VALUES (N'{{ AdminEmail }}', N'Administrator', N'{{ AdminPasswordHash }}', 1, 0, @AppId);
+    PRINT 'Starter admin: created.';
+END
+ELSE IF EXISTS (SELECT 1 FROM dbo.Users WHERE Email = N'{{ AdminEmail }}' AND AppId = @AppId)
+    PRINT 'Starter admin: already exists - left unchanged (the password was NOT reset).';
+ELSE
+    PRINT 'Starter admin: this e-mail already belongs to a user outside this app (another app''s user or a console operator). NO user was created: that user is granted Admin on this app and signs in with the password they ALREADY have - the starter password printed by `new app` does not apply.';
 DECLARE @UserId INT = (SELECT Id FROM dbo.Users WHERE Email = N'{{ AdminEmail }}');
 
 -- 4) Grant the admin access to THIS app (UserAppRoles = per-app login gate) + the role link.
