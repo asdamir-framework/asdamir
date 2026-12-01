@@ -1089,6 +1089,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#adding-the-audit-trail-page-to-an-existing-free-mode-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adding the Audit Trail page to an existing free-mode app
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1771,6 +1782,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#adding-the-audit-trail-page-to-an-existing-free-mode-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adding the Audit Trail page to an existing free-mode app
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1954,7 +1976,7 @@ The generated <code>tests/&lt;App&gt;.Gateway.Tests/AuditTrailTests.cs</code> me
 <tr>
 <td>Read at</td>
 <td>the console's <strong>Audit Trail</strong> screen</td>
-<td><code>GET gateway/admin/audittrail</code></td>
+<td>the app's own <strong>Audit Trail</strong> page (<code>/audit-trail</code> → <code>GET gateway/audittrail</code>, permission <code>audit.view</code>; Tools 2.9.0+)</td>
 </tr>
 <tr>
 <td>Audit objects in the app's database</td>
@@ -2017,11 +2039,39 @@ To move it:</p>
 </ol>
 <p>The app needs a way to sign the delivery: its service key (<code>App:ServiceKeyPem</code>, with the public half
 registered on the control plane) or, on a deployment that still shares one key, <code>Jwt:Key</code>.</p>
+<h3 id="adding-the-audit-trail-page-to-an-existing-free-mode-app">Adding the Audit Trail page to an existing free-mode app<a class="headerlink" href="#adding-the-audit-trail-page-to-an-existing-free-mode-app" title="Permanent link">&para;</a></h3>
+<p>An app generated before Tools 2.9.0 records its trail and has nothing that shows it: the only reader was
+<code>gateway/admin/audittrail</code>, an endpoint for a control plane a free-mode app does not have. To add the page:</p>
+<ol>
+<li>From a freshly generated free-mode app copy <code>src/&lt;App&gt;.Gateway/Audit/Audit.cs</code>,
+   <code>src/&lt;App&gt;.Gateway/Controllers/AuditTrailController.cs</code>,
+   <code>src/&lt;App&gt;.Server/Components/Pages/AuditTrail.razor</code> (+ <code>.razor.css</code>) and
+   <code>tests/&lt;App&gt;.Gateway.Tests/AuditTrailViewTests.cs</code> (<code>asdamir app doctor</code> lists the framework-owned ones).</li>
+<li>In the Gateway's <code>Program.cs</code>, inside <code>AddAuthorization</code>, add
+   <code>opts.AddPolicy("AuditView", p =&gt; p.RequireAuthenticatedUser().RequireClaim("perm", "audit.view"));</code></li>
+<li>Add ONE new migration to the app (never edit the applied ones): the <code>dbo.AuditLog_List</code> procedure as the
+   fresh app's schema migration has it (it now also selects <code>ErrorMessage AS Reason</code>), the <code>Audit.*</code> and
+   <code>Menu.AuditTrail</code> text rows from the fresh app's seed migration, and</li>
+</ol>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">IF</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">EXISTS</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Permissions</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;audit.view&#39;</span><span class="p">)</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Permissions</span><span class="w"> </span><span class="p">(</span><span class="n">Name</span><span class="p">,</span><span class="w"> </span><span class="n">Description</span><span class="p">)</span><span class="w"> </span><span class="k">VALUES</span><span class="w"> </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;audit.view&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Read the audit trail&#39;</span><span class="p">);</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="k">DECLARE</span><span class="w"> </span><span class="o">@</span><span class="n">perm</span><span class="w"> </span><span class="nb">INT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="n">Id</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Permissions</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;audit.view&#39;</span><span class="p">);</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">RolePermissions</span><span class="w"> </span><span class="p">(</span><span class="n">RoleId</span><span class="p">,</span><span class="w"> </span><span class="n">PermissionId</span><span class="p">)</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="k">SELECT</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">Id</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="n">perm</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Roles</span><span class="w"> </span><span class="n">r</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Admin&#39;</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">   </span><span class="k">AND</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">EXISTS</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">RolePermissions</span><span class="w"> </span><span class="n">rp</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">rp</span><span class="p">.</span><span class="n">RoleId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">Id</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">rp</span><span class="p">.</span><span class="n">PermissionId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="n">perm</span><span class="p">);</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="k">IF</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">EXISTS</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Menus</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">Url</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;/audit-trail&#39;</span><span class="p">)</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Menus</span><span class="w"> </span><span class="p">(</span><span class="n">Name</span><span class="p">,</span><span class="w"> </span><span class="n">Description</span><span class="p">,</span><span class="w"> </span><span class="n">Icon</span><span class="p">,</span><span class="w"> </span><span class="n">Url</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="k">Order</span><span class="p">],</span><span class="w"> </span><span class="n">IsActive</span><span class="p">,</span><span class="w"> </span><span class="n">IsVisible</span><span class="p">,</span><span class="w"> </span><span class="n">PermissionId</span><span class="p">,</span><span class="w"> </span><span class="n">CreatedBy</span><span class="p">)</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="k">VALUES</span><span class="w"> </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;Audit Trail&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Who changed what, and what was refused&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;history&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;/audit-trail&#39;</span><span class="p">,</span><span class="w"> </span><span class="mi">90</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="n">perm</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;seed&#39;</span><span class="p">);</span>
+</code></pre></div>
+<p>Users signed in before the migration get the permission at their next sign-in (it travels in the token).</p>
 <h2 id="viewing-the-trail">Viewing the trail<a class="headerlink" href="#viewing-the-trail" title="Permanent link">&para;</a></h2>
 <p>The AdminConsole exposes an <strong>Audit Trail</strong> page with filtering by user, app, action and time window. It shows
 the console's own entries and those of every managed app that delivers its trail centrally. The <strong>Reason</strong>
 column says why a request failed — for a refused attempt, that it was refused before the action ran. The
 console's own API records refused requests the same way as a generated app.</p>
+<p>A <strong>free-mode</strong> app has no console: its own <strong>Audit Trail</strong> page (<code>/audit-trail</code>, Tools 2.9.0+) shows the same
+columns from the app's own table, to users holding <code>audit.view</code>.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../authorization/">Authorization</a> · <a href="../observability/">Observability</a> · <a href="../../web-security/">Web Security</a></li>
