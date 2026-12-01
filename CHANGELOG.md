@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.3.1` | — |
 | `Asdamir.Data` | `2.4.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.8.4` | `2.9.0` built, pending publish |
+| `Asdamir.Tools` | `2.9.0` | — |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,7 +31,7 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Tools 2.9.0] — 2026-12-01 — *pending publish* — free mode: the audit trail has a reader
+## [Tools 2.9.0] — 2026-12-01 — free mode: the audit trail has a reader
 
 ### Added
 - **An Audit Trail page in every new free-mode app** (`/audit-trail`, with its menu entry and texts in
