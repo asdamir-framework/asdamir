@@ -64,3 +64,10 @@ scoped by `AppId`** — a generated app does **NOT** keep its own `AppConfigurat
 - **Don't put a protected key in `AppConfigurations`** (`Jwt:Key`, `Security:EncryptionKey`, `ConnectionStrings:*`,
   `Persistence:UseInMemory`) — the loader drops it; those come from user-secrets / environment only.
 - **Don't call `AddDatabaseConfiguration` unscoped on a table shared between apps** — set `AppId`.
+
+## Free mode (no control plane)
+A free-mode app owns its `dbo.AppConfigurations` (no `AppId`). Since Tools 2.8.4 its Gateway reads the table
+with `AddDatabaseConfiguration` (first load before anything binds, then every five minutes), with `Encryption`
+set: store a secret as `asdamir secrets encrypt` output with `IsEncrypted = 1` and the consumer gets the secret.
+A row can never supply `Jwt:Key`, `Security:EncryptionKey` or `ConnectionStrings:*`. Seed a new key in the
+free-mode seed template, not in `register_<app>.sql`. Do not go back to a hand-written `SELECT` in `Program.cs`.

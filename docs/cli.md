@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.3.1` | — |
 | `Asdamir.Data` | `2.4.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.8.3` | — |
+| `Asdamir.Tools` | `2.8.3` | `2.8.4` built, pending publish |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -329,6 +329,43 @@ proxies it to AppManagement's `app-change-password` (the credential is central; 
 opaque localized message so accounts can't be probed). On success **every refresh token is revoked** and the
 user is signed out to re-authenticate with the new password. Add features exactly as in commercial mode with
 `asdamir new feature …` (see the free-mode note under it).
+
+**Settings in free mode (Tools 2.8.4+).** The Gateway reads its own `dbo.AppConfigurations` through the
+framework's database configuration source: once before anything binds a value, then every five minutes. To keep
+a secret (a payment key, an SMS token) in that table, store it encrypted — the consumer receives the secret
+itself:
+
+```bash
+asdamir secrets encrypt --value "<the secret>" --key "<this app's Security:EncryptionKey>"   # prints v2:…
+```
+```sql
+UPDATE dbo.AppConfigurations SET [Value] = N'v2:…', IsEncrypted = 1 WHERE [Key] = N'Payment:Paddle:ApiKey';
+```
+
+A flagged value that does not decrypt (wrong key, damaged text) is **not applied** and the Gateway log names the
+row; a flagged value that is not ciphertext is applied as stored, with a warning. A row can never supply
+`Jwt:Key`, `Security:EncryptionKey`, `ConnectionStrings:*` or `Persistence:UseInMemory` — those come from
+user-secrets or the environment only, and a row naming one is refused and logged.
+
+*An app generated before 2.8.4* loaded the table with a plain `SELECT`: an encrypted value reached its consumer
+as ciphertext, and any row — a signing key included — was applied over user-secrets and the environment. To
+bring it up to date, in `src/<Name>.Gateway/Program.cs` replace the block that opens a `SqlConnection` and
+calls `AddInMemoryCollection` with
+
+```csharp
+var atRestKey = builder.Configuration["Security:EncryptionKey"];
+builder.Configuration.AddDatabaseConfiguration(new SqlServerConnectionFactory(dbConnString), o =>
+{
+    if (!string.IsNullOrWhiteSpace(atRestKey))
+        o.Encryption = new Asdamir.Core.Contracts.EncryptionService(builder.Configuration);
+});
+```
+
+(`using Asdamir.Data.Configuration;`) and, right after `var app = builder.Build();`, add
+`app.Configuration.AttachDatabaseConfigurationLogging(app.Services.GetRequiredService<ILoggerFactory>());`.
+Before restarting, check the table for a row you relied on that is now refused:
+`SELECT [Key] FROM dbo.AppConfigurations WHERE [Key] LIKE N'Jwt:%Key%' OR [Key] LIKE N'ConnectionStrings:%' OR [Key] = N'Security:EncryptionKey'`
+— move any such value to user-secrets or the environment.
 
 **Two-factor sign-in in free mode (Tools 2.8.3+).** A user with `IsTwoFactorEnabled = 1` gets a challenge after
 the password step. The six-digit code is **never stored**: `dbo.TwoFactorCodes.Code` holds a keyed digest of it

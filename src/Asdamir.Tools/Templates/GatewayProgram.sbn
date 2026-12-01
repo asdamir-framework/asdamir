@@ -5,6 +5,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.IdentityModel.Tokens;
 using Asdamir.Core.ErrorHandling.Extensions;
 using Asdamir.Core.ErrorHandling.Logging;
+using Asdamir.Data.Configuration;
 using Asdamir.Data.DataAccess;
 using Asdamir.Data.BackgroundRuns;
 using Asdamir.Data.Logging;
@@ -120,29 +121,27 @@ var healthChecks = builder.Services.AddHealthChecks();
 var dbConnString = builder.Configuration.GetConnectionString("Default");
 {{ if IsFreeMode ~}}
 // FREE MODE — the app's runtime/security settings (RateLimiting:*, Security:*, Security.Otp.*, Session:*,
-// Jwt lifetimes …) live in its OWN dbo.AppConfigurations (seeded by the free-mode migrations). Load them
-// into configuration SYNCHRONOUSLY at startup so they actually apply — otherwise every read silently falls
-// back to a hardcoded default. It must be synchronous + up front: the auth rate-limiter below binds its
-// limit once at startup, so a background/async config source (which loads AFTER startup) would be too late.
-// Best-effort: a DB hiccup here just leaves the coded defaults in place; it never blocks boot.
+// Jwt lifetimes, Payment:* …) live in its OWN dbo.AppConfigurations (seeded by the free-mode migrations).
+// The framework's database configuration source loads them: the FIRST load is synchronous, so the values
+// are in place before anything below binds them (the auth rate limiter binds its limit once, at startup),
+// and the table is re-read every five minutes afterwards. Three things it does that a plain SELECT does not:
+//   * a row flagged IsEncrypted = 1 is DECRYPTED before any consumer sees it (store the value with
+//     `asdamir secrets encrypt`); one that does not decrypt is dropped and logged — ciphertext is never
+//     handed on as if it were the secret;
+//   * a row can never supply the keys that decide who is trusted (Jwt:Key, Security:EncryptionKey,
+//     ConnectionStrings:* …) — this source outranks user-secrets and the environment, so without that
+//     anyone able to write one row could replace the signing key;
+//   * a failed load keeps the last good values and retries; it never blocks boot.
 if (!string.IsNullOrWhiteSpace(dbConnString))
 {
-    try
+    // The at-rest key comes from the configuration built so far (user-secrets / environment); it is one of
+    // the protected keys and cannot come from the table being read. Missing key: the check below stops the app.
+    var atRestKey = builder.Configuration["Security:EncryptionKey"];
+    builder.Configuration.AddDatabaseConfiguration(new SqlServerConnectionFactory(dbConnString), o =>
     {
-        var seededConfig = new Dictionary<string, string?>();
-        using var cfgConn = new SqlConnection(dbConnString); // audit-lint:ignore AUD002 one-shot startup config load of the app's OWN settings, not tenant business data
-        cfgConn.Open();
-        using var cfgCmd = cfgConn.CreateCommand();
-        cfgCmd.CommandText = "SELECT [Key],[Value] FROM dbo.AppConfigurations WHERE IsActive = 1";
-        using var cfgReader = cfgCmd.ExecuteReader();
-        while (cfgReader.Read())
-            seededConfig[cfgReader.GetString(0)] = cfgReader.IsDBNull(1) ? null : cfgReader.GetString(1);
-        builder.Configuration.AddInMemoryCollection(seededConfig);
-    }
-    catch (Exception ex)
-    {
-        Console.Error.WriteLine($"Free-mode: could not load dbo.AppConfigurations at startup, using coded defaults ({ex.Message}).");
-    }
+        if (!string.IsNullOrWhiteSpace(atRestKey))
+            o.Encryption = new Asdamir.Core.Contracts.EncryptionService(builder.Configuration);
+    });
 }
 {{ end ~}}
 if (!string.IsNullOrWhiteSpace(dbConnString))
@@ -490,6 +489,12 @@ builder.Services.AddScoped<Asdamir.Payments.IBillingStore, Asdamir.Payments.Loca
 builder.Services.AddTrustedProxies(builder.Configuration);
 
 var app = builder.Build();
+{{ if IsFreeMode ~}}
+
+// The settings were loaded before logging existed; hand the loader a logger now, so a row it refused
+// (a protected key, a value that does not decrypt, a secret stored in plaintext) is reported.
+app.Configuration.AttachDatabaseConfigurationLogging(app.Services.GetRequiredService<ILoggerFactory>());
+{{ end ~}}
 
 // First in the pipeline: everything after it — the rate limiter's per-address bucket, the audit trail's address — must see the client, not the proxy.
 app.UseTrustedProxies();

@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.3.1` | — |
 | `Asdamir.Data` | `2.4.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.8.3` | — |
+| `Asdamir.Tools` | `2.8.3` | `2.8.4` built, pending publish |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,32 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.8.4] — 2026-12-01 — *pending publish* — free mode: encrypted settings are decrypted, a row cannot replace a key
+
+### Fixed
+- **A free-mode app handed an encrypted setting to its consumer as ciphertext.** The generated Gateway loaded
+  its own `dbo.AppConfigurations` with a hand-written `SELECT [Key],[Value]` and never looked at `IsEncrypted`.
+  A payment key stored the documented way (`asdamir secrets encrypt`, `IsEncrypted = 1`) reached the payment
+  provider as the `v2:…` text; an encrypted number stopped the app at startup. The control plane fixed its own
+  read path in Data 2.1.0; the free-mode template had not followed. The Gateway now uses
+  the same source the control plane does (`AddDatabaseConfiguration` with `Encryption` set): a flagged row is
+  decrypted on load, one that does not decrypt is dropped and logged, a flagged row holding plaintext is
+  applied with a warning.
+- **A row in that table could replace the app's signing key.** The hand-written load was added last, so it
+  outranked user-secrets and the environment, and it applied every row: `Jwt:Key`, `Security:EncryptionKey`,
+  `ConnectionStrings:*`. Anyone able to write one settings row could decide whose tokens the app accepts. The
+  framework source refuses those keys (`DatabaseConfigurationOptions.ProtectedKeys`) and reports the row.
+
+### Changed
+- A free-mode app's settings are now re-read every five minutes; a change to a row reaches `IConfiguration`
+  without a restart. Values bound once at startup (the rate limiter's limits) still need one.
+- A database that cannot be reached at startup no longer leaves the app on coded defaults for the life of the
+  process: the source retries and applies the table when it answers.
+
+Proven on a freshly generated app with a real database: a second Gateway started over a table holding an
+encrypted sign-in limit of 2 answers `401, 401, 429`, and reports the `Jwt:Key` row it refused. Commercial
+apps are unchanged. Existing free-mode apps: `docs/cli.md`, "Settings in free mode".
 
 ## [Tools 2.8.3] — 2026-12-01 — free mode: two-factor codes stored as a digest, refresh rotation in one statement
 
