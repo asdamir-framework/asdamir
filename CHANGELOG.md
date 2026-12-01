@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.3.1` | — |
 | `Asdamir.Data` | `2.4.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.8.3` | `2.8.4` built, pending publish |
+| `Asdamir.Tools` | `2.8.4` | — |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,7 +31,7 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Tools 2.8.4] — 2026-12-01 — *pending publish* — free mode: encrypted settings are decrypted, a row cannot replace a key
+## [Tools 2.8.4] — 2026-12-01 — free mode: encrypted settings are decrypted, a row cannot replace a key
 
 ### Fixed
 - **A free-mode app handed an encrypted setting to its consumer as ciphertext.** The generated Gateway loaded
