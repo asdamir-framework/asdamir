@@ -16,9 +16,9 @@ sentence that was, when this was written, three releases stale.
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
 | `Asdamir.Core` | `2.3.1` | — |
-| `Asdamir.Data` | `2.4.0` | — |
+| `Asdamir.Data` | `2.5.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.9.1` | — |
+| `Asdamir.Tools` | `2.9.1` | `2.10.0` built, pending publish |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,24 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Data 2.5.0, Tools 2.10.0] — 2026-12-05 — a session ended in the control plane ends in the app within seconds
+
+### Added
+- **`Asdamir.Data.Sessions`** (Data 2.5.0): `ISessionCutoffs` / `CentralSessionCutoffs` — a background reader
+  of the control plane's recent session cutoffs (one request per interval for the whole app) answering "was
+  this token's session ended?"; `AppSessionServiceToken` (`token_use = app-sessions`);
+  `AddCentralSessionCutoffs(...)`.
+
+### Fixed
+- **A user an operator signed out kept working in a managed app until the access token ran out** (15
+  minutes by default): the app's Gateway had no way to learn of it. A generated commercial Gateway now
+  refuses a token issued before its user's cutoff, within `Sessions:CutoffPollSeconds` (default 30).
+- **The generated Server showed errors instead of ending a session whose token the Gateway refused before
+  it expired** (it renewed only near expiry). A refused call now marks the token used up; the next step asks
+  for a renewal, and when that is refused too the session ends and the browser goes to sign in. Both modes.
+
+Existing apps: see `docs/cli.md` → sessions; `asdamir app doctor` lists the missing wiring.
 
 ## [Tools 2.9.1] — 2026-12-01 — `db apply` shows what a script prints; registration says when the starter admin already exists
 

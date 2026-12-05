@@ -23,6 +23,10 @@ Layered rules.
   app's `AppId`. The app reaches them **only through AppManagement's API**, via its Gateway proxy
   (`gateway/auth/login` → `app-login`, `gateway/menu` → `app-menu`, `gateway/localization` →
   `app-localization`, `gateway/client-settings`).
+- **Ended sessions (commercial, Tools 2.10.0+):** the Gateway reads AppManagement's recent session cutoffs in the
+  background (`AddCentralSessionCutoffs`, `Sessions:CutoffPollSeconds`, default 30) and refuses a token issued
+  before its user's cutoff; the Server ends the session when a call is refused (`GatewayRefusalHandler`). Do
+  not remove either half — without them a user an operator signed out keeps working until the token expires.
 - **Layered:** the Gateway (API) owns all DB access; the Server (UI) only calls HTTP — no DB creds in the UI.
 
 ## Steps

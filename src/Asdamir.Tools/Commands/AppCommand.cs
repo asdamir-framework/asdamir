@@ -558,6 +558,9 @@ public static class AppCommand
             // this app's) — registers the app + seeds its central AppId-scoped management data. A free app
             // has no control plane, so this is not emitted there.
             written += WriteRendered(appRoot, $"db/admin-onboarding/register_{model.AppNameLower}.sql", "AppAdminOnboarding", model);
+            // A session ended in AppManagement is refused by this app's Gateway (commercial only: a free app
+            // has no control plane that could end one).
+            written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/SessionCutoffTests.cs", "GatewayTestsSessionCutoffs", model);
         }
 
         // Opt-in billing (--billing). Emitted ONLY when --billing is passed; without it not a single billing

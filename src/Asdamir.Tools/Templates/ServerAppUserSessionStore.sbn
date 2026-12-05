@@ -119,6 +119,38 @@ public sealed class AppUserSessionStore
         }
     }
 
+    /// <summary>
+    /// The Gateway refused this access token although it has not expired — the session was ended on the
+    /// server side (an operator signed the user out), or the token is no longer trusted. The token is marked
+    /// as used up, so the next <see cref="GetAccessTokenAsync"/> asks for a renewal at once: if the Gateway
+    /// refuses that too the session ends here and the user is sent to sign in, instead of every page showing
+    /// an error until the token would have expired on its own.
+    /// </summary>
+    /// <param name="accessToken">The token the Gateway answered 401 to.</param>
+    /// <param name="ct">Cancellation.</param>
+    public async Task MarkRefusedAsync(string? accessToken, CancellationToken ct = default)
+    {
+        if (string.IsNullOrEmpty(accessToken)) return;
+        foreach (var pair in _sessions)
+        {
+            var session = pair.Value;
+            if (!string.Equals(session.Current.AccessToken, accessToken, StringComparison.Ordinal)) continue;
+
+            // Under the renewal gate: a renewal that finished meanwhile has replaced the token, and its
+            // fresh pair must not be overwritten with this stale one.
+            await session.Gate.WaitAsync(ct);
+            try
+            {
+                if (string.Equals(session.Current.AccessToken, accessToken, StringComparison.Ordinal))
+                    session.Current = session.Current with { AccessExpiresAtUtc = DateTime.MinValue };
+            }
+            finally
+            {
+                session.Gate.Release();
+            }
+        }
+    }
+
     private static bool NeedsRenewal(Tokens t) => t.AccessExpiresAtUtc - DateTime.UtcNow < RenewAhead;
 
     private sealed class Session(string sub, Tokens tokens)
@@ -126,5 +158,25 @@ public sealed class AppUserSessionStore
         public string Sub { get; } = sub;
         public Tokens Current { get; set; } = tokens;
         public SemaphoreSlim Gate { get; } = new(1, 1);
+    }
+}
+
+/// <summary>
+/// On the client the pages use for the Gateway: when a call that carried the session's token is answered 401,
+/// tells <see cref="AppUserSessionStore"/> (see <see cref="AppUserSessionStore.MarkRefusedAsync"/>). The answer
+/// itself is passed on unchanged.
+/// </summary>
+public sealed class GatewayRefusalHandler(AppUserSessionStore sessions) : DelegatingHandler
+{
+    /// <inheritdoc />
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var response = await base.SendAsync(request, cancellationToken);
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized
+            && request.Headers.Authorization is { Scheme: "Bearer", Parameter: { Length: > 0 } token })
+        {
+            await sessions.MarkRefusedAsync(token, cancellationToken);
+        }
+        return response;
     }
 }

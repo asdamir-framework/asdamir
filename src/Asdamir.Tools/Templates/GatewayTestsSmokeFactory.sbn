@@ -51,10 +51,20 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
             // AppManagement is never called from a test: the host's settings may point at a running one, and a
             // sign-in test would become a real failed sign-in there. This stands in for it.
             services.AddHttpClient("appmgmt").ConfigurePrimaryHttpMessageHandler(() => new AppManagementStub());
+            // The same stand-in answers the background reader of ended sessions (nothing ended, unless a test
+            // sets SessionCutoffs below), so a test host never asks a real AppManagement.
+            services.AddSingleton<SessionCutoffsAnswer>();
+            services.AddHttpClient(Asdamir.Data.Sessions.CentralSessionCutoffs.HttpClientName)
+                .ConfigurePrimaryHttpMessageHandler(sp => new AppManagementStub(sp.GetRequiredService<SessionCutoffsAnswer>()));
 {{ end ~}}
         });
     }
 
+{{ if !IsFreeMode ~}}
+    /// <summary>What the AppManagement stand-in answers when the Gateway asks which sessions were ended.</summary>
+    public SessionCutoffsAnswer SessionCutoffs => Services.GetRequiredService<SessionCutoffsAnswer>();
+
+{{ end ~}}
     /// <summary>The audit entries this host has recorded, in order.</summary>
     public IReadOnlyList<AuditLogEntry> AuditEntries => Services.GetRequiredService<RecordingAuditLogStore>().Entries;
 }
@@ -64,7 +74,7 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
 /// Stands in for AppManagement in tests: every sign-in is refused, and the client settings it serves are
 /// deliberately NOT the defaults (777 / 77), so a test can tell "relayed from AppManagement" from "fell back".
 /// </summary>
-public sealed class AppManagementStub : HttpMessageHandler
+public sealed class AppManagementStub(SessionCutoffsAnswer? cutoffs = null) : HttpMessageHandler
 {
     /// <inheritdoc />
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -72,12 +82,21 @@ public sealed class AppManagementStub : HttpMessageHandler
         var path = request.RequestUri!.AbsolutePath;
         var (status, json) = path.EndsWith("/app-client-settings", StringComparison.Ordinal)
             ? (System.Net.HttpStatusCode.OK, """{"idleSeconds":777,"countdownSeconds":77,"otpCodeLifetimeSeconds":120}""")
-            : (System.Net.HttpStatusCode.Unauthorized, """{"error":"Invalid credentials"}""");
+            : path.EndsWith("/app-session-cutoffs", StringComparison.Ordinal)
+                ? (System.Net.HttpStatusCode.OK, cutoffs?.Json ?? """{"users":[]}""")
+                : (System.Net.HttpStatusCode.Unauthorized, """{"error":"Invalid credentials"}""");
         return Task.FromResult(new HttpResponseMessage(status)
         {
             Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
         });
     }
+}
+
+/// <summary>The stand-in's answer to "which sessions were ended?" — a test sets it, then asks the reader to refresh.</summary>
+public sealed class SessionCutoffsAnswer
+{
+    /// <summary>The JSON body served at <c>api/admin/auth/app-session-cutoffs</c>.</summary>
+    public volatile string Json = """{"users":[]}""";
 }
 
 {{ end ~}}

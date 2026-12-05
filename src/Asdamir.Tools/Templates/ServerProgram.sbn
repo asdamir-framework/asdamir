@@ -108,13 +108,20 @@ var gatewayUrl = builder.Configuration["Gateway:BaseUrl"]
 // per-address sign-in limit is a single bucket (a few bad attempts by anyone lock everyone out) and the audit
 // trail records the Server. The Gateway believes the header only when this Server's address is listed in the
 // GATEWAY's ReverseProxy:KnownProxies (same machine: 127.0.0.1,::1).
+// A 401 to a call that carried the session's token is reported to the session store (GatewayRefusalHandler),
+// so a session ended on the server side ends here at the next step instead of showing errors until expiry.
+// On BOTH clients: the navigation menu sends the user's token through "gatewayNoAuth". Calls that carry no
+// token (sign-in, token renewal) are not affected.
+builder.Services.AddTransient<{{ ServerNamespace }}.Auth.GatewayRefusalHandler>();
 builder.Services.AddHttpClient("gatewayNoAuth", c => c.BaseAddress = new Uri(gatewayUrl))
-    .ForwardClientAddress();
+    .ForwardClientAddress()
+    .AddHttpMessageHandler<{{ ServerNamespace }}.Auth.GatewayRefusalHandler>();
 // Authenticated client used by the generated CRUD pages: same Gateway base address; each page attaches
 // the signed-in user's access token (the `access_token` claim — kept current by
 // GatewayTokenAuthenticationStateProvider) as Bearer per call.
 builder.Services.AddHttpClient("AdminApi", c => c.BaseAddress = new Uri(gatewayUrl))
-    .ForwardClientAddress();
+    .ForwardClientAddress()
+    .AddHttpMessageHandler<{{ ServerNamespace }}.Auth.GatewayRefusalHandler>();
 
 // DB-backed UI localization, consumed from the framework: the app's strings live CENTRALLY in
 // AppManagement (LocalizationResource scoped to this app's AppId). AddFrameworkLocalization wires

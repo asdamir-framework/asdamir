@@ -20,9 +20,9 @@ dotnet tool install -g Asdamir.Tools
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
 | `Asdamir.Core` | `2.3.1` | — |
-| `Asdamir.Data` | `2.4.0` | — |
+| `Asdamir.Data` | `2.5.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.9.1` | — |
+| `Asdamir.Tools` | `2.9.1` | `2.10.0` built, pending publish |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -457,6 +457,20 @@ a re-create and land on the dashboard with no login.
   console and two apps on `localhost`, or two apps behind one production host — shared a single session
   cookie, and signing in to one silently signed the user out of the others: the next click landed on the
   login page with no warning. Upgrading an app to the new name signs its users out once.
+- **A session an operator ends in AppManagement ends in the app within 30 seconds (commercial; Tools 2.10.0+,
+  needs Asdamir.Data 2.5.0+ and an up-to-date control plane).** A user token is self-contained: the Gateway
+  checks its signature and lifetime, and nothing in it says the session was ended. Until 2.10.0 a user an
+  operator signed out kept working in the app until the access token ran out — 15 minutes by default. The
+  Gateway now asks AppManagement in the background which sessions were ended (one request per interval for
+  the whole app, signed with the app's service key) and refuses a token issued before its user's cutoff; the
+  Server, on a refused call, asks for a renewal at once, finds it refused too, and sends the browser to sign
+  in. `Sessions:CutoffPollSeconds` (Gateway, default 30) is the longest the user keeps working. While
+  AppManagement cannot be reached the last answer stays in force and the failure is logged once — sessions
+  then end as before, when the token runs out. Free mode has no control plane and no such action; nothing
+  changes there. **An existing app:** `asdamir app doctor` lists the missing wiring — in the Gateway's
+  `Program.cs` the `AddCentralSessionCutoffs` block, its HTTP client and the `ISessionCutoffs` check in
+  `OnTokenValidated`; in the Server the `GatewayRefusalHandler` on both Gateway clients and
+  `AppUserSessionStore.MarkRefusedAsync`. The app needs a registered service key (`App:ServiceKeyPem`).
 - **What counts as activity (Tools 2.5.2+).** Pointer, keyboard, wheel/trackpad and touch input, heard in the
   capture phase. Turning the wheel over a list now counts (it did not: the detector listened for `scroll` in
   the bubble phase, and `scroll` does not bubble). Script-driven scrolling deliberately does not count, or a

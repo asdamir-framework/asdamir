@@ -11,6 +11,7 @@ using Asdamir.Data.BackgroundRuns;
 using Asdamir.Data.Logging;
 {{ if !IsFreeMode ~}}
 using Asdamir.Data.Audit;
+using Asdamir.Data.Sessions;
 {{ end ~}}
 using Asdamir.Core.MultiTenancy;
 using Asdamir.Core.Services;
@@ -282,6 +283,19 @@ builder.Services
                 {
                     ctx.Fail($"The token was not issued for this app ('{appCode}').");
                 }
+{{ if !IsFreeMode ~}}
+                // A session an operator ended in AppManagement (one user's, or everyone's). The token is still
+                // well signed and unexpired — nothing in it says the session is over — so the cutoffs are
+                // read from AppManagement in the background (AddCentralSessionCutoffs below) and a token that
+                // was issued before its user's cutoff is refused here. A new sign-in is issued after it.
+                else if (ctx.HttpContext.RequestServices.GetRequiredService<ISessionCutoffs>().IsEnded(
+                             principal.FindFirst("sub")?.Value
+                                 ?? principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
+                             ctx.SecurityToken.ValidFrom))
+                {
+                    ctx.Fail("The session was ended by an operator.");
+                }
+{{ end ~}}
 
                 return Task.CompletedTask;
             },
@@ -438,6 +452,33 @@ builder.Services.AddHttpClient(CentralAuditForwarder.HttpClientName, c =>
         return h;
     });
 builder.Services.AddSingleton<{{ GatewayNamespace }}.Audit.IAuditLogStore, {{ GatewayNamespace }}.Audit.CentralAuditLogStore>();
+
+// Sessions ended in AppManagement: asked for in the background, one request per interval for the whole app
+// (GET api/admin/auth/app-session-cutoffs, authenticated like the audit delivery above — a short-lived token
+// signed with this app's service key). The interval is the longest a user an operator signed out keeps
+// working here; Sessions:CutoffPollSeconds changes it (default 30). While AppManagement cannot be reached
+// the last answer stays in force and the failure is logged once.
+builder.Services.AddCentralSessionCutoffs(o =>
+{
+    o.AppCode = builder.Configuration["App:Code"] ?? "{{ AppName }}";
+    o.ServiceKeyPem = builder.Configuration[AppServiceKey.ConfigurationKey];
+    o.SigningKey = builder.Configuration["Jwt:Key"];
+    o.Issuer = builder.Configuration["Jwt:Issuer"];
+    o.Audience = builder.Configuration["Jwt:Audience"];
+    o.PollInterval = TimeSpan.FromSeconds(builder.Configuration.GetValue("Sessions:CutoffPollSeconds", 30));
+});
+builder.Services.AddHttpClient(CentralSessionCutoffs.HttpClientName, c =>
+    {
+        c.BaseAddress = new Uri(adminConsoleApi);
+        c.Timeout = TimeSpan.FromSeconds(10);
+    })
+    .ConfigurePrimaryHttpMessageHandler(() =>
+    {
+        var h = new HttpClientHandler();
+        if (builder.Environment.IsDevelopment())
+            h.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+        return h;
+    });
 {{ end ~}}
 
 // Auto-register entity repositories + services by convention — every `asdamir new entity` is picked up
