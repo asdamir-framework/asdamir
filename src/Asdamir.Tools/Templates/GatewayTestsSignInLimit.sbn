@@ -62,6 +62,37 @@ public sealed class SignInRateLimitTests
         Assert.Equal("smoke", config["Jwt:Issuer"]);
     }
 
+    /// <summary>
+    /// A limit an operator CHANGES in AppManagement reaches the limiter of the running app — no restart. Two
+    /// are allowed at startup; the row then says four and the reader is asked to refresh (what its timer does
+    /// every five minutes). The test above cannot show this: a body that reads the two values once, inside
+    /// <c>AddRateLimiter(rl =&gt; …)</c> but outside the policy, takes the STARTUP row (that code runs after
+    /// the settings arrived) and passes it — and then keeps that number for the life of the process. This one
+    /// fails for such a body: the address is still counted against the old two.
+    /// </summary>
+    [Fact]
+    public async Task A_limit_changed_in_AppManagement_reaches_the_running_limiter()
+    {
+        using var factory = new SmokeFactory
+        {
+            AppSettingsJson = """{"settings":[{"key":"RateLimiting:Auth:PermitLimit","value":"2"}]}""",
+        };
+        var client = factory.CreateClient();
+        async Task<HttpStatusCode> SignInAsync() => (await client.PostAsJsonAsync("gateway/auth/login", new { })).StatusCode;
+
+        // Control: the startup row is in force — two answered, the third refused.
+        Assert.Equal(HttpStatusCode.BadRequest, await SignInAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, await SignInAsync());
+        Assert.Equal(HttpStatusCode.TooManyRequests, await SignInAsync());
+
+        factory.AppSettings.Json = """{"settings":[{"key":"RateLimiting:Auth:PermitLimit","value":"4"}]}""";
+        Assert.True(await factory.Services.GetRequiredService<Asdamir.Data.Configuration.CentralAppSettings>().RefreshAsync());
+
+        // The new limit counts from zero for the same address: four answered, the fifth refused.
+        for (var i = 0; i < 4; i++) Assert.Equal(HttpStatusCode.BadRequest, await SignInAsync());
+        Assert.Equal(HttpStatusCode.TooManyRequests, await SignInAsync());
+    }
+
 {{ end ~}}
     [Fact]
     public async Task Throttled_sign_in_attempts_leave_one_audit_entry_a_minute_not_one_each()

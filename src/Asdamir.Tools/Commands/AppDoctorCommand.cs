@@ -280,6 +280,11 @@ public static class AppDoctorCommand
             calls.Add($".{m.Groups[1].Value}{Short(m.Groups[2].Value)}{Arg(m.Groups[1].Value, m.Groups[3].Value)}");
 
         if (Regex.IsMatch(code, @"\.Cookie\.Name\s*=")) calls.Add("session cookie given the app's own name (.Cookie.Name = …)");
+        // The request-limit block of Tools 2.12.0+: both limits read their values on every request. An older
+        // block registers the same "auth" policy, so the calls above cannot tell it apart — and it keeps the
+        // limit it read once, whatever the app's settings say later.
+        if (Regex.IsMatch(code, @"\.GlobalLimiter\s*="))
+            calls.Add("request limits that follow the app's settings (the AddRateLimiter block with rl.GlobalLimiter = … — copy the whole block)");
         return calls;
 
         static string Short(string generic) => generic.Length == 0 ? "" :

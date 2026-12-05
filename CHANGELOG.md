@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.4.0` | — |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.12.1` | — |
+| `Asdamir.Tools` | `2.12.1` | `2.12.2` built, pending publish |
 | `Asdamir.Web` | `2.10.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,23 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.12.2] — 2026-12-06 — a changed request limit is proven to reach the running app
+
+Reported by Recon: an app upgraded to the settings delivery of 2.11.0 with its limiter block from 2026-11
+left unchanged passed every generated test, and its limit never followed a changed row.
+
+### Added
+- Generated test (commercial) `A_limit_changed_in_AppManagement_reaches_the_running_limiter`: the row
+  changes after startup, the reader refreshes, and the new limit is the one counted. The generated test
+  host's settings answer can be changed after startup (`SmokeFactory.AppSettings`).
+- `asdamir app doctor` reports a request-limit block older than 2.12.0 as missing wiring ("request limits
+  that follow the app's settings").
+
+### Fixed
+- `docs/cli.md` said the delivery test catches an old limiter block. It catches a block that reads its
+  values before `AddRateLimiter(...)`; one that reads them inside that call but outside the policy takes
+  the startup row and passes. The note now says which test catches which.
 
 ## [Tools 2.12.1] — 2026-12-05 — generated apps pin Asdamir.Web 2.10.1
 

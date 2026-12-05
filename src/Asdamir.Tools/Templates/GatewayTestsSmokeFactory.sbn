@@ -65,9 +65,10 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
             services.AddHttpClient(Asdamir.Data.Sessions.CentralSessionCutoffs.HttpClientName)
                 .ConfigurePrimaryHttpMessageHandler(sp => new AppManagementStub(sp.GetRequiredService<SessionCutoffsAnswer>()));
             // …and the reader of this app's settings.
-            var appSettingsJson = AppSettingsJson;
+            // It starts with AppSettingsJson; a test changes AppSettings.Json and asks the reader to refresh.
+            services.AddSingleton(new AppSettingsAnswer { Json = AppSettingsJson });
             services.AddHttpClient(Asdamir.Data.Configuration.CentralAppSettings.HttpClientName)
-                .ConfigurePrimaryHttpMessageHandler(() => new AppManagementStub(appSettings: appSettingsJson));
+                .ConfigurePrimaryHttpMessageHandler(sp => new AppManagementStub(appSettings: sp.GetRequiredService<AppSettingsAnswer>()));
 {{ end ~}}
         });
     }
@@ -75,6 +76,9 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
 {{ if !IsFreeMode ~}}
     /// <summary>What the AppManagement stand-in answers when the Gateway asks which sessions were ended.</summary>
     public SessionCutoffsAnswer SessionCutoffs => Services.GetRequiredService<SessionCutoffsAnswer>();
+
+    /// <summary>What the stand-in answers when the Gateway asks for its settings, after startup.</summary>
+    public AppSettingsAnswer AppSettings => Services.GetRequiredService<AppSettingsAnswer>();
 
 {{ end ~}}
     /// <summary>The audit entries this host has recorded, in order.</summary>
@@ -86,7 +90,7 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
 /// Stands in for AppManagement in tests: every sign-in is refused, and the client settings it serves are
 /// deliberately NOT the defaults (777 / 77), so a test can tell "relayed from AppManagement" from "fell back".
 /// </summary>
-public sealed class AppManagementStub(SessionCutoffsAnswer? cutoffs = null, string? appSettings = null) : HttpMessageHandler
+public sealed class AppManagementStub(SessionCutoffsAnswer? cutoffs = null, AppSettingsAnswer? appSettings = null) : HttpMessageHandler
 {
     /// <inheritdoc />
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -97,13 +101,20 @@ public sealed class AppManagementStub(SessionCutoffsAnswer? cutoffs = null, stri
             : path.EndsWith("/app-session-cutoffs", StringComparison.Ordinal)
                 ? (System.Net.HttpStatusCode.OK, cutoffs?.Json ?? """{"users":[]}""")
                 : path.EndsWith("/app-settings", StringComparison.Ordinal)
-                    ? (System.Net.HttpStatusCode.OK, appSettings ?? """{"settings":[]}""")
+                    ? (System.Net.HttpStatusCode.OK, appSettings?.Json ?? """{"settings":[]}""")
                 : (System.Net.HttpStatusCode.Unauthorized, """{"error":"Invalid credentials"}""");
         return Task.FromResult(new HttpResponseMessage(status)
         {
             Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
         });
     }
+}
+
+/// <summary>The stand-in's answer to "what are my settings?" — a test changes it, then asks the reader to refresh.</summary>
+public sealed class AppSettingsAnswer
+{
+    /// <summary>The JSON body served at <c>api/admin/auth/app-settings</c>.</summary>
+    public volatile string Json = """{"settings":[]}""";
 }
 
 /// <summary>The stand-in's answer to "which sessions were ended?" — a test sets it, then asks the reader to refresh.</summary>
