@@ -2655,7 +2655,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.10.0</code></td>
+<td><code>2.10.1</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -3141,6 +3141,15 @@ proxies it to AppManagement's <code>app-change-password</code> (the credential i
 opaque localized message so accounts can't be probed). On success <strong>every refresh token is revoked</strong> and the
 user is signed out to re-authenticate with the new password. Add features exactly as in commercial mode with
 <code>asdamir new feature …</code> (see the free-mode note under it).</p>
+<p><strong>Which settings a new app starts with (Tools 2.10.1+).</strong> Only ones that are read. A <strong>commercial</strong> app gets
+four rows in AsdamirVault under its <code>AppId</code>: <code>Session:IdleSeconds</code>, <code>Session:CountdownSeconds</code>,
+<code>Jwt:AccessTokenLifetimeMinutes</code>, <code>Jwt:RefreshTokenLifetimeDays</code> — the control plane reads these for the app.
+Lockout and one-time-code rules are the control plane's own settings (one policy for every app), and the
+Gateway's sign-in request limit (<code>RateLimiting:Auth:*</code>) is the Gateway's local configuration. A <strong>free-mode</strong>
+app gets ten in its own table: the same four, <code>RateLimiting:Auth:PermitLimit</code> / <code>WindowSeconds</code>,
+<code>Security:MaxLoginAttempts</code>, <code>Security:LockoutMinutes</code>, <code>Security.Otp.TtlMinutes</code>, <code>Security.Otp.MaxAttempts</code>.
+Earlier versions seeded 28 (<code>App:*</code>, <code>Blazor:*</code>, <code>Features:*</code>, <code>Email:*</code> and others) that nothing read; an
+app registered before 2.10.1 still has those rows, and changing them does nothing.</p>
 <p><strong>Settings in free mode (Tools 2.8.4+).</strong> The Gateway reads its own <code>dbo.AppConfigurations</code> through the
 framework's database configuration source: once before anything binds a value, then every five minutes. To keep
 a secret (a payment key, an SMS token) in that table, store it encrypted — the consumer receives the secret
