@@ -48,6 +48,40 @@ Seeded keys include `Session:IdleSeconds`/`Session:CountdownSeconds` and the **t
 the **issuing app's** `AppConfigurations` when minting that app's JWTs (re-read per login/refresh, so a
 change applies without redeploy) — see [Authentication](authentication.md).
 
+### `AddCentralAppSettings` — a managed app's own settings, from the control plane (Data 2.6.0)
+
+A commercial (managed) app keeps no settings table: its rows are in the control plane's database under its
+`AppId`. What the control plane does *for* the app — token lifetimes, sign-in rules, the session answer — it
+reads there. What the app's **own process** applies (a request limit, a timeout of yours) has to reach the
+app:
+
+```csharp
+builder.Configuration.AddCentralAppSettings();          // last: a row wins over appsettings / environment
+// …
+builder.Services.AddCentralAppSettings(o =>
+{
+    o.AppCode = builder.Configuration["App:Code"] ?? "Orders";
+    o.ServiceKeyPem = builder.Configuration[AppServiceKey.ConfigurationKey];
+    o.AllowedPrefixes.Add("RateLimiting:");
+    o.AllowedPrefixes.Add("Orders:");                    // your own settings
+});
+builder.Services.AddHttpClient(CentralAppSettings.HttpClientName, c => c.BaseAddress = new Uri(controlPlaneApi));
+```
+
+| Behaviour | |
+| --- | --- |
+| When it asks | Once before the app serves (it waits up to `StartupWait`, 5 s), then every `RefreshInterval` (5 min) |
+| Control plane unreachable at startup | The app **starts on its local values**, logs that once, asks again every `RetryInterval` (30 s). It never refuses to start |
+| Control plane unreachable later | The last answer stays in force; logged once, and again on recovery |
+| What is taken | Only keys under `AllowedPrefixes` (a prefix ends in `:` or `.`; anything else is one whole key). Nothing by default |
+| What is never taken | The protected keys of the table below (`Jwt:*` key settings, `App:ServiceKeyPem`, `Security:EncryptionKey`, `ConnectionStrings:*`, …), whatever is listed; a refused row is logged by key |
+| A row removed in the control plane | The local value applies again at the next refresh |
+| Secrets | A row saved as a secret is not sent. Keep an app's secrets in its own secret store |
+
+Read such a setting **where it is used** — per request, or through `IOptionsMonitor<T>` — not into a
+variable while the app is being built: at that point the first answer has not arrived. Calling the
+`services` half without the `Configuration` half fails at startup, on purpose.
+
 ### `AddDatabaseConfiguration` — scope, protected keys, failure behaviour
 
 ```csharp

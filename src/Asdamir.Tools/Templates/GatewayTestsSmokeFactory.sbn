@@ -18,6 +18,14 @@ namespace {{ GatewayNamespace }}.Tests;
 /// </summary>
 public sealed class SmokeFactory : WebApplicationFactory<Program>
 {
+{{ if !IsFreeMode ~}}
+    /// <summary>
+    /// What the AppManagement stand-in answers when the Gateway asks for its settings at startup. Empty by
+    /// default (the app runs on its local values); a test that proves delivery sets it before the first request.
+    /// </summary>
+    public string AppSettingsJson { get; init; } = """{"settings":[]}""";
+
+{{ end ~}}
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
@@ -56,6 +64,10 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
             services.AddSingleton<SessionCutoffsAnswer>();
             services.AddHttpClient(Asdamir.Data.Sessions.CentralSessionCutoffs.HttpClientName)
                 .ConfigurePrimaryHttpMessageHandler(sp => new AppManagementStub(sp.GetRequiredService<SessionCutoffsAnswer>()));
+            // …and the reader of this app's settings.
+            var appSettingsJson = AppSettingsJson;
+            services.AddHttpClient(Asdamir.Data.Configuration.CentralAppSettings.HttpClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => new AppManagementStub(appSettings: appSettingsJson));
 {{ end ~}}
         });
     }
@@ -74,7 +86,7 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
 /// Stands in for AppManagement in tests: every sign-in is refused, and the client settings it serves are
 /// deliberately NOT the defaults (777 / 77), so a test can tell "relayed from AppManagement" from "fell back".
 /// </summary>
-public sealed class AppManagementStub(SessionCutoffsAnswer? cutoffs = null) : HttpMessageHandler
+public sealed class AppManagementStub(SessionCutoffsAnswer? cutoffs = null, string? appSettings = null) : HttpMessageHandler
 {
     /// <inheritdoc />
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -84,6 +96,8 @@ public sealed class AppManagementStub(SessionCutoffsAnswer? cutoffs = null) : Ht
             ? (System.Net.HttpStatusCode.OK, """{"idleSeconds":777,"countdownSeconds":77,"otpCodeLifetimeSeconds":120}""")
             : path.EndsWith("/app-session-cutoffs", StringComparison.Ordinal)
                 ? (System.Net.HttpStatusCode.OK, cutoffs?.Json ?? """{"users":[]}""")
+                : path.EndsWith("/app-settings", StringComparison.Ordinal)
+                    ? (System.Net.HttpStatusCode.OK, appSettings ?? """{"settings":[]}""")
                 : (System.Net.HttpStatusCode.Unauthorized, """{"error":"Invalid credentials"}""");
         return Task.FromResult(new HttpResponseMessage(status)
         {

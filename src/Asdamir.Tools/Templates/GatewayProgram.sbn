@@ -144,6 +144,12 @@ if (!string.IsNullOrWhiteSpace(dbConnString))
             o.Encryption = new Asdamir.Core.Contracts.EncryptionService(builder.Configuration);
     });
 }
+{{ else ~}}
+// This app's own settings live in AppManagement (its rows of AppConfigurations, the app's Settings screen).
+// The ones THIS process applies are brought here: asked for once before the app serves, then every five
+// minutes (AddCentralAppSettings below). Added last, so a row wins over appsettings.json and the
+// environment — for the keys listed in AllowedPrefixes below and no others.
+builder.Configuration.AddCentralAppSettings();
 {{ end ~}}
 if (!string.IsNullOrWhiteSpace(dbConnString))
 {
@@ -329,15 +335,20 @@ builder.Services.AddAuthorization(opts =>
 // "no limiting" — it throws on the first request to that endpoint. (In commercial mode AppManagement runs
 // its own limiter too, but it sees every proxied login as coming from this Gateway's address, so the
 // per-client cap has to be applied here.) Defaults 10 requests / 60s; override via RateLimiting:Auth:*
-// (free mode: this app's own AppConfigurations; commercial: appsettings / env).
+// (free mode: this app's own AppConfigurations; commercial: the app's rows in AppManagement, else
+// appsettings / env). The two values are read when an address is first counted, not here: in commercial mode
+// the app's rows arrive after this line runs, and a value copied now would be the local one for good.
 builder.Services.AddRateLimiter(rl =>
 {
     rl.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    var permit = builder.Configuration.GetValue<int?>("RateLimiting:Auth:PermitLimit") ?? 10;
-    var window = builder.Configuration.GetValue<int?>("RateLimiting:Auth:WindowSeconds") ?? 60;
     rl.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = permit, Window = TimeSpan.FromSeconds(window), QueueLimit = 0 }));
+        _ =>
+        {
+            var permit = builder.Configuration.GetValue<int?>("RateLimiting:Auth:PermitLimit") is > 0 and var p ? p : 10;
+            var window = builder.Configuration.GetValue<int?>("RateLimiting:Auth:WindowSeconds") is > 0 and var w ? w : 60;
+            return new FixedWindowRateLimiterOptions { PermitLimit = permit, Window = TimeSpan.FromSeconds(window), QueueLimit = 0 };
+        }));
 });
 
 {{ if IsFreeMode ~}}
@@ -468,6 +479,33 @@ builder.Services.AddCentralSessionCutoffs(o =>
     o.PollInterval = TimeSpan.FromSeconds(builder.Configuration.GetValue("Sessions:CutoffPollSeconds", 30));
 });
 builder.Services.AddHttpClient(CentralSessionCutoffs.HttpClientName, c =>
+    {
+        c.BaseAddress = new Uri(adminConsoleApi);
+        c.Timeout = TimeSpan.FromSeconds(10);
+    })
+    .ConfigurePrimaryHttpMessageHandler(() =>
+    {
+        var h = new HttpClientHandler();
+        if (builder.Environment.IsDevelopment())
+            h.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+        return h;
+    });
+
+// This app's settings from AppManagement (GET api/admin/auth/app-settings, authenticated like the two readers
+// above). AllowedPrefixes is the list of keys this app takes from there: add a prefix for your own settings
+// ("{{ AppName }}:") and read them through IConfiguration / IOptionsMonitor. A key that decides whom the app
+// trusts (Jwt:*, the keys, the connection strings) is never taken, whatever is listed. When AppManagement
+// cannot be reached the app starts on its local values, logs that once and keeps asking — it does not wait.
+builder.Services.AddCentralAppSettings(o =>
+{
+    o.AppCode = builder.Configuration["App:Code"] ?? "{{ AppName }}";
+    o.ServiceKeyPem = builder.Configuration[AppServiceKey.ConfigurationKey];
+    o.SigningKey = builder.Configuration["Jwt:Key"];
+    o.Issuer = builder.Configuration["Jwt:Issuer"];
+    o.Audience = builder.Configuration["Jwt:Audience"];
+    o.AllowedPrefixes.Add("RateLimiting:");
+});
+builder.Services.AddHttpClient(CentralAppSettings.HttpClientName, c =>
     {
         c.BaseAddress = new Uri(adminConsoleApi);
         c.Timeout = TimeSpan.FromSeconds(10);

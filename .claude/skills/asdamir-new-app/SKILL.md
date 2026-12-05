@@ -27,6 +27,11 @@ Layered rules.
   background (`AddCentralSessionCutoffs`, `Sessions:CutoffPollSeconds`, default 30) and refuses a token issued
   before its user's cutoff; the Server ends the session when a call is refused (`GatewayRefusalHandler`). Do
   not remove either half — without them a user an operator signed out keeps working until the token expires.
+- **The app's own settings (commercial, Tools 2.11.0+):** the Gateway asks AppManagement for its rows before it
+  serves and every five minutes (`builder.Configuration.AddCentralAppSettings()` + `builder.Services.AddCentralAppSettings(...)`)
+  and applies the keys under `AllowedPrefixes` (`RateLimiting:` generated; add `"<App>:"` for your own). Read
+  such a value where it is used, never into a variable while the app is built. AppManagement down at startup
+  → local values, logged once, retried.
 - **Layered:** the Gateway (API) owns all DB access; the Server (UI) only calls HTTP — no DB creds in the UI.
 
 ## Steps

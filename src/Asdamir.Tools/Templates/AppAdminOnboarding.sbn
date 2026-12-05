@@ -168,7 +168,7 @@ DECLARE @Cfg TABLE (K NVARCHAR(200), V NVARCHAR(MAX), Cat NVARCHAR(100));
 INSERT INTO @Cfg VALUES
     -- ONLY settings the control plane reads for THIS app. A commercial app never sees its own rows; a
     -- setting with no reader there answers "saved" and changes nothing (28 were seeded here until Tools
-    -- 2.10.1, 4 of them read). Request limits are the Gateway's local configuration — not rows here.
+    -- 2.10.1, 4 of them read).
     -- Session timeout (answered to the app by app-client-settings; the UI countdown)
     (N'Session:IdleSeconds', N'300', N'Session'),
     (N'Session:CountdownSeconds', N'30', N'Session'),
@@ -181,7 +181,11 @@ INSERT INTO @Cfg VALUES
     (N'Security:LockoutMinutes', N'15', N'Security'),
     (N'Security.Otp.TtlMinutes', N'3', N'Security'),
     (N'Security.Otp.MaxAttempts', N'3', N'Security'),
-    (N'Security.Otp.CodeLength', N'6', N'Security');
+    (N'Security.Otp.CodeLength', N'6', N'Security'),
+    -- Request limit on this app's sign-in endpoints, per client address. The Gateway applies it: it asks
+    -- AppManagement for its rows before it serves and every five minutes (AddCentralAppSettings).
+    (N'RateLimiting:Auth:PermitLimit', N'10', N'RateLimiting'),
+    (N'RateLimiting:Auth:WindowSeconds', N'60', N'RateLimiting');
 DECLARE @ck NVARCHAR(200), @cv NVARCHAR(MAX), @cc NVARCHAR(100);
 DECLARE cfg_cur CURSOR LOCAL FAST_FORWARD FOR SELECT K, V, Cat FROM @Cfg;
 OPEN cfg_cur; FETCH NEXT FROM cfg_cur INTO @ck, @cv, @cc;

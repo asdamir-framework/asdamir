@@ -20,9 +20,9 @@ dotnet tool install -g Asdamir.Tools
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
 | `Asdamir.Core` | `2.3.1` | — |
-| `Asdamir.Data` | `2.5.0` | — |
+| `Asdamir.Data` | `2.5.0` | `2.6.0` built, pending publish |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.10.2` | — |
+| `Asdamir.Tools` | `2.10.2` | `2.11.0` built, pending publish |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -330,18 +330,39 @@ opaque localized message so accounts can't be probed). On success **every refres
 user is signed out to re-authenticate with the new password. Add features exactly as in commercial mode with
 `asdamir new feature …` (see the free-mode note under it).
 
-**Which settings a new app starts with (Tools 2.10.2+).** Only ones that are read. A **commercial** app gets
-nine rows in AsdamirVault under its `AppId`, all applied by the control plane for that app:
+**Which settings a new app starts with (Tools 2.11.0+).** Only ones that are read. A **commercial** app gets
+eleven rows in AsdamirVault under its `AppId`. Nine are applied by the control plane for that app:
 `Session:IdleSeconds`, `Session:CountdownSeconds`, `Jwt:AccessTokenLifetimeMinutes`,
 `Jwt:RefreshTokenLifetimeDays`, and the app's own sign-in rules — `Security:MaxLoginAttempts`,
 `Security:LockoutMinutes`, `Security.Otp.TtlMinutes`, `Security.Otp.MaxAttempts`, `Security.Otp.CodeLength`
 (a rule with no row falls back to the console's own rule; needs a control plane with `AsdamirVault_196`'s
-release — an older one ignores the five and applies the console's rule to every app). The Gateway's sign-in
-request limit (`RateLimiting:Auth:*`) is still the Gateway's local configuration. A **free-mode**
+release — an older one ignores the five and applies the console's rule to every app). Two are applied by the
+app's own Gateway: `RateLimiting:Auth:PermitLimit` / `WindowSeconds`, the sign-in request limit per client
+address — see the next paragraph. A **free-mode**
 app gets ten in its own table: the first four, `RateLimiting:Auth:PermitLimit` / `WindowSeconds`,
 `Security:MaxLoginAttempts`, `Security:LockoutMinutes`, `Security.Otp.TtlMinutes`, `Security.Otp.MaxAttempts`.
 Earlier versions seeded 28 (`App:*`, `Blazor:*`, `Features:*`, `Email:*` and others) that nothing read; an
 app registered before 2.10.1 still has those rows, and changing them does nothing.
+
+**A commercial app receives its own settings at startup (Tools 2.11.0+, Asdamir.Data 2.6.0+).** The
+generated Gateway asks AppManagement for its rows (`GET api/admin/auth/app-settings`, signed with the app's
+service key) once before it serves — it waits up to five seconds — and every five minutes afterwards, and
+puts the ones under `AllowedPrefixes` into its configuration, above `appsettings.json` and the environment.
+The generated list is `RateLimiting:`; add `"<App>:"` for settings of your own and read them through
+`IConfiguration` / `IOptionsMonitor`. A key that decides whom the app trusts (`Jwt:*` key settings, the
+service key, connection strings) is never taken; a row saved as a secret is never sent. **When AppManagement
+cannot be reached** the app starts on its local values, logs that once and asks again every 30 seconds; it
+does not refuse to start, and once it has an answer a later outage keeps that answer. A changed row reaches
+the app within five minutes without a restart. A request limit then applies to an address the next time
+that address's counter is created (after it has been quiet); how long a busy address keeps its old limit
+has not been measured — restart the Gateway when a tightened limit must hold at once.
+**An existing app:** `asdamir app doctor` lists the two `AddCentralAppSettings` calls and the pin; copy from
+a freshly generated app the `builder.Configuration.AddCentralAppSettings()` line, the
+`AddCentralAppSettings` block with its HTTP client, and the body of the `"auth"` rate-limit policy (the two
+values are now read inside the partition factory — with the old body, which copies them while the app is
+built, the registration is in place and the row still changes nothing; the generated
+`The_limit_set_for_this_app_in_AppManagement_is_the_one_applied` test is what catches that). On upgrade the
+app's row wins over a `RateLimiting__Auth__*` environment value.
 
 **Settings in free mode (Tools 2.8.4+).** The Gateway reads its own `dbo.AppConfigurations` through the
 framework's database configuration source: once before anything binds a value, then every five minutes. To keep

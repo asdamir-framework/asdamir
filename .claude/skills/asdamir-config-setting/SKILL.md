@@ -39,6 +39,12 @@ scoped by `AppId`** — a generated app does **NOT** keep its own `AppConfigurat
   via `IOptionsSnapshot<T>`, re-bound per request so a DB edit applies without redeploy). The UI/client tier
   never touches the DB (Layered rule). (This mirrors how mobile localization comes from the Gateway, not a
   local store.)
+- **A setting the generated app's OWN Gateway must apply** (a request limit, a business tunable of the app):
+  since Tools 2.11.0 the commercial Gateway receives its rows from AppManagement before it serves and every
+  five minutes (`AddCentralAppSettings`, Asdamir.Data 2.6.0). Seed the row in `register_<app>.sql`, add the
+  key's prefix to `AllowedPrefixes` in the Gateway's `Program.cs`, and read it where it is used
+  (`IConfiguration` per request / `IOptionsMonitor<T>`) — a value copied into a variable while the app is
+  being built is the local one. Secrets are not delivered this way; trust-deciding keys are refused.
 
 ## To add a tunable
 1. **Seed the key** into `AppConfigurations` **in AsdamirVault**, AppId-scoped:

@@ -16,9 +16,9 @@ sentence that was, when this was written, three releases stale.
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
 | `Asdamir.Core` | `2.3.1` | — |
-| `Asdamir.Data` | `2.5.0` | — |
+| `Asdamir.Data` | `2.5.0` | `2.6.0` built, pending publish |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.10.2` | — |
+| `Asdamir.Tools` | `2.10.2` | `2.11.0` built, pending publish |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,35 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Data 2.6.0 · Tools 2.11.0 · AppManagement] — 2026-12-05 — a commercial app receives its own settings
+
+A commercial app's settings live in AppManagement, and the app's own process never received them: the
+sign-in request limit on an app's Settings screen changed nothing, because the Gateway read its limit from
+its local configuration.
+
+### Added
+- **Asdamir.Data 2.6.0 — `AddCentralAppSettings`** (`Asdamir.Data.Configuration`): a configuration source
+  filled from the control plane. Asked once before the app serves (waits up to 5 s), then every 5 minutes;
+  only keys under `AllowedPrefixes` are taken, never a key that decides whom the app trusts; a row saved as
+  a secret is not sent. Control plane unreachable: the app starts on its local values, logs once, retries
+  every 30 s; after an answer, an outage keeps the answer. See `docs/fundamentals/configuration.md`.
+- **AppManagement — `GET api/admin/auth/app-settings`**: answers an app its own non-secret rows,
+  authenticated by the app's service key with a token made for this (`token_use = app-settings`).
+- **`AsdamirVault_197`** adds `RateLimiting:Auth:PermitLimit` / `WindowSeconds` (10 / 60) to registered
+  apps that lack them.
+
+### Changed
+- **Tools 2.11.0:** the generated commercial Gateway registers the source and takes `RateLimiting:*` from
+  it; its sign-in limiter reads the two values when an address is first counted instead of copying them
+  while the app is built. `asdamir new app` (commercial) seeds the two rows — eleven settings in all.
+  Generated apps pin Asdamir.Data 2.6.0. New generated test
+  `The_limit_set_for_this_app_in_AppManagement_is_the_one_applied`.
+
+### Upgrade note
+An app generated earlier does not ask for its settings; `asdamir app doctor` lists what to add
+(`docs/cli.md`, "A commercial app receives its own settings at startup"). Once upgraded, the app's row wins
+over a `RateLimiting__Auth__*` environment value.
 
 ## [Tools 2.10.2] — 2026-12-05 — a commercial app is seeded with its own sign-in rules
 
