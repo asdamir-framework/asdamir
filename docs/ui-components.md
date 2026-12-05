@@ -254,6 +254,48 @@ Do not write the base64 version (`ReadAsByteArrayAsync` + `Convert.ToBase64Strin
 keeps several times the file in memory per download and stops working at a size between 50 MB (works)
 and 200 MB (refused) — where exactly was not measured.
 
+### Producing the file in the API (`TabularExport`, Data 2.7.0)
+
+The file a page downloads is produced where the data is — in the API tier. `Asdamir.Data.Export.TabularExport`
+writes rows straight into the answer, as CSV or as an Excel workbook:
+
+```csharp
+[HttpGet("gateway/orders/export")]
+public async Task Export([FromQuery] string format, CancellationToken ct)
+{
+    string[] headers = ["No", "Customer", "Total", "Created"];
+    IAsyncEnumerable<IReadOnlyList<object?>> rows = _orders.StreamForExportAsync(ct);   // read as it is written
+
+    if (format == "xlsx")
+    {
+        Response.ContentType = TabularExport.ExcelContentType;
+        Response.Headers.ContentDisposition = TabularExport.ContentDisposition("Orders.xlsx");
+        await TabularExport.WriteExcelAsync(Response.Body, headers, rows, new ExcelExportOptions { SheetName = "Orders" }, ct);
+    }
+    else
+    {
+        Response.ContentType = TabularExport.CsvContentType;
+        Response.Headers.ContentDisposition = TabularExport.ContentDisposition("Orders.csv");
+        await TabularExport.WriteCsvAsync(Response.Body, headers, rows, ct);
+    }
+}
+```
+
+| | CSV | Excel |
+| --- | --- | --- |
+| Written | Row by row, as the rows are read | Built in memory, then written; a failure leaves the answer untouched |
+| Memory (12 columns, measured) | Does not grow: 500,000 rows, +0 MB, 0.6 s, 85 MB file | 10,000 rows +57 MB · 100,000 rows +325 MB, 2.2 s · 250,000 rows +602 MB · 500,000 rows +1 GB, 10.6 s, 40 MB file |
+| Row limit | None | `ExcelExportOptions.MaxRows`, default 50,000; one row more throws `ExportTooLargeException` before anything is written. A worksheet holds 1,048,575 at most |
+| Values | Text, quoted (RFC 4180); numbers in the invariant culture; UTF-8 with a byte-order mark | Numbers, dates and booleans stay typed; a column that held one kind gets its format |
+| Text starting with `=`, `+`, `-`, `@` | Prefixed with `'` so a spreadsheet does not run it (`Asdamir.Core.Export.CsvCell`, the same rule the grid's CSV uses) | Stored as text — never a formula |
+| Look | — | Bold header band that stays in view, a filter, columns fitted to the first 200 rows |
+
+Use Excel for what a person opens and reads, CSV for large exports — and when the row count is not known in
+advance, catch `ExportTooLargeException` before the answer has started (it is thrown before the first byte)
+and answer with a message that offers CSV. `ContentDisposition(name)` writes the name in both spellings, so
+letters outside ASCII reach `IFileDownloadService` intact. A text longer than 32,767 characters is cut to
+that length in Excel (a cell cannot hold more); a `DateTimeOffset` is written in UTC.
+
 ### Grid export, copy and print (`AsdamirGrid`)
 
 `AsdamirGrid`'s Copy / Print / Download actions load the package's own ES module, `_content/Asdamir.Web/js/asdamir-grid.js`, on first use (an export click — never at render). A host therefore needs **no script tag and no global functions** for the grid; the module is a real file served under `script-src 'self'`, so it works under an enforced CSP. The other package scripts live beside it under `_content/Asdamir.Web/js/` — including `auth-guard.js`, the back-button guard imported by `AuthenticationGuard`.

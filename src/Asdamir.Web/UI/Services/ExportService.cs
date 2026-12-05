@@ -506,26 +506,7 @@ public sealed class ExportService : IExportService
     /// </remarks>
     /// <param name="text">The cell text, before CSV quoting.</param>
     /// <returns>The text, prefixed with <c>'</c> when it would otherwise be read as a formula.</returns>
-    internal static string NeutralizeFormula(string text)
-    {
-        if (string.IsNullOrEmpty(text)) return text;
-        if (text[0] is not ('=' or '+' or '-' or '@' or '\t' or '\r')) return text;
-
-        if (text[0] is '+' or '-')
-        {
-            var digits = 0;
-            var plain = true;
-            for (var i = 1; i < text.Length && plain; i++)
-            {
-                var c = text[i];
-                if (char.IsAsciiDigit(c)) digits++;
-                else if (c is not ('.' or ',' or ' ')) plain = false;
-            }
-            if (plain && digits > 0) return text;
-        }
-
-        return "'" + text;
-    }
+    internal static string NeutralizeFormula(string text) => Asdamir.Core.Export.CsvCell.NeutralizeFormula(text);
 
     /// <summary>
     /// Get display name from DisplayName attribute or property name

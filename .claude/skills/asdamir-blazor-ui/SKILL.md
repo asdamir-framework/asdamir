@@ -106,6 +106,11 @@ proceeds un-confirmed.
   200 MB). No script tag and no CSP change are needed.
 - Catch `FileDownloadException` (nothing was saved) and show the page's own message. The caller disposes the
   response / stream.
+- **The file itself is produced in the Gateway**, not in the page: `Asdamir.Data.Export.TabularExport`
+  (Data 2.7.0+) writes rows into `Response.Body` — `WriteCsvAsync` row by row for large exports,
+  `WriteExcelAsync` (ClosedXML, typed cells) for what a person opens, up to `ExcelExportOptions.MaxRows`
+  (default 50,000; Excel is built in memory — about 325 MB for 100,000 rows of twelve columns). Set
+  `Content-Disposition` with `TabularExport.ContentDisposition(name)`.
 
 ## Components that bring their own script (chart, signature, barcode, text recognition)
 `AsdamirChart`, `AsdamirSignaturePad`, `AsdamirBarcodeScanner` and `AsdamirOcrScanner` import their own

@@ -15,10 +15,10 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.3.1` | — |
-| `Asdamir.Data` | `2.6.0` | — |
+| `Asdamir.Core` | `2.3.1` | `2.4.0` built, pending publish |
+| `Asdamir.Data` | `2.6.0` | `2.7.0` built, pending publish |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.11.0` | `2.11.1` built, pending publish |
+| `Asdamir.Tools` | `2.11.1` | — |
 | `Asdamir.Web` | `2.10.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,21 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Core 2.4.0 · Data 2.7.0] — 2026-12-05 — Excel and CSV exports produced in the API tier
+
+### Added
+- **Asdamir.Data 2.7.0 — `Asdamir.Data.Export.TabularExport`**: writes rows into a stream (a response
+  body) as CSV — row by row, memory does not grow with the row count — or as an Excel workbook (ClosedXML:
+  typed cells, a header that stays in view, a filter, fitted columns). Excel is built in memory, so it has a
+  row limit (`ExcelExportOptions.MaxRows`, default 50,000 — measured with twelve columns: +325 MB for
+  100,000 rows, +1 GB for 500,000); one row more throws `ExportTooLargeException` before anything is
+  written. `ContentDisposition(name)` names the file in both spellings. Until now the Excel writer lived
+  only in the UI package, so an API — the tier that owns the data — could not produce an Excel file.
+  Asdamir.Data now depends on ClosedXML.
+- **Asdamir.Core 2.4.0 — `Asdamir.Core.Export.CsvCell`**: the one rule for a CSV cell (quoting, invariant
+  numbers, defusing text a spreadsheet would run as a formula). The grid's CSV export in Asdamir.Web uses
+  the same rule from its next release.
 
 ## [Tools 2.11.1] — 2026-12-05 — generated apps pin Asdamir.Web 2.10.0
 
