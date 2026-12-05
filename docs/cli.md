@@ -22,8 +22,8 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.3.1` | — |
 | `Asdamir.Data` | `2.6.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.11.0` | — |
-| `Asdamir.Web` | `2.9.1` | `2.10.0` built, pending publish |
+| `Asdamir.Tools` | `2.11.0` | `2.11.1` built, pending publish |
+| `Asdamir.Web` | `2.10.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
