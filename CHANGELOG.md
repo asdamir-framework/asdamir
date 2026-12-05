@@ -15,10 +15,10 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.3.1` | `2.4.0` built, pending publish |
-| `Asdamir.Data` | `2.6.0` | `2.7.0` built, pending publish |
+| `Asdamir.Core` | `2.4.0` | — |
+| `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.11.1` | — |
+| `Asdamir.Tools` | `2.11.1` | `2.11.2` built, pending publish |
 | `Asdamir.Web` | `2.10.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,12 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.11.2] — 2026-12-05 — generated apps pin Asdamir.Core 2.4.0 and Asdamir.Data 2.7.0
+
+### Changed
+- `asdamir new app` pins Core 2.4.0 and Data 2.7.0, so a new app's Gateway has `TabularExport` (below).
+  No command or template changed. An existing app: raise the two pins in `Directory.Packages.props`.
 
 ## [Core 2.4.0 · Data 2.7.0] — 2026-12-05 — Excel and CSV exports produced in the API tier
 
