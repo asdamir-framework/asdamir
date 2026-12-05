@@ -74,42 +74,22 @@ IF NOT EXISTS (SELECT 1 FROM dbo.UserMenuPermissions WHERE UserId = @UserId AND 
 --    table's [Key] is unique in this single-app DB). Token lifetimes here feed the Gateway's local JWT.
 DECLARE @Cfg TABLE (K NVARCHAR(200), V NVARCHAR(MAX), Cat NVARCHAR(100));
 INSERT INTO @Cfg VALUES
-    -- Application
-    (N'App:Name', N'{{ AppName }}', N'Application'),
-    (N'App:Version', N'1.0.0', N'Application'),
-    (N'App:MaintenanceMode', N'false', N'Application'),
-    -- Session timeout (SessionTimeoutOptions / the UI countdown)
+    -- ONLY settings the generated Gateway reads (it loads this table into its configuration). 28 were
+    -- seeded here until Tools 2.10.1 and 9 had a reader; the rest answered "saved" and changed nothing.
+    -- Session timeout (gateway/client-settings; the UI countdown)
     (N'Session:IdleSeconds', N'300', N'Session'),
     (N'Session:CountdownSeconds', N'30', N'Session'),
-    -- Token lifetimes — the Gateway reads these when issuing this app's JWTs locally.
+    -- Token lifetimes — read by the framework's JwtService when the Gateway issues a token.
     (N'Jwt:AccessTokenLifetimeMinutes', N'60', N'Jwt'),
     (N'Jwt:RefreshTokenLifetimeDays', N'14', N'Jwt'),
-    -- Rate limiting (the Gateway limiter)
-    (N'RateLimiting:Global:PermitLimit', N'120', N'RateLimiting'),
-    (N'RateLimiting:Global:WindowSeconds', N'60', N'RateLimiting'),
+    -- Request limit on the sign-in endpoints (per client address)
     (N'RateLimiting:Auth:PermitLimit', N'10', N'RateLimiting'),
     (N'RateLimiting:Auth:WindowSeconds', N'60', N'RateLimiting'),
-    -- Blazor circuit / interactivity timeouts
-    (N'Blazor:AutoLogoutTimeMinutes', N'30', N'Blazor'),
-    (N'Blazor:AutoLogoutWarningTimeMinutes', N'1', N'Blazor'),
-    (N'Blazor:ClientTimeoutMinutes', N'30', N'Blazor'),
-    (N'Blazor:KeepAliveIntervalSeconds', N'15', N'Blazor'),
-    (N'Blazor:HandshakeTimeoutSeconds', N'30', N'Blazor'),
-    (N'Blazor:JSInteropTimeoutSeconds', N'60', N'Blazor'),
-    (N'Blazor:DisconnectedCircuitRetentionMinutes', N'10', N'Blazor'),
-    -- Security: login lockout + one-time-code (2FA) policy
+    -- Account lockout and one-time-code (2FA) rules
     (N'Security:MaxLoginAttempts', N'5', N'Security'),
-    (N'Security.Otp.CodeLength', N'6', N'Security'),
+    (N'Security:LockoutMinutes', N'15', N'Security'),
     (N'Security.Otp.TtlMinutes', N'3', N'Security'),
-    (N'Security.Otp.MaxAttempts', N'3', N'Security'),
-    (N'Security.Otp.CooldownSeconds', N'180', N'Security'),
-    -- Feature toggles (flip on once the matching wiring is enabled)
-    (N'Features:EnableAuditLogging', N'false', N'Features'),
-    (N'Features:EnableFeatureFlags', N'false', N'Features'),
-    (N'Features:EmailNotifications', N'false', N'Features'),
-    -- Outgoing mail (placeholders — set real values to enable; secrets belong in env/user-secrets)
-    (N'Email:FromName', N'{{ AppName }}', N'Email'),
-    (N'Email:FromEmail', N'noreply@{{ AppNameLower }}.local', N'Email');
+    (N'Security.Otp.MaxAttempts', N'3', N'Security');
 MERGE dbo.AppConfigurations AS t
 USING @Cfg AS s ON t.[Key] = s.K
 WHEN MATCHED THEN

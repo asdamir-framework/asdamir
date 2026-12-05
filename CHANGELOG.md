@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.3.1` | — |
 | `Asdamir.Data` | `2.5.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.10.0` | — |
+| `Asdamir.Tools` | `2.10.0` | `2.10.1` built, pending publish |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,17 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.10.1] — 2026-12-05 — a new app is seeded only with settings something reads
+
+### Changed
+- `asdamir new app` seeded 28 settings for every app; in commercial mode 4 of them had a reader, in free mode
+  9. The registration now seeds 4 (commercial: session timeout and token lifetimes) and 10 (free mode: those,
+  the sign-in request limit, lockout and one-time-code rules — `Security:LockoutMinutes` is new on the list,
+  it was read and not seeded). Removed from the seed: `App:*`, `Blazor:*`, `Features:*`, `Email:*`,
+  `RateLimiting:Global:*`, `Security.Otp.CodeLength` / `CooldownSeconds`, and in commercial mode the per-app
+  lockout, one-time-code and request-limit rows (the control plane applies one policy to every app).
+- Apps registered earlier keep their rows; they are harmless and do nothing.
 
 ## [Data 2.5.0, Tools 2.10.0] — 2026-12-05 — a session ended in the control plane ends in the app within seconds
 
