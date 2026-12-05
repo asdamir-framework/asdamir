@@ -18,8 +18,8 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.4.0` | — |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.11.2` | `2.12.0` built, pending publish |
-| `Asdamir.Web` | `2.10.0` | `2.10.1` built, pending publish |
+| `Asdamir.Tools` | `2.12.0` | `2.12.1` built, pending publish |
+| `Asdamir.Web` | `2.10.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,11 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.12.1] — 2026-12-05 — generated apps pin Asdamir.Web 2.10.1
+
+### Changed
+- `asdamir new app` pins Asdamir.Web 2.10.1. No command or template changed.
 
 ## [Web 2.10.1 · Tools 2.12.0 · AppManagement] — 2026-12-05 — grid exports leave through the download service; an optional general request limit
 
@@ -43,7 +48,7 @@ commercial customers.
   (`PermitLimit` / `WindowSeconds`, 600 / 60). Both limits read their values on every request and key the
   counter by them: a changed limit applies to the next request. New apps are seeded with the three rows
   (commercial 14 settings, free mode 13). Generated apps pin Core 2.4.0 / Data 2.7.0 / Web 2.10.0; the
-  Web 2.10.1 pin follows with the next tool release (raise it by hand meanwhile if wanted).
+  Web 2.10.1 pin comes with Tools 2.12.1.
 - **`AsdamirVault_198`** adds the three rows to registered apps, `Enabled` = `false`.
 
 ### Upgrade note

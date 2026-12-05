@@ -22,8 +22,8 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.4.0` | — |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.11.2` | `2.12.0` built, pending publish |
-| `Asdamir.Web` | `2.10.0` | `2.10.1` built, pending publish |
+| `Asdamir.Tools` | `2.12.0` | `2.12.1` built, pending publish |
+| `Asdamir.Web` | `2.10.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -342,8 +342,10 @@ address, and `RateLimiting:Global:Enabled` / `PermitLimit` / `WindowSeconds`, th
 next two paragraphs. A **free-mode**
 app gets thirteen in its own table: the first four, the three `RateLimiting:Global:*`, `RateLimiting:Auth:PermitLimit` / `WindowSeconds`,
 `Security:MaxLoginAttempts`, `Security:LockoutMinutes`, `Security.Otp.TtlMinutes`, `Security.Otp.MaxAttempts`.
-Earlier versions seeded 28 (`App:*`, `Blazor:*`, `Features:*`, `Email:*` and others) that nothing read; an
-app registered before 2.10.1 still has those rows, and changing them does nothing.
+Earlier versions seeded 28 (`App:*`, `Blazor:*`, `Features:*`, `Email:*` and others) that nothing read. On
+a control plane with `AsdamirVault_199` the ones without any meaning for an app are removed from apps
+registered back then (and kept in `dbo.AppConfigurationsRemoved`); what remains of the old set are five
+`Blazor:*` connection settings, which nothing applies yet.
 
 **A commercial app receives its own settings at startup (Tools 2.11.0+, Asdamir.Data 2.6.0+).** The
 generated Gateway asks AppManagement for its rows (`GET api/admin/auth/app-settings`, signed with the app's
