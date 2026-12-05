@@ -336,19 +336,42 @@ builder.Services.AddAuthorization(opts =>
 // its own limiter too, but it sees every proxied login as coming from this Gateway's address, so the
 // per-client cap has to be applied here.) Defaults 10 requests / 60s; override via RateLimiting:Auth:*
 // (free mode: this app's own AppConfigurations; commercial: the app's rows in AppManagement, else
-// appsettings / env). The two values are read when an address is first counted, not here: in commercial mode
-// the app's rows arrive after this line runs, and a value copied now would be the local one for good.
+// appsettings / env). The values are read on every request, not here: in commercial mode the app's rows
+// arrive after this line runs, and a value copied now would be the local one for good. They are part of the
+// counter's key, so a changed limit applies to the next request (with a fresh count), not when an address
+// happens to go quiet.
+//
+// A second, GENERAL limit covers every endpoint except the health probes — and is OFF unless
+// RateLimiting:Global:Enabled is true (then RateLimiting:Global:PermitLimit requests per
+// RateLimiting:Global:WindowSeconds, per client address; defaults 600 / 60). Before switching it on, make sure
+// the Gateway sees each user's own address: a Server that calls it must be listed in
+// ReverseProxy:KnownProxies, otherwise every user arrives from the Server's address and shares ONE count.
 builder.Services.AddRateLimiter(rl =>
 {
     rl.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    rl.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ =>
-        {
-            var permit = builder.Configuration.GetValue<int?>("RateLimiting:Auth:PermitLimit") is > 0 and var p ? p : 10;
-            var window = builder.Configuration.GetValue<int?>("RateLimiting:Auth:WindowSeconds") is > 0 and var w ? w : 60;
-            return new FixedWindowRateLimiterOptions { PermitLimit = permit, Window = TimeSpan.FromSeconds(window), QueueLimit = 0 };
-        }));
+    static int Positive(IConfiguration c, string key, int fallback) => c.GetValue<int?>(key) is > 0 and var v ? v : fallback;
+
+    rl.AddPolicy("auth", ctx =>
+    {
+        var permit = Positive(builder.Configuration, "RateLimiting:Auth:PermitLimit", 10);
+        var window = Positive(builder.Configuration, "RateLimiting:Auth:WindowSeconds", 60);
+        var who = ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter($"{who}|{permit}|{window}",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = permit, Window = TimeSpan.FromSeconds(window), QueueLimit = 0 });
+    });
+
+    rl.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+    {
+        if (!builder.Configuration.GetValue("RateLimiting:Global:Enabled", false)
+            || ctx.Request.Path.StartsWithSegments("/gateway/health"))
+            return RateLimitPartition.GetNoLimiter("off");
+
+        var permit = Positive(builder.Configuration, "RateLimiting:Global:PermitLimit", 600);
+        var window = Positive(builder.Configuration, "RateLimiting:Global:WindowSeconds", 60);
+        var who = ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter($"{who}|{permit}|{window}",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = permit, Window = TimeSpan.FromSeconds(window), QueueLimit = 0 });
+    });
 });
 
 {{ if IsFreeMode ~}}

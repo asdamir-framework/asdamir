@@ -298,6 +298,10 @@ that length in Excel (a cell cannot hold more); a `DateTimeOffset` is written in
 
 ### Grid export, copy and print (`AsdamirGrid`)
 
+Since Web 2.10.1 the files of the export menu (CSV, Excel, PDF) leave through `IFileDownloadService`
+(above) instead of as base64 text in one script call; a host that registered `IExportService` by hand,
+without `AddUIServices()`, keeps the old way.
+
 `AsdamirGrid`'s Copy / Print / Download actions load the package's own ES module, `_content/Asdamir.Web/js/asdamir-grid.js`, on first use (an export click — never at render). A host therefore needs **no script tag and no global functions** for the grid; the module is a real file served under `script-src 'self'`, so it works under an enforced CSP. The other package scripts live beside it under `_content/Asdamir.Web/js/` — including `auth-guard.js`, the back-button guard imported by `AuthenticationGuard`.
 
 ### Signature pad (`AsdamirSignaturePad`)

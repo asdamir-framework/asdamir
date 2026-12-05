@@ -18,8 +18,8 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.4.0` | — |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.11.1` | `2.11.2` built, pending publish |
-| `Asdamir.Web` | `2.10.0` | — |
+| `Asdamir.Tools` | `2.11.2` | `2.12.0` built, pending publish |
+| `Asdamir.Web` | `2.10.0` | `2.10.1` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,27 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.10.1 · Tools 2.12.0 · AppManagement] — 2026-12-05 — grid exports leave through the download service; an optional general request limit
+
+### Changed
+- **Asdamir.Web 2.10.1:** `AsdamirGrid`'s export menu (CSV, Excel, PDF) hands its file to the browser
+  through `IFileDownloadService` — in pieces, offered only when all of it arrived — instead of as base64
+  text in one script call. A host without `AddUIServices()` keeps the old way. The grid's CSV uses
+  `Asdamir.Core.Export.CsvCell` for formula defusing (needs Core 2.4.0).
+- **Tools 2.12.0 — generated Gateways, both modes:** an optional **general request limit** — every endpoint
+  except the health probes, per client address — **off until `RateLimiting:Global:Enabled` is `true`**
+  (`PermitLimit` / `WindowSeconds`, 600 / 60). Both limits read their values on every request and key the
+  counter by them: a changed limit applies to the next request. New apps are seeded with the three rows
+  (commercial 14 settings, free mode 13). Generated apps pin Core 2.4.0 / Data 2.7.0 / Web 2.10.0; the
+  Web 2.10.1 pin follows with the next tool release (raise it by hand meanwhile if wanted).
+- **`AsdamirVault_198`** adds the three rows to registered apps, `Enabled` = `false`.
+
+### Upgrade note
+Switch the general limit on only when the Gateway lists its Server in `ReverseProxy:KnownProxies`;
+otherwise every user arrives from the Server's address and shares one count. Apps registered before Tools
+2.10.1 carry `RateLimiting:Global:PermitLimit` = 120 from the old seed — it does nothing until `Enabled`
+is set, and should be reviewed before that.
 
 ## [Tools 2.11.2] — 2026-12-05 — generated apps pin Asdamir.Core 2.4.0 and Asdamir.Data 2.7.0
 

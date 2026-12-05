@@ -85,6 +85,11 @@ INSERT INTO @Cfg VALUES
     -- Request limit on the sign-in endpoints (per client address)
     (N'RateLimiting:Auth:PermitLimit', N'10', N'RateLimiting'),
     (N'RateLimiting:Auth:WindowSeconds', N'60', N'RateLimiting'),
+    -- General request limit on every endpoint but the health probes, per client address. OFF until Enabled
+    -- is true: list the Server in ReverseProxy:KnownProxies first, or every user shares one count.
+    (N'RateLimiting:Global:Enabled', N'false', N'RateLimiting'),
+    (N'RateLimiting:Global:PermitLimit', N'600', N'RateLimiting'),
+    (N'RateLimiting:Global:WindowSeconds', N'60', N'RateLimiting'),
     -- Account lockout and one-time-code (2FA) rules
     (N'Security:MaxLoginAttempts', N'5', N'Security'),
     (N'Security:LockoutMinutes', N'15', N'Security'),

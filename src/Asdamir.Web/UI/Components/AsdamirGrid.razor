@@ -2,6 +2,7 @@
 @using Asdamir.Web.UI.Services
 @inject IExportService Export
 @inject Microsoft.JSInterop.IJSRuntime JS
+@inject IServiceProvider HostServices
 @implements IAsyncDisposable
 
 @*
@@ -348,9 +349,21 @@
         }
     }
 
+    // The exported file goes to the browser through the package's download service: in pieces over the
+    // circuit, offered only once all of it arrived. It used to go as base64 text in ONE script call —
+    // another 2.7 times the file in server memory, and refused outright above a size. A host that registered
+    // IExportService by hand, without AddUIServices(), has no download service; it keeps the old way.
     private async Task Download(byte[] bytes, string ext, string mime)
-        => await (await ExportModuleAsync()).InvokeVoidAsync(
-            "download", $"{ExportFileName}.{ext}", Convert.ToBase64String(bytes), mime);
+    {
+        var name = $"{ExportFileName}.{ext}";
+        if (HostServices.GetService(typeof(IFileDownloadService)) is IFileDownloadService downloads)
+        {
+            using var content = new MemoryStream(bytes, writable: false);
+            await downloads.DownloadAsync(content, name, mime);
+            return;
+        }
+        await (await ExportModuleAsync()).InvokeVoidAsync("download", name, Convert.ToBase64String(bytes), mime);
+    }
 
     /// <summary>
     /// Where the grid's own copy / print / download script is served from: a static web asset of THIS
