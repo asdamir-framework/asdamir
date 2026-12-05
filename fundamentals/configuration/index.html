@@ -906,6 +906,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#addcentralappsettings-a-managed-apps-own-settings-from-the-control-plane-data-260" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AddCentralAppSettings — a managed app's own settings, from the control plane (Data 2.6.0)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#adddatabaseconfiguration-scope-protected-keys-failure-behaviour" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1706,6 +1717,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#addcentralappsettings-a-managed-apps-own-settings-from-the-control-plane-data-260" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AddCentralAppSettings — a managed app's own settings, from the control plane (Data 2.6.0)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#adddatabaseconfiguration-scope-protected-keys-failure-behaviour" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1808,17 +1830,74 @@
 <code>Jwt:AccessTokenLifetimeMinutes</code> / <code>Jwt:RefreshTokenLifetimeDays</code>. AppManagement reads the latter from
 the <strong>issuing app's</strong> <code>AppConfigurations</code> when minting that app's JWTs (re-read per login/refresh, so a
 change applies without redeploy) — see <a href="../authentication/">Authentication</a>.</p>
+<h3 id="addcentralappsettings-a-managed-apps-own-settings-from-the-control-plane-data-260"><code>AddCentralAppSettings</code> — a managed app's own settings, from the control plane (Data 2.6.0)<a class="headerlink" href="#addcentralappsettings-a-managed-apps-own-settings-from-the-control-plane-data-260" title="Permanent link">&para;</a></h3>
+<p>A commercial (managed) app keeps no settings table: its rows are in the control plane's database under its
+<code>AppId</code>. What the control plane does <em>for</em> the app — token lifetimes, sign-in rules, the session answer — it
+reads there. What the app's <strong>own process</strong> applies (a request limit, a timeout of yours) has to reach the
+app:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">.</span><span class="n">AddCentralAppSettings</span><span class="p">();</span><span class="w">          </span><span class="c1">// last: a row wins over appsettings / environment</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="c1">// …</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddCentralAppSettings</span><span class="p">(</span><span class="n">o</span><span class="w"> </span><span class="o">=&gt;</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="p">{</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">AppCode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">[</span><span class="s">&quot;App:Code&quot;</span><span class="p">]</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="s">&quot;Orders&quot;</span><span class="p">;</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">ServiceKeyPem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">[</span><span class="n">AppServiceKey</span><span class="p">.</span><span class="n">ConfigurationKey</span><span class="p">];</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">AllowedPrefixes</span><span class="p">.</span><span class="n">Add</span><span class="p">(</span><span class="s">&quot;RateLimiting:&quot;</span><span class="p">);</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">AllowedPrefixes</span><span class="p">.</span><span class="n">Add</span><span class="p">(</span><span class="s">&quot;Orders:&quot;</span><span class="p">);</span><span class="w">                    </span><span class="c1">// your own settings</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="p">});</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddHttpClient</span><span class="p">(</span><span class="n">CentralAppSettings</span><span class="p">.</span><span class="n">HttpClientName</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">BaseAddress</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">Uri</span><span class="p">(</span><span class="n">controlPlaneApi</span><span class="p">));</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Behaviour</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>When it asks</td>
+<td>Once before the app serves (it waits up to <code>StartupWait</code>, 5 s), then every <code>RefreshInterval</code> (5 min)</td>
+</tr>
+<tr>
+<td>Control plane unreachable at startup</td>
+<td>The app <strong>starts on its local values</strong>, logs that once, asks again every <code>RetryInterval</code> (30 s). It never refuses to start</td>
+</tr>
+<tr>
+<td>Control plane unreachable later</td>
+<td>The last answer stays in force; logged once, and again on recovery</td>
+</tr>
+<tr>
+<td>What is taken</td>
+<td>Only keys under <code>AllowedPrefixes</code> (a prefix ends in <code>:</code> or <code>.</code>; anything else is one whole key). Nothing by default</td>
+</tr>
+<tr>
+<td>What is never taken</td>
+<td>The protected keys of the table below (<code>Jwt:*</code> key settings, <code>App:ServiceKeyPem</code>, <code>Security:EncryptionKey</code>, <code>ConnectionStrings:*</code>, …), whatever is listed; a refused row is logged by key</td>
+</tr>
+<tr>
+<td>A row removed in the control plane</td>
+<td>The local value applies again at the next refresh</td>
+</tr>
+<tr>
+<td>Secrets</td>
+<td>A row saved as a secret is not sent. Keep an app's secrets in its own secret store</td>
+</tr>
+</tbody>
+</table>
+<p>Read such a setting <strong>where it is used</strong> — per request, or through <code>IOptionsMonitor&lt;T&gt;</code> — not into a
+variable while the app is being built: at that point the first answer has not arrived. Calling the
+<code>services</code> half without the <code>Configuration</code> half fails at startup, on purpose.</p>
 <h3 id="adddatabaseconfiguration-scope-protected-keys-failure-behaviour"><code>AddDatabaseConfiguration</code> — scope, protected keys, failure behaviour<a class="headerlink" href="#adddatabaseconfiguration-scope-protected-keys-failure-behaviour" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">.</span><span class="n">AddDatabaseConfiguration</span><span class="p">(</span><span class="n">connectionFactory</span><span class="p">,</span><span class="w"> </span><span class="n">o</span><span class="w"> </span><span class="o">=&gt;</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="p">{</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">AppId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">myAppId</span><span class="p">;</span><span class="w">                              </span><span class="c1">// load only this application&#39;s rows (+ global rows)</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">RefreshInterval</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TimeSpan</span><span class="p">.</span><span class="n">FromMinutes</span><span class="p">(</span><span class="mi">5</span><span class="p">);</span><span class="w">    </span><span class="c1">// default</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="c1">// o.IncludeGlobal = true;                      // default — also load AppId IS NULL rows</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="c1">// o.ProtectedKeys.Add(&quot;MyHost:Secret&quot;);        // keys a database row may never supply</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="p">});</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="kt">var</span><span class="w"> </span><span class="n">app</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">builder</span><span class="p">.</span><span class="n">Build</span><span class="p">();</span>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="n">app</span><span class="p">.</span><span class="n">Configuration</span><span class="p">.</span><span class="n">AttachDatabaseConfigurationLogging</span><span class="p">(</span><span class="n">app</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">GetRequiredService</span><span class="o">&lt;</span><span class="n">ILoggerFactory</span><span class="o">&gt;</span><span class="p">());</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">.</span><span class="n">AddDatabaseConfiguration</span><span class="p">(</span><span class="n">connectionFactory</span><span class="p">,</span><span class="w"> </span><span class="n">o</span><span class="w"> </span><span class="o">=&gt;</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="p">{</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">AppId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">myAppId</span><span class="p">;</span><span class="w">                              </span><span class="c1">// load only this application&#39;s rows (+ global rows)</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">RefreshInterval</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TimeSpan</span><span class="p">.</span><span class="n">FromMinutes</span><span class="p">(</span><span class="mi">5</span><span class="p">);</span><span class="w">    </span><span class="c1">// default</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="c1">// o.IncludeGlobal = true;                      // default — also load AppId IS NULL rows</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="c1">// o.ProtectedKeys.Add(&quot;MyHost:Secret&quot;);        // keys a database row may never supply</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="p">});</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="kt">var</span><span class="w"> </span><span class="n">app</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">builder</span><span class="p">.</span><span class="n">Build</span><span class="p">();</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="n">app</span><span class="p">.</span><span class="n">Configuration</span><span class="p">.</span><span class="n">AttachDatabaseConfigurationLogging</span><span class="p">(</span><span class="n">app</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">GetRequiredService</span><span class="o">&lt;</span><span class="n">ILoggerFactory</span><span class="o">&gt;</span><span class="p">());</span>
 </code></pre></div>
 <table>
 <thead>
@@ -1864,12 +1943,12 @@ change applies without redeploy) — see <a href="../authentication/">Authentica
 <li><strong>Logging is attached after <code>Build()</code>.</strong> Configuration is built before the host's logging exists, so call <code>AttachDatabaseConfigurationLogging(...)</code> once the host is built; it reports a load failure that happened in the meantime and any protected keys that were dropped. It is a no-op when no DB-backed provider is registered.</li>
 </ul>
 <h3 id="encrypted-values-isencrypted">Encrypted values (<code>IsEncrypted</code>)<a class="headerlink" href="#encrypted-values-isencrypted" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">.</span><span class="n">AddDatabaseConfiguration</span><span class="p">(</span><span class="n">connectionFactory</span><span class="p">,</span><span class="w"> </span><span class="n">o</span><span class="w"> </span><span class="o">=&gt;</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="p">{</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">AppId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">myAppId</span><span class="p">;</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="c1">// Built from the configuration available so far (environment / user-secrets):</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">Encryption</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">EncryptionService</span><span class="p">(</span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">);</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="p">});</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">.</span><span class="n">AddDatabaseConfiguration</span><span class="p">(</span><span class="n">connectionFactory</span><span class="p">,</span><span class="w"> </span><span class="n">o</span><span class="w"> </span><span class="o">=&gt;</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="p">{</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">AppId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">myAppId</span><span class="p">;</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="c1">// Built from the configuration available so far (environment / user-secrets):</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="n">o</span><span class="p">.</span><span class="n">Encryption</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">EncryptionService</span><span class="p">(</span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">);</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="p">});</span>
 </code></pre></div>
 <p>With <code>Encryption</code> set, each row flagged <code>IsEncrypted = 1</code> is resolved on load, so every consumer — options binding included — receives the secret itself:</p>
 <table>
