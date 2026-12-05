@@ -204,6 +204,56 @@ The host is FluentUI-free, so it works inside a Blazor Web App interactive islan
 
 **Accessibility.** An **error** toast is rendered with `role="alert"` (assertive — a screen reader interrupts to announce it); success and info toasts are `role="status"` (polite). `AsdamirModal` is a labelled dialog (`role="dialog"`, `aria-modal`, `aria-labelledby` its title): it **takes focus when it opens** and **Escape closes it**, through the same path as the ✕ button and the backdrop click.
 
+### File download from a page (`IFileDownloadService`, Web 2.10.0)
+
+A page of the UI tier fetches a file from its API with the user's token, server side — the browser holds no
+token, so a plain link to the API does not work. `IFileDownloadService` hands such a file to the browser
+**without holding it in the server's memory**: the content is read a piece at a time and sent over the
+page's circuit as it is read.
+
+```razor
+@inject Asdamir.Web.UI.Services.IFileDownloadService Downloads
+@inject IHttpClientFactory Http
+
+@code {
+    private async Task ExportAsync()
+    {
+        // ResponseHeadersRead: without it the HTTP client reads the whole body into memory first.
+        using var response = await Http.CreateClient("AdminApi")
+            .GetAsync("gateway/reports/42/export", HttpCompletionOption.ResponseHeadersRead);
+        try
+        {
+            await Downloads.DownloadAsync(response, fallbackFileName: "report.csv");
+        }
+        catch (FileDownloadException ex)
+        {
+            // nothing was saved; ex.Message says why
+        }
+    }
+}
+```
+
+| | |
+| --- | --- |
+| `DownloadAsync(HttpResponseMessage, fallbackFileName, ct)` | The name comes from `Content-Disposition` (`filename*` first, then `filename`), the type from `Content-Type`, the size from `Content-Length`. An answer that is not a success throws — an error body is never saved as the file |
+| `DownloadAsync(Stream, fileName, contentType, ct)` | From the stream's current position to its end. A stream that can seek announces its length |
+| Registration | Part of `AddUIServices()` — a generated app already calls it. No script tag: the service imports `_content/Asdamir.Web/js/asdamir-download.js` itself |
+| Script policy | Works under `script-src 'self'`; the file is offered through an object URL, which needs no extra directive in a generated app's policy |
+| File name | The last path segment only; control characters and `< > : " / \ | ? *` are removed; letters of any language are kept; at most 150 characters, extension kept (`FileDownloadName.Sanitize`) |
+| Who closes what | The caller owns the stream and the response (`using`). The service reads to the end and closes neither |
+| When it returns | After the browser received every byte and was told to save the file |
+| Failure | `FileDownloadException`, and **nothing is saved**: the source failed or ended early, the browser received a different number of bytes than announced or than were read, the answer was an error, or the connection was lost. Cancelling the token throws `OperationCanceledException`. What the user does in the browser's own save dialog is not reported |
+| Size | No limit of its own, and the circuit's message size limit does not apply (the content travels in pieces of 32 KB). The **browser** holds the whole file in memory before saving it |
+
+Measured (2026-12-05, headless Chromium, one machine; the server's live memory after a forced collection,
+growth over the idle page): **50 MB — +0.1 to +1.4 MB, 0.3 s; 200 MB — +0.3 to +0.8 MB, 1.1 s.** The same
+50 MB as bytes + base64 text in one script call: +317 MB while the text is built, +1.47 GB after the call,
+0.8 s; at 200 MB that way does not work at all (`The JSON value of length 279620305 is too large`).
+
+Do not write the base64 version (`ReadAsByteArrayAsync` + `Convert.ToBase64String` + a script call): it
+keeps several times the file in memory per download and stops working at a size between 50 MB (works)
+and 200 MB (refused) — where exactly was not measured.
+
 ### Grid export, copy and print (`AsdamirGrid`)
 
 `AsdamirGrid`'s Copy / Print / Download actions load the package's own ES module, `_content/Asdamir.Web/js/asdamir-grid.js`, on first use (an export click — never at render). A host therefore needs **no script tag and no global functions** for the grid; the module is a real file served under `script-src 'self'`, so it works under an enforced CSP. The other package scripts live beside it under `_content/Asdamir.Web/js/` — including `auth-guard.js`, the back-button guard imported by `AuthenticationGuard`.

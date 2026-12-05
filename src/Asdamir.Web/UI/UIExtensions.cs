@@ -71,6 +71,9 @@ public static class UIExtensions
         services.AddScoped<Services.IAsdamirToastService, Services.AsdamirToastService>();
         services.AddScoped<Services.IAsdamirDialogService, Services.AsdamirDialogService>();
         
+        // File download from a stream, without holding the file in server memory (one per circuit).
+        services.AddScoped<Services.IFileDownloadService, Services.FileDownloadService>();
+
         // HTTP client for API calls
         services.AddHttpClient();
         

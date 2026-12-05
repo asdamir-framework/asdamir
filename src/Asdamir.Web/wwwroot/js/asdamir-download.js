@@ -29,3 +29,43 @@ export function downloadDataUrl(dataUrl, filename) {
     if (!dataUrl) return;
     click(dataUrl, filename);
 }
+
+// Files received from the server and not yet offered to the user, by the id the server chose.
+const received = new Map();
+const discarded = new Set();
+
+/**
+ * Receives the content of a .NET stream reference and KEEPS it; nothing is offered to the user yet. The
+ * bytes arrive from the server in pieces and are collected here (the BROWSER holds the whole file). The
+ * server then decides: saveReceived when everything it meant to send arrived, discardReceived otherwise —
+ * so a transfer that failed or stopped early is never saved as a file. Returns the number of bytes received.
+ *
+ * expectedLength: the announced size, or a negative number when the server does not know it.
+ */
+export async function receiveStream(id, streamRef, expectedLength) {
+    // The default limit of a stream reference is 512 KB; anything larger is refused unless a limit is given.
+    const stream = await streamRef.stream(Number.MAX_SAFE_INTEGER);
+    const blob = await new Response(stream).blob();
+    if (discarded.delete(id)) return -1;
+    if (expectedLength >= 0 && blob.size !== expectedLength) {
+        throw new Error(`incomplete file: ${blob.size} of ${expectedLength} bytes received`);
+    }
+    received.set(id, blob);
+    return blob.size;
+}
+
+/** Offers a received file to the user as a download. */
+export function saveReceived(id, filename, mime) {
+    const blob = received.get(id);
+    if (!blob) throw new Error("no received file under this id");
+    received.delete(id);
+    const url = URL.createObjectURL(blob.slice(0, blob.size, mime || "application/octet-stream"));
+    click(url, filename);
+    // Long enough for the browser to have started saving a large file from the object URL.
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+/** Drops a received file, or one still arriving, without offering it. */
+export function discardReceived(id) {
+    if (!received.delete(id)) discarded.add(id);
+}

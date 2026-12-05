@@ -97,6 +97,16 @@ Notify.ShowLoading("Importing…"); /* … */ Notify.HideLoading();
 rendered, `ConfirmAsync`/`ConfirmDangerAsync` return `false`** (deny) — a destructive action never
 proceeds un-confirmed.
 
+## Downloading a file from a page
+- **Use `IFileDownloadService` (Web 2.10.0+, registered by `AddUIServices()`)** — fetch from the Gateway with
+  `HttpCompletionOption.ResponseHeadersRead` and call `Downloads.DownloadAsync(response, "fallback.csv")`
+  (or the `Stream` overload). The file is sent in pieces; the server never holds it.
+- **NEVER** `ReadAsByteArrayAsync` + `Convert.ToBase64String` + a script call: it keeps several times the
+  file in server memory and is refused outright for a large file (measured: works at 50 MB, refused at
+  200 MB). No script tag and no CSP change are needed.
+- Catch `FileDownloadException` (nothing was saved) and show the page's own message. The caller disposes the
+  response / stream.
+
 ## Components that bring their own script (chart, signature, barcode, text recognition)
 `AsdamirChart`, `AsdamirSignaturePad`, `AsdamirBarcodeScanner` and `AsdamirOcrScanner` import their own
 module from `_content/Asdamir.Web/js/` and load any library they need from the package. **Add no script

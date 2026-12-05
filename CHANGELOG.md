@@ -18,8 +18,8 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.3.1` | — |
 | `Asdamir.Data` | `2.6.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.10.2` | `2.11.0` built, pending publish |
-| `Asdamir.Web` | `2.9.1` | — |
+| `Asdamir.Tools` | `2.11.0` | — |
+| `Asdamir.Web` | `2.9.1` | `2.10.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,24 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.10.0] — 2026-12-05 — file download from a page without holding the file on the server
+
+### Added
+- **`IFileDownloadService`** (`Asdamir.Web.UI.Services`, registered by `AddUIServices()`): hands a stream,
+  or the body of an API answer, to the user's browser as a download. The content is read a piece at a time
+  and sent over the page's circuit; the server's memory does not grow with the file (measured: +1.4 MB for
+  50 MB, +0.8 MB for 200 MB). The browser first receives the bytes and offers the file only when the server
+  confirms everything arrived — a source that fails or ends early, a size that differs from the announced
+  one, or an error answer saves nothing and throws `FileDownloadException`. File names are made safe
+  (`FileDownloadName.Sanitize`); `Content-Disposition` is read with `filename*` first. No script tag and no
+  script-policy change: the service imports the package's own module. See `docs/ui-components.md`.
+
+### Why
+A UI-tier page cannot link to its API (the browser holds no token), so applications read the whole file,
+converted it to base64 and passed it to a script: about 3.7 times the file in server memory per download
+(measured here: +317 MB building the text for 50 MB, +1.47 GB after the call), and a 200 MB file is
+refused outright.
 
 ## [Data 2.6.0 · Tools 2.11.0 · AppManagement] — 2026-12-05 — a commercial app receives its own settings
 
