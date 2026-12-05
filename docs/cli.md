@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.3.1` | — |
 | `Asdamir.Data` | `2.5.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.10.1` | — |
+| `Asdamir.Tools` | `2.10.1` | `2.10.2` built, pending publish |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -330,12 +330,15 @@ opaque localized message so accounts can't be probed). On success **every refres
 user is signed out to re-authenticate with the new password. Add features exactly as in commercial mode with
 `asdamir new feature …` (see the free-mode note under it).
 
-**Which settings a new app starts with (Tools 2.10.1+).** Only ones that are read. A **commercial** app gets
-four rows in AsdamirVault under its `AppId`: `Session:IdleSeconds`, `Session:CountdownSeconds`,
-`Jwt:AccessTokenLifetimeMinutes`, `Jwt:RefreshTokenLifetimeDays` — the control plane reads these for the app.
-Lockout and one-time-code rules are the control plane's own settings (one policy for every app), and the
-Gateway's sign-in request limit (`RateLimiting:Auth:*`) is the Gateway's local configuration. A **free-mode**
-app gets ten in its own table: the same four, `RateLimiting:Auth:PermitLimit` / `WindowSeconds`,
+**Which settings a new app starts with (Tools 2.10.2+).** Only ones that are read. A **commercial** app gets
+nine rows in AsdamirVault under its `AppId`, all applied by the control plane for that app:
+`Session:IdleSeconds`, `Session:CountdownSeconds`, `Jwt:AccessTokenLifetimeMinutes`,
+`Jwt:RefreshTokenLifetimeDays`, and the app's own sign-in rules — `Security:MaxLoginAttempts`,
+`Security:LockoutMinutes`, `Security.Otp.TtlMinutes`, `Security.Otp.MaxAttempts`, `Security.Otp.CodeLength`
+(a rule with no row falls back to the console's own rule; needs a control plane with `AsdamirVault_196`'s
+release — an older one ignores the five and applies the console's rule to every app). The Gateway's sign-in
+request limit (`RateLimiting:Auth:*`) is still the Gateway's local configuration. A **free-mode**
+app gets ten in its own table: the first four, `RateLimiting:Auth:PermitLimit` / `WindowSeconds`,
 `Security:MaxLoginAttempts`, `Security:LockoutMinutes`, `Security.Otp.TtlMinutes`, `Security.Otp.MaxAttempts`.
 Earlier versions seeded 28 (`App:*`, `Blazor:*`, `Features:*`, `Email:*` and others) that nothing read; an
 app registered before 2.10.1 still has those rows, and changing them does nothing.

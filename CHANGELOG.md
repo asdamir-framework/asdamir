@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.3.1` | — |
 | `Asdamir.Data` | `2.5.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.10.1` | — |
+| `Asdamir.Tools` | `2.10.1` | `2.10.2` built, pending publish |
 | `Asdamir.Web` | `2.9.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,16 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.10.2] — 2026-12-05 — a commercial app is seeded with its own sign-in rules
+
+### Changed
+- `asdamir new app` (commercial) seeds five more settings under the app — `Security:MaxLoginAttempts`,
+  `Security:LockoutMinutes`, `Security.Otp.TtlMinutes`, `Security.Otp.MaxAttempts`,
+  `Security.Otp.CodeLength` — nine in all. AppManagement applies them when a user signs in to that app
+  (lockout limit and length; one-time code length, validity and accepted wrong entries), from the release
+  that carries `AsdamirVault_196`; a rule with no row falls back to the console's own rule, and an older
+  control plane ignores the five. Free mode is unchanged.
 
 ## [Tools 2.10.1] — 2026-12-05 — a new app is seeded only with settings something reads
 

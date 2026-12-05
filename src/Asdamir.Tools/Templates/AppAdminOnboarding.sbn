@@ -168,14 +168,20 @@ DECLARE @Cfg TABLE (K NVARCHAR(200), V NVARCHAR(MAX), Cat NVARCHAR(100));
 INSERT INTO @Cfg VALUES
     -- ONLY settings the control plane reads for THIS app. A commercial app never sees its own rows; a
     -- setting with no reader there answers "saved" and changes nothing (28 were seeded here until Tools
-    -- 2.10.1, 4 of them read). Lockout, one-time-code rules and request limits are the control plane's
-    -- own settings (one policy for every app) or the Gateway's local configuration — not rows here.
+    -- 2.10.1, 4 of them read). Request limits are the Gateway's local configuration — not rows here.
     -- Session timeout (answered to the app by app-client-settings; the UI countdown)
     (N'Session:IdleSeconds', N'300', N'Session'),
     (N'Session:CountdownSeconds', N'30', N'Session'),
     -- Token lifetimes — AppManagement reads these (AppId-scoped) when issuing this app's JWTs.
     (N'Jwt:AccessTokenLifetimeMinutes', N'60', N'Jwt'),
-    (N'Jwt:RefreshTokenLifetimeDays', N'14', N'Jwt');
+    (N'Jwt:RefreshTokenLifetimeDays', N'14', N'Jwt'),
+    -- This app's own account lockout and one-time-code (2FA) rules — AppManagement applies them when a
+    -- user signs in to THIS app. A rule with no row here falls back to the console's own rule.
+    (N'Security:MaxLoginAttempts', N'5', N'Security'),
+    (N'Security:LockoutMinutes', N'15', N'Security'),
+    (N'Security.Otp.TtlMinutes', N'3', N'Security'),
+    (N'Security.Otp.MaxAttempts', N'3', N'Security'),
+    (N'Security.Otp.CodeLength', N'6', N'Security');
 DECLARE @ck NVARCHAR(200), @cv NVARCHAR(MAX), @cc NVARCHAR(100);
 DECLARE cfg_cur CURSOR LOCAL FAST_FORWARD FOR SELECT K, V, Cat FROM @Cfg;
 OPEN cfg_cur; FETCH NEXT FROM cfg_cur INTO @ck, @cv, @cc;
