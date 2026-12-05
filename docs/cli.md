@@ -467,10 +467,13 @@ a re-create and land on the dashboard with no login.
   in. `Sessions:CutoffPollSeconds` (Gateway, default 30) is the longest the user keeps working. While
   AppManagement cannot be reached the last answer stays in force and the failure is logged once — sessions
   then end as before, when the token runs out. Free mode has no control plane and no such action; nothing
-  changes there. **An existing app:** `asdamir app doctor` lists the missing wiring — in the Gateway's
-  `Program.cs` the `AddCentralSessionCutoffs` block, its HTTP client and the `ISessionCutoffs` check in
-  `OnTokenValidated`; in the Server the `GatewayRefusalHandler` on both Gateway clients and
-  `AppUserSessionStore.MarkRefusedAsync`. The app needs a registered service key (`App:ServiceKeyPem`).
+  changes there. **An existing app:** copy five pieces from a
+  freshly generated app — in the Gateway's `Program.cs` the `AddCentralSessionCutoffs` block, its HTTP
+  client and the `ISessionCutoffs` check in `OnTokenValidated`; in the Server the `GatewayRefusalHandler` on
+  both Gateway clients and `AppUserSessionStore.MarkRefusedAsync`; and the generated `SessionCutoffTests`.
+  `asdamir app doctor` names the registrations (`.AddCentralSessionCutoffs`, the handler) and the pin, but
+  **not** the check inside `OnTokenValidated`: with the registration added and that line forgotten nothing
+  is refused and nothing fails — the copied test is what catches it. The app needs a registered service key (`App:ServiceKeyPem`).
 - **What counts as activity (Tools 2.5.2+).** Pointer, keyboard, wheel/trackpad and touch input, heard in the
   capture phase. Turning the wheel over a list now counts (it did not: the detector listened for `scroll` in
   the bubble phase, and `scroll` does not bubble). Script-driven scrolling deliberately does not count, or a
