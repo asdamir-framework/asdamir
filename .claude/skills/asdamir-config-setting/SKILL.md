@@ -51,8 +51,13 @@ scoped by `AppId`** — a generated app does **NOT** keep its own `AppConfigurat
    - AppManagement: an AsdamirVault seed migration (`asdamir-migration`).
    - a generated app: its `db/admin-onboarding/register_<app>.sql` (tagged with the app's `AppId`) — **NOT**
      the app's own `DbSeed.sql` (the app's DB carries business data only).
-   Give it a sensible default + `Category`. Example keys: `Session:IdleSeconds`, `Session:CountdownSeconds`,
+   Give it a sensible default + `Category` + its **type code** (`0` text, `1` number, `2` true/false,
+   `3` JSON — the console edits and checks a saved value by it; `register_<app>.sql`'s `@Cfg` rows carry it
+   as their fourth column). Example keys: `Session:IdleSeconds`, `Session:CountdownSeconds`,
    `Jwt:AccessTokenLifetimeMinutes`.
+   **Describe it with a console text, not the row:** seed `Cfg.Desc.<Key>` (console scope, tr-TR/en-US/ru-RU,
+   category `UI`) and leave the row's `Description` empty — the settings screen shows the text in the
+   operator's language and keeps the row's description for an operator's own note (`AsdamirVault_200`).
 2. **Bind it** with a strongly-typed options class on the tier that reads it —
    `Configure<MyOptions>(...GetSection(MyOptions.Section))` (e.g. `Asdamir.Core.Configuration.SessionTimeoutOptions`).
 3. **For the UI**, consume it via the client-settings endpoint (AppManagement `GET /api/admin/client-settings`;

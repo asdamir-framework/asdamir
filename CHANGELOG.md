@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.4.0` | — |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.12.2` | — |
+| `Asdamir.Tools` | `2.12.2` | `2.12.3` built, pending publish |
 | `Asdamir.Web` | `2.10.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,16 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.12.3] — 2026-12-06 — a new app's settings are seeded with their type
+
+### Changed
+- The generated `register_<app>.sql` seeds each setting with its type code (`1` number, `2` true/false).
+  AppManagement shows the type in the operator's language and refuses a saved value that does not fit it
+  (a number, `true`/`false`, a JSON document) — before, a value the app's reader could not parse looked
+  saved and changed nothing. Scripts generated earlier store the word `string`; they keep working and their
+  rows show as text. `seed_billing.sql` does the same, and no longer describes `Payment:Paddle:Environment`
+  as `sandbox | production` (the values are `sandbox` and `live`).
 
 ## [Tools 2.12.2] — 2026-12-06 — a changed request limit is proven to reach the running app
 

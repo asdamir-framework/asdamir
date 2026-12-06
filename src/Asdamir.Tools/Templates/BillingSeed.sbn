@@ -93,11 +93,13 @@ CLOSE seed_cur; DEALLOCATE seed_cur;
 -- 3) Payment config TEMPLATES (Category 'Payment', AppId-scoped). Per-tenant under pass-through MoR:
 --    each app connects its OWN Paddle account — the secrets are seeded EMPTY + encrypted; set them from
 --    AppManagement. Crypto rail ships default-OFF with a TR-buyer geo-gate (policy: TCMB + non-MoR).
-EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Paddle:ApiKey',        @category=N'Payment', @value=N'', @valueType=N'string', @isSecret=1, @description=N'Paddle API key (this app''s own Paddle account)', @updatedBy=N'seed';
-EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Paddle:WebhookSecret', @category=N'Payment', @value=N'', @valueType=N'string', @isSecret=1, @description=N'Paddle webhook signing secret', @updatedBy=N'seed';
-EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Paddle:Environment',   @category=N'Payment', @value=N'sandbox', @valueType=N'string', @isSecret=0, @description=N'sandbox | production', @updatedBy=N'seed';
-EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Crypto:Enabled',       @category=N'Payment', @value=N'false', @valueType=N'bool', @isSecret=0, @description=N'Crypto rail — default OFF (TCMB policy; non-MoR)', @updatedBy=N'seed';
-EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Crypto:BlockedBuyerCountries:0', @category=N'Payment', @value=N'TR', @valueType=N'string', @isSecret=0, @description=N'Crypto geo-gate: block TR buyers', @updatedBy=N'seed';
+--    Type codes: 0 text, 2 true/false. No description: the console explains each key in the operator's
+--    language (Cfg.Desc.<Key>, AsdamirVault_200).
+EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Paddle:ApiKey',        @category=N'Payment', @value=N'', @valueType=N'0', @isSecret=1, @description=NULL, @updatedBy=N'seed';
+EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Paddle:WebhookSecret', @category=N'Payment', @value=N'', @valueType=N'0', @isSecret=1, @description=NULL, @updatedBy=N'seed';
+EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Paddle:Environment',   @category=N'Payment', @value=N'sandbox', @valueType=N'0', @isSecret=0, @description=NULL, @updatedBy=N'seed';
+EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Crypto:Enabled',       @category=N'Payment', @value=N'false', @valueType=N'2', @isSecret=0, @description=NULL, @updatedBy=N'seed';
+EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Crypto:BlockedBuyerCountries:0', @category=N'Payment', @value=N'TR', @valueType=N'0', @isSecret=0, @description=NULL, @updatedBy=N'seed';
 
 PRINT CONCAT('Billing seeded for ', @AppCode, ' (AppId=', CAST(@AppId AS NVARCHAR(64)), '): billing.view + /billing menu + Billing.Page.* localization + Payment:* config templates.');
 GO

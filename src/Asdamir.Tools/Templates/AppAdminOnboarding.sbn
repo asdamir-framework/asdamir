@@ -164,41 +164,42 @@ IF NOT EXISTS (SELECT 1 FROM dbo.UserMenuPermissions WHERE UserId = @UserId AND 
     VALUES (@UserId, @MenuId, 1, 0, 0, 0, N'seed');
 
 -- 6) App settings (scoped) via the control-plane proc.
-DECLARE @Cfg TABLE (K NVARCHAR(200), V NVARCHAR(MAX), Cat NVARCHAR(100));
+DECLARE @Cfg TABLE (K NVARCHAR(200), V NVARCHAR(MAX), Cat NVARCHAR(100), T NVARCHAR(50));
 INSERT INTO @Cfg VALUES
     -- ONLY settings the control plane reads for THIS app. A commercial app never sees its own rows; a
     -- setting with no reader there answers "saved" and changes nothing (28 were seeded here until Tools
-    -- 2.10.1, 4 of them read).
+    -- 2.10.1, 4 of them read). T is the type the console edits and checks the value against:
+    -- 0 text, 1 number, 2 true/false, 3 JSON.
     -- Session timeout (answered to the app by app-client-settings; the UI countdown)
-    (N'Session:IdleSeconds', N'300', N'Session'),
-    (N'Session:CountdownSeconds', N'30', N'Session'),
+    (N'Session:IdleSeconds', N'300', N'Session', N'1'),
+    (N'Session:CountdownSeconds', N'30', N'Session', N'1'),
     -- Token lifetimes — AppManagement reads these (AppId-scoped) when issuing this app's JWTs.
-    (N'Jwt:AccessTokenLifetimeMinutes', N'60', N'Jwt'),
-    (N'Jwt:RefreshTokenLifetimeDays', N'14', N'Jwt'),
+    (N'Jwt:AccessTokenLifetimeMinutes', N'60', N'Jwt', N'1'),
+    (N'Jwt:RefreshTokenLifetimeDays', N'14', N'Jwt', N'1'),
     -- This app's own account lockout and one-time-code (2FA) rules — AppManagement applies them when a
     -- user signs in to THIS app. A rule with no row here falls back to the console's own rule.
-    (N'Security:MaxLoginAttempts', N'5', N'Security'),
-    (N'Security:LockoutMinutes', N'15', N'Security'),
-    (N'Security.Otp.TtlMinutes', N'3', N'Security'),
-    (N'Security.Otp.MaxAttempts', N'3', N'Security'),
-    (N'Security.Otp.CodeLength', N'6', N'Security'),
+    (N'Security:MaxLoginAttempts', N'5', N'Security', N'1'),
+    (N'Security:LockoutMinutes', N'15', N'Security', N'1'),
+    (N'Security.Otp.TtlMinutes', N'3', N'Security', N'1'),
+    (N'Security.Otp.MaxAttempts', N'3', N'Security', N'1'),
+    (N'Security.Otp.CodeLength', N'6', N'Security', N'1'),
     -- Request limit on this app's sign-in endpoints, per client address. The Gateway applies it: it asks
     -- AppManagement for its rows before it serves and every five minutes (AddCentralAppSettings).
-    (N'RateLimiting:Auth:PermitLimit', N'10', N'RateLimiting'),
-    (N'RateLimiting:Auth:WindowSeconds', N'60', N'RateLimiting'),
+    (N'RateLimiting:Auth:PermitLimit', N'10', N'RateLimiting', N'1'),
+    (N'RateLimiting:Auth:WindowSeconds', N'60', N'RateLimiting', N'1'),
     -- General request limit on every endpoint but the health probes, per client address. OFF until
     -- Enabled is true: list the Server in the Gateway's ReverseProxy:KnownProxies first, or every user
     -- shares one count.
-    (N'RateLimiting:Global:Enabled', N'false', N'RateLimiting'),
-    (N'RateLimiting:Global:PermitLimit', N'600', N'RateLimiting'),
-    (N'RateLimiting:Global:WindowSeconds', N'60', N'RateLimiting');
-DECLARE @ck NVARCHAR(200), @cv NVARCHAR(MAX), @cc NVARCHAR(100);
-DECLARE cfg_cur CURSOR LOCAL FAST_FORWARD FOR SELECT K, V, Cat FROM @Cfg;
-OPEN cfg_cur; FETCH NEXT FROM cfg_cur INTO @ck, @cv, @cc;
+    (N'RateLimiting:Global:Enabled', N'false', N'RateLimiting', N'2'),
+    (N'RateLimiting:Global:PermitLimit', N'600', N'RateLimiting', N'1'),
+    (N'RateLimiting:Global:WindowSeconds', N'60', N'RateLimiting', N'1');
+DECLARE @ck NVARCHAR(200), @cv NVARCHAR(MAX), @cc NVARCHAR(100), @ct NVARCHAR(50);
+DECLARE cfg_cur CURSOR LOCAL FAST_FORWARD FOR SELECT K, V, Cat, T FROM @Cfg;
+OPEN cfg_cur; FETCH NEXT FROM cfg_cur INTO @ck, @cv, @cc, @ct;
 WHILE @@FETCH_STATUS = 0
 BEGIN
-    EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=@ck, @category=@cc, @value=@cv, @valueType=N'string', @isSecret=0, @description=NULL, @updatedBy=N'seed';
-    FETCH NEXT FROM cfg_cur INTO @ck, @cv, @cc;
+    EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=@ck, @category=@cc, @value=@cv, @valueType=@ct, @isSecret=0, @description=NULL, @updatedBy=N'seed';
+    FETCH NEXT FROM cfg_cur INTO @ck, @cv, @cc, @ct;
 END
 CLOSE cfg_cur; DEALLOCATE cfg_cur;
 PRINT 'App management seed applied (permissions, Admin role, admin user, Dashboard menu, app settings).';
