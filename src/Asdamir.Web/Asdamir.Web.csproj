@@ -56,7 +56,10 @@
          (Blazor:ClientTimeoutSeconds, KeepAliveIntervalSeconds, HandshakeTimeoutSeconds, JSInteropTimeoutSeconds,
          DisconnectedCircuitRetentionMinutes) from its own configuration, with startup checks against the browser
          client's timing. New public types: BlazorConnectionSettings, BlazorConnectionValues. No type removed. -->
-    <Version>2.11.0</Version>
+    <!-- 2.11.1 (PATCH): the grid's Excel export is written by the API tier's writer (ExcelSheetWriter, linked
+         from Asdamir.Data): a title Excel cannot use as a sheet name no longer fails the export, a cell longer
+         than 32,767 characters is cut instead of refused, a DateTimeOffset is a date. No public type changed. -->
+    <Version>2.11.1</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Web/UI for Asdamir: Blazor + FluentUI component library (DataGrid, dialogs, layout), API-backed localization (3 cultures), and admin pool security (JWT + DataProtection + cookie/bearer handler).</Description>
     <PackageTags>blazor;fluentui;localization;authorization;jwt;data-protection;ui-components</PackageTags>
@@ -69,6 +72,14 @@
 
   <ItemGroup>
     <ProjectReference Include="../Asdamir.Core/Asdamir.Core.csproj" />
+  </ItemGroup>
+
+  <!-- ONE Excel writer for both tiers: the grid's export menu compiles the API tier's writer (internal in both
+       assemblies). Asdamir.Web cannot reference Asdamir.Data, and a second copy here drifted from it. Same
+       idiom as Asdamir.Tools linking Core's verifier; pack.cs copies src/Asdamir.Data to the public tree, so
+       the path resolves there too. -->
+  <ItemGroup>
+    <Compile Include="../Asdamir.Data/Export/ExcelSheetWriter.cs" Link="UI/Services/ExcelSheetWriter.cs" />
   </ItemGroup>
 
   <ItemGroup>

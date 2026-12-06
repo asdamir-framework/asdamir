@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
 | `Asdamir.Tools` | `2.13.0` | — |
-| `Asdamir.Web` | `2.11.0` | — |
+| `Asdamir.Web` | `2.11.0` | `2.11.1` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,15 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.11.1] — 2026-12-07 — the grid's Excel file is the API tier's Excel file
+
+### Fixed
+- **The grid's Excel export failed on a title Excel cannot use as a sheet name** (more than 31 characters,
+  or one of `: \ / ? * [ ]`) and on a cell longer than 32,767 characters, and wrote a `DateTimeOffset` as
+  text. Both packages now compile ONE writer (`ExcelSheetWriter`, internal, linked from Asdamir.Data into
+  Asdamir.Web), so the grid's file is `TabularExport`'s: one format per column, no per-row shading or cell
+  borders. No public type changed; Asdamir.Data's behaviour is unchanged.
 
 ## [Web 2.11.0 · Tools 2.13.0] — 2026-12-06 — a UI host's connection settings are its own configuration
 

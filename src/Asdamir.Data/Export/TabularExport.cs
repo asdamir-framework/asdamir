@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 using System.Net.Http.Headers;
-using System.Runtime.CompilerServices;
 using System.Text;
 using Asdamir.Core.Export;
 using ClosedXML.Excel;
@@ -70,8 +69,6 @@ public static class TabularExport
     /// <summary>The media type of the CSV this class writes.</summary>
     public const string CsvContentType = "text/csv; charset=utf-8";
 
-    private const int ExcelCellTextLimit = 32_767;
-
     /// <summary>
     /// A <c>Content-Disposition</c> value that names the file for a download, in both spellings: a plain
     /// ASCII name for old clients and <c>filename*</c> carrying the real letters.
@@ -124,7 +121,7 @@ public static class TabularExport
         IEnumerable<IReadOnlyList<object?>> rows, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(rows);
-        return WriteCsvAsync(destination, headers, Async(rows, cancellationToken), cancellationToken);
+        return WriteCsvAsync(destination, headers, ExcelSheetWriter.Async(rows, cancellationToken), cancellationToken);
     }
 
     /// <summary>
@@ -148,53 +145,10 @@ public static class TabularExport
         options ??= new ExcelExportOptions();
         var maxRows = Math.Clamp(options.MaxRows, 0, ExcelExportOptions.SheetRowLimit);
 
-        using var workbook = new XLWorkbook();
-        var sheet = workbook.Worksheets.Add(SheetName(options.SheetName));
-
-        for (var c = 0; c < headers.Count; c++)
-            sheet.Cell(1, c + 1).SetValue(Limit(headers[c] ?? ""));
-
-        // Which kinds of value each column held, so a format is set once per COLUMN (a style per cell is
-        // what makes a large workbook heavy).
-        var kinds = new ColumnKind[headers.Count];
-        var written = 0;
-        await foreach (var row in rows.WithCancellation(cancellationToken).ConfigureAwait(false))
-        {
-            if (written == maxRows) throw new ExportTooLargeException(maxRows);
-            written++;
-            var count = Math.Min(headers.Count, row.Count);
-            for (var c = 0; c < count; c++)
-                kinds[c] |= Set(sheet.Cell(written + 1, c + 1), row[c]);
-        }
-
-        if (headers.Count > 0)
-        {
-            var header = sheet.Range(1, 1, 1, headers.Count);
-            header.Style.Font.Bold = true;
-            header.Style.Font.FontColor = XLColor.White;
-            header.Style.Fill.BackgroundColor = XLColor.FromHtml("#0066CC");
-            sheet.SheetView.FreezeRows(1);
-            sheet.Range(1, 1, written + 1, headers.Count).SetAutoFilter();
-
-            for (var c = 0; c < headers.Count; c++)
-            {
-                var column = sheet.Column(c + 1);
-                // A column that only ever held one kind gets that kind's format; a mixed one is left general.
-                switch (kinds[c])
-                {
-                    case ColumnKind.DateTime: column.Style.DateFormat.Format = "yyyy-mm-dd hh:mm"; break;
-                    case ColumnKind.Date: column.Style.DateFormat.Format = "yyyy-mm-dd"; break;
-                    case ColumnKind.Fraction: column.Style.NumberFormat.Format = "#,##0.00"; break;
-                    case ColumnKind.Whole: column.Style.NumberFormat.Format = "#,##0"; break;
-                }
-                // Fitted to the header and the first rows only: measuring every row of a large sheet costs
-                // more than building it.
-                column.AdjustToContents(1, Math.Min(written + 1, 200), 6, 60);
-            }
-        }
-
-        workbook.Properties.Title = options.SheetName;
-        workbook.Properties.Created = DateTime.UtcNow;
+        // The workbook is built by ExcelSheetWriter — the same code the grid's export menu (Asdamir.Web) runs.
+        var (workbook, written) = await ExcelSheetWriter.BuildAsync(headers, rows, options.SheetName, maxRows,
+            limit => new ExportTooLargeException(limit), cancellationToken).ConfigureAwait(false);
+        using var _ = workbook;
 
         // Saved to a file that deletes itself, then copied: saving needs a seekable stream and writes
         // synchronously, and a response body is neither seekable nor allowed synchronous writes.
@@ -212,55 +166,7 @@ public static class TabularExport
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(rows);
-        return WriteExcelAsync(destination, headers, Async(rows, cancellationToken), options, cancellationToken);
-    }
-
-    [Flags]
-    private enum ColumnKind { None = 0, Text = 1, Whole = 2, Fraction = 4, DateTime = 8, Date = 16, Bool = 32 }
-
-    private static ColumnKind Set(IXLCell cell, object? value)
-    {
-        switch (value)
-        {
-            case null:
-                return ColumnKind.None;
-            case DateTime dt:
-                cell.SetValue(dt);
-                return ColumnKind.DateTime;
-            case DateTimeOffset dto:
-                // A spreadsheet has no time zones: the moment is written in UTC.
-                cell.SetValue(dto.UtcDateTime);
-                return ColumnKind.DateTime;
-            case DateOnly d:
-                cell.SetValue(d.ToDateTime(TimeOnly.MinValue));
-                return ColumnKind.Date;
-            case decimal or double or float:
-                cell.SetValue(Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture));
-                return ColumnKind.Fraction;
-            case sbyte or byte or short or ushort or int or uint or long or ulong:
-                cell.SetValue(Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture));
-                return ColumnKind.Whole;
-            case bool b:
-                cell.SetValue(b);
-                return ColumnKind.Bool;
-            default:
-                // SetValue(string) stores TEXT: "=1+1" stays the five characters it is.
-                cell.SetValue(Limit(value.ToString() ?? ""));
-                return ColumnKind.Text;
-        }
-    }
-
-    /// <summary>A cell holds at most 32,767 characters; a longer text is cut there.</summary>
-    private static string Limit(string text) => text.Length <= ExcelCellTextLimit ? text : text[..ExcelCellTextLimit];
-
-    private static string SheetName(string? name)
-    {
-        var sb = new StringBuilder();
-        foreach (var c in name ?? "")
-            if (c is not (':' or '\\' or '/' or '?' or '*' or '[' or ']') && !char.IsControl(c)) sb.Append(c);
-        var clean = sb.ToString().Trim().Trim('\'');
-        if (clean.Length > 31) clean = clean[..31];
-        return clean.Length == 0 ? "Data" : clean;
+        return WriteExcelAsync(destination, headers, ExcelSheetWriter.Async(rows, cancellationToken), options, cancellationToken);
     }
 
     private static void AppendLine(StringBuilder line, IReadOnlyList<object?> values, int columns)
@@ -271,16 +177,5 @@ public static class TabularExport
             line.Append(CsvCell.Quote(c < values.Count ? values[c] : null));
         }
         line.Append("\r\n");
-    }
-
-    private static async IAsyncEnumerable<IReadOnlyList<object?>> Async(IEnumerable<IReadOnlyList<object?>> rows,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        foreach (var row in rows)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            yield return row;
-        }
-        await Task.CompletedTask.ConfigureAwait(false);
     }
 }

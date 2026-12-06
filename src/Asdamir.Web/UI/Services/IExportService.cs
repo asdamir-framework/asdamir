@@ -28,11 +28,12 @@ public interface IExportService
     /// <summary>
     /// Export pre-projected column data to Excel using ClosedXML — the reusable primitive every
     /// column-aware export (e.g. <c>AsdamirGrid</c>) builds on: the caller supplies the exact header
-    /// labels and per-row cell values it wants, so only the visible/selected columns are exported.
+    /// labels and per-row cell values it wants, so only the visible/selected columns are exported. The file
+    /// is the same as the API tier's <c>TabularExport.WriteExcelAsync</c> writes for the same rows.
     /// </summary>
     /// <param name="headers">Column header labels, in order.</param>
     /// <param name="rows">One value list per row, aligned to <paramref name="headers"/>.</param>
-    /// <param name="sheetName">Excel sheet name.</param>
+    /// <param name="sheetName">Excel sheet name; characters Excel refuses are removed, at most 31 are kept.</param>
     /// <returns>Excel file as byte array.</returns>
     Task<byte[]> ExportToExcelAsync(IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<object?>> rows, string sheetName = "Data");
 

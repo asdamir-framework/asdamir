@@ -184,97 +184,30 @@ public sealed class ExportService : IExportService
     }
 
     /// <summary>
-    /// Export pre-projected column data to Excel (shared primitive for column-aware grids).
-    /// Same professional styling as the typed overload: header band, alternating rows, borders,
-    /// value-type-aware alignment/formatting, auto-fit, freeze header and auto-filter.
+    /// Export pre-projected column data to Excel (the grid's export menu). The workbook is written by the
+    /// same code as the API tier's <c>Asdamir.Data.Export.TabularExport</c>: typed cells (a text starting with
+    /// <c>=</c> stays text, a <see cref="DateTimeOffset"/> is written in UTC), one format per column, a bold
+    /// header row that stays in view, a filter and fitted columns. A sheet title Excel cannot use is cleaned
+    /// (at most 31 characters, no <c>: \ / ? * [ ]</c>) and a cell longer than 32,767 characters is cut.
     /// </summary>
     public async Task<byte[]> ExportToExcelAsync(IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<object?>> rows, string sheetName = "Data")
     {
-        return await Task.Run(() =>
+        ArgumentNullException.ThrowIfNull(headers);
+        ArgumentNullException.ThrowIfNull(rows);
+        // The grid's rows are already in memory; the only limit is what one worksheet holds.
+        var (workbook, _) = await Asdamir.Data.Export.ExcelSheetWriter.BuildAsync(headers,
+            Asdamir.Data.Export.ExcelSheetWriter.Async(rows, CancellationToken.None), sheetName, SheetRowLimit,
+            limit => new InvalidOperationException($"An Excel worksheet holds at most {limit} rows."), CancellationToken.None)
+            .ConfigureAwait(false);
+        using (workbook)
         {
-            using var workbook = new XLWorkbook();
-            var worksheet = workbook.Worksheets.Add(sheetName);
-            var rowList = rows.ToList();
-
-            for (int i = 0; i < headers.Count; i++)
-            {
-                var headerCell = worksheet.Cell(1, i + 1);
-                headerCell.Value = headers[i];
-                headerCell.Style.Font.Bold = true;
-                headerCell.Style.Font.FontSize = 11;
-                headerCell.Style.Font.FontColor = XLColor.White;
-                headerCell.Style.Fill.BackgroundColor = XLColor.FromHtml("#0066CC");
-                headerCell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-                headerCell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
-                headerCell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
-            }
-
-            for (int row = 0; row < rowList.Count; row++)
-            {
-                var values = rowList[row];
-                var isEvenRow = row % 2 == 0;
-
-                for (int col = 0; col < headers.Count; col++)
-                {
-                    var value = col < values.Count ? values[col] : null;
-                    var cell = worksheet.Cell(row + 2, col + 1);
-
-                    switch (value)
-                    {
-                        case null:
-                            cell.Value = "";
-                            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
-                            break;
-                        case DateTime dt:
-                            cell.Value = dt;
-                            cell.Style.DateFormat.Format = "yyyy-MM-dd HH:mm";
-                            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-                            break;
-                        case decimal or double or float:
-                            cell.Value = Convert.ToDouble(value);
-                            cell.Style.NumberFormat.Format = "#,##0.00";
-                            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
-                            break;
-                        case int or long or short or byte:
-                            cell.Value = Convert.ToInt64(value);
-                            cell.Style.NumberFormat.Format = "#,##0";
-                            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
-                            break;
-                        case bool b:
-                            cell.Value = b;
-                            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-                            break;
-                        default:
-                            cell.Value = value.ToString();
-                            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
-                            break;
-                    }
-
-                    if (isEvenRow)
-                        cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#F8F9FA");
-                    cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
-                    cell.Style.Border.OutsideBorderColor = XLColor.FromHtml("#DEE2E6");
-                }
-            }
-
-            foreach (var column in worksheet.ColumnsUsed())
-                column.AdjustToContents(1, 1, 5, 60);
-
-            if (headers.Count > 0)
-            {
-                worksheet.SheetView.FreezeRows(1);
-                worksheet.Range(1, 1, rowList.Count + 1, headers.Count).SetAutoFilter();
-            }
-
-            workbook.Properties.Author = "Asdamir";
-            workbook.Properties.Created = DateTime.Now;
-            workbook.Properties.Title = sheetName;
-
             using var stream = new MemoryStream();
             workbook.SaveAs(stream);
             return stream.ToArray();
-        });
+        }
     }
+
+    private const int SheetRowLimit = 1_048_575;
 
     /// <summary>
     /// Column-aware CSV export (UTF-8 with BOM, RFC-4180 quoting). Text cells that a spreadsheet would
