@@ -2655,7 +2655,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.12.3</code></td>
+<td><code>2.12.4</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -3370,8 +3370,9 @@ runs; re-run the script after migrating that vault.</p>
 <p><strong>Its settings carry their type (Tools 2.12.3+).</strong> Each <code>@Cfg</code> row has a fourth column, the type code the
 console edits and checks the value against (<code>1</code> number, <code>2</code> true/false; <code>0</code> text, <code>3</code> JSON). Earlier scripts
 store the word <code>string</code> for every row; the console reads that as Text, and <code>AsdamirVault_200</code> gives the
-framework's settings their real type. Re-running the script still writes every <code>@Cfg</code> value back to its
-default — an operator's change to one of those rows is replaced.</p>
+framework's settings their real type. Re-running the script (and <code>seed_billing.sql</code>) adds the settings the
+app lacks and leaves the ones it has alone (Tools 2.12.4+); an earlier script writes every value back to its
+default, so an operator's change — or an entered Paddle key — is lost when it is run again.</p>
 <p><strong><code>run-tests.sh</code> is green only when the run was clean.</strong> The generated wrapper used to discard <code>dotnet
 test</code>'s exit code and print a skipped test as one quiet line. It now fails when <code>dotnet test</code> exits non-zero
 with no failed test in the results (a compile, restore or testhost failure — the log tail is printed), fails
