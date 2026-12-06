@@ -46,6 +46,14 @@ scoped by `AppId`** — a generated app does **NOT** keep its own `AppConfigurat
   (`IConfiguration` per request / `IOptionsMonitor<T>`) — a value copied into a variable while the app is
   being built is the local one. Secrets are not delivered this way; trust-deciding keys are refused.
 
+- **A setting the UI host's framework reads while it is being built is NOT a central row.** Blazor's
+  connection settings (`Blazor:ClientTimeoutSeconds`, `KeepAliveIntervalSeconds`, `HandshakeTimeoutSeconds`,
+  `JSInteropTimeoutSeconds`, `DisconnectedCircuitRetentionMinutes`) are built into the circuit/hub options
+  before the host listens, so a delivered value can never apply. They live in the Server's own appsettings /
+  environment and are applied by `.AddAsdamirConnectionSettings(builder.Configuration)` (Asdamir.Web 2.11.0),
+  which stops the host at startup on a value that cannot work. Before seeding any new row, ask WHEN its
+  reader runs.
+
 ## To add a tunable
 1. **Seed the key** into `AppConfigurations` **in AsdamirVault**, AppId-scoped:
    - AppManagement: an AsdamirVault seed migration (`asdamir-migration`).
@@ -89,4 +97,4 @@ controller's `Setting(key, fallback, min, max)` mirrors `AppSignInRules`): read 
 
 **`IsActive = 0` means "does not apply", in every reader, in both modes.** The framework's configuration source
 reads active rows only, AppManagement applies the same rule to a managed app's rows, and the free-mode
-`AppConfiguration_GetAll` filters too (Tools 2.12.6). A new reader of an app's rows asks for the active ones.
+`AppConfiguration_GetAll` filters too (Tools 2.12.6). A new reader of an app's rows asks for the active ones. AppManagement's settings screen switches a row off and on; saving a value never changes the flag.

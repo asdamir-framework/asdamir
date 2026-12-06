@@ -52,7 +52,11 @@
          CSS only; no public type changed. VISUAL CHANGE: every second grid row is tinted. -->
     <!-- 2.9.1 (PATCH): the alternate grid row is the skin's muted surface in full (2.9.0's half-strength tint was
          5 levels from white — invisible); row hover moves to a tone that differs from both row colours. CSS only. -->
-    <Version>2.10.1</Version>
+    <!-- 2.11.0 (MINOR): AddAsdamirConnectionSettings — a UI host reads its Blazor connection settings
+         (Blazor:ClientTimeoutSeconds, KeepAliveIntervalSeconds, HandshakeTimeoutSeconds, JSInteropTimeoutSeconds,
+         DisconnectedCircuitRetentionMinutes) from its own configuration, with startup checks against the browser
+         client's timing. New public types: BlazorConnectionSettings, BlazorConnectionValues. No type removed. -->
+    <Version>2.11.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Web/UI for Asdamir: Blazor + FluentUI component library (DataGrid, dialogs, layout), API-backed localization (3 cultures), and admin pool security (JWT + DataProtection + cookie/bearer handler).</Description>
     <PackageTags>blazor;fluentui;localization;authorization;jwt;data-protection;ui-components</PackageTags>

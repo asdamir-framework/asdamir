@@ -22,8 +22,8 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.4.0` | — |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.12.6` | — |
-| `Asdamir.Web` | `2.10.1` | — |
+| `Asdamir.Tools` | `2.12.6` | `2.13.0` built, pending publish |
+| `Asdamir.Web` | `2.10.1` | `2.11.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -344,8 +344,29 @@ app gets thirteen in its own table: the first four, the three `RateLimiting:Glob
 `Security:MaxLoginAttempts`, `Security:LockoutMinutes`, `Security.Otp.TtlMinutes`, `Security.Otp.MaxAttempts`.
 Earlier versions seeded 28 (`App:*`, `Blazor:*`, `Features:*`, `Email:*` and others) that nothing read. On
 a control plane with `AsdamirVault_199` the ones without any meaning for an app are removed from apps
-registered back then (and kept in `dbo.AppConfigurationsRemoved`); what remains of the old set are five
-`Blazor:*` connection settings, which nothing applies yet.
+registered back then (and kept in `dbo.AppConfigurationsRemoved`); `AsdamirVault_202` removes the last five,
+the `Blazor:*` connection settings, the same way — nothing applied them, and they belong to the Server (next
+paragraph).
+
+**The Server's connection settings are its own configuration (Tools 2.13.0+, Asdamir.Web 2.11.0+).** The
+generated Server calls `.AddAsdamirConnectionSettings(builder.Configuration)` after
+`AddInteractiveServerComponents()` and reads, from its own `appsettings.json` / environment (`Blazor__…`):
+
+| Key | ASP.NET Core default | Allowed |
+|---|---|---|
+| `Blazor:ClientTimeoutSeconds` — longest the server waits for a message from the browser | 30 | 30–3600 |
+| `Blazor:KeepAliveIntervalSeconds` — how often the server pings the browser | 15 | 1–15 |
+| `Blazor:HandshakeTimeoutSeconds` | 15 | 1–300 |
+| `Blazor:JSInteropTimeoutSeconds` — longest a script call in the browser may take | 60 | 1–600 |
+| `Blazor:DisconnectedCircuitRetentionMinutes` — how long a lost screen waits for a reconnect | 3 | 1–1440 |
+
+They cannot come from AppManagement: ASP.NET Core builds these options while the Server maps its endpoints,
+before it listens, so a value delivered later would never apply. A change takes effect at the next start. An
+absent key leaves the default; a value that cannot work stops the Server at startup with a message naming the
+key — the browser gives up on a server silent for 30 seconds (so a keep-alive above 15 drops every screen) and
+pings every 15 (so a client timeout under 30 drops healthy ones). `Blazor:ClientTimeoutMinutes`, the old row's
+name, is refused with the name of its replacement. *An app generated earlier:* add the call (`asdamir app
+doctor` lists it as missing wiring) and bump `Asdamir.Web` to 2.11.0.
 
 **A commercial app receives its own settings at startup (Tools 2.11.0+, Asdamir.Data 2.6.0+).** The
 generated Gateway asks AppManagement for its rows (`GET api/admin/auth/app-settings`, signed with the app's

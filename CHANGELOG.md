@@ -18,8 +18,8 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.4.0` | — |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.12.6` | — |
-| `Asdamir.Web` | `2.10.1` | — |
+| `Asdamir.Tools` | `2.12.6` | `2.13.0` built, pending publish |
+| `Asdamir.Web` | `2.10.1` | `2.11.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,22 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.11.0 · Tools 2.13.0] — 2026-12-06 — a UI host's connection settings are its own configuration
+
+### Added
+- **Asdamir.Web 2.11.0:** `AddAsdamirConnectionSettings(builder.Configuration)` (namespace
+  `Asdamir.Web.Hosting`, on the builder `AddInteractiveServerComponents()` returns). A UI host reads its
+  Blazor connection settings from its own configuration — `Blazor:ClientTimeoutSeconds`,
+  `KeepAliveIntervalSeconds`, `HandshakeTimeoutSeconds`, `JSInteropTimeoutSeconds`,
+  `DisconnectedCircuitRetentionMinutes` — when the options are built, not at registration. An absent key keeps
+  the ASP.NET Core default; a value that cannot work with the browser client (keep-alive above 15 s, client
+  timeout under 30 s, not a number, out of range) stops the host at startup naming the key. New public types
+  `BlazorConnectionSettings`, `BlazorConnectionValues`; none removed.
+- **Tools 2.13.0:** the generated Server calls it. *Existing apps:* add the call after
+  `AddInteractiveServerComponents()` and pin Web 2.11.0 (`asdamir app doctor` lists it). The five `Blazor:*`
+  rows older commercial apps were registered with were read by nothing; AppManagement removes them
+  (`AsdamirVault_202`) — they cannot be delivered, because the options are built before the host listens.
 
 ## [Tools 2.12.6] — 2026-12-06 — an inactive setting row does not apply in a free-mode app
 
