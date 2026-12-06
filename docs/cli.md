@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.4.0` | — |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.12.4` | — |
+| `Asdamir.Tools` | `2.12.4` | `2.12.5` built, pending publish |
 | `Asdamir.Web` | `2.10.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -383,6 +383,11 @@ the old seed, a number nobody chose, and it must not turn a limit on by existing
 the whole `AddRateLimiter` block from a freshly generated Gateway (`asdamir app doctor` does not report a
 changed block, only missing calls) and the generated
 `The_general_limit_applies_only_when_switched_on_and_never_to_the_health_probe` test.
+**A value that is not a number leaves the default (Tools 2.12.5+).** The limiter reads these rows on every
+request; a block copied from Tools 2.12.0–2.12.4 reads them with `GetValue`, which throws on `ten` or `yes`, so
+one such row makes every endpoint of the app answer 500. Take the `Positive` / `On` helpers from a freshly
+generated `Program.cs` and the generated
+`A_limit_value_that_is_not_a_number_leaves_the_default_instead_of_failing_every_request` test.
 
 **Settings in free mode (Tools 2.8.4+).** The Gateway reads its own `dbo.AppConfigurations` through the
 framework's database configuration source: once before anything binds a value, then every five minutes. To keep
@@ -446,6 +451,22 @@ Free mode ships no SMS or mail transport, so the generated `UnconfiguredTwoFacto
 until you register your own, a two-factor user is refused at sign-in (same opaque answer as a wrong password)
 and the Gateway log says a sender is missing. Changing `Security:EncryptionKey` only invalidates the challenges
 open at that moment.
+
+**The code's length is the app's setting (Tools 2.12.5+).** `Security.Otp.CodeLength` (seeded `6`) sets the
+digits, 4–9; leading zeros are kept, so every value of that length is a possible code. The sign-in settings —
+`Security:MaxLoginAttempts` (1–100), `Security:LockoutMinutes` (1–1440), `Security.Otp.TtlMinutes` (1–30),
+`Security.Otp.MaxAttempts` (1–10) and the code length — are read the way AppManagement reads a commercial
+app's: a value that is not a positive number leaves the default, one outside its range is brought to the edge.
+(Before, the code was always six digits and a value that was not a number failed every sign-in.) The settings
+are seeded with their type code (`1` number, `2` true/false) instead of the word `string`. *An app generated
+earlier:* copy `Controllers/AuthController.cs` and `tests/<Name>.Gateway.Tests/TwoFactorSignInTests.cs` from a
+freshly generated app and add the row in ONE new migration:
+
+```sql
+IF NOT EXISTS (SELECT 1 FROM dbo.AppConfigurations WHERE [Key] = N'Security.Otp.CodeLength')
+    INSERT INTO dbo.AppConfigurations ([Key], [Value], Category, ValueType, IsSecret, CreatedBy, UpdatedBy)
+    VALUES (N'Security.Otp.CodeLength', N'6', N'Security', N'1', 0, N'migration', N'migration');
+```
 
 The same release makes **refresh-token rotation** one statement (`dbo.RefreshToken_ValidateAndRotate`): of two
 requests presenting the same refresh token, exactly one gets a new pair, and a token presented again after it

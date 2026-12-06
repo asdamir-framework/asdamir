@@ -149,6 +149,31 @@ public sealed class SignInRateLimitTests
         Assert.All(await FourRequestsAsync(off.CreateClient()), s => Assert.NotEqual(HttpStatusCode.TooManyRequests, s));
     }
 
+    /// <summary>
+    /// A limit row that is not a number (an operator typed "ten") leaves the default — it must not fail the
+    /// request. The limiter reads its values on every request, so a reader that throws there answers 500 for
+    /// every endpoint of the app, the health probe included. Fails when either value is read with GetValue.
+    /// </summary>
+    [Fact]
+    public async Task A_limit_value_that_is_not_a_number_leaves_the_default_instead_of_failing_every_request()
+    {
+        using var factory = new SmokeFactory().WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["RateLimiting:Global:Enabled"] = "yes",
+                ["RateLimiting:Global:PermitLimit"] = "many",
+                ["RateLimiting:Auth:PermitLimit"] = "ten",
+            })));
+        var client = factory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("gateway/health/live")).StatusCode);
+        var statuses = new List<HttpStatusCode>();
+        for (var i = 0; i < 11; i++)
+            statuses.Add((await client.PostAsJsonAsync("gateway/auth/login", new { })).StatusCode);
+        Assert.All(statuses.Take(10), s => Assert.Equal(HttpStatusCode.BadRequest, s));
+        Assert.Equal(HttpStatusCode.TooManyRequests, statuses[10]);   // the default ten still applies
+    }
+
     [Fact]
     public async Task An_endpoint_outside_the_credential_controller_is_not_limited()
     {

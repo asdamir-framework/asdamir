@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.4.0` | — |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.12.4` | — |
+| `Asdamir.Tools` | `2.12.4` | `2.12.5` built, pending publish |
 | `Asdamir.Web` | `2.10.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,27 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.12.5] — 2026-12-06 — a free-mode app's code length is its setting
+
+### Fixed
+- **Free mode: a two-factor code was six digits whatever the app set.** `Security.Otp.CodeLength` (4–9, seeded
+  `6`) now decides it, leading zeros kept. The sign-in settings (`Security:MaxLoginAttempts`,
+  `Security:LockoutMinutes`, `Security.Otp.TtlMinutes` / `MaxAttempts` / `CodeLength`) are read the way
+  AppManagement reads a commercial app's: not a positive number → the default (before, a value such as `abc`
+  failed every sign-in), outside the range → brought to its edge.
+- **Free-mode settings were seeded with the word `string` as their type**; they carry the type code now
+  (`1` number, `2` true/false), like `register_<app>.sql`. A free-mode app is seeded with 14 settings.
+
+- **Both modes: a request-limit row that was not a number failed every request of the app.** The generated
+  limiter reads `RateLimiting:*` on every request (Tools 2.12.0); it read them with `GetValue`, which throws on
+  `ten` or `yes` — inside the limiter, so every endpoint, the health probe included, answered 500. A value that
+  is not a positive number (or not `true`/`false` for `Enabled`) now leaves the default. New generated test
+  `A_limit_value_that_is_not_a_number_leaves_the_default_instead_of_failing_every_request`.
+
+*Existing free-mode apps:* see `docs/cli.md`, "The code's length is the app's setting". *Existing apps (both
+modes) with the 2.12.0 limiter block:* replace its `Positive` line and the `GetValue("RateLimiting:Global:Enabled",
+false)` call with the two helpers from a freshly generated `Program.cs`.
 
 ## [Tools 2.12.4] — 2026-12-06 — running an app's registration again keeps the operator's settings
 

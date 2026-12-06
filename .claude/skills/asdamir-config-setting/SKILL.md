@@ -82,3 +82,7 @@ with `AddDatabaseConfiguration` (first load before anything binds, then every fi
 set: store a secret as `asdamir secrets encrypt` output with `IsEncrypted = 1` and the consumer gets the secret.
 A row can never supply `Jwt:Key`, `Security:EncryptionKey` or `ConnectionStrings:*`. Seed a new key in the
 free-mode seed template, not in `register_<app>.sql`. Do not go back to a hand-written `SELECT` in `Program.cs`.
+The free-mode `@Cfg` rows carry the same type code as the commercial ones (4th column, Tools 2.12.5). A setting
+that has a commercial twin is read with the SAME range and fallback in both modes (the free-mode sign-in
+controller's `Setting(key, fallback, min, max)` mirrors `AppSignInRules`): read a number with `int.TryParse`, never
+`GetValue<int?>` — that throws on a value that is not a number and fails the request.

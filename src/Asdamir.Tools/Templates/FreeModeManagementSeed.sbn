@@ -72,37 +72,39 @@ IF NOT EXISTS (SELECT 1 FROM dbo.UserMenuPermissions WHERE UserId = @UserId AND 
 
 -- 6) App settings — a set-based idempotent MERGE (free has no AppConfiguration_UpsertForApp proc; the
 --    table's [Key] is unique in this single-app DB). Token lifetimes here feed the Gateway's local JWT.
-DECLARE @Cfg TABLE (K NVARCHAR(200), V NVARCHAR(MAX), Cat NVARCHAR(100));
+-- T = the type code the settings list reads (0 text, 1 number, 2 on/off, 3 JSON), as in register_<app>.sql.
+DECLARE @Cfg TABLE (K NVARCHAR(200), V NVARCHAR(MAX), Cat NVARCHAR(100), T NVARCHAR(50));
 INSERT INTO @Cfg VALUES
     -- ONLY settings the generated Gateway reads (it loads this table into its configuration). 28 were
     -- seeded here until Tools 2.10.1 and 9 had a reader; the rest answered "saved" and changed nothing.
     -- Session timeout (gateway/client-settings; the UI countdown)
-    (N'Session:IdleSeconds', N'300', N'Session'),
-    (N'Session:CountdownSeconds', N'30', N'Session'),
+    (N'Session:IdleSeconds', N'300', N'Session', N'1'),
+    (N'Session:CountdownSeconds', N'30', N'Session', N'1'),
     -- Token lifetimes — read by the framework's JwtService when the Gateway issues a token.
-    (N'Jwt:AccessTokenLifetimeMinutes', N'60', N'Jwt'),
-    (N'Jwt:RefreshTokenLifetimeDays', N'14', N'Jwt'),
+    (N'Jwt:AccessTokenLifetimeMinutes', N'60', N'Jwt', N'1'),
+    (N'Jwt:RefreshTokenLifetimeDays', N'14', N'Jwt', N'1'),
     -- Request limit on the sign-in endpoints (per client address)
-    (N'RateLimiting:Auth:PermitLimit', N'10', N'RateLimiting'),
-    (N'RateLimiting:Auth:WindowSeconds', N'60', N'RateLimiting'),
+    (N'RateLimiting:Auth:PermitLimit', N'10', N'RateLimiting', N'1'),
+    (N'RateLimiting:Auth:WindowSeconds', N'60', N'RateLimiting', N'1'),
     -- General request limit on every endpoint but the health probes, per client address. OFF until Enabled
     -- is true: list the Server in ReverseProxy:KnownProxies first, or every user shares one count.
-    (N'RateLimiting:Global:Enabled', N'false', N'RateLimiting'),
-    (N'RateLimiting:Global:PermitLimit', N'600', N'RateLimiting'),
-    (N'RateLimiting:Global:WindowSeconds', N'60', N'RateLimiting'),
+    (N'RateLimiting:Global:Enabled', N'false', N'RateLimiting', N'2'),
+    (N'RateLimiting:Global:PermitLimit', N'600', N'RateLimiting', N'1'),
+    (N'RateLimiting:Global:WindowSeconds', N'60', N'RateLimiting', N'1'),
     -- Account lockout and one-time-code (2FA) rules
-    (N'Security:MaxLoginAttempts', N'5', N'Security'),
-    (N'Security:LockoutMinutes', N'15', N'Security'),
-    (N'Security.Otp.TtlMinutes', N'3', N'Security'),
-    (N'Security.Otp.MaxAttempts', N'3', N'Security');
+    (N'Security:MaxLoginAttempts', N'5', N'Security', N'1'),
+    (N'Security:LockoutMinutes', N'15', N'Security', N'1'),
+    (N'Security.Otp.TtlMinutes', N'3', N'Security', N'1'),
+    (N'Security.Otp.MaxAttempts', N'3', N'Security', N'1'),
+    (N'Security.Otp.CodeLength', N'6', N'Security', N'1');
 MERGE dbo.AppConfigurations AS t
 USING @Cfg AS s ON t.[Key] = s.K
 WHEN MATCHED THEN
-    UPDATE SET [Value] = s.V, Category = s.Cat, ValueType = N'string',
+    UPDATE SET [Value] = s.V, Category = s.Cat, ValueType = s.T,
                UpdatedAtUtc = SYSUTCDATETIME(), UpdatedBy = N'seed'
 WHEN NOT MATCHED THEN
     INSERT ([Key], [Value], Category, ValueType, IsSecret, CreatedBy, UpdatedBy)
-    VALUES (s.K, s.V, s.Cat, N'string', 0, N'seed', N'seed');
+    VALUES (s.K, s.V, s.Cat, s.T, 0, N'seed', N'seed');
 PRINT 'Free-mode management seed applied (permissions, Admin role, admin user, Dashboard menu, app settings).';
 GO
 

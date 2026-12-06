@@ -58,6 +58,31 @@ public sealed class TwoFactorSignInTests
             .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
+    // The app's Security.Otp.CodeLength decides the digits: 4–9, a value outside is brought to the edge, and
+    // anything that is not a positive number leaves the default of six. "8" is the control that the setting
+    // is read at all — every other row would pass with a hard-coded six.
+    [Theory]
+    [InlineData("8", 8)]
+    [InlineData("4", 4)]
+    [InlineData("12", 9)]
+    [InlineData("2", 4)]
+    [InlineData("abc", 6)]
+    public async Task The_code_has_as_many_digits_as_the_app_sets_and_still_signs_in(string setting, int digits)
+    {
+        var store = new FakeIdentity();
+        var sender = new RecordingSender(delivers: true);
+        using var factory = Host(store, sender, ("Security.Otp.CodeLength", setting));
+        var client = factory.CreateClient();
+
+        var challenge = await (await client.PostAsJsonAsync("gateway/auth/login", new { email = Email, password = Password }))
+            .Content.ReadFromJsonAsync<Challenge>();
+        var code = sender.Codes.Should().ContainSingle().Subject;
+        code.Should().HaveLength(digits).And.MatchRegex("^[0-9]+$");
+
+        (await client.PostAsJsonAsync("gateway/auth/twofactor/verify", new { twoFactorToken = challenge!.TwoFactorToken, code }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     [Fact]
     public async Task A_user_whose_code_cannot_be_delivered_is_refused_not_left_waiting()
     {
@@ -84,12 +109,16 @@ public sealed class TwoFactorSignInTests
         noKey.Should().Throw<InvalidOperationException>("without a server-side key the digest protects nothing");
     }
 
-    private static WebApplicationFactory<Program> Host(FakeIdentity store, RecordingSender? sender)
-        => new SmokeFactory().WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+    private static WebApplicationFactory<Program> Host(FakeIdentity store, RecordingSender? sender, params (string Key, string Value)[] settings)
+        => new SmokeFactory().WithWebHostBuilder(b =>
         {
-            services.AddScoped<IFreeIdentityRepository>(_ => store);
-            if (sender is not null) services.AddScoped<ITwoFactorCodeSender>(_ => sender);
-        }));
+            foreach (var (key, value) in settings) b.UseSetting(key, value);
+            b.ConfigureTestServices(services =>
+            {
+                services.AddScoped<IFreeIdentityRepository>(_ => store);
+                if (sender is not null) services.AddScoped<ITwoFactorCodeSender>(_ => sender);
+            });
+        });
 
     private sealed record Challenge(bool RequiresTwoFactor, string? TwoFactorToken, object? Tokens);
 

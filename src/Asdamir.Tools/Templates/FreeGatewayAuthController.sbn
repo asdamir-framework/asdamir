@@ -5,6 +5,7 @@
 // central AppManagement. The login gate is simply "the user exists and is active" (User_GetAuthByEmail
 // already filters IsActive = 1) — there is no cross-app UserAppRoles matrix in a single-app DB.
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -99,8 +100,8 @@ public sealed class AuthController : ControllerBase
 
         if (!_crypto.VerifyPassword(req.Password, user.PasswordHash))
         {
-            var maxAttempts = _config.GetValue<int?>("Security:MaxLoginAttempts") ?? 5;
-            var lockoutMinutes = _config.GetValue<int?>("Security:LockoutMinutes") ?? 15;
+            var maxAttempts = Setting("Security:MaxLoginAttempts", 5, 1, 100);
+            var lockoutMinutes = Setting("Security:LockoutMinutes", 15, 1, 24 * 60);
             await _identity.IncrementFailedLoginAsync(user.Id, maxAttempts, lockoutMinutes, ct);
             return Unauthorized(new { error = Opaque });
         }
@@ -114,9 +115,13 @@ public sealed class AuthController : ControllerBase
             Span<byte> tokenBytes = stackalloc byte[16];
             RandomNumberGenerator.Fill(tokenBytes);
             var token = Convert.ToBase64String(tokenBytes).Replace('+', '-').Replace('/', '_').TrimEnd('=');
-            var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString(); // 6 digits, inclusive of 999999
-            var ttl = _config.GetValue<int?>("Security.Otp.TtlMinutes") ?? 3;
-            var attempts = _config.GetValue<int?>("Security.Otp.MaxAttempts") ?? 3;
+            // Security.Otp.CodeLength digits (4–9, default 6), leading zeros kept: every value of that length
+            // is a possible code, the same rule the control plane applies to a commercial app.
+            var codeLength = Setting("Security.Otp.CodeLength", 6, 4, 9);
+            var code = RandomNumberGenerator.GetInt32(0, (int)Math.Pow(10, codeLength))
+                .ToString(new string('0', codeLength), CultureInfo.InvariantCulture);
+            var ttl = Setting("Security.Otp.TtlMinutes", 3, 1, 30);
+            var attempts = Setting("Security.Otp.MaxAttempts", 3, 1, 10);
 
             // The database receives a keyed digest, never the code — so the code exists only here, and
             // ITwoFactorCodeSender (Auth/TwoFactorCodeSender.cs) is the one place it can leave from.
@@ -232,6 +237,16 @@ public sealed class AuthController : ControllerBase
 
     internal static string HashToken(string token)
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+
+    /// <summary>
+    /// A sign-in setting from this app's <c>AppConfigurations</c> rows. Missing, not a number or not positive →
+    /// <paramref name="fallback"/>; a number outside the allowed range is brought to its edge. The same reading
+    /// the control plane applies to a commercial app's rows, so a value means the same thing in both modes.
+    /// </summary>
+    private int Setting(string key, int fallback, int min, int max)
+        => int.TryParse(_config[key], NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n > 0
+            ? Math.Clamp(n, min, max)
+            : fallback;
 
     private string TwoFactorCodeDigest(string token, string code)
         => TwoFactorCode.Digest(_config["Security:EncryptionKey"], token, code);

@@ -349,7 +349,11 @@ builder.Services.AddAuthorization(opts =>
 builder.Services.AddRateLimiter(rl =>
 {
     rl.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    static int Positive(IConfiguration c, string key, int fallback) => c.GetValue<int?>(key) is > 0 and var v ? v : fallback;
+    // Read with TryParse: a row an operator typed as text ("ten", "yes") leaves the default. GetValue would throw
+    // here — inside the limiter, on every request — and the whole app would answer 500.
+    static int Positive(IConfiguration c, string key, int fallback)
+        => int.TryParse(c[key], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var v) && v > 0 ? v : fallback;
+    static bool On(IConfiguration c, string key) => bool.TryParse(c[key], out var on) && on;
 
     rl.AddPolicy("auth", ctx =>
     {
@@ -362,7 +366,7 @@ builder.Services.AddRateLimiter(rl =>
 
     rl.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
     {
-        if (!builder.Configuration.GetValue("RateLimiting:Global:Enabled", false)
+        if (!On(builder.Configuration, "RateLimiting:Global:Enabled")
             || ctx.Request.Path.StartsWithSegments("/gateway/health"))
             return RateLimitPartition.GetNoLimiter("off");
 
