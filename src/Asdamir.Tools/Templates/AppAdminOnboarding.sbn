@@ -198,7 +198,10 @@ DECLARE cfg_cur CURSOR LOCAL FAST_FORWARD FOR SELECT K, V, Cat, T FROM @Cfg;
 OPEN cfg_cur; FETCH NEXT FROM cfg_cur INTO @ck, @cv, @cc, @ct;
 WHILE @@FETCH_STATUS = 0
 BEGIN
-    EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=@ck, @category=@cc, @value=@cv, @valueType=@ct, @isSecret=0, @description=NULL, @updatedBy=N'seed';
+    -- Only a row the app does not have yet: re-running this script must not put back a default over a
+    -- value an operator set (it did until Tools 2.12.4).
+    IF NOT EXISTS (SELECT 1 FROM dbo.AppConfigurations WHERE AppId = @AppId AND [Key] = @ck)
+        EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=@ck, @category=@cc, @value=@cv, @valueType=@ct, @isSecret=0, @description=NULL, @updatedBy=N'seed';
     FETCH NEXT FROM cfg_cur INTO @ck, @cv, @cc, @ct;
 END
 CLOSE cfg_cur; DEALLOCATE cfg_cur;

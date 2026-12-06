@@ -94,12 +94,18 @@ CLOSE seed_cur; DEALLOCATE seed_cur;
 --    each app connects its OWN Paddle account — the secrets are seeded EMPTY + encrypted; set them from
 --    AppManagement. Crypto rail ships default-OFF with a TR-buyer geo-gate (policy: TCMB + non-MoR).
 --    Type codes: 0 text, 2 true/false. No description: the console explains each key in the operator's
---    language (Cfg.Desc.<Key>, AsdamirVault_200).
-EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Paddle:ApiKey',        @category=N'Payment', @value=N'', @valueType=N'0', @isSecret=1, @description=NULL, @updatedBy=N'seed';
-EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Paddle:WebhookSecret', @category=N'Payment', @value=N'', @valueType=N'0', @isSecret=1, @description=NULL, @updatedBy=N'seed';
-EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Paddle:Environment',   @category=N'Payment', @value=N'sandbox', @valueType=N'0', @isSecret=0, @description=NULL, @updatedBy=N'seed';
-EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Crypto:Enabled',       @category=N'Payment', @value=N'false', @valueType=N'2', @isSecret=0, @description=NULL, @updatedBy=N'seed';
-EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Crypto:BlockedBuyerCountries:0', @category=N'Payment', @value=N'TR', @valueType=N'0', @isSecret=0, @description=NULL, @updatedBy=N'seed';
+--    language (Cfg.Desc.<Key>, AsdamirVault_200). Only missing rows are written: re-running this seed
+--    must not blank a Paddle key an operator entered (it did until Tools 2.12.4).
+IF NOT EXISTS (SELECT 1 FROM dbo.AppConfigurations WHERE AppId = @AppId AND [Key] = N'Payment:Paddle:ApiKey')
+    EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Paddle:ApiKey',        @category=N'Payment', @value=N'', @valueType=N'0', @isSecret=1, @description=NULL, @updatedBy=N'seed';
+IF NOT EXISTS (SELECT 1 FROM dbo.AppConfigurations WHERE AppId = @AppId AND [Key] = N'Payment:Paddle:WebhookSecret')
+    EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Paddle:WebhookSecret', @category=N'Payment', @value=N'', @valueType=N'0', @isSecret=1, @description=NULL, @updatedBy=N'seed';
+IF NOT EXISTS (SELECT 1 FROM dbo.AppConfigurations WHERE AppId = @AppId AND [Key] = N'Payment:Paddle:Environment')
+    EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Paddle:Environment',   @category=N'Payment', @value=N'sandbox', @valueType=N'0', @isSecret=0, @description=NULL, @updatedBy=N'seed';
+IF NOT EXISTS (SELECT 1 FROM dbo.AppConfigurations WHERE AppId = @AppId AND [Key] = N'Payment:Crypto:Enabled')
+    EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Crypto:Enabled',       @category=N'Payment', @value=N'false', @valueType=N'2', @isSecret=0, @description=NULL, @updatedBy=N'seed';
+IF NOT EXISTS (SELECT 1 FROM dbo.AppConfigurations WHERE AppId = @AppId AND [Key] = N'Payment:Crypto:BlockedBuyerCountries:0')
+    EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=N'Payment:Crypto:BlockedBuyerCountries:0', @category=N'Payment', @value=N'TR', @valueType=N'0', @isSecret=0, @description=NULL, @updatedBy=N'seed';
 
 PRINT CONCAT('Billing seeded for ', @AppCode, ' (AppId=', CAST(@AppId AS NVARCHAR(64)), '): billing.view + /billing menu + Billing.Page.* localization + Payment:* config templates.');
 GO

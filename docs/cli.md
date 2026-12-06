@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.4.0` | — |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.12.3` | — |
+| `Asdamir.Tools` | `2.12.3` | `2.12.4` built, pending publish |
 | `Asdamir.Web` | `2.10.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -579,8 +579,9 @@ runs; re-run the script after migrating that vault.
 **Its settings carry their type (Tools 2.12.3+).** Each `@Cfg` row has a fourth column, the type code the
 console edits and checks the value against (`1` number, `2` true/false; `0` text, `3` JSON). Earlier scripts
 store the word `string` for every row; the console reads that as Text, and `AsdamirVault_200` gives the
-framework's settings their real type. Re-running the script still writes every `@Cfg` value back to its
-default — an operator's change to one of those rows is replaced.
+framework's settings their real type. Re-running the script (and `seed_billing.sql`) adds the settings the
+app lacks and leaves the ones it has alone (Tools 2.12.4+); an earlier script writes every value back to its
+default, so an operator's change — or an entered Paddle key — is lost when it is run again.
 
 **`run-tests.sh` is green only when the run was clean.** The generated wrapper used to discard `dotnet
 test`'s exit code and print a skipped test as one quiet line. It now fails when `dotnet test` exits non-zero
