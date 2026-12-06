@@ -2655,12 +2655,12 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.12.6</code></td>
+<td><code>2.13.0</code></td>
 <td>—</td>
 </tr>
 <tr>
 <td><code>Asdamir.Web</code></td>
-<td><code>2.10.1</code></td>
+<td><code>2.11.0</code></td>
 <td>—</td>
 </tr>
 </tbody>
@@ -2937,7 +2937,11 @@ brings every setting it needs (<code>SmokeFactory</code>), so <code>./run-tests.
 server, in both modes. Besides the health and audit-trail tests it pins the sign-in attempt limit
 (<code>SignInRateLimitTests</code>: the eleventh request to <code>gateway/auth/login</code> within a minute answers 429) and, since
 Tools 2.7.0, the reverse-proxy wiring (<code>TrustedProxyTests</code>: behind a listed proxy each client has its own
-limit; a forwarded address from anyone else is ignored).</p>
+limit; a forwarded address from anyone else is ignored). A commercial app's test host reaches no running
+AppManagement (Tools 2.13.0+): its control-plane address is <code>https://appmanagement.invalid/</code>, every named HTTP
+client answers from a stand-in that records what it was sent, and <code>AppManagementIsolationTests</code> pins both —
+plus that two test hosts in one process keep their own logs (the generated hosts call <code>UseSerilog</code> with
+<code>preserveStaticLogger: true</code>).</p>
 <blockquote>
 <p>The verb comes first: <strong><code>asdamir new app|entity|page|feature|module|mobile</code></strong>, <strong><code>asdamir add field</code></strong>, <strong><code>asdamir rollback</code></strong> (the inverse of <code>new feature</code>), and <strong><code>asdamir rollback app</code></strong> (the inverse of <code>new app</code> — whole-app teardown).</p>
 </blockquote>
@@ -3155,8 +3159,55 @@ app gets thirteen in its own table: the first four, the three <code>RateLimiting
 <code>Security:MaxLoginAttempts</code>, <code>Security:LockoutMinutes</code>, <code>Security.Otp.TtlMinutes</code>, <code>Security.Otp.MaxAttempts</code>.
 Earlier versions seeded 28 (<code>App:*</code>, <code>Blazor:*</code>, <code>Features:*</code>, <code>Email:*</code> and others) that nothing read. On
 a control plane with <code>AsdamirVault_199</code> the ones without any meaning for an app are removed from apps
-registered back then (and kept in <code>dbo.AppConfigurationsRemoved</code>); what remains of the old set are five
-<code>Blazor:*</code> connection settings, which nothing applies yet.</p>
+registered back then (and kept in <code>dbo.AppConfigurationsRemoved</code>); <code>AsdamirVault_202</code> removes the last five,
+the <code>Blazor:*</code> connection settings, the same way — nothing applied them, and they belong to the Server (next
+paragraph).</p>
+<p><strong>The Server's connection settings are its own configuration (Tools 2.13.0+, Asdamir.Web 2.11.0+).</strong> The
+generated Server calls <code>.AddAsdamirConnectionSettings(builder.Configuration)</code> after
+<code>AddInteractiveServerComponents()</code> and reads, from its own <code>appsettings.json</code> / environment (<code>Blazor__…</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>ASP.NET Core default</th>
+<th>Allowed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Blazor:ClientTimeoutSeconds</code> — longest the server waits for a message from the browser</td>
+<td>30</td>
+<td>30–3600</td>
+</tr>
+<tr>
+<td><code>Blazor:KeepAliveIntervalSeconds</code> — how often the server pings the browser</td>
+<td>15</td>
+<td>1–15</td>
+</tr>
+<tr>
+<td><code>Blazor:HandshakeTimeoutSeconds</code></td>
+<td>15</td>
+<td>1–300</td>
+</tr>
+<tr>
+<td><code>Blazor:JSInteropTimeoutSeconds</code> — longest a script call in the browser may take</td>
+<td>60</td>
+<td>1–600</td>
+</tr>
+<tr>
+<td><code>Blazor:DisconnectedCircuitRetentionMinutes</code> — how long a lost screen waits for a reconnect</td>
+<td>3</td>
+<td>1–1440</td>
+</tr>
+</tbody>
+</table>
+<p>They cannot come from AppManagement: ASP.NET Core builds these options while the Server maps its endpoints,
+before it listens, so a value delivered later would never apply. A change takes effect at the next start. An
+absent key leaves the default; a value that cannot work stops the Server at startup with a message naming the
+key — the browser gives up on a server silent for 30 seconds (so a keep-alive above 15 drops every screen) and
+pings every 15 (so a client timeout under 30 drops healthy ones). <code>Blazor:ClientTimeoutMinutes</code>, the old row's
+name, is refused with the name of its replacement. <em>An app generated earlier:</em> add the call (<code>asdamir app
+doctor</code> lists it as missing wiring) and bump <code>Asdamir.Web</code> to 2.11.0.</p>
 <p><strong>A commercial app receives its own settings at startup (Tools 2.11.0+, Asdamir.Data 2.6.0+).</strong> The
 generated Gateway asks AppManagement for its rows (<code>GET api/admin/auth/app-settings</code>, signed with the app's
 service key) once before it serves — it waits up to five seconds — and every five minutes afterwards, and
