@@ -358,6 +358,9 @@ GO
 ------------------------------------------------------------------------------------------------------
 -- Runtime configuration — all active rows. Single-tenant (no AppId). The free schema keeps only
 -- UpdatedAtUtc, so it is projected AS UpdatedAt to preserve the commercial output shape.
+-- IsActive = 1: an inactive row does not apply, as in the framework's configuration source that the
+-- rest of the Gateway reads (until Tools 2.12.6 this returned every row, so the session answer used a
+-- row the sign-in rules ignored).
 ------------------------------------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE [dbo].[AppConfiguration_GetAll]
 AS
@@ -366,6 +369,7 @@ BEGIN
     SELECT Id, [Key], Value, IsActive, IsEncrypted, Category, Description,
            CreatedAt, UpdatedAtUtc AS UpdatedAt, CreatedBy, UpdatedBy
       FROM dbo.AppConfigurations
+     WHERE IsActive = 1
      ORDER BY [Key];
 END
 GO

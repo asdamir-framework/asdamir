@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.4.0` | — |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.12.5` | — |
+| `Asdamir.Tools` | `2.12.5` | `2.12.6` built, pending publish |
 | `Asdamir.Web` | `2.10.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,15 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.12.6] — 2026-12-06 — an inactive setting row does not apply in a free-mode app
+
+### Fixed
+- A free-mode app's session answer (`gateway/client-settings`) read the settings through
+  `dbo.AppConfiguration_GetAll`, which returned every row, while the sign-in rules and the rest of the
+  Gateway read active rows only: a row switched off (`IsActive = 0`) still set the session timeout. The
+  procedure now returns active rows, as its comment always said. *Apps generated earlier:* restate the
+  procedure in a new migration (`docs/cli.md`).
 
 ## [Tools 2.12.5] — 2026-12-06 — a free-mode app's code length is its setting
 

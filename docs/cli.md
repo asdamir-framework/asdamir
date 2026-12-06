@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.4.0` | — |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.12.5` | — |
+| `Asdamir.Tools` | `2.12.5` | `2.12.6` built, pending publish |
 | `Asdamir.Web` | `2.10.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -467,6 +467,26 @@ IF NOT EXISTS (SELECT 1 FROM dbo.AppConfigurations WHERE [Key] = N'Security.Otp.
     INSERT INTO dbo.AppConfigurations ([Key], [Value], Category, ValueType, IsSecret, CreatedBy, UpdatedBy)
     VALUES (N'Security.Otp.CodeLength', N'6', N'Security', N'1', 0, N'migration', N'migration');
 ```
+
+**An inactive row does not apply (Tools 2.12.6+).** A row with `IsActive = 0` is left out everywhere in the
+Gateway: the session answer (`gateway/client-settings`) read the table through `dbo.AppConfiguration_GetAll`,
+which returned every row, while the sign-in rules and the rest of the Gateway (the framework's configuration
+source) read active rows only. *An app generated earlier:* restate the procedure in ONE new migration:
+
+```sql
+CREATE OR ALTER PROCEDURE [dbo].[AppConfiguration_GetAll]
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT Id, [Key], Value, IsActive, IsEncrypted, Category, Description,
+           CreatedAt, UpdatedAtUtc AS UpdatedAt, CreatedBy, UpdatedBy
+      FROM dbo.AppConfigurations
+     WHERE IsActive = 1
+     ORDER BY [Key];
+END
+```
+
+(A commercial app needs nothing: the control plane applies the same rule to its rows.)
 
 The same release makes **refresh-token rotation** one statement (`dbo.RefreshToken_ValidateAndRotate`): of two
 requests presenting the same refresh token, exactly one gets a new pair, and a token presented again after it

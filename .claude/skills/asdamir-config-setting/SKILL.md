@@ -86,3 +86,7 @@ The free-mode `@Cfg` rows carry the same type code as the commercial ones (4th c
 that has a commercial twin is read with the SAME range and fallback in both modes (the free-mode sign-in
 controller's `Setting(key, fallback, min, max)` mirrors `AppSignInRules`): read a number with `int.TryParse`, never
 `GetValue<int?>` — that throws on a value that is not a number and fails the request.
+
+**`IsActive = 0` means "does not apply", in every reader, in both modes.** The framework's configuration source
+reads active rows only, AppManagement applies the same rule to a managed app's rows, and the free-mode
+`AppConfiguration_GetAll` filters too (Tools 2.12.6). A new reader of an app's rows asks for the active ones.
