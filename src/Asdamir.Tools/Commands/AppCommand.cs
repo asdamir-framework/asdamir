@@ -561,6 +561,8 @@ public static class AppCommand
             // A session ended in AppManagement is refused by this app's Gateway (commercial only: a free app
             // has no control plane that could end one).
             written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/SessionCutoffTests.cs", "GatewayTestsSessionCutoffs", model);
+            // A test host reaches no real AppManagement, and two test hosts keep their own logs.
+            written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/AppManagementIsolationTests.cs", "GatewayTestsAppManagementIsolation", model);
         }
 
         // Opt-in billing (--billing). Emitted ONLY when --billing is passed; without it not a single billing

@@ -4,6 +4,9 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+{{ if !IsFreeMode ~}}
+using Microsoft.Extensions.Http;
+{{ end ~}}
 using {{ GatewayNamespace }}.Audit;
 
 namespace {{ GatewayNamespace }}.Tests;
@@ -42,7 +45,10 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
         builder.UseSetting("Security:EncryptionKey", "smoke-test-encryption-key-not-a-secret-0123456789");
 {{ end ~}}
         builder.UseSetting("AdminConsole:ClientId", "smoke");
-        builder.UseSetting("AdminConsole:BaseUrl", "https://localhost:5202/");
+        // An address nothing answers (RFC 6761: .invalid never resolves). It was the running AppManagement's
+        // (https://localhost:5202/): a client not bound to the stand-in below sent this host's warnings there,
+        // signed with the app's real service key from user secrets — refused only because Jwt:Audience differs.
+        builder.UseSetting("AdminConsole:BaseUrl", ControlPlaneAddress);
         // Never the app's own ./audit-spool: a test host that found the developer's waiting entries there would
         // deliver them, and one that wrote there would leave test entries for the real app to deliver.
         builder.UseSetting("Audit:SpoolDirectory", Path.Combine(Path.GetTempPath(), "{{ AppName }}-tests-audit-spool", Guid.NewGuid().ToString("N")));
@@ -56,24 +62,31 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
             // Test-only controllers in this assembly (AuditProbeController).
             services.AddControllers().AddApplicationPart(typeof(SmokeFactory).Assembly);
 {{ if !IsFreeMode ~}}
-            // AppManagement is never called from a test: the host's settings may point at a running one, and a
-            // sign-in test would become a real failed sign-in there. This stands in for it.
-            services.AddHttpClient("appmgmt").ConfigurePrimaryHttpMessageHandler(() => new AppManagementStub());
-            // The same stand-in answers the background reader of ended sessions (nothing ended, unless a test
-            // sets SessionCutoffs below), so a test host never asks a real AppManagement.
+            // AppManagement is never called from a test: a sign-in test would become a real failed sign-in there,
+            // and a forwarded warning a real row in its error log. EVERY named HTTP client of this host — the
+            // sign-in proxy, the log and audit forwarders, the readers of ended sessions and of this app's
+            // settings, and any client added later — answers from the stand-in. ConfigureAll, not a list of
+            // names: a list is what left the log forwarder pointing at the running control plane.
+            // A test sets SessionCutoffs / AppSettings below and asks the reader to refresh.
             services.AddSingleton<SessionCutoffsAnswer>();
-            services.AddHttpClient(Asdamir.Data.Sessions.CentralSessionCutoffs.HttpClientName)
-                .ConfigurePrimaryHttpMessageHandler(sp => new AppManagementStub(sp.GetRequiredService<SessionCutoffsAnswer>()));
-            // …and the reader of this app's settings.
-            // It starts with AppSettingsJson; a test changes AppSettings.Json and asks the reader to refresh.
             services.AddSingleton(new AppSettingsAnswer { Json = AppSettingsJson });
-            services.AddHttpClient(Asdamir.Data.Configuration.CentralAppSettings.HttpClientName)
-                .ConfigurePrimaryHttpMessageHandler(sp => new AppManagementStub(appSettings: sp.GetRequiredService<AppSettingsAnswer>()));
+            services.AddSingleton<AppManagementCalls>();
+            services.ConfigureAll<HttpClientFactoryOptions>(o => o.HttpMessageHandlerBuilderActions.Add(b =>
+                b.PrimaryHandler = new AppManagementStub(
+                    b.Services.GetRequiredService<SessionCutoffsAnswer>(),
+                    b.Services.GetRequiredService<AppSettingsAnswer>(),
+                    b.Services.GetRequiredService<AppManagementCalls>())));
 {{ end ~}}
         });
     }
 
+    /// <summary>The control plane's address in a test host: one that no name server will ever resolve.</summary>
+    public const string ControlPlaneAddress = "https://appmanagement.invalid/";
+
 {{ if !IsFreeMode ~}}
+    /// <summary>Every request this host's HTTP clients sent to the AppManagement stand-in.</summary>
+    public AppManagementCalls ControlPlaneCalls => Services.GetRequiredService<AppManagementCalls>();
+
     /// <summary>What the AppManagement stand-in answers when the Gateway asks which sessions were ended.</summary>
     public SessionCutoffsAnswer SessionCutoffs => Services.GetRequiredService<SessionCutoffsAnswer>();
 
@@ -89,25 +102,48 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
 /// <summary>
 /// Stands in for AppManagement in tests: every sign-in is refused, and the client settings it serves are
 /// deliberately NOT the defaults (777 / 77), so a test can tell "relayed from AppManagement" from "fell back".
+/// Forwarded logs and audit entries are accepted (202) and recorded. Every answer carries
+/// <see cref="Header"/>, so a test can tell the stand-in's answer from a real network's.
 /// </summary>
-public sealed class AppManagementStub(SessionCutoffsAnswer? cutoffs = null, AppSettingsAnswer? appSettings = null) : HttpMessageHandler
+public sealed class AppManagementStub(SessionCutoffsAnswer? cutoffs = null, AppSettingsAnswer? appSettings = null, AppManagementCalls? calls = null) : HttpMessageHandler
 {
+    /// <summary>The header on every answer the stand-in gives.</summary>
+    public const string Header = "X-Test-Stand-In";
+
     /// <inheritdoc />
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var path = request.RequestUri!.AbsolutePath;
-        var (status, json) = path.EndsWith("/app-client-settings", StringComparison.Ordinal)
+        var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(ct);
+        calls?.Add(path, body);
+        var (status, json) = path.EndsWith("/ingest", StringComparison.Ordinal)
+            ? (System.Net.HttpStatusCode.Accepted, "{}")
+            : path.EndsWith("/app-client-settings", StringComparison.Ordinal)
             ? (System.Net.HttpStatusCode.OK, """{"idleSeconds":777,"countdownSeconds":77,"otpCodeLifetimeSeconds":120}""")
             : path.EndsWith("/app-session-cutoffs", StringComparison.Ordinal)
                 ? (System.Net.HttpStatusCode.OK, cutoffs?.Json ?? """{"users":[]}""")
                 : path.EndsWith("/app-settings", StringComparison.Ordinal)
                     ? (System.Net.HttpStatusCode.OK, appSettings?.Json ?? """{"settings":[]}""")
                 : (System.Net.HttpStatusCode.Unauthorized, """{"error":"Invalid credentials"}""");
-        return Task.FromResult(new HttpResponseMessage(status)
+        var response = new HttpResponseMessage(status)
         {
             Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
-        });
+        };
+        response.Headers.Add(Header, "AppManagement");
+        return response;
     }
+}
+
+/// <summary>The requests a test host sent to the AppManagement stand-in, in order: path and body.</summary>
+public sealed class AppManagementCalls
+{
+    private readonly ConcurrentQueue<(string Path, string Body)> _calls = new();
+
+    /// <summary>Records one request.</summary>
+    public void Add(string path, string body) => _calls.Enqueue((path, body));
+
+    /// <summary>Everything sent so far.</summary>
+    public IReadOnlyList<(string Path, string Body)> All => [.. _calls];
 }
 
 /// <summary>The stand-in's answer to "what are my settings?" — a test changes it, then asks the reader to refresh.</summary>

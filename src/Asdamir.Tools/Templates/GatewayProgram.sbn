@@ -34,6 +34,11 @@ var builder = WebApplication.CreateBuilder(args);
 // AppManagement verifies it against the public key registered for this app and resolves the AppId from that
 // token (never the payload), so the token can speak for this app only. The forward is FAIL-SAFE (down/slow central never blocks a
 // request; the local File keeps every line) and opt-out via AppLog:ForwardToCentral (default on).
+// preserveStaticLogger: this host's ILogger writes to ITS OWN logger, not to the process-wide Serilog.Log.Logger.
+// Without it every host in a process (a test suite's WebApplicationFactory instances) replaces that one static
+// logger: a warning written by one test host went to the last-started host's sinks, and disposing any host
+// closed the static logger, after which the others logged nothing at all (measured on a generated app). Nothing
+// in this app writes through the static Log.* API; code that needs a logger takes ILogger<T>.
 builder.Host.UseSerilog((ctx, services, lc) =>
 {
     lc.MinimumLevel.Information()
@@ -72,7 +77,7 @@ builder.Host.UseSerilog((ctx, services, lc) =>
         }, services.GetRequiredService<IHttpClientFactory>()));
     }
 {{ end ~}}
-});
+}, preserveStaticLogger: true);
 
 {{ if IsFreeMode ~}}
 // Audit: a global filter records every state-changing request (POST/PUT/PATCH/DELETE) to this app's own

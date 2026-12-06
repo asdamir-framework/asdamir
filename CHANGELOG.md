@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
 | `Asdamir.Tools` | `2.12.6` | `2.13.0` built, pending publish |
-| `Asdamir.Web` | `2.10.1` | `2.11.0` built, pending publish |
+| `Asdamir.Web` | `2.11.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -46,6 +46,21 @@ commercial customers.
   `AddInteractiveServerComponents()` and pin Web 2.11.0 (`asdamir app doctor` lists it). The five `Blazor:*`
   rows older commercial apps were registered with were read by nothing; AppManagement removes them
   (`AsdamirVault_202`) — they cannot be delivered, because the options are built before the host listens.
+
+### Fixed
+- **Tools 2.13.0 — a commercial app's test host could reach a running control plane.** The generated
+  `SmokeFactory` pointed `AdminConsole:BaseUrl` at `https://localhost:5202/` and bound only some of its named
+  HTTP clients to the stand-in; the log and audit forwarders went to the network, signed with the app's service
+  key from user secrets. The address is now `https://appmanagement.invalid/` (never resolves) and every named
+  client answers from the stand-in (`ConfigureAll<HttpClientFactoryOptions>`). New generated
+  `AppManagementIsolationTests`.
+- **Tools 2.13.0 — every generated host logs to its own Serilog logger** (`preserveStaticLogger: true` on
+  `UseSerilog`, Gateway and Server). With the process-wide `Log.Logger`, test hosts in one process wrote into
+  each other's sinks and disposing one silenced the others.
+- *Existing commercial apps (test projects):* point `SmokeFactory`'s `AdminConsole:BaseUrl` at
+  `https://appmanagement.invalid/`, bind the stand-in with one `services.ConfigureAll<HttpClientFactoryOptions>(…)`,
+  add `preserveStaticLogger: true` to both `UseSerilog` calls, and copy `AppManagementIsolationTests.cs` from a
+  freshly generated app.
 
 ## [Tools 2.12.6] — 2026-12-06 — an inactive setting row does not apply in a free-mode app
 

@@ -21,13 +21,17 @@ var builder = WebApplication.CreateBuilder(args);
 // Logging — Console + File (Serilog). This is the UI tier: per the layered rule it never touches a
 // database, so there is NO DB sink here (the Gateway/API tier owns DB logging via dbo.AppLog).
 // Page errors are surfaced by the Blazor error boundary + UseExceptionHandler("/Error") below.
+// preserveStaticLogger: this host logs to its own logger, not the process-wide Serilog.Log.Logger — otherwise
+// several hosts in one process (test factories) write into each other's sinks and disposing one silences the
+// rest. Nothing here uses the static Log.* API.
 builder.Host.UseSerilog((ctx, lc) => lc
     .MinimumLevel.Information()
     .MinimumLevel.Override("Microsoft", Serilog.Events.LogEventLevel.Warning)
     .Enrich.FromLogContext()
     .Enrich.WithProperty("App", "{{ ServerProject }}")
     .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}")
-    .WriteTo.File("logs/{{ AppNameLower }}-ui-.log", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7));
+    .WriteTo.File("logs/{{ AppNameLower }}-ui-.log", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7),
+    preserveStaticLogger: true);
 
 // Razor Components (Blazor Web App) with Server interactivity. The connection settings (Blazor:* —
 // ClientTimeoutSeconds, KeepAliveIntervalSeconds, HandshakeTimeoutSeconds, JSInteropTimeoutSeconds,

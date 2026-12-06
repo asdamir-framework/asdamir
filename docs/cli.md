@@ -23,7 +23,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
 | `Asdamir.Tools` | `2.12.6` | `2.13.0` built, pending publish |
-| `Asdamir.Web` | `2.10.1` | `2.11.0` built, pending publish |
+| `Asdamir.Web` | `2.11.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -210,7 +210,11 @@ brings every setting it needs (`SmokeFactory`), so `./run-tests.sh` is green on 
 server, in both modes. Besides the health and audit-trail tests it pins the sign-in attempt limit
 (`SignInRateLimitTests`: the eleventh request to `gateway/auth/login` within a minute answers 429) and, since
 Tools 2.7.0, the reverse-proxy wiring (`TrustedProxyTests`: behind a listed proxy each client has its own
-limit; a forwarded address from anyone else is ignored).
+limit; a forwarded address from anyone else is ignored). A commercial app's test host reaches no running
+AppManagement (Tools 2.13.0+): its control-plane address is `https://appmanagement.invalid/`, every named HTTP
+client answers from a stand-in that records what it was sent, and `AppManagementIsolationTests` pins both —
+plus that two test hosts in one process keep their own logs (the generated hosts call `UseSerilog` with
+`preserveStaticLogger: true`).
 
 > The verb comes first: **`asdamir new app|entity|page|feature|module|mobile`**, **`asdamir add field`**, **`asdamir rollback`** (the inverse of `new feature`), and **`asdamir rollback app`** (the inverse of `new app` — whole-app teardown).
 
