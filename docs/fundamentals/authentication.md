@@ -270,6 +270,29 @@ The anonymous auth endpoints are rate limited per client IP, each in its own buc
 | `ForgotPassword` | `forgot-password` | 5 per 60 s |
 | `ResetPassword` | `reset-password` | 5 per 60 s |
 
+## Password policy
+
+`Asdamir.Core.Validation.PasswordPolicy` (Core 2.5.0) holds the rules a **new** password must meet: a
+minimum length and four switches — an upper-case letter, a lower-case letter, a digit, a symbol (a
+character that is neither a letter, a digit nor white space). It is read by setting name, from wherever the
+host keeps its settings:
+
+```csharp
+var policy = PasswordPolicy.From(key => configuration[key]);   // Password:MinLength, Password:RequireDigit, …
+IReadOnlyList<PasswordRule> failed = policy.Check(newPassword);  // empty = accepted
+```
+
+| Setting | Meaning | When absent or unreadable |
+|---|---|---|
+| `Password:MinLength` | fewest characters, held between 8 and 128 | 8 |
+| `Password:RequireUppercase` / `RequireLowercase` / `RequireDigit` / `RequireSymbol` | `true` requires one such character | off |
+
+Check it where a password is **set** (created, reset, changed) — never at sign-in, so tightening the policy
+locks nobody out. Characters are counted as Unicode characters and classified by their Unicode category, so
+"Ş" is an upper-case letter and an emoji is one character. A setting cannot weaken the policy below 8
+characters. The AdminConsole applies it per managed app from the app's own settings; a free-mode app does
+not apply it yet.
+
 ## Upgrade notes
 
 - **Operators sign in once more after upgrading the AdminConsole.** A console cookie issued before sessions carried a `sid` claim is rejected; the next request lands on the login page.

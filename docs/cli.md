@@ -19,10 +19,10 @@ dotnet tool install -g Asdamir.Tools
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.4.0` | — |
+| `Asdamir.Core` | `2.4.0` | `2.5.0` built, pending publish |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.13.0` | — |
+| `Asdamir.Tools` | `2.13.0` | `2.13.1` built, pending publish |
 | `Asdamir.Web` | `2.11.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -335,12 +335,15 @@ user is signed out to re-authenticate with the new password. Add features exactl
 `asdamir new feature …` (see the free-mode note under it).
 
 **Which settings a new app starts with (Tools 2.12.0+).** Only ones that are read. A **commercial** app gets
-fourteen rows in AsdamirVault under its `AppId`. Nine are applied by the control plane for that app:
-`Session:IdleSeconds`, `Session:CountdownSeconds`, `Jwt:AccessTokenLifetimeMinutes`,
-`Jwt:RefreshTokenLifetimeDays`, and the app's own sign-in rules — `Security:MaxLoginAttempts`,
+nineteen rows in AsdamirVault under its `AppId` (fourteen before Tools 2.13.1). Fourteen are applied by the
+control plane for that app: `Session:IdleSeconds`, `Session:CountdownSeconds`, `Jwt:AccessTokenLifetimeMinutes`,
+`Jwt:RefreshTokenLifetimeDays`, the app's own sign-in rules — `Security:MaxLoginAttempts`,
 `Security:LockoutMinutes`, `Security.Otp.TtlMinutes`, `Security.Otp.MaxAttempts`, `Security.Otp.CodeLength`
 (a rule with no row falls back to the console's own rule; needs a control plane with `AsdamirVault_196`'s
-release — an older one ignores the five and applies the console's rule to every app). Five are applied by the
+release — an older one ignores the five and applies the console's rule to every app) — and its password
+policy, `Password:MinLength` (8) and `Password:RequireUppercase` / `RequireLowercase` / `RequireDigit` /
+`RequireSymbol` (false), checked wherever a password of the app is set (needs `AsdamirVault_206`, which also
+adds the rows to apps registered earlier). Five are applied by the
 app's own Gateway: `RateLimiting:Auth:PermitLimit` / `WindowSeconds`, the sign-in request limit per client
 address, and `RateLimiting:Global:Enabled` / `PermitLimit` / `WindowSeconds`, the general limit — see the
 next two paragraphs. A **free-mode**

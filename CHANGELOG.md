@@ -15,10 +15,10 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.4.0` | — |
+| `Asdamir.Core` | `2.4.0` | `2.5.0` built, pending publish |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.13.0` | — |
+| `Asdamir.Tools` | `2.13.0` | `2.13.1` built, pending publish |
 | `Asdamir.Web` | `2.11.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,19 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Core 2.5.0 · Tools 2.13.1] — 2026-12-08 — a password policy
+
+### Added
+- **Asdamir.Core 2.5.0:** `Asdamir.Core.Validation.PasswordPolicy` — the rules a new password must meet: a
+  minimum length (held between 8 and 128) and four switches — upper-case, lower-case, digit, symbol. Read by
+  setting name (`Password:MinLength`, `Password:RequireUppercase`, `Password:RequireLowercase`,
+  `Password:RequireDigit`, `Password:RequireSymbol`) through `PasswordPolicy.From(key => configuration[key])`;
+  `Check(password)` lists every rule the password fails. Characters are counted and classified by Unicode
+  ("Ş" is upper-case, an emoji is one character). Check it where a password is set, never at sign-in. No
+  existing member changed. See `docs/fundamentals/authentication.md`, "Password policy".
+- **Asdamir.Tools 2.13.1:** a new commercial app's registration script seeds the app's five `Password:*`
+  settings with values that change nothing (8, off). No command changed.
 
 ## [Web 2.11.1] — 2026-12-07 — the grid's Excel file is the API tier's Excel file
 

@@ -183,6 +183,13 @@ INSERT INTO @Cfg VALUES
     (N'Security.Otp.TtlMinutes', N'3', N'Security', N'1'),
     (N'Security.Otp.MaxAttempts', N'3', N'Security', N'1'),
     (N'Security.Otp.CodeLength', N'6', N'Security', N'1'),
+    -- This app's password policy — AppManagement checks a NEW password against it wherever one is set
+    -- (the console's Users screen, the app's change-password, the e-mailed reset link). Never at sign-in.
+    (N'Password:MinLength', N'8', N'Security', N'1'),
+    (N'Password:RequireUppercase', N'false', N'Security', N'2'),
+    (N'Password:RequireLowercase', N'false', N'Security', N'2'),
+    (N'Password:RequireDigit', N'false', N'Security', N'2'),
+    (N'Password:RequireSymbol', N'false', N'Security', N'2'),
     -- Request limit on this app's sign-in endpoints, per client address. The Gateway applies it: it asks
     -- AppManagement for its rows before it serves and every five minutes (AddCentralAppSettings).
     (N'RateLimiting:Auth:PermitLimit', N'10', N'RateLimiting', N'1'),
