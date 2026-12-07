@@ -2700,6 +2700,11 @@ that length in Excel (a cell cannot hold more); a <code>DateTimeOffset</code> is
 <p>Since Web 2.10.1 the files of the export menu (CSV, Excel, PDF) leave through <code>IFileDownloadService</code>
 (above) instead of as base64 text in one script call; a host that registered <code>IExportService</code> by hand,
 without <code>AddUIServices()</code>, keeps the old way.</p>
+<p>Since Web 2.11.1 the grid's Excel file is written by the same code as <code>TabularExport.WriteExcelAsync</code>
+(one writer, compiled into both packages): typed cells, one format per column, a header row that stays in
+view, a filter. A grid title Excel cannot use as a sheet name (more than 31 characters, or one of
+<code>: \ / ? * [ ]</code>) is cleaned instead of failing the export, a cell longer than 32,767 characters is cut, and a
+<code>DateTimeOffset</code> is a date in UTC. The rows are those the grid holds; the file is built in memory.</p>
 <p><code>AsdamirGrid</code>'s Copy / Print / Download actions load the package's own ES module, <code>_content/Asdamir.Web/js/asdamir-grid.js</code>, on first use (an export click — never at render). A host therefore needs <strong>no script tag and no global functions</strong> for the grid; the module is a real file served under <code>script-src 'self'</code>, so it works under an enforced CSP. The other package scripts live beside it under <code>_content/Asdamir.Web/js/</code> — including <code>auth-guard.js</code>, the back-button guard imported by <code>AuthenticationGuard</code>.</p>
 <h3 id="signature-pad-asdamirsignaturepad">Signature pad (<code>AsdamirSignaturePad</code>)<a class="headerlink" href="#signature-pad-asdamirsignaturepad" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>&lt;AsdamirSignaturePad OnSignatureValidated=&quot;OnSigned&quot; /&gt;
