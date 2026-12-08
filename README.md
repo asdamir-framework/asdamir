@@ -31,7 +31,7 @@ Asdamir gives you two things at once:
 
 <!-- published-versions:begin — GENERATED from src/Asdamir.Tools/published-versions.json by
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
-> Status: stable. Open-core packages on nuget.org — `Asdamir.Core` `2.5.0`, `Asdamir.Data` `2.7.0`, `Asdamir.Payments` `1.3.1`, `Asdamir.Tools` `2.13.5`, `Asdamir.Web` `2.13.0`. Production-ready; semantic versioning —
+> Status: stable. Open-core packages on nuget.org — `Asdamir.Core` `2.5.0`, `Asdamir.Data` `2.8.0`, `Asdamir.Payments` `1.3.1`, `Asdamir.Tools` `2.13.5`, `Asdamir.Web` `2.13.1`. Production-ready; semantic versioning —
 > breaking changes bump the major. The production-readiness features below are in place.
 <!-- published-versions:end -->
 
