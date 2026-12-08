@@ -860,6 +860,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#password-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Password policy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#upgrade-notes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1923,6 +1934,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#password-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Password policy
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#upgrade-notes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2363,6 +2385,40 @@ and routes to <code>/login</code>. See <a href="../../mobile/">Mobile App</a>.</
 </tr>
 </tbody>
 </table>
+<h2 id="password-policy">Password policy<a class="headerlink" href="#password-policy" title="Permanent link">&para;</a></h2>
+<p><code>Asdamir.Core.Validation.PasswordPolicy</code> (Core 2.5.0) holds the rules a <strong>new</strong> password must meet: a
+minimum length and four switches — an upper-case letter, a lower-case letter, a digit, a symbol (a
+character that is neither a letter, a digit nor white space). It is read by setting name, from wherever the
+host keeps its settings:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kt">var</span><span class="w"> </span><span class="n">policy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">PasswordPolicy</span><span class="p">.</span><span class="n">From</span><span class="p">(</span><span class="n">key</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">configuration</span><span class="p">[</span><span class="n">key</span><span class="p">]);</span><span class="w">   </span><span class="c1">// Password:MinLength, Password:RequireDigit, …</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">IReadOnlyList</span><span class="o">&lt;</span><span class="n">PasswordRule</span><span class="o">&gt;</span><span class="w"> </span><span class="n">failed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">policy</span><span class="p">.</span><span class="n">Check</span><span class="p">(</span><span class="n">newPassword</span><span class="p">);</span><span class="w">  </span><span class="c1">// empty = accepted</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+<th>When absent or unreadable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Password:MinLength</code></td>
+<td>fewest characters, held between 8 and 128</td>
+<td>8</td>
+</tr>
+<tr>
+<td><code>Password:RequireUppercase</code> / <code>RequireLowercase</code> / <code>RequireDigit</code> / <code>RequireSymbol</code></td>
+<td><code>true</code> requires one such character</td>
+<td>off</td>
+</tr>
+</tbody>
+</table>
+<p>Check it where a password is <strong>set</strong> (created, reset, changed) — never at sign-in, so tightening the policy
+locks nobody out. Characters are counted as Unicode characters and classified by their Unicode category, so
+"Ş" is an upper-case letter and an emoji is one character. A setting cannot weaken the policy below 8
+characters. The AdminConsole applies it per managed app from the app's own settings; a free-mode app does
+not apply it yet.</p>
 <h2 id="upgrade-notes">Upgrade notes<a class="headerlink" href="#upgrade-notes" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Operators sign in once more after upgrading the AdminConsole.</strong> A console cookie issued before sessions carried a <code>sid</code> claim is rejected; the next request lands on the login page.</li>

@@ -2640,7 +2640,7 @@
 <tbody>
 <tr>
 <td><code>Asdamir.Core</code></td>
-<td><code>2.4.0</code></td>
+<td><code>2.5.0</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -2655,7 +2655,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.13.0</code></td>
+<td><code>2.13.1</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -3146,12 +3146,15 @@ opaque localized message so accounts can't be probed). On success <strong>every 
 user is signed out to re-authenticate with the new password. Add features exactly as in commercial mode with
 <code>asdamir new feature …</code> (see the free-mode note under it).</p>
 <p><strong>Which settings a new app starts with (Tools 2.12.0+).</strong> Only ones that are read. A <strong>commercial</strong> app gets
-fourteen rows in AsdamirVault under its <code>AppId</code>. Nine are applied by the control plane for that app:
-<code>Session:IdleSeconds</code>, <code>Session:CountdownSeconds</code>, <code>Jwt:AccessTokenLifetimeMinutes</code>,
-<code>Jwt:RefreshTokenLifetimeDays</code>, and the app's own sign-in rules — <code>Security:MaxLoginAttempts</code>,
+nineteen rows in AsdamirVault under its <code>AppId</code> (fourteen before Tools 2.13.1). Fourteen are applied by the
+control plane for that app: <code>Session:IdleSeconds</code>, <code>Session:CountdownSeconds</code>, <code>Jwt:AccessTokenLifetimeMinutes</code>,
+<code>Jwt:RefreshTokenLifetimeDays</code>, the app's own sign-in rules — <code>Security:MaxLoginAttempts</code>,
 <code>Security:LockoutMinutes</code>, <code>Security.Otp.TtlMinutes</code>, <code>Security.Otp.MaxAttempts</code>, <code>Security.Otp.CodeLength</code>
 (a rule with no row falls back to the console's own rule; needs a control plane with <code>AsdamirVault_196</code>'s
-release — an older one ignores the five and applies the console's rule to every app). Five are applied by the
+release — an older one ignores the five and applies the console's rule to every app) — and its password
+policy, <code>Password:MinLength</code> (8) and <code>Password:RequireUppercase</code> / <code>RequireLowercase</code> / <code>RequireDigit</code> /
+<code>RequireSymbol</code> (false), checked wherever a password of the app is set (needs <code>AsdamirVault_206</code>, which also
+adds the rows to apps registered earlier). Five are applied by the
 app's own Gateway: <code>RateLimiting:Auth:PermitLimit</code> / <code>WindowSeconds</code>, the sign-in request limit per client
 address, and <code>RateLimiting:Global:Enabled</code> / <code>PermitLimit</code> / <code>WindowSeconds</code>, the general limit — see the
 next two paragraphs. A <strong>free-mode</strong>
