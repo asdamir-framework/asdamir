@@ -25,7 +25,9 @@ public sealed record LoginRequest([Required, EmailAddress] string Email, [Requir
 public sealed record TwoFactorVerifyRequest([Required] string TwoFactorToken, [Required] string Code);
 public sealed record ForgotPasswordRequest([Required, EmailAddress] string Email);
 public sealed record RefreshRequest([Required] string RefreshToken);
-public sealed record ChangePasswordRequest([Required] string CurrentPassword, [Required, MinLength(8)] string NewPassword);
+// No length attribute on NewPassword: the app's password policy (Password:* settings) decides, AFTER the
+// current password verified — an attribute would answer first, with a fixed 8 and an English 400.
+public sealed record ChangePasswordRequest([Required] string CurrentPassword, [Required] string NewPassword);
 
 public sealed record AppProfileDto(int Id, string Email, string Name, string AppCode, IReadOnlyList<string> Permissions);
 public sealed record AppLoginResponse(bool RequiresTwoFactor, string? TwoFactorToken, TokenResponseDto? Tokens, AppProfileDto? User);
@@ -206,11 +208,70 @@ public sealed class AuthController : ControllerBase
         if (!_crypto.VerifyPassword(req.CurrentPassword, user.PasswordHash))
             return BadRequest(new { error = "current_password_incorrect" });
 
+        // The app's password policy (Password:MinLength / RequireUppercase / RequireLowercase / RequireDigit /
+        // RequireSymbol — this app's own settings rows, read now, so an edited row applies without a restart).
+        // Checked only after the current password verified: a wrong one stays the opaque 400 above.
+        var policy = Asdamir.Core.Validation.PasswordPolicy.From(key => _config[key]);
+        var failed = policy.Check(req.NewPassword);
+        if (failed.Count > 0) return await PasswordRefusalAsync(policy, failed[0], ct);
+
         var newHash = _crypto.HashPassword(req.NewPassword);
         await _identity.ChangePasswordAsync(userId, newHash, ct);
         await _identity.RevokeAllRefreshTokensAsync(userId, ct);
         _logger.LogInformation("Password changed for user {UserId}; all refresh tokens revoked", userId);
         return Ok(new { message = "Password changed" });
+    }
+
+    // A password the policy refuses: 422 (the change-password page reads every 400 as "wrong current
+    // password"; any other status shows the answer's title), titled with this app's error.password.<rule>
+    // text in the caller's language (Accept-Language), and an errorKey the page can tell apart. An ordinary
+    // answer, not a fault — no exception, so nothing reaches the error log.
+    private async Task<IActionResult> PasswordRefusalAsync(Asdamir.Core.Validation.PasswordPolicy policy, Asdamir.Core.Validation.PasswordRule rule, CancellationToken ct)
+    {
+        var (key, english) = rule switch
+        {
+            Asdamir.Core.Validation.PasswordRule.TooShort => ("password.too_short", "The password must be at least {0} characters long."),
+            Asdamir.Core.Validation.PasswordRule.MissingUppercase => ("password.needs_uppercase", "The password must contain an upper-case letter."),
+            Asdamir.Core.Validation.PasswordRule.MissingLowercase => ("password.needs_lowercase", "The password must contain a lower-case letter."),
+            Asdamir.Core.Validation.PasswordRule.MissingDigit => ("password.needs_digit", "The password must contain a digit."),
+            _ => ("password.needs_symbol", "The password must contain a character that is not a letter, a digit or a space."),
+        };
+
+        var culture = RequestCulture();
+        string? text = null;
+        if (HttpContext.RequestServices.GetService(typeof(ILocalizationService)) is ILocalizationService texts)
+        {
+            try { text = await texts.GetAsync(culture, "error." + key, ct); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Could not read the text for error.{Key}; answering in English", key);
+            }
+        }
+
+        string Fill(string format)
+        {
+            try { return string.Format(CultureInfo.GetCultureInfo(culture), format, policy.MinLength); }
+            catch (FormatException) { return string.Format(CultureInfo.InvariantCulture, english, policy.MinLength); }
+        }
+
+        var problem = new ProblemDetails
+        {
+            Status = StatusCodes.Status422UnprocessableEntity,
+            Title = Fill(string.IsNullOrWhiteSpace(text) ? english : text),
+            Detail = Fill(english),
+        };
+        problem.Extensions["errorKey"] = key;
+        return new ObjectResult(problem) { StatusCode = StatusCodes.Status422UnprocessableEntity };
+    }
+
+    // The caller's language, as the framework's error engine picks it: tr / en / ru from Accept-Language,
+    // Turkish otherwise.
+    private string RequestCulture()
+    {
+        var lang = Request.Headers.AcceptLanguage.ToString();
+        if (lang.StartsWith("en", StringComparison.OrdinalIgnoreCase)) return "en-US";
+        if (lang.StartsWith("ru", StringComparison.OrdinalIgnoreCase)) return "ru-RU";
+        return "tr-TR";
     }
 
     private async Task<AppLoginResponse> IssueAsync(UserAuth user, CancellationToken ct)

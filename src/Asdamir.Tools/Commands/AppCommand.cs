@@ -539,6 +539,8 @@ public static class AppCommand
             // app's one place to deliver it; the generated default delivers nothing and refuses the sign-in.
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/TwoFactorCodeSender.cs", "FreeGatewayTwoFactorCodeSender", model);
             written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/TwoFactorSignInTests.cs", "GatewayTestsTwoFactor", model);
+            // The app's password policy (Password:* rows) on change-password — the test that drives it.
+            written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/PasswordPolicyTests.cs", "GatewayTestsPasswordPolicy", model);
             // Local menu / localization / config reads (auto-registered) + the client-settings controller
             // that the commercial Gateway never served (a gap) — all reading the app's OWN DB.
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/FreeManagementRepository.cs", "FreeGatewayManagementRepository", model);

@@ -50,10 +50,12 @@ control-plane "all permissions". The generated Gateway exposes these as `gateway
 
 **Free mode** (`new app --mode free`) — a self-contained app has **no control plane**: its **Gateway issues
 and validates its own JWT** (`Asdamir.Core` `JwtService`) against the app's **own** `dbo.Users`, with the
-login gate "user exists + is active". The starter admin ships with **`ForcePasswordChange = 1`**, so the
-**first sign-in is forced through a change-password page** before the dashboard — the `gateway/auth/change-password`
-endpoint verifies the current password, sets the new one, clears the flag, and **revokes all refresh tokens**.
-Subsequent logins are normal. See `docs/cli.md` → *free vs commercial mode*.
+login gate "user exists + is active". There is **no forced first-login password change** (retired; the seed
+sets `ForcePasswordChange = 0`): a user changes the password from the profile menu, and the
+`gateway/auth/change-password` endpoint verifies the current password, then applies the app's **password
+policy** (`Password:*` rows in its own `AppConfigurations`, Core `PasswordPolicy`; a refusal is a `422` worded
+from `error.password.*` in the caller's language — a wrong current password stays the opaque `400`), sets the
+new one and **revokes all refresh tokens**. See `docs/cli.md` → *free vs commercial mode*.
 
 **Refresh tokens** — single-use **rotation with reuse detection** (re-presenting a used token revokes all
 of the user's tokens); stored as **SHA-256 hashes** in `dbo.RefreshTokens` (DB-backed in Dapper mode).

@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.5.0` | — |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.13.2` | — |
+| `Asdamir.Tools` | `2.13.2` | `2.13.3` built, pending publish |
 | `Asdamir.Web` | `2.12.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -347,8 +347,13 @@ adds the rows to apps registered earlier). Five are applied by the
 app's own Gateway: `RateLimiting:Auth:PermitLimit` / `WindowSeconds`, the sign-in request limit per client
 address, and `RateLimiting:Global:Enabled` / `PermitLimit` / `WindowSeconds`, the general limit — see the
 next two paragraphs. A **free-mode**
-app gets thirteen in its own table: the first four, the three `RateLimiting:Global:*`, `RateLimiting:Auth:PermitLimit` / `WindowSeconds`,
-`Security:MaxLoginAttempts`, `Security:LockoutMinutes`, `Security.Otp.TtlMinutes`, `Security.Otp.MaxAttempts`.
+app gets nineteen in its own table (fourteen before Tools 2.13.3): the first four, the three `RateLimiting:Global:*`, `RateLimiting:Auth:PermitLimit` / `WindowSeconds`,
+`Security:MaxLoginAttempts`, `Security:LockoutMinutes`, `Security.Otp.TtlMinutes`, `Security.Otp.MaxAttempts`,
+`Security.Otp.CodeLength`, and the same five `Password:*` rows, which its Gateway's change-password applies
+(a refusal is a `422` worded from the app's own `error.password.*` texts in the page's language). A free-mode
+app generated earlier has no `Password:*` rows and keeps the old rule (8 characters); add the rows to its
+`AppConfigurations` and the `error.password.*` texts to its `LocalizationResource`, and copy the policy check
+(`ChangePassword` and `PasswordRefusalAsync`) from a freshly generated app's `Controllers/AuthController.cs`.
 Earlier versions seeded 28 (`App:*`, `Blazor:*`, `Features:*`, `Email:*` and others) that nothing read. On
 a control plane with `AsdamirVault_199` the ones without any meaning for an app are removed from apps
 registered back then (and kept in `dbo.AppConfigurationsRemoved`); `AsdamirVault_202` removes the last five,

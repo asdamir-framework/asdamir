@@ -35,9 +35,11 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
         builder.UseSetting("Jwt:Key", "smoke-test-key-must-be-at-least-64-bytes-long-deterministic-XXXX");
         builder.UseSetting("Jwt:Issuer", "smoke");
         builder.UseSetting("Jwt:Audience", "smoke");
-        // Portable SQL-auth placeholder (never actually connected — the health endpoint doesn't touch the DB);
-        // kept cross-platform (no Windows-only Trusted_Connection) so the tree is consistent on Linux/macOS.
-        builder.UseSetting("ConnectionStrings:Default", "Server=localhost,1433;Database=smoke;User Id=sa;Password=smoke;TrustServerCertificate=True;");
+        // A server name that never resolves (RFC 6761 .invalid). The host DOES connect at startup (background-run
+        // recovery; in free mode the settings source too): this was localhost,1433 — the developer's own SQL
+        // Server — and every test run wrote dozens of failed 'sa' sign-ins into its log. SQL auth, so the tree
+        // stays cross-platform; the password is not a secret, nothing can accept it.
+        builder.UseSetting("ConnectionStrings:Default", "Server=smoke.invalid,1433;Database=smoke;User Id=smoke;Password=smoke;TrustServerCertificate=True;Connect Timeout=2;");
 {{ if IsFreeMode ~}}
         // The host refuses to start without an at-rest key. On the machine that generated the app the key is in
         // user secrets, so these tests passed there — and failed, every one, on a fresh clone or a build

@@ -96,7 +96,14 @@ INSERT INTO @Cfg VALUES
     (N'Security:LockoutMinutes', N'15', N'Security', N'1'),
     (N'Security.Otp.TtlMinutes', N'3', N'Security', N'1'),
     (N'Security.Otp.MaxAttempts', N'3', N'Security', N'1'),
-    (N'Security.Otp.CodeLength', N'6', N'Security', N'1');
+    (N'Security.Otp.CodeLength', N'6', N'Security', N'1'),
+    -- Password policy — applied by change-password when a password is SET (never at sign-in), read by name
+    -- through Core's PasswordPolicy. These values are the old fixed rule: 8 characters, nothing else.
+    (N'Password:MinLength', N'8', N'Password', N'1'),
+    (N'Password:RequireUppercase', N'false', N'Password', N'2'),
+    (N'Password:RequireLowercase', N'false', N'Password', N'2'),
+    (N'Password:RequireDigit', N'false', N'Password', N'2'),
+    (N'Password:RequireSymbol', N'false', N'Password', N'2');
 MERGE dbo.AppConfigurations AS t
 USING @Cfg AS s ON t.[Key] = s.K
 WHEN MATCHED THEN
@@ -286,6 +293,23 @@ INSERT INTO @Seed ([Key],[Culture],[Value]) VALUES
     (N'error.tenant.unresolved',      N'tr-TR', N'Oturumunuz bir kiracıya bağlı değil. Lütfen yeniden giriş yapın.'),
     (N'error.tenant.unresolved',      N'en-US', N'Your session is not bound to a tenant. Please sign in again.'),
     (N'error.tenant.unresolved',      N'ru-RU', N'Ваш сеанс не привязан к арендатору. Пожалуйста, войдите снова.'),
+    -- The password policy's refusals (change-password; too_short carries the minimum as {0}). Same wording
+    -- as the control plane's (AsdamirVault_206).
+    (N'error.password.too_short',       N'tr-TR', N'Parola en az {0} karakter olmalı.'),
+    (N'error.password.too_short',       N'en-US', N'The password must be at least {0} characters long.'),
+    (N'error.password.too_short',       N'ru-RU', N'Пароль должен содержать не менее {0} символов.'),
+    (N'error.password.needs_uppercase', N'tr-TR', N'Parolada en az bir büyük harf olmalı.'),
+    (N'error.password.needs_uppercase', N'en-US', N'The password must contain an upper-case letter.'),
+    (N'error.password.needs_uppercase', N'ru-RU', N'Пароль должен содержать заглавную букву.'),
+    (N'error.password.needs_lowercase', N'tr-TR', N'Parolada en az bir küçük harf olmalı.'),
+    (N'error.password.needs_lowercase', N'en-US', N'The password must contain a lower-case letter.'),
+    (N'error.password.needs_lowercase', N'ru-RU', N'Пароль должен содержать строчную букву.'),
+    (N'error.password.needs_digit',     N'tr-TR', N'Parolada en az bir rakam olmalı.'),
+    (N'error.password.needs_digit',     N'en-US', N'The password must contain a digit.'),
+    (N'error.password.needs_digit',     N'ru-RU', N'Пароль должен содержать цифру.'),
+    (N'error.password.needs_symbol',    N'tr-TR', N'Parolada harf, rakam ya da boşluk olmayan en az bir karakter olmalı.'),
+    (N'error.password.needs_symbol',    N'en-US', N'The password must contain a character that is not a letter, a digit or a space.'),
+    (N'error.password.needs_symbol',    N'ru-RU', N'Пароль должен содержать символ, не являющийся буквой, цифрой или пробелом.'),
     (N'Common.UnexpectedError',       N'tr-TR', N'Beklenmeyen bir hata oluştu, lütfen tekrar deneyin.'),
     (N'Common.UnexpectedError',       N'en-US', N'An unexpected error occurred. Please try again.'),
     (N'Common.UnexpectedError',       N'ru-RU', N'Произошла непредвиденная ошибка. Пожалуйста, попробуйте ещё раз.'),

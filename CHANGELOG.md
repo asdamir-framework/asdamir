@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.5.0` | — |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.13.2` | — |
+| `Asdamir.Tools` | `2.13.2` | `2.13.3` built, pending publish |
 | `Asdamir.Web` | `2.12.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,21 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.13.3] — 2026-12-08 — the password policy in free-mode apps
+
+- **A free-mode app applies its password policy.** Its Gateway's change-password checks the app's own
+  `Password:MinLength` / `RequireUppercase` / `RequireLowercase` / `RequireDigit` / `RequireSymbol` settings
+  (Core's `PasswordPolicy`, the same rules the AdminConsole applies to managed apps) after the current
+  password was verified, and refuses with `422`, worded from the app's `error.password.*` texts in the page's
+  language — the change-password page now sends `Accept-Language`. A wrong current password stays the same
+  `400`. The seed carries the five settings with the old rule (8 characters, nothing else) and the texts in
+  tr/en/ru. New generated `PasswordPolicyTests`. **Existing free-mode apps** keep the old rule; see
+  `docs/cli.md` ("Which settings a new app starts with") to add it.
+- **Generated test hosts no longer sign in to your SQL Server.** The test host's connection string pointed
+  at `localhost,1433` as `sa`, under a comment saying it was never used; the host connects at startup, and
+  one run of a free-mode app's Gateway tests left 87 failed `sa` sign-ins in the local server's log. It now
+  names a server that never resolves (`smoke.invalid`). Both modes. No command changed.
 
 ## [Web 2.12.0 · Tools 2.13.2] — 2026-12-08 — the data grid in the user's language
 
