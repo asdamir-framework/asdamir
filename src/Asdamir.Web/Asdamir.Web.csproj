@@ -72,7 +72,10 @@
          confirmation dialog read "Confirm / Cancel / OK". The phone input's flag image is decorative (alt="").
          Text parameters of AsdamirNotificationHost and AsdamirFilePicker are string? (null = use the key). No
          public type removed. -->
-    <Version>2.13.0</Version>
+    <!-- 2.13.1 (PATCH): the grid's Excel export runs the API tier's writer (ExcelSheetWriter, source-linked), so it
+         gets Data 2.8.0's number handling: a decimal column shows the places its values carry, and a decimal a
+         spreadsheet number cannot hold exactly is written as text instead of being rounded. No API change. -->
+    <Version>2.13.1</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Web/UI for Asdamir: Blazor + FluentUI component library (DataGrid, dialogs, layout), API-backed localization (3 cultures), and admin pool security (JWT + DataProtection + cookie/bearer handler).</Description>
     <PackageTags>blazor;fluentui;localization;authorization;jwt;data-protection;ui-components</PackageTags>

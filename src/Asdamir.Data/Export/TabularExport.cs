@@ -31,7 +31,64 @@ public sealed class ExcelExportOptions
     /// treated as that limit.
     /// </summary>
     public int MaxRows { get; set; } = DefaultMaxRows;
+
+    /// <summary>
+    /// A number format per column, by 0-based column index (<c>"#,##0.0000"</c>, <c>"0.00%"</c>), overriding
+    /// the one derived from the values. Without an entry a column of <see cref="decimal"/>s shows as many
+    /// decimal places as its values carry (a <c>decimal(19,4)</c> amount shows four, at most ten); a column
+    /// holding a <see cref="double"/> shows two; whole numbers none.
+    /// </summary>
+    public IDictionary<int, string> NumberFormats { get; } = new Dictionary<int, string>();
+
+    /// <summary>
+    /// What happens to a <see cref="decimal"/> a spreadsheet cannot store exactly. Excel keeps a number as an
+    /// IEEE 754 double — about 15 significant digits — so <c>123456789012345.6789</c> would be stored, and
+    /// shown, as <c>123456789012346</c>. Never rounded silently: <see cref="UnrepresentableDecimal.WriteAsText"/>
+    /// (the default) writes the digits as a text cell; <see cref="UnrepresentableDecimal.Refuse"/> throws
+    /// <see cref="ExportPrecisionException"/> and writes nothing.
+    /// </summary>
+    public UnrepresentableDecimal UnrepresentableDecimals { get; set; } = UnrepresentableDecimal.WriteAsText;
 }
+
+/// <summary>What an Excel export does with a <see cref="decimal"/> a spreadsheet number cannot hold exactly.</summary>
+public enum UnrepresentableDecimal
+{
+    /// <summary>Write the digits as a text cell: nothing is lost, but a spreadsheet does not calculate with it.</summary>
+    WriteAsText = 0,
+
+    /// <summary>Refuse the export with <see cref="ExportPrecisionException"/>; nothing is written.</summary>
+    Refuse = 1,
+}
+
+/// <summary>A <see cref="decimal"/> could not be stored exactly as a spreadsheet number and the export refuses rounding.</summary>
+public sealed class ExportPrecisionException : Exception
+{
+    /// <summary>The data row (1 = the first row under the header).</summary>
+    public int Row { get; }
+
+    /// <summary>The column (1 = the first).</summary>
+    public int Column { get; }
+
+    /// <summary>The value that does not fit.</summary>
+    public decimal Value { get; }
+
+    /// <summary>Creates the exception.</summary>
+    /// <param name="row">The data row (1 = the first row under the header).</param>
+    /// <param name="column">The column (1 = the first).</param>
+    /// <param name="value">The value that does not fit.</param>
+    public ExportPrecisionException(int row, int column, decimal value)
+        : base($"Row {row}, column {column}: {value} has more significant digits than a spreadsheet number keeps (about 15). Export as CSV, or write such values as text.")
+        => (Row, Column, Value) = (row, column, value);
+}
+
+/// <summary>One worksheet of a workbook written by <see cref="TabularExport.WriteExcelWorkbookAsync"/>.</summary>
+/// <param name="Name">The sheet's name. Characters Excel refuses are removed, at most 31 are kept, and a name
+/// already used in the workbook gets " (2)", " (3)" … appended.</param>
+/// <param name="Headers">The column titles; one per column.</param>
+/// <param name="Rows">The rows, each with one value per column.</param>
+/// <param name="NumberFormats">A number format per column of this sheet (0-based), as <see cref="ExcelExportOptions.NumberFormats"/>.</param>
+public sealed record ExcelSheet(string Name, IReadOnlyList<string> Headers, IAsyncEnumerable<IReadOnlyList<object?>> Rows,
+    IReadOnlyDictionary<int, string>? NumberFormats = null);
 
 /// <summary>An Excel export was asked for more rows than <see cref="ExcelExportOptions.MaxRows"/> allows.</summary>
 public sealed class ExportTooLargeException : Exception
@@ -131,10 +188,13 @@ public static class TabularExport
     /// <param name="destination">Where the file goes (a response body). Need not be seekable. Not closed.</param>
     /// <param name="headers">The column titles; one per column.</param>
     /// <param name="rows">The rows, each with one value per column. A shorter row is padded with empty cells.</param>
-    /// <param name="options">Sheet name and row limit; defaults when <c>null</c>.</param>
+    /// <param name="options">Sheet name, row limit, column number formats and the treatment of decimals a
+    /// spreadsheet number cannot hold; defaults when <c>null</c>.</param>
     /// <param name="cancellationToken">Cancels the export.</param>
     /// <returns>The number of data rows written.</returns>
     /// <exception cref="ExportTooLargeException">There are more rows than <see cref="ExcelExportOptions.MaxRows"/>.</exception>
+    /// <exception cref="ExportPrecisionException">A decimal does not fit a spreadsheet number and
+    /// <see cref="ExcelExportOptions.UnrepresentableDecimals"/> is <see cref="UnrepresentableDecimal.Refuse"/>.</exception>
     public static async Task<int> WriteExcelAsync(Stream destination, IReadOnlyList<string> headers,
         IAsyncEnumerable<IReadOnlyList<object?>> rows, ExcelExportOptions? options = null,
         CancellationToken cancellationToken = default)
@@ -147,17 +207,64 @@ public static class TabularExport
 
         // The workbook is built by ExcelSheetWriter — the same code the grid's export menu (Asdamir.Web) runs.
         var (workbook, written) = await ExcelSheetWriter.BuildAsync(headers, rows, options.SheetName, maxRows,
-            limit => new ExportTooLargeException(limit), cancellationToken).ConfigureAwait(false);
+            limit => new ExportTooLargeException(limit), cancellationToken,
+            Numbers(options, options.NumberFormats.Count == 0 ? null : new Dictionary<int, string>(options.NumberFormats)),
+            (row, column, value) => new ExportPrecisionException(row, column, value)).ConfigureAwait(false);
         using var _ = workbook;
+        await SaveAsync(workbook, destination, cancellationToken).ConfigureAwait(false);
+        return written;
+    }
 
-        // Saved to a file that deletes itself, then copied: saving needs a seekable stream and writes
-        // synchronously, and a response body is neither seekable nor allowed synchronous writes.
+    /// <summary>
+    /// Writes several worksheets into one Excel workbook — each with its own headers and rows (a report's
+    /// summary, its matches and its exceptions). Like <see cref="WriteExcelAsync(Stream, IReadOnlyList{string}, IAsyncEnumerable{IReadOnlyList{object}}, ExcelExportOptions, CancellationToken)"/>
+    /// the workbook is completed before anything is written. <see cref="ExcelExportOptions.MaxRows"/> limits the
+    /// rows of ALL sheets together (the workbook is built in memory as a whole);
+    /// <see cref="ExcelExportOptions.SheetName"/> and <see cref="ExcelExportOptions.NumberFormats"/> are not used —
+    /// each <see cref="ExcelSheet"/> carries its own.
+    /// </summary>
+    /// <param name="destination">Where the file goes. Need not be seekable. Not closed.</param>
+    /// <param name="sheets">The worksheets, in order. At least one.</param>
+    /// <param name="options">Row limit and the treatment of unrepresentable decimals; defaults when <c>null</c>.</param>
+    /// <param name="cancellationToken">Cancels the export.</param>
+    /// <returns>The number of data rows written, all sheets together.</returns>
+    /// <exception cref="ExportTooLargeException">The sheets hold more rows together than <see cref="ExcelExportOptions.MaxRows"/>.</exception>
+    public static async Task<int> WriteExcelWorkbookAsync(Stream destination, IReadOnlyList<ExcelSheet> sheets,
+        ExcelExportOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull(sheets);
+        if (sheets.Count == 0) throw new ArgumentException("A workbook needs at least one sheet.", nameof(sheets));
+        options ??= new ExcelExportOptions();
+        var maxRows = Math.Clamp(options.MaxRows, 0, ExcelExportOptions.SheetRowLimit);
+
+        using var workbook = new ClosedXML.Excel.XLWorkbook();
+        var written = 0;
+        foreach (var sheet in sheets)
+        {
+            ArgumentNullException.ThrowIfNull(sheet);
+            var total = written;
+            written += await ExcelSheetWriter.AddSheetAsync(workbook, sheet.Headers, sheet.Rows, sheet.Name, maxRows - total,
+                _ => new ExportTooLargeException(maxRows), Numbers(options, sheet.NumberFormats),
+                (row, column, value) => new ExportPrecisionException(row, column, value), cancellationToken).ConfigureAwait(false);
+        }
+        workbook.Properties.Created = DateTime.UtcNow;
+        await SaveAsync(workbook, destination, cancellationToken).ConfigureAwait(false);
+        return written;
+    }
+
+    private static ExcelNumberSettings Numbers(ExcelExportOptions options, IReadOnlyDictionary<int, string>? formats)
+        => new(formats, options.UnrepresentableDecimals == UnrepresentableDecimal.Refuse);
+
+    // Saved to a file that deletes itself, then copied: saving needs a seekable stream and writes
+    // synchronously, and a response body is neither seekable nor allowed synchronous writes.
+    private static async Task SaveAsync(ClosedXML.Excel.XLWorkbook workbook, Stream destination, CancellationToken cancellationToken)
+    {
         await using var file = new FileStream(Path.Combine(Path.GetTempPath(), "asd-export-" + Guid.NewGuid().ToString("N") + ".xlsx"),
             FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 64 * 1024, FileOptions.DeleteOnClose | FileOptions.Asynchronous);
         workbook.SaveAs(file);
         file.Position = 0;
         await file.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
-        return written;
     }
 
     /// <inheritdoc cref="WriteExcelAsync(Stream, IReadOnlyList{string}, IAsyncEnumerable{IReadOnlyList{object}}, ExcelExportOptions, CancellationToken)"/>

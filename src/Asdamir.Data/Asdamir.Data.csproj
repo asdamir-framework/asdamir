@@ -29,7 +29,14 @@
     <!-- MINOR 2.0.1 -> 2.1.0: DatabaseConfigurationOptions.Encryption. When set, rows flagged IsEncrypted are
          decrypted before they reach IConfiguration; an undecryptable value is dropped and logged, never passed
          on as ciphertext. Opt-in: without it the provider reads and behaves exactly as before. Additive. -->
-    <Version>2.7.0</Version>
+    <!-- MINOR 2.7.0 -> 2.8.0: Excel export keeps a decimal's digits and places. A decimal a spreadsheet number
+         cannot hold exactly (more than ~15 significant digits) is written as TEXT, digit for digit, or refused
+         (ExcelExportOptions.UnrepresentableDecimals = Refuse → ExportPrecisionException); before, it was stored as
+         a rounded double. A decimal column shows the places its values carry (decimal(19,4) → "#,##0.0000"), not a
+         fixed two; ExcelExportOptions.NumberFormats sets a column's format. New WriteExcelWorkbookAsync + ExcelSheet:
+         several worksheets in one file, the row limit counting all of them. BEHAVIOUR: a decimal column's format
+         follows its scale; doubles keep two places. Additive API. Found by Recon (2026-12-09). -->
+    <Version>2.8.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Data + background processing for Asdamir: Dapper multi-DB repositories, DB-backed configuration, Hangfire jobs, transactional outbox (mail/SMS dispatch).</Description>
     <PackageTags>dapper;outbox;hangfire;sql-server;oracle;postgresql;mail;sms;background-jobs</PackageTags>

@@ -16,10 +16,10 @@ sentence that was, when this was written, three releases stale.
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
 | `Asdamir.Core` | `2.5.0` | — |
-| `Asdamir.Data` | `2.7.0` | — |
+| `Asdamir.Data` | `2.7.0` | `2.8.0` built, pending publish |
 | `Asdamir.Payments` | `1.3.1` | — |
 | `Asdamir.Tools` | `2.13.5` | — |
-| `Asdamir.Web` | `2.13.0` | — |
+| `Asdamir.Web` | `2.13.0` | `2.13.1` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,22 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Data 2.8.0 · Web 2.13.1] — 2026-12-09 — Excel keeps an amount's digits and places
+
+- **Data 2.8.0 — a decimal is never rounded on its way into Excel.** A spreadsheet stores a number as an IEEE
+  754 double (about 15 significant digits), and `TabularExport.WriteExcelAsync` converted every `decimal` to
+  one: `123456789012345.6789` was stored as `123456789012346`. A decimal that does not survive the conversion
+  is now written as a text cell, digit for digit — or, with `ExcelExportOptions.UnrepresentableDecimals =
+  Refuse`, the export fails with `ExportPrecisionException` naming the row, the column and the value.
+- **A decimal column shows the places its values carry.** It was a fixed `#,##0.00`, so a `decimal(19,4)`
+  amount showed rounded and `0.0003` showed as `0.00`. Now the format follows the largest scale in the column
+  (at most ten places); a column holding a `double` keeps two; `ExcelExportOptions.NumberFormats[index]`
+  sets a column's format. **Behaviour note:** a decimal column whose values carry no places now shows none.
+- **New: `TabularExport.WriteExcelWorkbookAsync` + `ExcelSheet`** — several worksheets in one workbook, each
+  with its own headers and rows; the row limit counts them together; a repeated sheet name gets " (2)".
+- **Web 2.13.1.** The grid's Excel export runs the same writer and behaves the same. No API change.
+- Found and measured by Recon (2026-12-09).
 
 ## [Web 2.13.0 · Tools 2.13.5] — 2026-12-08 — the shared dialogs in the user's language
 
