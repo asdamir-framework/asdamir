@@ -65,7 +65,14 @@
          a value the page passes still wins. Before, they defaulted to Turkish literals and the footer had no
          parameter at all. BEHAVIOUR: a host with no component localizer now shows English, not Turkish; the
          text parameters are string? (null = use the key). No public type removed. -->
-    <Version>2.12.0</Version>
+    <!-- 2.13.0 (MINOR): the confirmation dialog (AsdamirNotificationHost: title, Cancel, OK), the close /
+         dismiss buttons of AsdamirModal, AsdamirToaster and AsdamirMessageBar, and AsdamirFilePicker's six texts
+         resolve through the host's IComponentLocalizer (Confirm.*, Component.Close/Dismiss, FilePicker.*); a value
+         the page passes still wins. Before, they were English for every app — a Turkish generated app's
+         confirmation dialog read "Confirm / Cancel / OK". The phone input's flag image is decorative (alt="").
+         Text parameters of AsdamirNotificationHost and AsdamirFilePicker are string? (null = use the key). No
+         public type removed. -->
+    <Version>2.13.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Web/UI for Asdamir: Blazor + FluentUI component library (DataGrid, dialogs, layout), API-backed localization (3 cultures), and admin pool security (JWT + DataProtection + cookie/bearer handler).</Description>
     <PackageTags>blazor;fluentui;localization;authorization;jwt;data-protection;ui-components</PackageTags>

@@ -1,5 +1,6 @@
 @implements IDisposable
 @inject IAsdamirNotificationService Notify
+@inject IServiceProvider HostServices
 @*
     AsdamirNotificationHost — drop-in host that wires IAsdamirNotificationService to UI. Render ONE instance in
     a layout to enable toasts, confirmation dialogs, the loading overlay and action notifications app-wide:
@@ -27,21 +28,21 @@
                             @a.LabelKey
                         </button>
                     }
-                    <button type="button" class="asd-actiontoast-x" @onclick="@(() => _actionNotifications.Remove(n))" aria-label="Close">✕</button>
+                    <button type="button" class="asd-actiontoast-x" @onclick="@(() => _actionNotifications.Remove(n))" aria-label="@Text("Component.Close", "Close")">✕</button>
                 </div>
             </div>
         }
     </div>
 }
 
-<AsdamirModal Open="_confirm is not null" OpenChanged="OnConfirmOpenChanged" Title="@(_confirm?.Title ?? DefaultTitle)">
+<AsdamirModal Open="_confirm is not null" OpenChanged="OnConfirmOpenChanged" Title="@(_confirm?.Title ?? DefaultTitle ?? Text("Confirm.Title", "Confirm"))">
     <ChildContent>
         <p class="asd-confirm-msg">@_confirm?.Message</p>
     </ChildContent>
     <Footer>
-        <button type="button" class="asd-btn" @onclick="@(() => CompleteConfirm(false))">@CancelText</button>
+        <button type="button" class="asd-btn" @onclick="@(() => CompleteConfirm(false))">@(CancelText ?? Text("Confirm.Cancel", "Cancel"))</button>
         <button type="button" class="asd-btn @(_confirm?.IsDanger == true ? "asd-btn-danger" : "asd-btn-primary")"
-                @onclick="@(() => CompleteConfirm(true))">@ConfirmText</button>
+                @onclick="@(() => CompleteConfirm(true))">@(ConfirmText ?? Text("Confirm.Ok", "OK"))</button>
     </Footer>
 </AsdamirModal>
 
@@ -59,11 +60,29 @@
 }
 
 @code {
-    /// <summary>Confirm/cancel button labels + the default dialog title. Pass localized strings
-    /// (e.g. <c>CancelText="@L["Common.Cancel"]"</c>) from a localized app; defaults are English.</summary>
-    [Parameter] public string CancelText { get; set; } = "Cancel";
-    [Parameter] public string ConfirmText { get; set; } = "OK";
-    [Parameter] public string DefaultTitle { get; set; } = "Confirm";
+    /// <summary>The confirmation dialog's cancel button. Null (the default) = the <c>Confirm.Cancel</c> text in
+    /// the user's language (the host's IComponentLocalizer; English without one).</summary>
+    [Parameter] public string? CancelText { get; set; }
+
+    /// <summary>The confirmation dialog's confirm button. Null = <c>Confirm.Ok</c>.</summary>
+    [Parameter] public string? ConfirmText { get; set; }
+
+    /// <summary>The dialog title when the request names none. Null = <c>Confirm.Title</c>.</summary>
+    [Parameter] public string? DefaultTitle { get; set; }
+
+    private Asdamir.Web.UI.Services.IComponentLocalizer? _localizer;
+    private bool _localizerResolved;
+
+    // The host's text for the key, or the English one (no localizer, no row, or the key answered back).
+    private string Text(string key, string english)
+    {
+        if (!_localizerResolved)
+        {
+            _localizer = HostServices.GetService(typeof(Asdamir.Web.UI.Services.IComponentLocalizer)) as Asdamir.Web.UI.Services.IComponentLocalizer;
+            _localizerResolved = true;
+        }
+        return Asdamir.Web.UI.Services.ComponentText.Resolve(_localizer, key, english);
+    }
 
     private AsdamirToaster? _toaster;
     private ConfirmationRequest? _confirm;

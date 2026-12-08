@@ -1,3 +1,4 @@
+@inject IServiceProvider HostServices
 @implements IDisposable
 @*
     AsdamirToaster — reusable, dependency-light toast host.
@@ -23,12 +24,26 @@
     {
         <div class="asd-toast @t.CssKind" @key="t.Id" role="@t.Role">
             <span class="asd-toast-msg">@t.Message</span>
-            <button type="button" class="asd-toast-x" @onclick="@(() => Dismiss(t.Id))" aria-label="Close">✕</button>
+            <button type="button" class="asd-toast-x" @onclick="@(() => Dismiss(t.Id))" aria-label="@Text("Component.Close", "Close")">✕</button>
         </div>
     }
 </div>
 
 @code {
+    private Asdamir.Web.UI.Services.IComponentLocalizer? _localizer;
+    private bool _localizerResolved;
+
+    // The host's text for the key, or the English one (no localizer, no row, or the key answered back).
+    private string Text(string key, string english)
+    {
+        if (!_localizerResolved)
+        {
+            _localizer = HostServices.GetService(typeof(Asdamir.Web.UI.Services.IComponentLocalizer)) as Asdamir.Web.UI.Services.IComponentLocalizer;
+            _localizerResolved = true;
+        }
+        return Asdamir.Web.UI.Services.ComponentText.Resolve(_localizer, key, english);
+    }
+
     public enum Kind { Ok, Err, Info }
 
     private readonly List<ToastItem> _toasts = new();

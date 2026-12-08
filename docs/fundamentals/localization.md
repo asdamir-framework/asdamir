@@ -75,6 +75,9 @@ builder.Services.AddSingleton<IComponentLocalizer, ApiComponentLocalizer>();   /
 
 Without the registration the components still work — in English, in every culture.
 
+The keys so far: `Grid.*` (`AsdamirVault_207`), `Confirm.*`, `Component.Close` / `Component.Dismiss` and
+`FilePicker.*` (`AsdamirVault_208`), and the scanner, OCR and phone-input keys (`AsdamirVault_160`).
+
 `(AppId, Key, Culture)` is **unique**. That mirrors the canonical writer's own MERGE key, so the same key can
 never exist twice for one scope — the state in which an edit updates one copy while a reader serves another,
 and a stale translation reads as a correct one.

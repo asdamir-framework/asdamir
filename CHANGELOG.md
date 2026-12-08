@@ -18,8 +18,8 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.5.0` | — |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.13.4` | — |
-| `Asdamir.Web` | `2.12.0` | — |
+| `Asdamir.Tools` | `2.13.4` | `2.13.5` built, pending publish |
+| `Asdamir.Web` | `2.12.0` | `2.13.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,19 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.13.0 · Tools 2.13.5] — 2026-12-08 — the shared dialogs in the user's language
+
+- **Web 2.13.0 — the confirmation dialog, the close buttons and the file picker speak the user's language.**
+  `AsdamirNotificationHost` (the confirmation dialog every generated app's layout hosts: title, Cancel, OK),
+  the close / dismiss buttons of `AsdamirModal`, `AsdamirToaster` and `AsdamirMessageBar` (what a screen
+  reader announces) and `AsdamirFilePicker`'s six texts resolve through the host's `IComponentLocalizer`
+  (`Confirm.*`, `Component.Close` / `Component.Dismiss`, `FilePicker.*`). They were English for every app:
+  a Turkish app's confirmation dialog read "Confirm / Cancel / OK". A value the page passes still wins; a
+  translation with a broken placeholder falls back to English instead of failing the render. The phone
+  input's flag image is decorative (`alt=""`; it said "Selected"). The text parameters of
+  `AsdamirNotificationHost` and `AsdamirFilePicker` are `string?` (null = use the key). No public type removed.
+- **Tools 2.13.5.** A free-mode app's seed carries the same 11 keys. No command changed.
 
 ## [Tools 2.13.4] — 2026-12-08 — refusals in the page's language in commercial apps
 

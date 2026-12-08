@@ -16,7 +16,7 @@
     <div class="phone-input-wrapper">
         @if (!string.IsNullOrEmpty(GetFlagUrl(SelectedCountryCode)))
         {
-            <img src="@GetFlagUrl(SelectedCountryCode)" alt="Selected" class="phone-flag" />
+            <img src="@GetFlagUrl(SelectedCountryCode)" alt="" class="phone-flag" />
         }
         <select class="asd-input phone-cc" @bind="SelectedCountryCode" @bind:after="OnCountryChanged" disabled="@Disabled">
             @foreach (var country in CountryCodes.OrderBy(c => c.Country))

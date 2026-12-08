@@ -1,3 +1,4 @@
+@inject IServiceProvider HostServices
 @*
     AsdamirMessageBar — the framework's ISOLATION status bar: a native <div class="asd-messagebar"> styled with
     the shared .asd-* theme, deliberately NOT wrapping FluentUI's FluentMessageBar. Consumer code uses this
@@ -22,12 +23,26 @@
         </div>
         @if (AllowDismiss)
         {
-            <button type="button" class="asd-messagebar-dismiss" aria-label="Dismiss" @onclick="DismissAsync">×</button>
+            <button type="button" class="asd-messagebar-dismiss" aria-label="@Text("Component.Dismiss", "Dismiss")" @onclick="DismissAsync">×</button>
         }
     </div>
 }
 
 @code {
+    private Asdamir.Web.UI.Services.IComponentLocalizer? _localizer;
+    private bool _localizerResolved;
+
+    // The host's text for the key, or the English one (no localizer, no row, or the key answered back).
+    private string Text(string key, string english)
+    {
+        if (!_localizerResolved)
+        {
+            _localizer = HostServices.GetService(typeof(Asdamir.Web.UI.Services.IComponentLocalizer)) as Asdamir.Web.UI.Services.IComponentLocalizer;
+            _localizerResolved = true;
+        }
+        return Asdamir.Web.UI.Services.ComponentText.Resolve(_localizer, key, english);
+    }
+
     /// <summary>The message-bar intent — drives the color rail, soft tint and leading icon.</summary>
     public enum BarIntent
     {

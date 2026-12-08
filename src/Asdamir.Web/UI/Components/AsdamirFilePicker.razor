@@ -1,6 +1,7 @@
 @using System.Globalization
 @using System.IO
 @using Microsoft.AspNetCore.Components.Forms
+@inject IServiceProvider HostServices
 
 @*
     AsdamirFilePicker — general-purpose, content-agnostic file picker (INSPINIA / .asd-* design system,
@@ -13,8 +14,8 @@
     SignalR circuit).
 
     The component never reads file content — it hands the selected IBrowserFile to the caller via
-    OnFileSelected; the caller owns streaming/upload. All user-facing texts are parameters with English
-    defaults (a framework component cannot assume DB-seeded localization keys) — pass @L["…"] values in.
+    OnFileSelected; the caller owns streaming/upload. Every text comes from the host's IComponentLocalizer
+    (FilePicker.* keys, seeded in tr/en/ru) with an English fallback; a value the page passes wins.
 *@
 
 <div class="asd-filepicker @(Disabled ? "disabled" : null)">
@@ -59,12 +60,12 @@
             @if (!IsProcessing && !Disabled)
             {
                 <button type="button" class="afp-fileinfo-x" @onclick="RemoveFileAsync"
-                        aria-label="@RemoveFileText" title="@RemoveFileText">×</button>
+                        aria-label="@RemoveLabel" title="@RemoveLabel">×</button>
             }
         </div>
         @if (IsProcessing)
         {
-            <div class="afp-progress" role="progressbar" aria-label="@ProcessingText">
+            <div class="afp-progress" role="progressbar" aria-label="@ProcessingLabel">
                 <div class="afp-progress-bar"></div>
             </div>
         }
@@ -96,32 +97,32 @@
     /// </summary>
     [Parameter] public bool IsProcessing { get; set; }
 
-    /// <summary>Idle drop-zone title. Localize by passing your own value (e.g. <c>@L["…"].Value</c>).</summary>
-    [Parameter] public string Title { get; set; } = "Drop a file here or click to browse";
+    /// <summary>Idle drop-zone title. Null (the default) = the <c>FilePicker.Title</c> text in the user's language.</summary>
+    [Parameter] public string? Title { get; set; }
 
     /// <summary>Optional secondary hint line under the title (e.g. allowed types / size limit).</summary>
     [Parameter] public string? Hint { get; set; }
 
-    /// <summary>Drop-zone title shown while a drag hovers over the zone.</summary>
-    [Parameter] public string DragOverText { get; set; } = "Release to drop the file";
+    /// <summary>Drop-zone title shown while a drag hovers over the zone. Null = <c>FilePicker.DragOver</c>.</summary>
+    [Parameter] public string? DragOverText { get; set; }
 
-    /// <summary>Drop-zone title and progress-bar label shown while <see cref="IsProcessing"/> is true.</summary>
-    [Parameter] public string ProcessingText { get; set; } = "Processing…";
+    /// <summary>Drop-zone title and progress-bar label shown while <see cref="IsProcessing"/> is true. Null = <c>FilePicker.Processing</c>.</summary>
+    [Parameter] public string? ProcessingText { get; set; }
 
-    /// <summary>Accessible label / tooltip of the remove (×) button on the selected-file card.</summary>
-    [Parameter] public string RemoveFileText { get; set; } = "Remove file";
+    /// <summary>Accessible label / tooltip of the remove (×) button on the selected-file card. Null = <c>FilePicker.Remove</c>.</summary>
+    [Parameter] public string? RemoveFileText { get; set; }
 
     /// <summary>
     /// Error shown when the file exceeds <see cref="MaxFileSize"/>. A composite format string:
-    /// <c>{0}</c> is the human-readable limit (e.g. <c>10 MB</c>).
+    /// <c>{0}</c> is the human-readable limit (e.g. <c>10 MB</c>). Null = <c>FilePicker.TooLarge</c>.
     /// </summary>
-    [Parameter] public string FileTooLargeText { get; set; } = "File exceeds the maximum size of {0}.";
+    [Parameter] public string? FileTooLargeText { get; set; }
 
     /// <summary>
     /// Error shown when the file does not match <see cref="Accept"/>. A composite format string:
-    /// <c>{0}</c> is the rejected file's extension.
+    /// <c>{0}</c> is the rejected file's extension. Null = <c>FilePicker.TypeNotAllowed</c>.
     /// </summary>
-    [Parameter] public string FileTypeNotAllowedText { get; set; } = "File type {0} is not allowed.";
+    [Parameter] public string? FileTypeNotAllowedText { get; set; }
 
     /// <summary>
     /// Raised when a file passes the <see cref="Accept"/>/<see cref="MaxFileSize"/> checks, carrying the
@@ -137,10 +138,30 @@
     private bool _dragOver;
     private int _inputKey; // bumped on reset so the native input is recreated (re-selecting the same file fires again).
 
+    private const string EnglishTooLarge = "File exceeds the maximum size of {0}.";
+    private const string EnglishTypeNotAllowed = "File type {0} is not allowed.";
+
+    private Asdamir.Web.UI.Services.IComponentLocalizer? _localizer;
+    private bool _localizerResolved;
+
+    // The host's text for the key, or the English one (no localizer, no row, or the key answered back).
+    private string Text(string key, string english)
+    {
+        if (!_localizerResolved)
+        {
+            _localizer = HostServices.GetService(typeof(Asdamir.Web.UI.Services.IComponentLocalizer)) as Asdamir.Web.UI.Services.IComponentLocalizer;
+            _localizerResolved = true;
+        }
+        return Asdamir.Web.UI.Services.ComponentText.Resolve(_localizer, key, english);
+    }
+
+    private string RemoveLabel => RemoveFileText ?? Text("FilePicker.Remove", "Remove file");
+    private string ProcessingLabel => ProcessingText ?? Text("FilePicker.Processing", "Processing…");
+
     private string CurrentTitle
-        => _dragOver ? DragOverText
-         : IsProcessing ? ProcessingText
-         : Title;
+        => _dragOver ? DragOverText ?? Text("FilePicker.DragOver", "Release to drop the file")
+         : IsProcessing ? ProcessingLabel
+         : Title ?? Text("FilePicker.Title", "Drop a file here or click to browse");
 
     /// <summary>
     /// Resets the picker from the parent (e.g. after a successful upload): clears the selected file and
@@ -172,7 +193,8 @@
 
         if (!IsAccepted(file))
         {
-            _error = string.Format(CultureInfo.CurrentCulture, FileTypeNotAllowedText, Path.GetExtension(file.Name));
+            _error = Asdamir.Web.UI.Services.ComponentText.Format(
+                FileTypeNotAllowedText ?? Text("FilePicker.TypeNotAllowed", EnglishTypeNotAllowed), EnglishTypeNotAllowed, Path.GetExtension(file.Name));
             _file = null;
             _inputKey++;
             return;
@@ -180,7 +202,8 @@
 
         if (MaxFileSize > 0 && file.Size > MaxFileSize)
         {
-            _error = string.Format(CultureInfo.CurrentCulture, FileTooLargeText, FormatFileSize(MaxFileSize));
+            _error = Asdamir.Web.UI.Services.ComponentText.Format(
+                FileTooLargeText ?? Text("FilePicker.TooLarge", EnglishTooLarge), EnglishTooLarge, FormatFileSize(MaxFileSize));
             _file = null;
             _inputKey++;
             return;

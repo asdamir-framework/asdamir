@@ -34,7 +34,7 @@ In `_Imports.razor`:
 | `BarcodeScanner` | Camera barcode scanning with the bundled Quagga reader — self-contained (see [Barcode scanner](#barcode-scanner-asdamirbarcodescanner)) |
 | `OCR` | Read the text in an image or a camera photo, in the browser, with the bundled Tesseract engine — English, Turkish, Russian (see [Text recognition](#text-recognition-asdamirocrscanner)) |
 | `SignaturePad` | Draw a signature with mouse, pen or finger; undo/redo, templates, PNG / SVG / PDF export — self-contained (see [Signature pad](#signature-pad-asdamirsignaturepad)) |
-| `FilePicker` | General-purpose file picker: drop zone with native drag & drop (no JS interop), `Accept`/`MaxFileSize` gates, hands the `IBrowserFile` to the caller |
+| `FilePicker` | General-purpose file picker: drop zone with native drag & drop (no JS interop), `Accept`/`MaxFileSize` gates, hands the `IBrowserFile` to the caller. Its texts resolve through `IComponentLocalizer` (`FilePicker.*`, Web 2.13.0+) and are English otherwise |
 | `AsdamirTextInput` | **Isolation** text field — native `<input>` + design tokens, no FluentUI dependency; `InputBase<string?>` form integration, typing/paste character filter, `MaxLength`, `InputType` |
 | `AsdamirNumberInput<T>` | **Isolation** numeric field — culture-aware `type="text"` entry (`decimal`/`int`/`long`), no FluentUI dependency; `ToEven` rounding, `Min`/`Max`, wheel-safe |
 | `AsdamirSelect<TOption>` | **Isolation** drop-down — native `<select>` + design tokens, no FluentUI dependency; generic `TOption` with `OptionText`/`OptionValue` projections, string `@bind-Value` (works with `@bind-Value:after`), `Placeholder`, `Disabled`, attribute splat |
@@ -188,7 +188,7 @@ For a full-width button use a `Class` (page/scoped CSS `width:100%`), never an i
 `IAsdamirNotificationService` raises events; the dependency-light **`<AsdamirNotificationHost />`** renders them (toasts, confirmation dialogs, a loading overlay, action toasts). Drop **one** host in your layout — the generated app's `MainLayout` already includes it:
 
 ```razor
-<AsdamirNotificationHost />   @* or: <AsdamirNotificationHost CancelText="@L["Common.Cancel"].Value" ConfirmText="@L["Common.Confirm"].Value" /> *@
+<AsdamirNotificationHost />   @* its title and buttons come in the user's language (Confirm.* keys, Web 2.13.0+) *@
 ```
 
 ```csharp
@@ -312,6 +312,20 @@ the keys in three languages (see [Localization](fundamentals/localization.md#tex
 Before 2.12.0 these were Turkish defaults and the footer had no parameter, so an app showed "Kayıt yok" and
 "… kayıt" in every language. Upgrade note: a host with **no** component localizer now shows English where
 it showed Turkish; register one, or pass the texts.
+
+### The shared dialogs' and the file picker's text
+
+Since Web 2.13.0 the same holds for the confirmation dialog `AsdamirNotificationHost` shows (`Confirm.Title`,
+`Confirm.Cancel`, `Confirm.Ok`), the close / dismiss buttons of `AsdamirModal`, `AsdamirToaster` and
+`AsdamirMessageBar` (`Component.Close`, `Component.Dismiss` — what a screen reader announces) and
+`AsdamirFilePicker` (`FilePicker.Title`, `.DragOver`, `.Processing`, `.Remove`, `.TooLarge`, `.TypeNotAllowed`;
+the last two take the limit or the extension as `{0}`). They were English for every app: a Turkish generated
+app's confirmation dialog read "Confirm / Cancel / OK". A value the page passes (`CancelText="…"`,
+`Title="…"`) still wins.
+
+**Still in one language** (recorded, and a build gate refuses any new literal word in a component's markup):
+the signature pad, the retry monitor, the security dashboard, the scheduler monitor, the error boundary and
+the access-denied / sign-in-required pages. Pass your own texts where they take parameters.
 
 ### Grid export, copy and print (`AsdamirGrid`)
 
