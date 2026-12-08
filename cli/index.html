@@ -2655,7 +2655,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.13.2</code></td>
+<td><code>2.13.3</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -3158,8 +3158,13 @@ adds the rows to apps registered earlier). Five are applied by the
 app's own Gateway: <code>RateLimiting:Auth:PermitLimit</code> / <code>WindowSeconds</code>, the sign-in request limit per client
 address, and <code>RateLimiting:Global:Enabled</code> / <code>PermitLimit</code> / <code>WindowSeconds</code>, the general limit — see the
 next two paragraphs. A <strong>free-mode</strong>
-app gets thirteen in its own table: the first four, the three <code>RateLimiting:Global:*</code>, <code>RateLimiting:Auth:PermitLimit</code> / <code>WindowSeconds</code>,
-<code>Security:MaxLoginAttempts</code>, <code>Security:LockoutMinutes</code>, <code>Security.Otp.TtlMinutes</code>, <code>Security.Otp.MaxAttempts</code>.
+app gets nineteen in its own table (fourteen before Tools 2.13.3): the first four, the three <code>RateLimiting:Global:*</code>, <code>RateLimiting:Auth:PermitLimit</code> / <code>WindowSeconds</code>,
+<code>Security:MaxLoginAttempts</code>, <code>Security:LockoutMinutes</code>, <code>Security.Otp.TtlMinutes</code>, <code>Security.Otp.MaxAttempts</code>,
+<code>Security.Otp.CodeLength</code>, and the same five <code>Password:*</code> rows, which its Gateway's change-password applies
+(a refusal is a <code>422</code> worded from the app's own <code>error.password.*</code> texts in the page's language). A free-mode
+app generated earlier has no <code>Password:*</code> rows and keeps the old rule (8 characters); add the rows to its
+<code>AppConfigurations</code> and the <code>error.password.*</code> texts to its <code>LocalizationResource</code>, and copy the policy check
+(<code>ChangePassword</code> and <code>PasswordRefusalAsync</code>) from a freshly generated app's <code>Controllers/AuthController.cs</code>.
 Earlier versions seeded 28 (<code>App:*</code>, <code>Blazor:*</code>, <code>Features:*</code>, <code>Email:*</code> and others) that nothing read. On
 a control plane with <code>AsdamirVault_199</code> the ones without any meaning for an app are removed from apps
 registered back then (and kept in <code>dbo.AppConfigurationsRemoved</code>); <code>AsdamirVault_202</code> removes the last five,
