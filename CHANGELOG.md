@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.5.0` | — |
 | `Asdamir.Data` | `2.7.0` | `2.8.0` built, pending publish |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.13.5` | — |
+| `Asdamir.Tools` | `2.13.5` | `2.13.6` built, pending publish |
 | `Asdamir.Web` | `2.13.0` | `2.13.1` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,7 +31,7 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
-## [Data 2.8.0 · Web 2.13.1] — 2026-12-09 — Excel keeps an amount's digits and places
+## [Data 2.8.0 · Web 2.13.1 · Tools 2.13.6] — 2026-12-09 — Excel keeps an amount's digits and places
 
 - **Data 2.8.0 — a decimal is never rounded on its way into Excel.** A spreadsheet stores a number as an IEEE
   754 double (about 15 significant digits), and `TabularExport.WriteExcelAsync` converted every `decimal` to
@@ -45,6 +45,7 @@ commercial customers.
 - **New: `TabularExport.WriteExcelWorkbookAsync` + `ExcelSheet`** — several worksheets in one workbook, each
   with its own headers and rows; the row limit counts them together; a repeated sheet name gets " (2)".
 - **Web 2.13.1.** The grid's Excel export runs the same writer and behaves the same. No API change.
+- **Tools 2.13.6.** Generated apps pin Data 2.8.0 and Web 2.13.1. No command or template changed.
 - Found and measured by Recon (2026-12-09).
 
 ## [Web 2.13.0 · Tools 2.13.5] — 2026-12-08 — the shared dialogs in the user's language
