@@ -1434,6 +1434,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-grids-own-text-asdamirgrid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The grid's own text (AsdamirGrid)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#grid-export-copy-and-print-asdamirgrid" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2020,6 +2031,17 @@
     <span class="md-ellipsis">
       
         Producing the file in the API (TabularExport, Data 2.7.0)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-grids-own-text-asdamirgrid" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The grid's own text (AsdamirGrid)
       
     </span>
   </a>
@@ -2696,6 +2718,20 @@ advance, catch <code>ExportTooLargeException</code> before the answer has starte
 and answer with a message that offers CSV. <code>ContentDisposition(name)</code> writes the name in both spellings, so
 letters outside ASCII reach <code>IFileDownloadService</code> intact. A text longer than 32,767 characters is cut to
 that length in Excel (a cell cannot hold more); a <code>DateTimeOffset</code> is written in UTC.</p>
+<h3 id="the-grids-own-text-asdamirgrid">The grid's own text (<code>AsdamirGrid</code>)<a class="headerlink" href="#the-grids-own-text-asdamirgrid" title="Permanent link">&para;</a></h3>
+<p>Since Web 2.12.0 every text the grid shows — the search label and placeholder, the empty row, the action
+column's header, the export button and its menu, the refresh and pager tooltips, the footer's "1–25 of 37"
+and the export sheet name — comes from the host's <code>IComponentLocalizer</code> under a <code>Grid.*</code> key
+(<code>Grid.Search</code>, <code>Grid.SearchPlaceholder</code>, <code>Grid.Empty</code>, <code>Grid.Actions</code>, <code>Grid.Export</code>, <code>Grid.ExportTitle</code>,
+<code>Grid.Copy</code>, <code>Grid.Print</code>, <code>Grid.Refresh</code>, <code>Grid.Sheet</code>, <code>Grid.FirstPage</code>, <code>Grid.PrevPage</code>, <code>Grid.NextPage</code>,
+<code>Grid.LastPage</code>, <code>Grid.GoToPage</code>, <code>Grid.Footer.Empty</code>, <code>Grid.Footer.Range</code>). A page needs to pass none of
+them. A value a page does pass (<code>EmptyText="…"</code>, <code>RefreshTitle="…"</code>) still wins; a host without a component
+localizer, or one with no row for a key, shows English. <code>Grid.Footer.Range</code> takes the first row, the last row
+and the total as <code>{0}</code>, <code>{1}</code>, <code>{2}</code>. Generated apps and the console already register the localizer and get
+the keys in three languages (see <a href="../fundamentals/localization/#text-of-the-frameworks-own-components">Localization</a>).</p>
+<p>Before 2.12.0 these were Turkish defaults and the footer had no parameter, so an app showed "Kayıt yok" and
+"… kayıt" in every language. Upgrade note: a host with <strong>no</strong> component localizer now shows English where
+it showed Turkish; register one, or pass the texts.</p>
 <h3 id="grid-export-copy-and-print-asdamirgrid">Grid export, copy and print (<code>AsdamirGrid</code>)<a class="headerlink" href="#grid-export-copy-and-print-asdamirgrid" title="Permanent link">&para;</a></h3>
 <p>Since Web 2.10.1 the files of the export menu (CSV, Excel, PDF) leave through <code>IFileDownloadService</code>
 (above) instead of as base64 text in one script call; a host that registered <code>IExportService</code> by hand,

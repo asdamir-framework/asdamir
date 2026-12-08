@@ -1850,7 +1850,8 @@ always stored against the self-app explicitly. That asymmetry is deliberate — 
 global by one application from silently becoming part of the operator console's vocabulary.</p>
 <p><strong><code>NULL</code> holds exactly one thing: the text of the framework's own UI components.</strong> <code>AsdamirVault_137</code> moved
 every stranded row onto the self-app; <code>AsdamirVault_160</code> then seeded, on purpose, the ~156 keys that the
-package's components ask for (<code>BarcodeScanner.*</code>, <code>Ocr.*</code>, <code>IntPhone.*</code>, <code>Country.*</code>). They belong to the
+package's components ask for (<code>BarcodeScanner.*</code>, <code>Ocr.*</code>, <code>IntPhone.*</code>, <code>Country.*</code>; the data grid's <code>Grid.*</code>
+since <code>AsdamirVault_207</code>). They belong to the
 framework, are identical for every application, and so every managed app inherits them through
 <code>Localization_GetMapForApp</code> with no per-app rows — including apps registered long before. An app that wants
 its own wording upserts the same key under its own <code>AppId</code>; its row wins.</p>
