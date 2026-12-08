@@ -2655,7 +2655,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.13.3</code></td>
+<td><code>2.13.4</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -3143,7 +3143,12 @@ current password + new + confirm. The page posts to the app's own Gateway at
 <code>gateway/auth/change-password</code> — <strong>free mode</strong> serves it locally from the app's own DB; <strong>commercial mode</strong>
 proxies it to AppManagement's <code>app-change-password</code> (the credential is central; failures come back as ONE
 opaque localized message so accounts can't be probed). On success <strong>every refresh token is revoked</strong> and the
-user is signed out to re-authenticate with the new password. Add features exactly as in commercial mode with
+user is signed out to re-authenticate with the new password. A refusal — a wrong current password, or a new
+one the app's password policy refuses — is shown in the <strong>page's language</strong>: the page sends its culture as
+<code>Accept-Language</code>, and a commercial Gateway (Tools 2.13.4+) passes it on to AppManagement on every call it
+makes for the user (<code>Http/ForwardCultureHandler.cs</code> on the <code>appmgmt</code> client — billing's proxy included).
+Apps generated earlier get the control plane's default language (Turkish) for these messages; <code>asdamir app
+doctor</code> lists the file and the two registration lines to add. Add features exactly as in commercial mode with
 <code>asdamir new feature …</code> (see the free-mode note under it).</p>
 <p><strong>Which settings a new app starts with (Tools 2.12.0+).</strong> Only ones that are read. A <strong>commercial</strong> app gets
 nineteen rows in AsdamirVault under its <code>AppId</code> (fourteen before Tools 2.13.1). Fourteen are applied by the
