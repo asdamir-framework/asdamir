@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.5.0` | — |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.13.3` | — |
+| `Asdamir.Tools` | `2.13.3` | `2.13.4` built, pending publish |
 | `Asdamir.Web` | `2.12.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,18 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.13.4] — 2026-12-08 — refusals in the page's language in commercial apps
+
+- **A commercial app's Gateway passes the user's language on to AppManagement.** Sign-in, password change
+  and billing are answered by AppManagement through the app's Gateway, and AppManagement words a refusal
+  by the request's `Accept-Language`. The Gateway's own call to AppManagement carried no language, so a
+  refusal — the app's password policy, a wrong current password, a billing error — reached the user in the
+  control plane's default language (Turkish) whatever the page showed. The Gateway now adds the caller's
+  `Accept-Language` on its `appmgmt` client (`Http/ForwardCultureHandler.cs`), and the change-password page
+  sends its culture. The commercial change-password request no longer carries a fixed `[MinLength(8)]`,
+  which answered before AppManagement, in English. New generated `CultureForwardingTests`. **Existing
+  apps:** `asdamir app doctor` lists the file and the two registration lines. No command changed.
 
 ## [Tools 2.13.3] — 2026-12-08 — the password policy in free-mode apps
 

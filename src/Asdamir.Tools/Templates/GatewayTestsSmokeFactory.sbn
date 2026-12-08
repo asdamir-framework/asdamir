@@ -117,7 +117,7 @@ public sealed class AppManagementStub(SessionCutoffsAnswer? cutoffs = null, AppS
     {
         var path = request.RequestUri!.AbsolutePath;
         var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(ct);
-        calls?.Add(path, body);
+        calls?.Add(path, body, request.Headers.AcceptLanguage.ToString());
         var (status, json) = path.EndsWith("/ingest", StringComparison.Ordinal)
             ? (System.Net.HttpStatusCode.Accepted, "{}")
             : path.EndsWith("/app-client-settings", StringComparison.Ordinal)
@@ -136,16 +136,16 @@ public sealed class AppManagementStub(SessionCutoffsAnswer? cutoffs = null, AppS
     }
 }
 
-/// <summary>The requests a test host sent to the AppManagement stand-in, in order: path and body.</summary>
+/// <summary>The requests a test host sent to the AppManagement stand-in, in order: path, body and language.</summary>
 public sealed class AppManagementCalls
 {
-    private readonly ConcurrentQueue<(string Path, string Body)> _calls = new();
+    private readonly ConcurrentQueue<(string Path, string Body, string Language)> _calls = new();
 
-    /// <summary>Records one request.</summary>
-    public void Add(string path, string body) => _calls.Enqueue((path, body));
+    /// <summary>Records one request: its path, its body and the Accept-Language it carried (empty if none).</summary>
+    public void Add(string path, string body, string language = "") => _calls.Enqueue((path, body, language));
 
     /// <summary>Everything sent so far.</summary>
-    public IReadOnlyList<(string Path, string Body)> All => [.. _calls];
+    public IReadOnlyList<(string Path, string Body, string Language)> All => [.. _calls];
 }
 
 /// <summary>The stand-in's answer to "what are my settings?" — a test changes it, then asks the reader to refresh.</summary>

@@ -11,10 +11,12 @@ public sealed record LoginRequest([Required, EmailAddress] string Email, [Requir
 public sealed record TwoFactorVerifyRequest([Required] string TwoFactorToken, [Required] string Code);
 public sealed record ForgotPasswordRequest([Required, EmailAddress] string Email);
 public sealed record RefreshRequest([Required] string RefreshToken);
+// No length attribute on NewPassword: AppManagement applies the app's password policy and answers in the
+// caller's language — an attribute here would answer first, with a fixed 8 and an English 400.
 public sealed record ChangePasswordRequest(
     [Required, EmailAddress] string Email,
     [Required] string CurrentPassword,
-    [Required, MinLength(8)] string NewPassword);
+    [Required] string NewPassword);
 
 /// <summary>
 /// Auth for this app — the login UI is local (no SSO redirect) but identity is CENTRAL:

@@ -133,7 +133,7 @@ public static class AppCommand
     internal static readonly HashSet<string> FrameworkOwnedTemplates = new(StringComparer.Ordinal)
     {
         "GatewayAudit", "GatewayAuditTrailController", "GatewayClientSettingsController", "FreeGatewayClientSettingsController",
-        "GatewayHealthController", "GatewayMenuController", "FreeGatewayMenuController",
+        "GatewayHealthController", "GatewayMenuController", "FreeGatewayMenuController", "GatewayForwardCultureHandler",
         "GatewayLocalizationController", "FreeGatewayLocalizationController", "GatewayBackgroundRunsController",
         "ServerAppUserSessionStore", "ServerAuthEndpoints", "ServerGatewayTokenAuthStateProvider",
         "ServerSessionTimeout", "ServerCultureCircuitHandler", "ServerLocalizationWarmup", "ServerThemeEndpoints",
@@ -560,6 +560,9 @@ public static class AppCommand
             // this app's) — registers the app + seeds its central AppId-scoped management data. A free app
             // has no control plane, so this is not emitted there.
             written += WriteRendered(appRoot, $"db/admin-onboarding/register_{model.AppNameLower}.sql", "AppAdminOnboarding", model);
+            // Passes the caller's language on to AppManagement (sign-in, password change, billing refusals).
+            written += WriteRendered(appRoot, $"src/{gatewayProject}/Http/ForwardCultureHandler.cs", "GatewayForwardCultureHandler", model);
+            written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/CultureForwardingTests.cs", "GatewayTestsCultureForwarding", model);
             // A session ended in AppManagement is refused by this app's Gateway (commercial only: a free app
             // has no control plane that could end one).
             written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/SessionCutoffTests.cs", "GatewayTestsSessionCutoffs", model);

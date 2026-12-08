@@ -401,7 +401,12 @@ builder.Services.AddSingleton<Asdamir.Core.Contracts.IJwtService, Asdamir.Core.S
 // auth API (it owns users/roles/permissions in AsdamirVault). The Gateway's AuthController
 // proxies to it through this client; the JWT it returns validates here (AppManagement's published
 // keys + Issuer/Audience matching AppManagement, set in appsettings).
+// ForwardCultureHandler passes the caller's Accept-Language on, so AppManagement words a refusal (password
+// policy, wrong current password, billing) in the language the user's page shows — not in its default.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddTransient<{{ GatewayNamespace }}.Http.ForwardCultureHandler>();
 builder.Services.AddHttpClient("appmgmt", c => c.BaseAddress = new Uri(adminConsoleApi))
+    .AddHttpMessageHandler<{{ GatewayNamespace }}.Http.ForwardCultureHandler>()
     .ConfigurePrimaryHttpMessageHandler(() =>
     {
         var h = new HttpClientHandler();

@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.5.0` | — |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.13.3` | — |
+| `Asdamir.Tools` | `2.13.3` | `2.13.4` built, pending publish |
 | `Asdamir.Web` | `2.12.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -331,7 +331,12 @@ current password + new + confirm. The page posts to the app's own Gateway at
 `gateway/auth/change-password` — **free mode** serves it locally from the app's own DB; **commercial mode**
 proxies it to AppManagement's `app-change-password` (the credential is central; failures come back as ONE
 opaque localized message so accounts can't be probed). On success **every refresh token is revoked** and the
-user is signed out to re-authenticate with the new password. Add features exactly as in commercial mode with
+user is signed out to re-authenticate with the new password. A refusal — a wrong current password, or a new
+one the app's password policy refuses — is shown in the **page's language**: the page sends its culture as
+`Accept-Language`, and a commercial Gateway (Tools 2.13.4+) passes it on to AppManagement on every call it
+makes for the user (`Http/ForwardCultureHandler.cs` on the `appmgmt` client — billing's proxy included).
+Apps generated earlier get the control plane's default language (Turkish) for these messages; `asdamir app
+doctor` lists the file and the two registration lines to add. Add features exactly as in commercial mode with
 `asdamir new feature …` (see the free-mode note under it).
 
 **Which settings a new app starts with (Tools 2.12.0+).** Only ones that are read. A **commercial** app gets
