@@ -1445,6 +1445,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-shared-dialogs-and-the-file-pickers-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The shared dialogs' and the file picker's text
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#grid-export-copy-and-print-asdamirgrid" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2049,6 +2060,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-shared-dialogs-and-the-file-pickers-text" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The shared dialogs' and the file picker's text
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#grid-export-copy-and-print-asdamirgrid" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2291,7 +2313,7 @@
 </tr>
 <tr>
 <td><code>FilePicker</code></td>
-<td>General-purpose file picker: drop zone with native drag &amp; drop (no JS interop), <code>Accept</code>/<code>MaxFileSize</code> gates, hands the <code>IBrowserFile</code> to the caller</td>
+<td>General-purpose file picker: drop zone with native drag &amp; drop (no JS interop), <code>Accept</code>/<code>MaxFileSize</code> gates, hands the <code>IBrowserFile</code> to the caller. Its texts resolve through <code>IComponentLocalizer</code> (<code>FilePicker.*</code>, Web 2.13.0+) and are English otherwise</td>
 </tr>
 <tr>
 <td><code>AsdamirTextInput</code></td>
@@ -2560,7 +2582,7 @@ interactive render mode.</p>
 <p><code>AddUIServices()</code> registers, among others: <code>IDialogService</code>-style dialogs, <code>IAsdamirNotificationService</code>, <code>IExportService</code> (Excel/PDF/CSV), <code>LoadingService</code>, <code>IGlobalSearchService</code> and <code>ThemeService</code>.</p>
 <h3 id="notifications-confirmations-loading-iasdamirnotificationservice">Notifications, confirmations &amp; loading (<code>IAsdamirNotificationService</code>)<a class="headerlink" href="#notifications-confirmations-loading-iasdamirnotificationservice" title="Permanent link">&para;</a></h3>
 <p><code>IAsdamirNotificationService</code> raises events; the dependency-light <strong><code>&lt;AsdamirNotificationHost /&gt;</code></strong> renders them (toasts, confirmation dialogs, a loading overlay, action toasts). Drop <strong>one</strong> host in your layout — the generated app's <code>MainLayout</code> already includes it:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>&lt;AsdamirNotificationHost /&gt;   @* or: &lt;AsdamirNotificationHost CancelText=&quot;@L[&quot;Common.Cancel&quot;].Value&quot; ConfirmText=&quot;@L[&quot;Common.Confirm&quot;].Value&quot; /&gt; *@
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>&lt;AsdamirNotificationHost /&gt;   @* its title and buttons come in the user&#39;s language (Confirm.* keys, Web 2.13.0+) *@
 </code></pre></div>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">@inject</span><span class="w"> </span><span class="n">IAsdamirNotificationService</span><span class="w"> </span><span class="n">Notify</span>
 <a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
@@ -2732,6 +2754,17 @@ the keys in three languages (see <a href="../fundamentals/localization/#text-of-
 <p>Before 2.12.0 these were Turkish defaults and the footer had no parameter, so an app showed "Kayıt yok" and
 "… kayıt" in every language. Upgrade note: a host with <strong>no</strong> component localizer now shows English where
 it showed Turkish; register one, or pass the texts.</p>
+<h3 id="the-shared-dialogs-and-the-file-pickers-text">The shared dialogs' and the file picker's text<a class="headerlink" href="#the-shared-dialogs-and-the-file-pickers-text" title="Permanent link">&para;</a></h3>
+<p>Since Web 2.13.0 the same holds for the confirmation dialog <code>AsdamirNotificationHost</code> shows (<code>Confirm.Title</code>,
+<code>Confirm.Cancel</code>, <code>Confirm.Ok</code>), the close / dismiss buttons of <code>AsdamirModal</code>, <code>AsdamirToaster</code> and
+<code>AsdamirMessageBar</code> (<code>Component.Close</code>, <code>Component.Dismiss</code> — what a screen reader announces) and
+<code>AsdamirFilePicker</code> (<code>FilePicker.Title</code>, <code>.DragOver</code>, <code>.Processing</code>, <code>.Remove</code>, <code>.TooLarge</code>, <code>.TypeNotAllowed</code>;
+the last two take the limit or the extension as <code>{0}</code>). They were English for every app: a Turkish generated
+app's confirmation dialog read "Confirm / Cancel / OK". A value the page passes (<code>CancelText="…"</code>,
+<code>Title="…"</code>) still wins.</p>
+<p><strong>Still in one language</strong> (recorded, and a build gate refuses any new literal word in a component's markup):
+the signature pad, the retry monitor, the security dashboard, the scheduler monitor, the error boundary and
+the access-denied / sign-in-required pages. Pass your own texts where they take parameters.</p>
 <h3 id="grid-export-copy-and-print-asdamirgrid">Grid export, copy and print (<code>AsdamirGrid</code>)<a class="headerlink" href="#grid-export-copy-and-print-asdamirgrid" title="Permanent link">&para;</a></h3>
 <p>Since Web 2.10.1 the files of the export menu (CSV, Excel, PDF) leave through <code>IFileDownloadService</code>
 (above) instead of as base64 text in one script call; a host that registered <code>IExportService</code> by hand,

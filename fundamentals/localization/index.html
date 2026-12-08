@@ -1887,6 +1887,8 @@ app (Tools 2.1.5+) registers the bridge to its DB-backed localization:</p>
 </tbody>
 </table>
 <p>Without the registration the components still work — in English, in every culture.</p>
+<p>The keys so far: <code>Grid.*</code> (<code>AsdamirVault_207</code>), <code>Confirm.*</code>, <code>Component.Close</code> / <code>Component.Dismiss</code> and
+<code>FilePicker.*</code> (<code>AsdamirVault_208</code>), and the scanner, OCR and phone-input keys (<code>AsdamirVault_160</code>).</p>
 <p><code>(AppId, Key, Culture)</code> is <strong>unique</strong>. That mirrors the canonical writer's own MERGE key, so the same key can
 never exist twice for one scope — the state in which an edit updates one copy while a reader serves another,
 and a stale translation reads as a correct one.</p>
