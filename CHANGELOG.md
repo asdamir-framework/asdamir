@@ -18,8 +18,8 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.5.0` | — |
 | `Asdamir.Data` | `2.7.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.13.1` | — |
-| `Asdamir.Web` | `2.11.1` | — |
+| `Asdamir.Tools` | `2.13.1` | `2.13.2` built, pending publish |
+| `Asdamir.Web` | `2.11.1` | `2.12.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,17 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.12.0 · Tools 2.13.2] — 2026-12-08 — the data grid in the user's language
+
+- **Web 2.12.0 — `AsdamirGrid` speaks the user's language without help from the page.** Every text it shows
+  — search label and placeholder, the empty row, the action column, the export button and menu, refresh and
+  pager tooltips, the footer's "1–25 of 37", the export sheet name — comes from the host's
+  `IComponentLocalizer` under a `Grid.*` key (17 keys; `docs/ui-components.md`, "The grid's own text"). A
+  value the page passes still wins. Before, they defaulted to Turkish literals and the footer had no
+  parameter at all. **Upgrade note:** a host with no component localizer now shows English where it showed
+  Turkish; the text parameters are `string?` (null = use the key). No public type removed.
+- **Tools 2.13.2.** A free-mode app's seed carries the same 17 keys in tr/en/ru. No command changed.
 
 ## [Core 2.5.0 · Tools 2.13.1] — 2026-12-08 — a password policy
 

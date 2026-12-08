@@ -296,6 +296,23 @@ and answer with a message that offers CSV. `ContentDisposition(name)` writes the
 letters outside ASCII reach `IFileDownloadService` intact. A text longer than 32,767 characters is cut to
 that length in Excel (a cell cannot hold more); a `DateTimeOffset` is written in UTC.
 
+### The grid's own text (`AsdamirGrid`)
+
+Since Web 2.12.0 every text the grid shows — the search label and placeholder, the empty row, the action
+column's header, the export button and its menu, the refresh and pager tooltips, the footer's "1–25 of 37"
+and the export sheet name — comes from the host's `IComponentLocalizer` under a `Grid.*` key
+(`Grid.Search`, `Grid.SearchPlaceholder`, `Grid.Empty`, `Grid.Actions`, `Grid.Export`, `Grid.ExportTitle`,
+`Grid.Copy`, `Grid.Print`, `Grid.Refresh`, `Grid.Sheet`, `Grid.FirstPage`, `Grid.PrevPage`, `Grid.NextPage`,
+`Grid.LastPage`, `Grid.GoToPage`, `Grid.Footer.Empty`, `Grid.Footer.Range`). A page needs to pass none of
+them. A value a page does pass (`EmptyText="…"`, `RefreshTitle="…"`) still wins; a host without a component
+localizer, or one with no row for a key, shows English. `Grid.Footer.Range` takes the first row, the last row
+and the total as `{0}`, `{1}`, `{2}`. Generated apps and the console already register the localizer and get
+the keys in three languages (see [Localization](fundamentals/localization.md#text-of-the-frameworks-own-components)).
+
+Before 2.12.0 these were Turkish defaults and the footer had no parameter, so an app showed "Kayıt yok" and
+"… kayıt" in every language. Upgrade note: a host with **no** component localizer now shows English where
+it showed Turkish; register one, or pass the texts.
+
 ### Grid export, copy and print (`AsdamirGrid`)
 
 Since Web 2.10.1 the files of the export menu (CSV, Excel, PDF) leave through `IFileDownloadService`

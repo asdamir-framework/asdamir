@@ -59,7 +59,13 @@
     <!-- 2.11.1 (PATCH): the grid's Excel export is written by the API tier's writer (ExcelSheetWriter, linked
          from Asdamir.Data): a title Excel cannot use as a sheet name no longer fails the export, a cell longer
          than 32,767 characters is cut instead of refused, a DateTimeOffset is a date. No public type changed. -->
-    <Version>2.11.1</Version>
+    <!-- 2.12.0 (MINOR): AsdamirGrid speaks the user's language without help from the page. Every text it shows
+         (search label and placeholder, empty row, action column, export menu, refresh, pager tooltips, the
+         footer's "x–y of n", the sheet name) resolves through the host's IComponentLocalizer under a Grid.* key;
+         a value the page passes still wins. Before, they defaulted to Turkish literals and the footer had no
+         parameter at all. BEHAVIOUR: a host with no component localizer now shows English, not Turkish; the
+         text parameters are string? (null = use the key). No public type removed. -->
+    <Version>2.12.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Web/UI for Asdamir: Blazor + FluentUI component library (DataGrid, dialogs, layout), API-backed localization (3 cultures), and admin pool security (JWT + DataProtection + cookie/bearer handler).</Description>
     <PackageTags>blazor;fluentui;localization;authorization;jwt;data-protection;ui-components</PackageTags>

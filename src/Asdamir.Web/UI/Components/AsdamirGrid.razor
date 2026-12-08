@@ -18,7 +18,7 @@
     fullscreen/export/refresh chrome. Columns/rows are caller-supplied:
 
       <AsdamirGrid TItem="Foo" Items="@_items" PageSize="25"
-                   SearchPlaceholder="Ara…" SearchPredicate="@((f,q) => f.Name.Contains(q, …))">
+                   SearchPredicate="@((f,q) => f.Name.Contains(q, …))">
           <Toolbar> …filters + primary button… </Toolbar>
           <HeaderTemplate><th>Ad</th><th></th></HeaderTemplate>
           <RowTemplate Context="f"><td>@f.Name</td><td>…</td></RowTemplate>
@@ -32,8 +32,8 @@
             @if (ShowSearch)
             {
                 <span class="asd-grid-searchwrap">
-                    <span class="asd-grid-searchlbl">@SearchLabel</span>
-                    <input type="search" class="asd-grid-search" placeholder="@SearchPlaceholder"
+                    <span class="asd-grid-searchlbl">@(SearchLabel ?? Text("Grid.Search"))</span>
+                    <input type="search" class="asd-grid-search" placeholder="@(SearchPlaceholder ?? Text("Grid.SearchPlaceholder"))"
                            value="@_search" @oninput="OnSearchInput" />
                 </span>
             }
@@ -48,7 +48,7 @@
             }
             @if (OnRefresh.HasDelegate)
             {
-                <button type="button" class="asd-btn asd-grid-refresh" title="@RefreshTitle"
+                <button type="button" class="asd-btn asd-grid-refresh" title="@(RefreshTitle ?? Text("Grid.Refresh"))"
                         @onclick="OnRefresh" disabled="@Busy">
                     <svg class="@(Busy ? "asd-spin" : "")" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
                 </button>
@@ -57,19 +57,19 @@
             {
                 <div class="asd-export">
                     <button type="button" class="asd-btn asd-export-btn @(_exportOpen ? "open" : "")"
-                            title="@ExportTitle" @onclick="ToggleExport" disabled="@_exporting">
+                            title="@(ExportTitle ?? Text("Grid.ExportTitle"))" @onclick="ToggleExport" disabled="@_exporting">
                         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
-                        <span>@ExportLabel</span>
+                        <span>@(ExportLabel ?? Text("Grid.Export"))</span>
                         <svg class="asd-export-caret" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
                     </button>
                     @if (_exportOpen)
                     {
                         <div class="asd-export-backdrop" @onclick="@(() => _exportOpen = false)"></div>
                         <div class="asd-export-menu">
-                            <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Copy))">@CopyLabel</button>
+                            <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Copy))">@(CopyLabel ?? Text("Grid.Copy"))</button>
                             <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Csv))">CSV</button>
                             <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Excel))">Excel</button>
-                            <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Print))">@PrintLabel</button>
+                            <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Print))">@(PrintLabel ?? Text("Grid.Print"))</button>
                             <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Pdf))">PDF</button>
                         </div>
                     }
@@ -103,7 +103,7 @@
                     }
                     @if (RowActions is not null && RowTemplate is null)
                     {
-                        <th class="num">@ActionsTitle</th>
+                        <th class="num">@(ActionsTitle ?? Text("Grid.Actions"))</th>
                     }
                 </tr></thead>
             }
@@ -114,7 +114,7 @@
             <tbody>
                 @if (Total == 0)
                 {
-                    <tr><td colspan="50" class="asd-tnote">@EmptyText</td></tr>
+                    <tr><td colspan="50" class="asd-tnote">@(EmptyText ?? Text("Grid.Empty"))</td></tr>
                 }
                 else if (RowTemplate is not null)
                 {
@@ -160,21 +160,21 @@
         @if (PageCount > 1)
         {
             <div class="asd-pager">
-                <button type="button" class="asd-pagebtn" title="@FirstPageTitle"
+                <button type="button" class="asd-pagebtn" title="@(FirstPageTitle ?? Text("Grid.FirstPage"))"
                         disabled="@(_page <= 1)" @onclick="@(() => Go(1))">«</button>
-                <button type="button" class="asd-pagebtn" title="@PrevPageTitle"
+                <button type="button" class="asd-pagebtn" title="@(PrevPageTitle ?? Text("Grid.PrevPage"))"
                         disabled="@(_page <= 1)" @onclick="@(() => Go(_page - 1))">‹</button>
                 @foreach (var p in PageNumbers())
                 {
                     var pp = p;
                     <button type="button" class="asd-pagebtn @(pp == _page ? "active" : "")" @onclick="@(() => Go(pp))">@pp</button>
                 }
-                <button type="button" class="asd-pagebtn" title="@NextPageTitle"
+                <button type="button" class="asd-pagebtn" title="@(NextPageTitle ?? Text("Grid.NextPage"))"
                         disabled="@(_page >= PageCount)" @onclick="@(() => Go(_page + 1))">›</button>
-                <button type="button" class="asd-pagebtn" title="@LastPageTitle"
+                <button type="button" class="asd-pagebtn" title="@(LastPageTitle ?? Text("Grid.LastPage"))"
                         disabled="@(_page >= PageCount)" @onclick="@(() => Go(PageCount))">»</button>
 
-                <span class="asd-pager-jump" title="@GoToPageTitle">
+                <span class="asd-pager-jump" title="@(GoToPageTitle ?? Text("Grid.GoToPage"))">
                     <input type="number" inputmode="numeric" min="1" max="@PageCount"
                            class="asd-pager-input" value="@_page" @onchange="OnJumpChange" />
                     <span class="asd-pager-total">/ @PageCount</span>
@@ -190,17 +190,25 @@
     [Parameter] public RenderFragment<TItem>? RowTemplate { get; set; }
     [Parameter] public RenderFragment? Toolbar { get; set; }
     [Parameter] public bool ShowSearch { get; set; } = true;
-    [Parameter] public string SearchPlaceholder { get; set; } = "Ara…";
-    [Parameter] public string SearchLabel { get; set; } = "Ara:";
+    // Every text the grid shows has a key (Grid.*) the host's component localizer answers, so a page that
+    // passes nothing still renders in the user's language. A value a page passes wins; a host with no
+    // localizer, or one with no row for a key, gets English. (These used to default to Turkish literals,
+    // and the footer had no parameter at all: every app showed "Kayıt yok" in every language.)
+    /// <summary>Placeholder of the search box; <c>Grid.SearchPlaceholder</c> when not set.</summary>
+    [Parameter] public string? SearchPlaceholder { get; set; }
+    /// <summary>Label before the search box; <c>Grid.Search</c> when not set.</summary>
+    [Parameter] public string? SearchLabel { get; set; }
     [Parameter] public Func<TItem, string, bool>? SearchPredicate { get; set; }
     [Parameter] public int PageSize { get; set; } = 10;
-    [Parameter] public string EmptyText { get; set; } = "Kayıt yok.";
+    /// <summary>The row shown when there is nothing to list; <c>Grid.Empty</c> when not set.</summary>
+    [Parameter] public string? EmptyText { get; set; }
 
     // Optional column model — when set, the grid renders its own sortable header + cells and (if
     // ShowExport) an export of the filtered+sorted rows. HeaderTemplate/RowTemplate are ignored.
     [Parameter] public IReadOnlyList<AsdamirGridColumn<TItem>>? Columns { get; set; }
     [Parameter] public RenderFragment<TItem>? RowActions { get; set; }
-    [Parameter] public string ActionsTitle { get; set; } = "Eylem";
+    /// <summary>Header of the row-actions column; <c>Grid.Actions</c> when not set.</summary>
+    [Parameter] public string? ActionsTitle { get; set; }
 
     // Optional per-row CSS class (e.g. highlight the currently-selected row). Applied to the <tr> in
     // both RowTemplate and Columns rendering modes.
@@ -210,17 +218,23 @@
     // Columns. Files are named "{ExportFileName}.{ext}"; Excel sheet name is ExportSheetName.
     [Parameter] public bool ShowExport { get; set; }
     [Parameter] public string ExportFileName { get; set; } = "export";
-    [Parameter] public string ExportSheetName { get; set; } = "Data";
-    [Parameter] public string ExportLabel { get; set; } = "Dışa Aktar";
-    [Parameter] public string ExportTitle { get; set; } = "Verileri dışa aktar";
-    [Parameter] public string CopyLabel { get; set; } = "Kopyala";
-    [Parameter] public string PrintLabel { get; set; } = "Yazdır";
+    /// <summary>Excel sheet name and print/PDF title; <c>Grid.Sheet</c> when not set.</summary>
+    [Parameter] public string? ExportSheetName { get; set; }
+    /// <summary>Text of the export button; <c>Grid.Export</c> when not set.</summary>
+    [Parameter] public string? ExportLabel { get; set; }
+    /// <summary>Tooltip of the export button; <c>Grid.ExportTitle</c> when not set.</summary>
+    [Parameter] public string? ExportTitle { get; set; }
+    /// <summary>The export menu's copy item; <c>Grid.Copy</c> when not set.</summary>
+    [Parameter] public string? CopyLabel { get; set; }
+    /// <summary>The export menu's print item; <c>Grid.Print</c> when not set.</summary>
+    [Parameter] public string? PrintLabel { get; set; }
 
     // Refresh: when the caller wires OnRefresh, the grid shows a refresh icon button (left of export).
     // Busy disables it + spins the icon while the caller reloads.
     [Parameter] public EventCallback OnRefresh { get; set; }
     [Parameter] public bool Busy { get; set; }
-    [Parameter] public string RefreshTitle { get; set; } = "Yenile";
+    /// <summary>Tooltip of the refresh button; <c>Grid.Refresh</c> when not set.</summary>
+    [Parameter] public string? RefreshTitle { get; set; }
 
     // Optional primary action (e.g. "+ New") — when both are set the grid renders an accent button in
     // the toolbar, so a page doesn't need a separate near-empty card just to hold its New button.
@@ -231,12 +245,12 @@
     // The "+" is rendered as an icon, so strip a leading "+ "/"+" from the (often localized) label.
     private string PrimaryActionText => (PrimaryActionLabel ?? "").TrimStart('+', ' ');
 
-    // Pager button tooltips — Turkish defaults; callers may pass localized strings.
-    [Parameter] public string FirstPageTitle { get; set; } = "İlk sayfa";
-    [Parameter] public string PrevPageTitle { get; set; } = "Önceki sayfa";
-    [Parameter] public string NextPageTitle { get; set; } = "Sonraki sayfa";
-    [Parameter] public string LastPageTitle { get; set; } = "Son sayfa";
-    [Parameter] public string GoToPageTitle { get; set; } = "Sayfaya git";
+    // Pager button tooltips; Grid.FirstPage / PrevPage / NextPage / LastPage / GoToPage when not set.
+    [Parameter] public string? FirstPageTitle { get; set; }
+    [Parameter] public string? PrevPageTitle { get; set; }
+    [Parameter] public string? NextPageTitle { get; set; }
+    [Parameter] public string? LastPageTitle { get; set; }
+    [Parameter] public string? GoToPageTitle { get; set; }
 
     private string _search = "";
     private int _page = 1;
@@ -285,8 +299,57 @@
     private int PageCount => Math.Max(1, (int)Math.Ceiling(Total / (double)PageSize));
     private IEnumerable<TItem> PageItems => Sorted.Skip((_page - 1) * PageSize).Take(PageSize);
     private string FooterText => Total == 0
-        ? "Kayıt yok"
-        : $"{(_page - 1) * PageSize + 1}–{System.Math.Min(_page * PageSize, Total)} / {Total} kayıt";
+        ? Text("Grid.Footer.Empty")
+        : Format(Text("Grid.Footer.Range"), (_page - 1) * PageSize + 1, System.Math.Min(_page * PageSize, Total), Total);
+
+    private string SheetName => ExportSheetName ?? Text("Grid.Sheet");
+
+    // The host's component localizer when it registers one (the console, every generated app); English
+    // otherwise, and for any key the host has no row for. Resolved optionally: the package registers none.
+    private Asdamir.Web.UI.Services.IComponentLocalizer? _localizer;
+    private bool _localizerResolved;
+
+    private string Text(string key)
+    {
+        if (!_localizerResolved)
+        {
+            _localizer = HostServices.GetService(typeof(Asdamir.Web.UI.Services.IComponentLocalizer)) as Asdamir.Web.UI.Services.IComponentLocalizer;
+            _localizerResolved = true;
+        }
+        var value = _localizer?[key];
+        return string.IsNullOrEmpty(value) || value == key ? EnglishText(key) : value;
+    }
+
+    /// <summary>The grid's English text for a key — what a host without a localizer shows.</summary>
+    internal static string EnglishText(string key) => English.TryGetValue(key, out var text) ? text : key;
+
+    private static readonly Dictionary<string, string> English = new()
+    {
+        ["Grid.Search"] = "Search:",
+        ["Grid.SearchPlaceholder"] = "Search…",
+        ["Grid.Empty"] = "No records.",
+        ["Grid.Actions"] = "Action",
+        ["Grid.Export"] = "Export",
+        ["Grid.ExportTitle"] = "Export the data",
+        ["Grid.Copy"] = "Copy",
+        ["Grid.Print"] = "Print",
+        ["Grid.Refresh"] = "Refresh",
+        ["Grid.Sheet"] = "Data",
+        ["Grid.FirstPage"] = "First page",
+        ["Grid.PrevPage"] = "Previous page",
+        ["Grid.NextPage"] = "Next page",
+        ["Grid.LastPage"] = "Last page",
+        ["Grid.GoToPage"] = "Go to page",
+        ["Grid.Footer.Empty"] = "No records",
+        ["Grid.Footer.Range"] = "{0}–{1} of {2}",
+    };
+
+    // A translated range text with a broken placeholder must not take the page down: show the numbers.
+    private static string Format(string template, int from, int to, int total)
+    {
+        try { return string.Format(System.Globalization.CultureInfo.CurrentCulture, template, from, to, total); }
+        catch (FormatException) { return string.Format(System.Globalization.CultureInfo.CurrentCulture, English["Grid.Footer.Range"], from, to, total); }
+    }
 
     private static string CellText(AsdamirGridColumn<TItem> c, TItem item)
         => c.Display?.Invoke(item) ?? c.Value(item)?.ToString() ?? "";
@@ -329,16 +392,16 @@
                     await (await ExportModuleAsync()).InvokeVoidAsync("copy", BuildTsv(headers, rows));
                     break;
                 case ExportFormat.Print:
-                    await (await ExportModuleAsync()).InvokeVoidAsync("print", ExportSheetName, headers, rows.Select(r => r.Select(CellString).ToArray()).ToArray());
+                    await (await ExportModuleAsync()).InvokeVoidAsync("print", SheetName, headers, rows.Select(r => r.Select(CellString).ToArray()).ToArray());
                     break;
                 case ExportFormat.Csv:
                     await Download(await Export.ExportToCsvAsync(headers, rows), "csv", "text/csv");
                     break;
                 case ExportFormat.Pdf:
-                    await Download(await Export.ExportToPdfAsync(headers, rows, ExportSheetName), "pdf", "application/pdf");
+                    await Download(await Export.ExportToPdfAsync(headers, rows, SheetName), "pdf", "application/pdf");
                     break;
                 default:
-                    await Download(await Export.ExportToExcelAsync(headers, rows, ExportSheetName), "xlsx",
+                    await Download(await Export.ExportToExcelAsync(headers, rows, SheetName), "xlsx",
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
                     break;
             }
