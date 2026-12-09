@@ -66,16 +66,30 @@
                     {
                         <div class="asd-export-backdrop" @onclick="@(() => _exportOpen = false)"></div>
                         <div class="asd-export-menu">
-                            <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Copy))">@(CopyLabel ?? Text("Grid.Copy"))</button>
+                            @if (!ServerMode)
+                            {
+                                <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Copy))">@(CopyLabel ?? Text("Grid.Copy"))</button>
+                            }
                             <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Csv))">CSV</button>
                             <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Excel))">Excel</button>
-                            <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Print))">@(PrintLabel ?? Text("Grid.Print"))</button>
-                            <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Pdf))">PDF</button>
+                            @if (!ServerMode)
+                            {
+                                <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Print))">@(PrintLabel ?? Text("Grid.Print"))</button>
+                                <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Pdf))">PDF</button>
+                            }
                         </div>
                     }
                 </div>
             }
         </div>
+    }
+
+    @if (_tooLargeForExcel)
+    {
+        <AsdamirMessageBar Intent="AsdamirMessageBar.BarIntent.Warning" Dismissed="@(() => _tooLargeForExcel = false)">
+            @Text("Grid.Export.TooLarge")
+            <button type="button" class="asd-btn asd-grid-ascsv" @onclick="@(() => DoExportAsync(ExportFormat.Csv))">@Text("Grid.Export.AsCsv")</button>
+        </AsdamirMessageBar>
     }
 
     <div class="asd-tablewrap">
@@ -87,7 +101,7 @@
                     {
                         var c = Columns[ci];
                         var idx = ci;
-                        if (c.Sortable)
+                        if (IsSortable(c))
                         {
                             <th class="@($"asd-th-sort {c.CssClass}")" @onclick="@(() => ToggleSort(idx))">
                                 <span class="asd-th-sortinner">
@@ -112,7 +126,11 @@
                 <thead><tr>@HeaderTemplate</tr></thead>
             }
             <tbody>
-                @if (Total == 0)
+                @if (_loadFailed)
+                {
+                    <tr><td colspan="50" class="asd-tnote asd-grid-loadfailed" role="alert">@Text("Grid.LoadFailed")</td></tr>
+                }
+                else if (Total == 0)
                 {
                     <tr><td colspan="50" class="asd-tnote">@(EmptyText ?? Text("Grid.Empty"))</td></tr>
                 }
@@ -185,7 +203,32 @@
 </div>
 
 @code {
-    [Parameter, EditorRequired] public IEnumerable<TItem> Items { get; set; } = Array.Empty<TItem>();
+    /// <summary>
+    /// The rows, all in memory (in-memory mode): search, sort, paging and export work on this list. For a list
+    /// that is read from an API page by page, pass <see cref="ItemsProvider"/> instead.
+    /// </summary>
+    [Parameter] public IEnumerable<TItem> Items { get; set; } = Array.Empty<TItem>();
+
+    /// <summary>
+    /// SERVER MODE: the grid asks this for one page at a time — offset, page size, the search text and the
+    /// sorted column's <see cref="AsdamirGridColumn{TItem}.SortKey"/> — and shows that page and the total it
+    /// answers. Paging, search and sort go to the provider; <see cref="Items"/> and
+    /// <see cref="SearchPredicate"/> are not used. The first page is read when the grid first renders; call
+    /// <see cref="ReloadAsync"/> after the page changed something the provider reads (a filter, a saved row).
+    /// </summary>
+    [Parameter] public Func<GridRequest, CancellationToken, Task<GridPage<TItem>>>? ItemsProvider { get; set; }
+
+    /// <summary>
+    /// SERVER MODE: produces the export file of the WHOLE result under the current search and sort (an API
+    /// writing it with <c>TabularExport</c>). Without it a server-mode grid shows no export button — a file of
+    /// the page on screen would be silently incomplete. Throw <see cref="GridExportTooLargeException"/> when
+    /// the result is too large for Excel: the grid then offers the same export as CSV. Copy, print and PDF work
+    /// on rows in the browser and are offered only in in-memory mode.
+    /// </summary>
+    [Parameter] public Func<GridExportRequest, CancellationToken, Task<GridExportFile>>? ExportProvider { get; set; }
+
+    /// <summary>SERVER MODE: how long the grid waits after the last keystroke before it asks for the search (default 300 ms).</summary>
+    [Parameter] public TimeSpan SearchDelay { get; set; } = TimeSpan.FromMilliseconds(300);
     [Parameter] public RenderFragment? HeaderTemplate { get; set; }
     [Parameter] public RenderFragment<TItem>? RowTemplate { get; set; }
     [Parameter] public RenderFragment? Toolbar { get; set; }
@@ -261,7 +304,69 @@
 
     private enum ExportFormat { Copy, Csv, Excel, Print, Pdf }
 
-    private bool CanExport => ShowExport && Columns is not null;
+    private bool CanExport => ShowExport && Columns is not null && (!ServerMode || ExportProvider is not null);
+
+    private bool ServerMode => ItemsProvider is not null;
+
+    // A server-mode column sorts only with a key an API can sort by; its title is localized text.
+    private bool IsSortable(AsdamirGridColumn<TItem> c) => c.Sortable && (!ServerMode || !string.IsNullOrWhiteSpace(c.SortKey));
+
+    // Server mode: the page on screen and the total the provider answered.
+    private IReadOnlyList<TItem> _serverItems = Array.Empty<TItem>();
+    private int _serverTotal;
+    private bool _loadFailed;
+    private bool _serverLoaded;
+    private bool _tooLargeForExcel;
+    private CancellationTokenSource? _loadCts;
+
+    private string? CurrentSearch => string.IsNullOrWhiteSpace(_search) ? null : _search.Trim();
+    private string? CurrentSortKey => Columns is not null && _sortIndex is int si && si < Columns.Count ? Columns[si].SortKey : null;
+
+    /// <summary>
+    /// SERVER MODE: reads the current page again from <see cref="ItemsProvider"/> (after the page changed a
+    /// filter the provider reads, or saved a row). Does nothing in in-memory mode, which re-renders from
+    /// <see cref="Items"/>.
+    /// </summary>
+    public Task ReloadAsync() => ServerMode ? LoadAsync(TimeSpan.Zero) : Task.CompletedTask;
+
+    // Asks the provider for the current page. A newer request cancels an older one, so a slow answer for a
+    // stale search never overwrites a newer page. When the total shrank below the page, moves to the last page.
+    private async Task LoadAsync(TimeSpan delay)
+    {
+        if (ItemsProvider is null) return;
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        var cts = _loadCts = new CancellationTokenSource();
+        try
+        {
+            if (delay > TimeSpan.Zero) await Task.Delay(delay, cts.Token);
+            var page = await ItemsProvider(new GridRequest((_page - 1) * PageSize, PageSize, CurrentSearch, CurrentSortKey, _sortDesc), cts.Token);
+            if (cts.IsCancellationRequested) return;
+            _serverItems = page.Items;
+            _serverTotal = Math.Max(0, page.Total);
+            _loadFailed = false;
+            _serverLoaded = true;
+            if (_page > PageCount && _serverTotal > 0)
+            {
+                _page = PageCount;
+                await LoadAsync(TimeSpan.Zero);
+                return;
+            }
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            // The list says it could not be loaded instead of showing "no records" — an empty list and a
+            // failed read are different answers. The cause is the provider's to log.
+            _serverItems = Array.Empty<TItem>();
+            _serverTotal = 0;
+            _loadFailed = true;
+        }
+        StateHasChanged();
+    }
 
     // Built-in search: a caller SearchPredicate wins; otherwise (column mode) match the query against
     // every column's value text; with neither, no filtering.
@@ -295,9 +400,9 @@
         }
     }
 
-    private int Total => Filtered.Count;
+    private int Total => ServerMode ? _serverTotal : Filtered.Count;
     private int PageCount => Math.Max(1, (int)Math.Ceiling(Total / (double)PageSize));
-    private IEnumerable<TItem> PageItems => Sorted.Skip((_page - 1) * PageSize).Take(PageSize);
+    private IEnumerable<TItem> PageItems => ServerMode ? _serverItems : Sorted.Skip((_page - 1) * PageSize).Take(PageSize);
     private string FooterText => Total == 0
         ? Text("Grid.Footer.Empty")
         : Format(Text("Grid.Footer.Range"), (_page - 1) * PageSize + 1, System.Math.Min(_page * PageSize, Total), Total);
@@ -342,6 +447,9 @@
         ["Grid.GoToPage"] = "Go to page",
         ["Grid.Footer.Empty"] = "No records",
         ["Grid.Footer.Range"] = "{0}–{1} of {2}",
+        ["Grid.LoadFailed"] = "The list could not be loaded.",
+        ["Grid.Export.TooLarge"] = "The result has too many rows for an Excel file.",
+        ["Grid.Export.AsCsv"] = "Export as CSV",
     };
 
     // A translated range text with a broken placeholder must not take the page down: show the numbers.
@@ -356,21 +464,42 @@
 
     private string SortGlyph(int idx) => _sortIndex == idx ? (_sortDesc ? "↓" : "↑") : "⇅";
 
-    protected override void OnParametersSet()
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
     {
+        if (ServerMode)
+        {
+            // The first page is read once; afterwards only the user (page, search, sort) or ReloadAsync asks
+            // again — a parent re-rendering must not cost an API call.
+            if (!_serverLoaded && _loadCts is null) await LoadAsync(TimeSpan.Zero);
+            return;
+        }
         if (_page > PageCount) _page = PageCount;
         if (_page < 1) _page = 1;
     }
 
-    private void OnSearchInput(ChangeEventArgs e) { _search = e.Value?.ToString() ?? ""; _page = 1; }
-    private void Go(int p) => _page = Math.Clamp(p, 1, PageCount);
+    private async Task OnSearchInput(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString() ?? "";
+        _page = 1;
+        if (ServerMode) await LoadAsync(SearchDelay);
+    }
+
+    private async Task Go(int p)
+    {
+        var target = Math.Clamp(p, 1, PageCount);
+        if (target == _page && _serverLoaded) return;
+        _page = target;
+        if (ServerMode) await LoadAsync(TimeSpan.Zero);
+    }
 
     // Click a sortable header: first click sorts ascending, second toggles to descending.
-    private void ToggleSort(int idx)
+    private async Task ToggleSort(int idx)
     {
         if (_sortIndex == idx) _sortDesc = !_sortDesc;
         else { _sortIndex = idx; _sortDesc = false; }
         _page = 1;
+        if (ServerMode) await LoadAsync(TimeSpan.Zero);
     }
 
     private void ToggleExport() => _exportOpen = !_exportOpen;
@@ -382,6 +511,12 @@
         _exporting = true;
         try
         {
+            if (ServerMode)
+            {
+                await ExportFromServerAsync(format == ExportFormat.Excel ? GridExportFormat.Excel : GridExportFormat.Csv);
+                return;
+            }
+
             var cols = Columns.Where(c => c.Exportable).ToList();
             var headers = cols.Select(c => c.Title).ToList();
             var rows = Sorted.Select(item => (IReadOnlyList<object?>)cols.Select(c => c.Value(item)).ToList()).ToList();
@@ -409,6 +544,35 @@
         finally
         {
             _exporting = false;
+        }
+    }
+
+    // Server mode: the provider writes the WHOLE result (current search and sort); the grid only hands the file
+    // to the browser. Too many rows for Excel → the user is offered CSV, never a cut-off workbook.
+    private async Task ExportFromServerAsync(GridExportFormat format)
+    {
+        if (ExportProvider is null) return;
+        _tooLargeForExcel = false;
+        GridExportFile file;
+        try
+        {
+            file = await ExportProvider(new GridExportRequest(format, CurrentSearch, CurrentSortKey, _sortDesc), CancellationToken.None);
+        }
+        catch (GridExportTooLargeException) when (format == GridExportFormat.Excel)
+        {
+            _tooLargeForExcel = true;
+            return;
+        }
+        await using (file.Content)
+        {
+            if (HostServices.GetService(typeof(IFileDownloadService)) is IFileDownloadService downloads)
+            {
+                await downloads.DownloadAsync(file.Content, file.FileName, file.ContentType);
+                return;
+            }
+            using var copy = new MemoryStream();
+            await file.Content.CopyToAsync(copy);
+            await (await ExportModuleAsync()).InvokeVoidAsync("download", file.FileName, Convert.ToBase64String(copy.ToArray()), file.ContentType);
         }
     }
 
@@ -444,6 +608,9 @@
     /// <summary>Releases the imported export module, if one was loaded.</summary>
     public async ValueTask DisposeAsync()
     {
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        _loadCts = null;
         if (_exportModule is null) return;
         try
         {
@@ -488,9 +655,9 @@
 
     // Jump-to-page box: <input> @onchange fires on Enter and on blur. Commit a valid number; ignore
     // non-numeric input (the bound value re-renders back to the current page).
-    private void OnJumpChange(ChangeEventArgs e)
+    private async Task OnJumpChange(ChangeEventArgs e)
     {
-        if (int.TryParse(e.Value?.ToString(), out var p)) Go(p);
+        if (int.TryParse(e.Value?.ToString(), out var p)) await Go(p);
     }
 
     // Windowed page numbers (max 7) so a 50-page grid doesn't render 50 buttons.

@@ -18,8 +18,8 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.5.0` | — |
 | `Asdamir.Data` | `2.8.0` | — |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.13.6` | — |
-| `Asdamir.Web` | `2.13.1` | — |
+| `Asdamir.Tools` | `2.13.6` | `2.13.7` built, pending publish |
+| `Asdamir.Web` | `2.13.1` | `2.14.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,18 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.14.0 · Tools 2.13.7] — 2026-12-09 — a data grid over an API result
+
+- **Web 2.14.0 — `AsdamirGrid` server mode.** `ItemsProvider` (`GridRequest` → `GridPage<TItem>`) reads one page
+  at a time — offset, page size, search text, the sorted column's `SortKey` — and shows that page and the
+  total; paging, search (debounced; an older request is cancelled) and sort go to the provider;
+  `ReloadAsync()` reads the page again. `ExportProvider` exports the WHOLE result under the current search and
+  sort; a server-mode grid without one offers no export (a file of the page on screen would be silently
+  incomplete); `GridExportTooLargeException` offers CSV. A failed read says so instead of "No records". New:
+  `AsdamirGridColumn.SortKey` (in server mode a column sorts only with one). `Items` is no longer
+  `[EditorRequired]`. Asked for by Recon: 11 of its 12 lists are read from the API page by page.
+- **Tools 2.13.7.** A free-mode app's seed carries the same 3 keys. No command changed.
 
 ## [Data 2.8.0 · Web 2.13.1 · Tools 2.13.6] — 2026-12-09 — Excel keeps an amount's digits and places
 

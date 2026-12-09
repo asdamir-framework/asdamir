@@ -40,6 +40,14 @@ public sealed class AsdamirGridColumn<TItem>
     /// <summary>When true the header is clickable and toggles ascending/descending sort on this column.</summary>
     public bool Sortable { get; set; }
 
+    /// <summary>
+    /// The name a SERVER sorts this column by (a grid with an <c>ItemsProvider</c> sends it in
+    /// <see cref="GridRequest.SortKey"/>; the API maps it to its own column, never interpolates it). In
+    /// server mode a column without one is not sortable, whatever <see cref="Sortable"/> says — its title is
+    /// localized text, not a name an API can sort by. Unused in in-memory mode, which sorts by <see cref="Value"/>.
+    /// </summary>
+    public string? SortKey { get; set; }
+
     /// <summary>When false the column is omitted from Excel export (e.g. an actions column).</summary>
     public bool Exportable { get; set; } = true;
 

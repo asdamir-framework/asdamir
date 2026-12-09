@@ -310,6 +310,56 @@ worksheet per `ExcelSheet(name, headers, rows, numberFormats)` — a report's su
 one workbook. `MaxRows` counts the rows of all sheets together (the workbook is built in memory as a whole);
 a name used twice gets " (2)".
 
+### A grid over an API result (`AsdamirGrid` server mode, Web 2.14.0)
+
+`Items` holds every row in memory. For a list read from an API page by page, give the grid an
+`ItemsProvider` instead: it asks for **one page at a time** and shows that page and the total.
+
+```razor
+<AsdamirGrid @ref="_grid" TItem="OrderRow" ItemsProvider="LoadAsync" ExportProvider="ExportAsync"
+             PageSize="25" ShowExport="true" Columns="_columns" />
+
+@code {
+    private AsdamirGrid<OrderRow>? _grid;
+    private readonly List<AsdamirGridColumn<OrderRow>> _columns =
+    [
+        new() { Title = L["Field.Order.No"], Value = o => o.No, Sortable = true, SortKey = "no" },
+        new() { Title = L["Field.Order.Total"], Value = o => o.Total, Sortable = true, SortKey = "total" },
+    ];
+
+    // GridRequest: Offset, Count, Search, SortKey, SortDescending — map SortKey to a column; never interpolate it.
+    private async Task<GridPage<OrderRow>> LoadAsync(GridRequest r, CancellationToken ct)
+    {
+        var page = await Api.GetOrdersAsync(r.Offset, r.Count, r.Search, r.SortKey, r.SortDescending, ct);
+        return new GridPage<OrderRow>(page.Rows, page.Total);
+    }
+
+    // The WHOLE result under the current search and sort, written by the API with TabularExport.
+    private async Task<GridExportFile> ExportAsync(GridExportRequest r, CancellationToken ct)
+    {
+        var response = await Api.ExportOrdersAsync(r.Format, r.Search, r.SortKey, r.SortDescending, ct);
+        if (response.StatusCode == HttpStatusCode.RequestEntityTooLarge) throw new GridExportTooLargeException();
+        return new GridExportFile(await response.Content.ReadAsStreamAsync(ct), r.Format == GridExportFormat.Excel ? "Orders.xlsx" : "Orders.csv",
+            response.Content.Headers.ContentType?.ToString() ?? "application/octet-stream");
+    }
+}
+```
+
+- Paging, search and sort go to the provider. Search waits `SearchDelay` (300 ms) after the last keystroke, and
+  a newer request cancels an older one — a slow answer to an old search never replaces the newer page.
+- The first page is read when the grid first renders; a parent re-rendering does not read again. After the
+  page changes something the provider reads (a filter of its own, a saved row), call `_grid.ReloadAsync()` —
+  it keeps the page the user is on.
+- A column sorts in server mode only when it has a `SortKey`; its title is localized text, not a name an API
+  can sort by.
+- **Export is the whole result, never the page on screen.** The menu offers CSV and Excel through
+  `ExportProvider`; without one a server-mode grid shows no export button (a file of 25 rows out of 200,000
+  would be silently incomplete). Throw `GridExportTooLargeException` when the API refuses Excel for size
+  (`ExportTooLargeException`): the grid says so and offers the same export as CSV. Copy, print and PDF work on
+  rows in the browser and are in-memory mode only.
+- A failed read shows "The list could not be loaded." (`Grid.LoadFailed`) — not "No records", which would be a
+  different answer.
+
 ### The grid's own text (`AsdamirGrid`)
 
 Since Web 2.12.0 every text the grid shows — the search label and placeholder, the empty row, the action
