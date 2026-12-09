@@ -36,7 +36,11 @@
          fixed two; ExcelExportOptions.NumberFormats sets a column's format. New WriteExcelWorkbookAsync + ExcelSheet:
          several worksheets in one file, the row limit counting all of them. BEHAVIOUR: a decimal column's format
          follows its scale; doubles keep two places. Additive API. Found by Recon (2026-12-09). -->
-    <Version>2.8.0</Version>
+    <!-- MINOR 2.8.0 -> 2.9.0: ExcelExportOptions.TextCulture — the culture a decimal written as TEXT is spelled in.
+         Null (default) keeps 2.8.0's invariant, ungrouped spelling; a culture writes it grouped with that culture's
+         separators, every digit kept (tr-TR: 123.456.789.012.345,6789), so it reads like the number cells beside it
+         in that language's Excel. Additive. Asked for by Recon (2026-12-10). -->
+    <Version>2.9.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Data + background processing for Asdamir: Dapper multi-DB repositories, DB-backed configuration, Hangfire jobs, transactional outbox (mail/SMS dispatch).</Description>
     <PackageTags>dapper;outbox;hangfire;sql-server;oracle;postgresql;mail;sms;background-jobs</PackageTags>

@@ -26,7 +26,13 @@ namespace Asdamir.Data.Export;
 /// When a <see cref="decimal"/> cannot be stored exactly as a spreadsheet number (Excel keeps an IEEE 754 double,
 /// about 15 significant digits): false = write it as TEXT, digit for digit; true = refuse the export.
 /// </param>
-internal sealed record ExcelNumberSettings(IReadOnlyDictionary<int, string>? NumberFormats = null, bool ThrowOnUnrepresentableDecimal = false)
+/// <param name="TextCulture">
+/// The culture such a decimal is written in when it becomes text: null = invariant, no grouping
+/// (<c>123456789012345.6789</c>); a culture = grouped with its own separators, every digit kept
+/// (<c>tr-TR</c>: <c>123.456.789.012.345,6789</c>).
+/// </param>
+internal sealed record ExcelNumberSettings(IReadOnlyDictionary<int, string>? NumberFormats = null, bool ThrowOnUnrepresentableDecimal = false,
+    System.Globalization.CultureInfo? TextCulture = null)
 {
     /// <summary>The defaults: formats derived from the values, an unrepresentable decimal written as text.</summary>
     public static ExcelNumberSettings Default { get; } = new();
@@ -104,7 +110,9 @@ internal static class ExcelSheetWriter
                                   ?? new InvalidOperationException($"Row {written}, column {c + 1}: {m} cannot be stored exactly as a spreadsheet number.");
                         // Digit for digit, as TEXT: a spreadsheet number would silently round it. The column keeps
                         // its number kind, so the other rows still get the column's format.
-                        sheet.Cell(written + 1, c + 1).SetValue(m.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                        sheet.Cell(written + 1, c + 1).SetValue(numbers.TextCulture is { } culture
+                            ? m.ToString("N" + m.Scale.ToString(System.Globalization.CultureInfo.InvariantCulture), culture)
+                            : m.ToString(System.Globalization.CultureInfo.InvariantCulture));
                         kinds[c] |= ColumnKind.Fraction;
                         continue;
                     }

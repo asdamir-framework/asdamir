@@ -890,6 +890,12 @@ INSERT INTO @Seed ([Key],[Culture],[Value]) VALUES
     (N'Grid.Export.AsCsv', N'tr-TR', N'CSV olarak dışa aktar'),
     (N'Grid.Export.AsCsv', N'en-US', N'Export as CSV'),
     (N'Grid.Export.AsCsv', N'ru-RU', N'Экспорт в CSV'),
+    (N'Grid.CopyPrint.TooLarge', N'tr-TR', N'Sonuçta {0} satırdan fazla var — kopyalamak ya da yazdırmak için çok fazla.'),
+    (N'Grid.CopyPrint.TooLarge', N'en-US', N'The result has more than {0} rows — too many to copy or print.'),
+    (N'Grid.CopyPrint.TooLarge', N'ru-RU', N'В результате больше {0} строк — слишком много для копирования или печати.'),
+    (N'Grid.Export.Failed', N'tr-TR', N'Dışa aktarma tamamlanamadı.'),
+    (N'Grid.Export.Failed', N'en-US', N'The export could not be completed.'),
+    (N'Grid.Export.Failed', N'ru-RU', N'Не удалось выполнить экспорт.'),
     -- Shared dialogs and the file picker (Asdamir.Web 2.13.0).
     (N'Component.Close', N'tr-TR', N'Kapat'),
     (N'Component.Close', N'en-US', N'Close'),

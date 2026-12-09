@@ -300,17 +300,25 @@ that length in Excel (a cell cannot hold more); a `DateTimeOffset` is written in
 so a `decimal(19,4)` at the top of its range (`123456789012345.6789`) would be stored, and shown, as
 `123456789012346`. Such a value is written as a **text** cell, digit for digit; set
 `ExcelExportOptions.UnrepresentableDecimals = UnrepresentableDecimal.Refuse` to fail the export with
-`ExportPrecisionException` (row, column, value) instead. A column of decimals is formatted with the places its
-values carry (`0.0003` shows as `0.0003`, not `0.00`), up to ten; a column holding a `double` keeps two.
-Set a column's format yourself with `options.NumberFormats[columnIndex] = "#,##0.0000"`. The grid's Excel
-export uses the same writer and behaves the same.
+`ExportPrecisionException` (row, column, value) instead. A text cell shows exactly what was written, while
+the number cells beside it are shown in the reader's Excel language: by default the text is invariant and
+ungrouped (`123456789012345.6789`, the same everywhere and parseable back); set
+`ExcelExportOptions.TextCulture` (Data 2.9.0) when the readers share one language — with `tr-TR` it reads
+`123.456.789.012.345,6789`, every digit kept.
+
+A column of decimals is formatted with the places its values carry (`0.0003` shows as `0.0003`, not `0.00`),
+up to ten — **one format per column**, from the most places any value in it carries, so the decimal
+separators line up: in a column holding `1234.5678`, `0.01` shows as `0.0100`. A column holding a `double`
+keeps two. Set a column's format yourself with `options.NumberFormats[columnIndex] = "#,##0.0000"`; for at
+least two places and at most four, without trailing zeros, use `"#,##0.00##"` (`0.01` → `0.01`,
+`1234.5678` → `1,234.5678`). The grid's Excel export uses the same writer and behaves the same.
 
 **Several sheets in one file.** `TabularExport.WriteExcelWorkbookAsync(stream, sheets, options, ct)` writes one
 worksheet per `ExcelSheet(name, headers, rows, numberFormats)` — a report's summary, matches and exceptions in
 one workbook. `MaxRows` counts the rows of all sheets together (the workbook is built in memory as a whole);
 a name used twice gets " (2)".
 
-### A grid over an API result (`AsdamirGrid` server mode, Web 2.14.0)
+### A grid over an API result (`AsdamirGrid` server mode, Web 2.14.0; copy and print, Web 2.15.0)
 
 `Items` holds every row in memory. For a list read from an API page by page, give the grid an
 `ItemsProvider` instead: it asks for **one page at a time** and shows that page and the total.
@@ -352,11 +360,17 @@ a name used twice gets " (2)".
   it keeps the page the user is on.
 - A column sorts in server mode only when it has a `SortKey`; its title is localized text, not a name an API
   can sort by.
-- **Export is the whole result, never the page on screen.** The menu offers CSV and Excel through
-  `ExportProvider`; without one a server-mode grid shows no export button (a file of 25 rows out of 200,000
-  would be silently incomplete). Throw `GridExportTooLargeException` when the API refuses Excel for size
-  (`ExportTooLargeException`): the grid says so and offers the same export as CSV. Copy, print and PDF work on
-  rows in the browser and are in-memory mode only.
+- **Export is the whole result, never the page on screen.** CSV and Excel come from `ExportProvider`; without
+  one the menu has no file items (a file of 25 rows out of 200,000 would be silently incomplete). Throw
+  `GridExportTooLargeException` when the API refuses Excel for size (`ExportTooLargeException`): the grid says
+  so and offers the same export as CSV.
+- **Copy and print are the whole result too** (Web 2.15.0). They read it from `ItemsProvider` under the current
+  search and sort — asking for one row more than the limit, and again from where an answer ended when the
+  provider returns fewer rows than asked (an API capping its page size). `CopyPrintRowLimit` (default 5,000)
+  is the most they take: above it nothing is copied or printed in part — the grid says so and, with an
+  `ExportProvider`, offers CSV. A read that fails, or stops short of the total, is shown as a failure, never
+  as a shorter copy. PDF is in-memory mode only (the API tier has no PDF writer).
+- A copy, print or file export that fails shows "The export could not be completed." (`Grid.Export.Failed`).
 - A failed read shows "The list could not be loaded." (`Grid.LoadFailed`) — not "No records", which would be a
   different answer.
 

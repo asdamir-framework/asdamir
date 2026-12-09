@@ -48,6 +48,16 @@ public sealed class ExcelExportOptions
     /// <see cref="ExportPrecisionException"/> and writes nothing.
     /// </summary>
     public UnrepresentableDecimal UnrepresentableDecimals { get; set; } = UnrepresentableDecimal.WriteAsText;
+
+    /// <summary>
+    /// The culture a decimal written as TEXT (<see cref="UnrepresentableDecimal.WriteAsText"/>) is spelled in. A
+    /// number cell is shown in the reader's own Excel language; a text cell shows exactly what was written, so
+    /// the two can look different side by side. Null (the default): invariant and ungrouped —
+    /// <c>123456789012345.6789</c>, the same on every machine and parseable back. A culture: grouped with that
+    /// culture's separators, every digit kept — with <c>tr-TR</c>, <c>123.456.789.012.345,6789</c>, as the
+    /// number cells beside it read in Turkish Excel. Set it when the file's readers share one language.
+    /// </summary>
+    public System.Globalization.CultureInfo? TextCulture { get; set; }
 }
 
 /// <summary>What an Excel export does with a <see cref="decimal"/> a spreadsheet number cannot hold exactly.</summary>
@@ -254,7 +264,7 @@ public static class TabularExport
     }
 
     private static ExcelNumberSettings Numbers(ExcelExportOptions options, IReadOnlyDictionary<int, string>? formats)
-        => new(formats, options.UnrepresentableDecimals == UnrepresentableDecimal.Refuse);
+        => new(formats, options.UnrepresentableDecimals == UnrepresentableDecimal.Refuse, options.TextCulture);
 
     // Saved to a file that deletes itself, then copied: saving needs a seekable stream and writes
     // synchronously, and a response body is neither seekable nor allowed synchronous writes.

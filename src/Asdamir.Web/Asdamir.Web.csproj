@@ -82,7 +82,13 @@
          search and sort; without one a server-mode grid offers no export (a page-only file would be silently
          incomplete); GridExportTooLargeException offers CSV. A failed read shows Grid.LoadFailed, not "no records".
          Items is no longer [EditorRequired]. New: AsdamirGridColumn.SortKey. Asked for by Recon (2026-12-09). -->
-    <Version>2.14.0</Version>
+    <!-- 2.15.0 (MINOR): a server-mode grid copies and prints the WHOLE result too. Copy and print read it from
+         ItemsProvider under the current search and sort (page after page when the provider answers fewer rows than
+         asked), up to CopyPrintRowLimit (new parameter, default 5,000); above it nothing is copied in part and the
+         grid says so (Grid.CopyPrint.TooLarge), offering CSV when there is an ExportProvider. A server-mode grid
+         without an ExportProvider now shows the export menu with Copy and Print only. A copy, print or file export
+         that fails shows Grid.Export.Failed instead of escaping into the circuit. PDF stays in-memory only. -->
+    <Version>2.15.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Web/UI for Asdamir: Blazor + FluentUI component library (DataGrid, dialogs, layout), API-backed localization (3 cultures), and admin pool security (JWT + DataProtection + cookie/bearer handler).</Description>
     <PackageTags>blazor;fluentui;localization;authorization;jwt;data-protection;ui-components</PackageTags>

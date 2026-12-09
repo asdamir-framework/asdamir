@@ -16,10 +16,10 @@ sentence that was, when this was written, three releases stale.
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
 | `Asdamir.Core` | `2.5.0` | — |
-| `Asdamir.Data` | `2.8.0` | — |
+| `Asdamir.Data` | `2.8.0` | `2.9.0` built, pending publish |
 | `Asdamir.Payments` | `1.3.1` | — |
-| `Asdamir.Tools` | `2.13.7` | — |
-| `Asdamir.Web` | `2.14.0` | — |
+| `Asdamir.Tools` | `2.13.7` | `2.13.8` built, pending publish |
+| `Asdamir.Web` | `2.14.0` | `2.15.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,24 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Data 2.9.0 · Web 2.15.0 · Tools 2.13.8] — 2026-12-10 — copy and print the whole result of a server-mode grid
+
+- **Data 2.9.0 — `ExcelExportOptions.TextCulture`.** A decimal too large for a spreadsheet number is written as
+  text; by default invariant and ungrouped (`123456789012345.6789`, as in 2.8.0). With a culture it is grouped
+  with that culture's separators, every digit kept — `tr-TR`: `123.456.789.012.345,6789` — so it reads like the
+  number cells beside it in that language's Excel. Asked for by Recon. (Recon's other note — `0.01` shows as
+  `0.0100` in a column holding four-place amounts — is by design: one format per column keeps the decimal
+  separators aligned; `NumberFormats[i] = "#,##0.00##"` drops trailing zeros. The docs now say so.)
+- **Web 2.15.0 — copy and print in server mode.** They read the WHOLE result under the current search and sort
+  from `ItemsProvider` — page after page when the provider answers fewer rows than asked (an API capping its
+  page size) — never the page on screen. New `CopyPrintRowLimit` (default 5,000): above it nothing is copied or
+  printed in part; the grid says so and, with an `ExportProvider`, offers CSV. A read that stops short of the
+  total is a failure, not a shorter copy. A server-mode grid without an `ExportProvider` now shows the export
+  menu with Copy and Print (no file items). A copy, print or file export that fails shows "The export could not
+  be completed." instead of escaping into the circuit. PDF stays in-memory only (the API tier has no PDF writer).
+- **Tools 2.13.8.** A free-mode app's seed carries the two new texts (`Grid.CopyPrint.TooLarge`,
+  `Grid.Export.Failed`) in tr/en/ru. No command changed.
 
 ## [Web 2.14.0 · Tools 2.13.7] — 2026-12-09 — a data grid over an API result
 

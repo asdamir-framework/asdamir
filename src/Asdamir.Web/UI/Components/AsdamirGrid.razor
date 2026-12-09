@@ -66,15 +66,15 @@
                     {
                         <div class="asd-export-backdrop" @onclick="@(() => _exportOpen = false)"></div>
                         <div class="asd-export-menu">
-                            @if (!ServerMode)
+                            <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Copy))">@(CopyLabel ?? Text("Grid.Copy"))</button>
+                            @if (!ServerMode || ExportProvider is not null)
                             {
-                                <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Copy))">@(CopyLabel ?? Text("Grid.Copy"))</button>
+                                <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Csv))">CSV</button>
+                                <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Excel))">Excel</button>
                             }
-                            <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Csv))">CSV</button>
-                            <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Excel))">Excel</button>
+                            <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Print))">@(PrintLabel ?? Text("Grid.Print"))</button>
                             @if (!ServerMode)
                             {
-                                <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Print))">@(PrintLabel ?? Text("Grid.Print"))</button>
                                 <button type="button" @onclick="@(() => DoExportAsync(ExportFormat.Pdf))">PDF</button>
                             }
                         </div>
@@ -89,6 +89,24 @@
         <AsdamirMessageBar Intent="AsdamirMessageBar.BarIntent.Warning" Dismissed="@(() => _tooLargeForExcel = false)">
             @Text("Grid.Export.TooLarge")
             <button type="button" class="asd-btn asd-grid-ascsv" @onclick="@(() => DoExportAsync(ExportFormat.Csv))">@Text("Grid.Export.AsCsv")</button>
+        </AsdamirMessageBar>
+    }
+
+    @if (_copyPrintTooLarge)
+    {
+        <AsdamirMessageBar Intent="AsdamirMessageBar.BarIntent.Warning" Dismissed="@(() => _copyPrintTooLarge = false)">
+            <span class="asd-grid-copylimit">@FormatCount(Text("Grid.CopyPrint.TooLarge"), CopyPrintLimit)</span>
+            @if (ExportProvider is not null)
+            {
+                <button type="button" class="asd-btn asd-grid-ascsv" @onclick="@(() => DoExportAsync(ExportFormat.Csv))">@Text("Grid.Export.AsCsv")</button>
+            }
+        </AsdamirMessageBar>
+    }
+
+    @if (_exportFailed)
+    {
+        <AsdamirMessageBar Intent="AsdamirMessageBar.BarIntent.Error" Dismissed="@(() => _exportFailed = false)">
+            <span class="asd-grid-exportfailed">@Text("Grid.Export.Failed")</span>
         </AsdamirMessageBar>
     }
 
@@ -222,10 +240,19 @@
     /// SERVER MODE: produces the export file of the WHOLE result under the current search and sort (an API
     /// writing it with <c>TabularExport</c>). Without it a server-mode grid shows no export button — a file of
     /// the page on screen would be silently incomplete. Throw <see cref="GridExportTooLargeException"/> when
-    /// the result is too large for Excel: the grid then offers the same export as CSV. Copy, print and PDF work
-    /// on rows in the browser and are offered only in in-memory mode.
+    /// the result is too large for Excel: the grid then offers the same export as CSV. Copy and print do not
+    /// use it (see <see cref="CopyPrintRowLimit"/>); PDF is offered only in in-memory mode.
     /// </summary>
     [Parameter] public Func<GridExportRequest, CancellationToken, Task<GridExportFile>>? ExportProvider { get; set; }
+
+    /// <summary>
+    /// SERVER MODE: the most rows copy and print take (default 5,000). Copy and print read the WHOLE result under
+    /// the current search and sort from <see cref="ItemsProvider"/> — page after page when the provider answers
+    /// fewer rows than asked — and never the page on screen. A result above the limit is not copied or printed
+    /// in part: the grid says so and, with an <see cref="ExportProvider"/>, offers the result as CSV. Unused in
+    /// in-memory mode, whose rows the grid already holds.
+    /// </summary>
+    [Parameter] public int CopyPrintRowLimit { get; set; } = 5_000;
 
     /// <summary>SERVER MODE: how long the grid waits after the last keystroke before it asks for the search (default 300 ms).</summary>
     [Parameter] public TimeSpan SearchDelay { get; set; } = TimeSpan.FromMilliseconds(300);
@@ -304,7 +331,11 @@
 
     private enum ExportFormat { Copy, Csv, Excel, Print, Pdf }
 
-    private bool CanExport => ShowExport && Columns is not null && (!ServerMode || ExportProvider is not null);
+    // Server mode without an ExportProvider still offers copy and print: they read the whole result through
+    // ItemsProvider, so neither is a silently incomplete copy of the page on screen.
+    private bool CanExport => ShowExport && Columns is not null;
+
+    private int CopyPrintLimit => Math.Max(1, CopyPrintRowLimit);
 
     private bool ServerMode => ItemsProvider is not null;
 
@@ -317,6 +348,8 @@
     private bool _loadFailed;
     private bool _serverLoaded;
     private bool _tooLargeForExcel;
+    private bool _copyPrintTooLarge;
+    private bool _exportFailed;
     private CancellationTokenSource? _loadCts;
 
     private string? CurrentSearch => string.IsNullOrWhiteSpace(_search) ? null : _search.Trim();
@@ -450,7 +483,17 @@
         ["Grid.LoadFailed"] = "The list could not be loaded.",
         ["Grid.Export.TooLarge"] = "The result has too many rows for an Excel file.",
         ["Grid.Export.AsCsv"] = "Export as CSV",
+        ["Grid.CopyPrint.TooLarge"] = "The result has more than {0} rows — too many to copy or print.",
+        ["Grid.Export.Failed"] = "The export could not be completed.",
     };
+
+    // A translated text with a broken placeholder must not take the page down: fall back to the English one.
+    private static string FormatCount(string template, int count)
+    {
+        var n = count.ToString("N0", System.Globalization.CultureInfo.CurrentCulture);
+        try { return string.Format(System.Globalization.CultureInfo.CurrentCulture, template, n); }
+        catch (FormatException) { return string.Format(System.Globalization.CultureInfo.CurrentCulture, English["Grid.CopyPrint.TooLarge"], n); }
+    }
 
     // A translated range text with a broken placeholder must not take the page down: show the numbers.
     private static string Format(string template, int from, int to, int total)
@@ -511,23 +554,30 @@
         _exporting = true;
         try
         {
+            var cols = Columns.Where(c => c.Exportable).ToList();
+            var headers = cols.Select(c => c.Title).ToList();
+
             if (ServerMode)
             {
+                _tooLargeForExcel = _copyPrintTooLarge = _exportFailed = false;
+                if (format is ExportFormat.Copy or ExportFormat.Print)
+                {
+                    var whole = await ReadWholeResultAsync();
+                    if (whole is null) return;
+                    await CopyOrPrintAsync(format, headers, ToRows(whole, cols));
+                    return;
+                }
                 await ExportFromServerAsync(format == ExportFormat.Excel ? GridExportFormat.Excel : GridExportFormat.Csv);
                 return;
             }
 
-            var cols = Columns.Where(c => c.Exportable).ToList();
-            var headers = cols.Select(c => c.Title).ToList();
-            var rows = Sorted.Select(item => (IReadOnlyList<object?>)cols.Select(c => c.Value(item)).ToList()).ToList();
+            var rows = ToRows(Sorted, cols);
 
             switch (format)
             {
                 case ExportFormat.Copy:
-                    await (await ExportModuleAsync()).InvokeVoidAsync("copy", BuildTsv(headers, rows));
-                    break;
                 case ExportFormat.Print:
-                    await (await ExportModuleAsync()).InvokeVoidAsync("print", SheetName, headers, rows.Select(r => r.Select(CellString).ToArray()).ToArray());
+                    await CopyOrPrintAsync(format, headers, rows);
                     break;
                 case ExportFormat.Csv:
                     await Download(await Export.ExportToCsvAsync(headers, rows), "csv", "text/csv");
@@ -547,12 +597,54 @@
         }
     }
 
+    private static List<IReadOnlyList<object?>> ToRows(IEnumerable<TItem> items, List<AsdamirGridColumn<TItem>> cols)
+        => items.Select(item => (IReadOnlyList<object?>)cols.Select(c => c.Value(item)).ToList()).ToList();
+
+    private async Task CopyOrPrintAsync(ExportFormat format, IReadOnlyList<string> headers, List<IReadOnlyList<object?>> rows)
+    {
+        var module = await ExportModuleAsync();
+        if (format == ExportFormat.Copy)
+            await module.InvokeVoidAsync("copy", BuildTsv(headers, rows));
+        else
+            await module.InvokeVoidAsync("print", SheetName, headers, rows.Select(r => r.Select(CellString).ToArray()).ToArray());
+    }
+
+    // Server mode, copy and print: the WHOLE result under the current search and sort, read from the provider —
+    // never the page on screen. A provider may answer fewer rows than asked (an API capping its page size), so
+    // the grid keeps asking from where the last answer ended until it holds the total. Above the limit nothing
+    // is copied or printed in part: null, with the grid saying why. A read that fails, or stops short of the
+    // total, is null as well — a copy missing rows is the one outcome this must not produce.
+    private async Task<List<TItem>?> ReadWholeResultAsync()
+    {
+        var limit = CopyPrintLimit;
+        if (ItemsProvider is null) return null;
+        if (_serverTotal > limit) { _copyPrintTooLarge = true; return null; }
+        var rows = new List<TItem>();
+        try
+        {
+            while (true)
+            {
+                var page = await ItemsProvider(new GridRequest(rows.Count, limit + 1 - rows.Count, CurrentSearch, CurrentSortKey, _sortDesc), CancellationToken.None);
+                rows.AddRange(page.Items);
+                if (rows.Count > limit || page.Total > limit) { _copyPrintTooLarge = true; return null; }
+                if (rows.Count >= page.Total) return rows;
+                if (page.Items.Count == 0) { _exportFailed = true; return null; }
+            }
+        }
+        catch (Exception)
+        {
+            // The provider's failure is the provider's to log; the user is told the copy did not happen.
+            _exportFailed = true;
+            return null;
+        }
+    }
+
     // Server mode: the provider writes the WHOLE result (current search and sort); the grid only hands the file
-    // to the browser. Too many rows for Excel → the user is offered CSV, never a cut-off workbook.
+    // to the browser. Too many rows for Excel → the user is offered CSV, never a cut-off workbook. Any other
+    // failure is shown as one, instead of escaping into the circuit.
     private async Task ExportFromServerAsync(GridExportFormat format)
     {
         if (ExportProvider is null) return;
-        _tooLargeForExcel = false;
         GridExportFile file;
         try
         {
@@ -561,6 +653,11 @@
         catch (GridExportTooLargeException) when (format == GridExportFormat.Excel)
         {
             _tooLargeForExcel = true;
+            return;
+        }
+        catch (Exception)
+        {
+            _exportFailed = true;
             return;
         }
         await using (file.Content)
