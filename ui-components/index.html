@@ -1426,7 +1426,7 @@
   <a href="#producing-the-file-in-the-api-tabularexport-data-270" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Producing the file in the API (TabularExport, Data 2.7.0)
+        Producing the file in the API (TabularExport, Data 2.7.0+)
       
     </span>
   </a>
@@ -2041,7 +2041,7 @@
   <a href="#producing-the-file-in-the-api-tabularexport-data-270" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Producing the file in the API (TabularExport, Data 2.7.0)
+        Producing the file in the API (TabularExport, Data 2.7.0+)
       
     </span>
   </a>
@@ -2671,7 +2671,7 @@ growth over the idle page): <strong>50 MB — +0.1 to +1.4 MB, 0.3 s; 200 MB —
 <p>Do not write the base64 version (<code>ReadAsByteArrayAsync</code> + <code>Convert.ToBase64String</code> + a script call): it
 keeps several times the file in memory per download and stops working at a size between 50 MB (works)
 and 200 MB (refused) — where exactly was not measured.</p>
-<h3 id="producing-the-file-in-the-api-tabularexport-data-270">Producing the file in the API (<code>TabularExport</code>, Data 2.7.0)<a class="headerlink" href="#producing-the-file-in-the-api-tabularexport-data-270" title="Permanent link">&para;</a></h3>
+<h3 id="producing-the-file-in-the-api-tabularexport-data-270">Producing the file in the API (<code>TabularExport</code>, Data 2.7.0+)<a class="headerlink" href="#producing-the-file-in-the-api-tabularexport-data-270" title="Permanent link">&para;</a></h3>
 <p>The file a page downloads is produced where the data is — in the API tier. <code>Asdamir.Data.Export.TabularExport</code>
 writes rows straight into the answer, as CSV or as an Excel workbook:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="na">[HttpGet(&quot;gateway/orders/export&quot;)]</span>
@@ -2721,7 +2721,7 @@ writes rows straight into the answer, as CSV or as an Excel workbook:</p>
 <tr>
 <td>Values</td>
 <td>Text, quoted (RFC 4180); numbers in the invariant culture; UTF-8 with a byte-order mark</td>
-<td>Numbers, dates and booleans stay typed; a column that held one kind gets its format</td>
+<td>Numbers, dates and booleans stay typed; a column that held one kind gets its format. A <code>decimal</code> column shows the places its values carry (Data 2.8.0); a <code>decimal</code> a spreadsheet number cannot hold exactly is never rounded (see below)</td>
 </tr>
 <tr>
 <td>Text starting with <code>=</code>, <code>+</code>, <code>-</code>, <code>@</code></td>
@@ -2740,6 +2740,18 @@ advance, catch <code>ExportTooLargeException</code> before the answer has starte
 and answer with a message that offers CSV. <code>ContentDisposition(name)</code> writes the name in both spellings, so
 letters outside ASCII reach <code>IFileDownloadService</code> intact. A text longer than 32,767 characters is cut to
 that length in Excel (a cell cannot hold more); a <code>DateTimeOffset</code> is written in UTC.</p>
+<p><strong>Amounts (Data 2.8.0).</strong> A spreadsheet stores a number as an IEEE 754 double — about 15 significant digits —
+so a <code>decimal(19,4)</code> at the top of its range (<code>123456789012345.6789</code>) would be stored, and shown, as
+<code>123456789012346</code>. Such a value is written as a <strong>text</strong> cell, digit for digit; set
+<code>ExcelExportOptions.UnrepresentableDecimals = UnrepresentableDecimal.Refuse</code> to fail the export with
+<code>ExportPrecisionException</code> (row, column, value) instead. A column of decimals is formatted with the places its
+values carry (<code>0.0003</code> shows as <code>0.0003</code>, not <code>0.00</code>), up to ten; a column holding a <code>double</code> keeps two.
+Set a column's format yourself with <code>options.NumberFormats[columnIndex] = "#,##0.0000"</code>. The grid's Excel
+export uses the same writer and behaves the same.</p>
+<p><strong>Several sheets in one file.</strong> <code>TabularExport.WriteExcelWorkbookAsync(stream, sheets, options, ct)</code> writes one
+worksheet per <code>ExcelSheet(name, headers, rows, numberFormats)</code> — a report's summary, matches and exceptions in
+one workbook. <code>MaxRows</code> counts the rows of all sheets together (the workbook is built in memory as a whole);
+a name used twice gets " (2)".</p>
 <h3 id="the-grids-own-text-asdamirgrid">The grid's own text (<code>AsdamirGrid</code>)<a class="headerlink" href="#the-grids-own-text-asdamirgrid" title="Permanent link">&para;</a></h3>
 <p>Since Web 2.12.0 every text the grid shows — the search label and placeholder, the empty row, the action
 column's header, the export button and its menu, the refresh and pager tooltips, the footer's "1–25 of 37"
