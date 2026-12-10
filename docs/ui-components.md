@@ -377,8 +377,10 @@ new() { Title = L["Field.Run.File"], Value = r => r.FileName,
 - Paging, search and sort go to the provider. Search waits `SearchDelay` (300 ms) after the last keystroke, and
   a newer request cancels an older one — a slow answer to an old search never replaces the newer page.
 - The first page is read when the grid first renders; a parent re-rendering does not read again. After the
-  page changes something the provider reads (a filter of its own, a saved row), call `_grid.ReloadAsync()` —
-  it keeps the page the user is on.
+  user applies a filter of the page's own (a status, a date range — the grid's search box off), call
+  `_grid.ReloadFromFirstPageAsync()` (Web 2.17.0): a new result starts at its first page, with the search and
+  sort kept. After a saved or deleted row, call `_grid.ReloadAsync()` — it keeps the page the user is on (and
+  moves to the last page when that one no longer exists).
 - A column sorts in server mode only when it has a `SortKey`; its title is localized text, not a name an API
   can sort by.
 - **Export is the whole result, never the page on screen.** CSV and Excel come from `ExportProvider`; without
@@ -393,7 +395,8 @@ new() { Title = L["Field.Run.File"], Value = r => r.FileName,
   as a shorter copy. PDF is in-memory mode only (the API tier has no PDF writer).
 - A copy, print or file export that fails shows "The export could not be completed." (`Grid.Export.Failed`).
 - A failed read shows "The list could not be loaded." (`Grid.LoadFailed`) — not "No records", which would be a
-  different answer.
+  different answer. Since Web 2.17.0 the footer stays empty then; before, it said "No records" beside the
+  failure.
 
 ### The grid's own text (`AsdamirGrid`)
 
@@ -402,8 +405,12 @@ column's header, the export button and its menu, the refresh and pager tooltips,
 and the export sheet name — comes from the host's `IComponentLocalizer` under a `Grid.*` key
 (`Grid.Search`, `Grid.SearchPlaceholder`, `Grid.Empty`, `Grid.Actions`, `Grid.Export`, `Grid.ExportTitle`,
 `Grid.Copy`, `Grid.Print`, `Grid.Refresh`, `Grid.Sheet`, `Grid.FirstPage`, `Grid.PrevPage`, `Grid.NextPage`,
-`Grid.LastPage`, `Grid.GoToPage`, `Grid.Footer.Empty`, `Grid.Footer.Range`). A page needs to pass none of
-them. A value a page does pass (`EmptyText="…"`, `RefreshTitle="…"`) still wins; a host without a component
+`Grid.LastPage`, `Grid.GoToPage`, `Grid.Footer.Empty`, `Grid.Footer.Range`; and for server mode, copy and
+print `Grid.LoadFailed`, `Grid.Export.TooLarge`, `Grid.Export.AsCsv`, `Grid.Export.Failed`,
+`Grid.CopyPrint.TooLarge`). A page needs to pass none of them. **An app does not seed them:** a commercial
+app inherits them from the control plane's global rows (every managed app reads them, also one registered
+before they existed), and `asdamir new app --mode free` writes them into the app's own seed. An app seeds a
+`Grid.*` key only to word it differently. A value a page does pass (`EmptyText="…"`, `RefreshTitle="…"`) still wins; a host without a component
 localizer, or one with no row for a key, shows English. `Grid.Footer.Range` takes the first row, the last row
 and the total as `{0}`, `{1}`, `{2}`. Generated apps and the console already register the localizer and get
 the keys in three languages (see [Localization](fundamentals/localization.md#text-of-the-frameworks-own-components)).

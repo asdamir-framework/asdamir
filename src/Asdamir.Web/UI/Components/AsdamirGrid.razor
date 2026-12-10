@@ -236,7 +236,8 @@
     /// sorted column's <see cref="AsdamirGridColumn{TItem}.SortKey"/> — and shows that page and the total it
     /// answers. Paging, search and sort go to the provider; <see cref="Items"/> and
     /// <see cref="SearchPredicate"/> are not used. The first page is read when the grid first renders; call
-    /// <see cref="ReloadAsync"/> after the page changed something the provider reads (a filter, a saved row).
+    /// <see cref="ReloadFromFirstPageAsync"/> after the user applied a filter the provider reads, and
+    /// <see cref="ReloadAsync"/> after a saved or deleted row.
     /// </summary>
     [Parameter] public Func<GridRequest, CancellationToken, Task<GridPage<TItem>>>? ItemsProvider { get; set; }
 
@@ -370,11 +371,24 @@
     private string? CurrentSortKey => Columns is not null && _sortIndex is int si && si < Columns.Count ? Columns[si].SortKey : null;
 
     /// <summary>
-    /// SERVER MODE: reads the current page again from <see cref="ItemsProvider"/> (after the page changed a
-    /// filter the provider reads, or saved a row). Does nothing in in-memory mode, which re-renders from
-    /// <see cref="Items"/>.
+    /// SERVER MODE: reads the current page again from <see cref="ItemsProvider"/> — after the page saved or
+    /// deleted a row, where the user expects to stay where they were. After the user applied a filter of the
+    /// page's own, call <see cref="ReloadFromFirstPageAsync"/> instead: a new result starts at its first page.
+    /// Does nothing in in-memory mode, which re-renders from <see cref="Items"/>.
     /// </summary>
     public Task ReloadAsync() => ServerMode ? LoadAsync(TimeSpan.Zero) : Task.CompletedTask;
+
+    /// <summary>
+    /// Goes back to the first page and reads it again — what a page calls when the user applied a filter of
+    /// its own (a status, a date range): a new result starts at its first row, not on the page the old result
+    /// was on. The sort and the grid's own search are kept; only the page is reset. SERVER MODE asks
+    /// <see cref="ItemsProvider"/> for offset 0; in-memory mode shows the first page of <see cref="Items"/>.
+    /// </summary>
+    public Task ReloadFromFirstPageAsync()
+    {
+        _page = 1;
+        return ServerMode ? LoadAsync(TimeSpan.Zero) : InvokeAsync(StateHasChanged);
+    }
 
     // Asks the provider for the current page. A newer request cancels an older one, so a slow answer for a
     // stale search never overwrites a newer page. When the total shrank below the page, moves to the last page.
@@ -450,7 +464,11 @@
     private int Total => ServerMode ? _serverTotal : Filtered.Count;
     private int PageCount => Math.Max(1, (int)Math.Ceiling(Total / (double)PageSize));
     private IEnumerable<TItem> PageItems => ServerMode ? _serverItems : Sorted.Skip((_page - 1) * PageSize).Take(PageSize);
-    private string FooterText => Total == 0
+    // A failed read says so once, in the table; the footer does not add "No records" beside it — the user
+    // would be left asking whether the list is empty or could not be read.
+    private string FooterText => _loadFailed
+        ? ""
+        : Total == 0
         ? Text("Grid.Footer.Empty")
         : Format(Text("Grid.Footer.Range"), (_page - 1) * PageSize + 1, System.Math.Min(_page * PageSize, Total), Total);
 

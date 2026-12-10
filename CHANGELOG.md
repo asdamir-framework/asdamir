@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.14.1` | — |
-| `Asdamir.Web` | `2.16.0` | — |
+| `Asdamir.Web` | `2.16.0` | `2.17.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,19 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.17.0] — 2026-12-10 — a server-mode grid goes back to the first page after a filter
+
+- **`AsdamirGrid.ReloadFromFirstPageAsync()`.** A page that filters a server-mode grid with its own controls (a
+  status, a date range) called `ReloadAsync()`, which reads the CURRENT page again — so on page 2 a new filter
+  asked the API for its second page and the user did not see the result's first rows (measured by Recon:
+  `offset=25&fetch=25&status=Failed`). The new method resets the page and keeps the search and sort; in
+  in-memory mode it shows the first page. `ReloadAsync()` is unchanged — it is for a saved or deleted row.
+- **A failed read says so once.** The footer showed "No records" beside "The list could not be loaded."; it is
+  now empty then. The test that was meant to pin this looked for the table's "No records." with a full stop and
+  could not see the footer's text without one.
+- **Docs:** the `Grid.*` keys an app does NOT have to seed, and where they come from (the control plane's global
+  rows for a commercial app; the app's own seed for a free-mode app).
 
 ## [Tools 2.14.1] — 2026-12-10 — `app doctor` sees a value that changed inside a call
 

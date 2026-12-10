@@ -95,7 +95,10 @@
          search, sort, export, copy and print keep reading Value. A grid asked to export (ShowExport or an
          ExportProvider) without Columns logs one warning instead of hiding the button silently. Additive.
          Asked for by Recon (2026-12-10). -->
-    <Version>2.16.0</Version>
+    <!-- MINOR 2.16.0 -> 2.17.0: AsdamirGrid.ReloadFromFirstPageAsync() — after a page's own filter, the new result
+         starts at its first page (search and sort kept); ReloadAsync still keeps the page. A failed read no longer
+         shows "No records" in the footer beside "The list could not be loaded.". Additive. Asked for by Recon. -->
+    <Version>2.17.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Web/UI for Asdamir: Blazor + FluentUI component library (DataGrid, dialogs, layout), API-backed localization (3 cultures), and admin pool security (JWT + DataProtection + cookie/bearer handler).</Description>
     <PackageTags>blazor;fluentui;localization;authorization;jwt;data-protection;ui-components</PackageTags>
