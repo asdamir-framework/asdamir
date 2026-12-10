@@ -18,8 +18,8 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.14.1` | — |
-| `Asdamir.Web` | `2.16.0` | `2.17.0` built, pending publish |
+| `Asdamir.Tools` | `2.14.1` | `2.14.2` built, pending publish |
+| `Asdamir.Web` | `2.17.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,11 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.14.2] — 2026-12-10 — generated apps pin Asdamir.Web 2.17.0
+
+- `asdamir new app` pins `Asdamir.Web` 2.17.0 (below). No template change; an existing app raises its own
+  `Asdamir.Web` `PackageVersion` to get `ReloadFromFirstPageAsync()`.
 
 ## [Web 2.17.0] — 2026-12-10 — a server-mode grid goes back to the first page after a filter
 
