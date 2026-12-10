@@ -318,6 +318,27 @@ worksheet per `ExcelSheet(name, headers, rows, numberFormats)` — a report's su
 one workbook. `MaxRows` counts the rows of all sheets together (the workbook is built in memory as a whole);
 a name used twice gets " (2)".
 
+### A cell with markup — a status pill, a link (`AsdamirGridColumn.Template`, Web 2.16.0)
+
+Export, copy and print exist only on a grid with `Columns`: they read each column's `Value`. A cell that needs
+more than text sets the column's `Template`; the data stays `Value`.
+
+```razor
+new() { Title = L["Field.Run.Status"], Value = r => r.Status, Sortable = true, SortKey = "status",
+        Template = r => @<span class="asd-pill @(r.Failed ? "err" : "ok")">@L[$"Run.Status.{r.Status}"]</span> },
+new() { Title = L["Field.Run.File"], Value = r => r.FileName,
+        Template = r => @<a href="@($"/runs/{r.Id}")">@r.FileName</a> },
+```
+
+- The template decides only how the cell **looks**. Search, sort, CSV / Excel / PDF, copy and print use
+  `Value` — a file carries `Failed`, never the pill's markup. `Display` and `Mono` are not used for a templated
+  cell; `CssClass` still is. `RowActions` keeps its own column beside templated ones.
+- A grid given only `HeaderTemplate` / `RowTemplate` has nothing to export by, so it shows **no export button**
+  — also when `ShowExport` or an `ExportProvider` is set. It logs one warning saying so (category
+  `Asdamir.Web.UI.Components.AsdamirGrid`). Move the cells into `Columns` with a `Template` each.
+- `Columns` together with `RowTemplate` also works: the header, sort and export come from the columns and every
+  cell from the row template, which must then keep the columns' order. Prefer `Template`, which cannot drift.
+
 ### A grid over an API result (`AsdamirGrid` server mode, Web 2.14.0; copy and print, Web 2.15.0)
 
 `Items` holds every row in memory. For a list read from an API page by page, give the grid an

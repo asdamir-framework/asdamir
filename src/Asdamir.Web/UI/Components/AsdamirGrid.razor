@@ -169,7 +169,11 @@
                             @foreach (var c in Columns)
                             {
                                 <td class="@c.CssClass">
-                                    @if (c.Mono)
+                                    @if (c.Template is not null)
+                                    {
+                                        @c.Template(item)
+                                    }
+                                    else if (c.Mono)
                                     {
                                         <code>@CellText(c, item)</code>
                                     }
@@ -273,8 +277,14 @@
     /// <summary>The row shown when there is nothing to list; <c>Grid.Empty</c> when not set.</summary>
     [Parameter] public string? EmptyText { get; set; }
 
-    // Optional column model — when set, the grid renders its own sortable header + cells and (if
-    // ShowExport) an export of the filtered+sorted rows. HeaderTemplate/RowTemplate are ignored.
+    /// <summary>
+    /// The column model: the grid renders its own sortable header and cells, and (with <see cref="ShowExport"/>)
+    /// exports, copies and prints the rows by each column's <c>Value</c>. A cell that needs markup sets the
+    /// column's <c>Template</c>. Export, copy and print exist ONLY with columns — a grid given just
+    /// <see cref="HeaderTemplate"/>/<see cref="RowTemplate"/> shows no export button (and logs a warning when
+    /// one was asked for). With both <c>Columns</c> and <see cref="RowTemplate"/>, the header and export come
+    /// from the columns and every cell from the row template, which must then keep the columns' order.
+    /// </summary>
     [Parameter] public IReadOnlyList<AsdamirGridColumn<TItem>>? Columns { get; set; }
     [Parameter] public RenderFragment<TItem>? RowActions { get; set; }
     /// <summary>Header of the row-actions column; <c>Grid.Actions</c> when not set.</summary>
@@ -284,8 +294,12 @@
     // both RowTemplate and Columns rendering modes.
     [Parameter] public Func<TItem, string?>? RowClass { get; set; }
 
-    // Export dropdown (Copy/CSV/Excel/Print/PDF via IExportService — ClosedXML + QuestPDF). Requires
-    // Columns. Files are named "{ExportFileName}.{ext}"; Excel sheet name is ExportSheetName.
+    /// <summary>
+    /// Shows the export menu (Copy / CSV / Excel / Print / PDF). It REQUIRES <see cref="Columns"/>: the grid
+    /// exports by each column's value and has nothing to export from a row template. Without columns the
+    /// button is not shown and the grid logs one warning saying so. Files are named
+    /// <c>{ExportFileName}.{ext}</c>; the Excel sheet is <see cref="ExportSheetName"/>.
+    /// </summary>
     [Parameter] public bool ShowExport { get; set; }
     [Parameter] public string ExportFileName { get; set; } = "export";
     /// <summary>Excel sheet name and print/PDF title; <c>Grid.Sheet</c> when not set.</summary>
@@ -507,9 +521,26 @@
 
     private string SortGlyph(int idx) => _sortIndex == idx ? (_sortDesc ? "↓" : "↑") : "⇅";
 
+    private bool _warnedNoColumns;
+
+    // Export was asked for (ShowExport, or an ExportProvider) on a grid with no columns: the button cannot
+    // appear, and silently hiding it sent a developer looking for why (Recon, 2026-12-10). Said once per grid.
+    private void WarnWhenExportCannotShow()
+    {
+        if (_warnedNoColumns || Columns is not null || (!ShowExport && ExportProvider is null)) return;
+        _warnedNoColumns = true;
+        if (HostServices.GetService(typeof(Microsoft.Extensions.Logging.ILoggerFactory)) is Microsoft.Extensions.Logging.ILoggerFactory factory)
+        {
+            Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(factory.CreateLogger("Asdamir.Web.UI.Components.AsdamirGrid"),
+                "AsdamirGrid<{Item}>: export was asked for (ShowExport or ExportProvider) but the grid has no Columns, so no export button is shown. Export, copy and print read each column's Value; give the grid Columns (a cell that needs markup sets the column's Template).",
+                typeof(TItem).Name);
+        }
+    }
+
     /// <inheritdoc />
     protected override async Task OnParametersSetAsync()
     {
+        WarnWhenExportCannotShow();
         if (ServerMode)
         {
             // The first page is read once; afterwards only the user (page, search, sort) or ReloadAsync asks

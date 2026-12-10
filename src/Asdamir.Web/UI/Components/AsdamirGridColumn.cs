@@ -16,8 +16,9 @@ namespace Asdamir.Web.UI.Components;
 /// Optional column descriptor for <see cref="AsdamirGrid{TItem}"/>. When a caller supplies a
 /// <c>Columns</c> list, the grid renders its own header + data cells from these descriptors, which
 /// unlocks built-in <b>sorting</b> (per <see cref="Sortable"/> column, via <see cref="Value"/>) and
-/// <b>Excel export</b> (via <see cref="Value"/>, ClosedXML). Pages that still pass
-/// <c>HeaderTemplate</c>/<c>RowTemplate</c> keep working unchanged (no sort/export).
+/// <b>export, copy and print</b> (via <see cref="Value"/>). A cell that needs markup (a status pill, a link)
+/// sets <see cref="Template"/>; its data stays <see cref="Value"/>. A grid given only
+/// <c>HeaderTemplate</c>/<c>RowTemplate</c> has no columns to sort or export by, so it shows neither.
 /// </summary>
 /// <typeparam name="TItem">Row model type.</typeparam>
 public sealed class AsdamirGridColumn<TItem>
@@ -36,6 +37,14 @@ public sealed class AsdamirGridColumn<TItem>
     /// <c>Value(item)?.ToString()</c>. Does not affect sort/export, which always use <see cref="Value"/>.
     /// </summary>
     public Func<TItem, string>? Display { get; set; }
+
+    /// <summary>
+    /// Optional cell markup (Web 2.16.0) — a status pill, a link to the row's detail page, a formatted amount.
+    /// It decides only how the cell LOOKS: search, sorting, export, copy and print keep using
+    /// <see cref="Value"/>, so a file carries the value and never the markup. When set, <see cref="Display"/>
+    /// and <see cref="Mono"/> are not used for the cell; <see cref="CssClass"/> still applies to it.
+    /// </summary>
+    public RenderFragment<TItem>? Template { get; set; }
 
     /// <summary>When true the header is clickable and toggles ascending/descending sort on this column.</summary>
     public bool Sortable { get; set; }

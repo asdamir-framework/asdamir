@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.13.8` | — |
-| `Asdamir.Web` | `2.15.1` | — |
+| `Asdamir.Web` | `2.15.1` | `2.16.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,15 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.16.0] — 2026-12-10 — a grid column with its own cell markup
+
+- **`AsdamirGridColumn.Template`.** A column can render its cell with markup — a status pill, a link to the
+  row's page — while search, sort, CSV / Excel / PDF, copy and print keep using its `Value`, so a file carries
+  the value and never the markup. Before, a screen chose between rich cells (`RowTemplate`, no export) and the
+  export menu (`Columns`, text-only cells). Asked for by Recon, whose eleven lists need both.
+- A grid asked to export (`ShowExport` or an `ExportProvider`) with no `Columns` still shows no export button —
+  it has nothing to export by — but now logs one warning saying so instead of hiding it silently.
 
 ## [Core 2.5.1 · Data 2.9.1 · Web 2.15.1 · Payments 1.3.2 · Tools 2.13.8] — 2026-12-10 — .NET security update (CVE-2026-128145)
 
