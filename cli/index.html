@@ -2655,12 +2655,12 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.14.0</code></td>
+<td><code>2.14.2</code></td>
 <td>—</td>
 </tr>
 <tr>
 <td><code>Asdamir.Web</code></td>
-<td><code>2.16.0</code></td>
+<td><code>2.17.0</code></td>
 <td>—</td>
 </tr>
 </tbody>
@@ -4516,8 +4516,12 @@ current templates produce <em>is</em> the list — and compares:</p>
 <td>A framework-owned file the current tool generates and the app does not have (audit plumbing, the session store, the token-renewing state provider, the client-settings controller, …).</td>
 </tr>
 <tr>
+<td><strong>MISSING SECURITY VALUES</strong> (Tools 2.14.1)</td>
+<td>A value the template marks as required and the app's same file lacks — a call can be there with the wrong value, which the wiring check cannot see. Today: the Server's <code>frame-ancestors 'none'</code> and <code>ContentSecurityFrameAncestorsPolicy = null</code>, the test host's never-resolving addresses (<code>Server=smoke.invalid</code>, <code>https://appmanagement.invalid/</code>), and a commercial Gateway's <code>ISessionCutoffs.IsEnded(</code> check. A value left only in a comment does not count.</td>
+</tr>
+<tr>
 <td><strong>MISSING WIRING</strong></td>
-<td>A call the current <code>Program.cs</code> makes and the app's does not: <code>app.UseX</code> / <code>app.MapX</code>, <code>.AddX(…)</code>, the session cookie being given the app's own name. A call that is only in a comment does not count.</td>
+<td>A call the current <code>Program.cs</code> makes and the app's does not: <code>app.UseX</code> / <code>app.MapX</code>, <code>.AddX(…)</code>, the session cookie being given the app's own name. A call that is only in a comment does not count. Only the call's NAME is compared, not its arguments — that is what the section above is for.</td>
 </tr>
 <tr>
 <td><strong>ROUTES NOT SERVED</strong></td>
@@ -4535,6 +4539,10 @@ current templates produce <em>is</em> the list — and compares:</p>
 <td><strong>DIFFERENT FROM THE CURRENT TEMPLATE</strong></td>
 <td>A framework-owned file that is not what the tool generates today. The template moved on, or the file was changed on purpose — diff it against a freshly generated one.</td>
 </tr>
+<tr>
+<td><strong>NOT CHECKED</strong> (Tools 2.14.1)</td>
+<td>Code lines of the current <code>Program.cs</code> files that the app's do not contain and that no check above covers. Information, <strong>never a failure</strong> (not even with <code>--strict</code>): an app's <code>Program.cs</code> is its own. It is there so that "nothing is missing" is not read as "nothing differs".</td>
+</tr>
 </tbody>
 </table>
 <p>Which files are "framework-owned" is recorded by the generator itself: since Tools 2.6.0 every generated app
@@ -4549,7 +4557,11 @@ followed by <code>#</code> and the reason:</p>
 </code></pre></div>
 <p>An accepted finding is listed and not counted. A line with no reason is ignored, and a line that no longer
 matches any finding <strong>fails</strong> — the list can only stay as long as what it excuses.</p>
-<p><strong>What it cannot see.</strong> Behaviour inside a file the app owns (a page, a controller of its own); a wiring call
+<p><strong>Marking a value in a template</strong> (for framework developers). Put <code>// asdamir:doctor require "&lt;fragment&gt;"</code> at the
+end of the line that carries it; doctor then requires that fragment (whitespace-insensitive, comments ignored)
+in the app's file at the same path. Mark a value in the same edit that changes it — a changed value with no
+marker is invisible to doctor.</p>
+<p><strong>What it cannot see.</strong> Behaviour inside a file the app owns (a page, a controller of its own) beyond its marked values; a wiring call
 made in another file than <code>Program.cs</code>; database content (use <code>localization verify</code> for seeds that were
 never applied). It compares structure — a clean report means "nothing the generator would add is absent",
 not "the app is correct".</p>

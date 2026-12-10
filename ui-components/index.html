@@ -2856,8 +2856,10 @@ more than text sets the column's <code>Template</code>; the data stays <code>Val
 <li>Paging, search and sort go to the provider. Search waits <code>SearchDelay</code> (300 ms) after the last keystroke, and
   a newer request cancels an older one — a slow answer to an old search never replaces the newer page.</li>
 <li>The first page is read when the grid first renders; a parent re-rendering does not read again. After the
-  page changes something the provider reads (a filter of its own, a saved row), call <code>_grid.ReloadAsync()</code> —
-  it keeps the page the user is on.</li>
+  user applies a filter of the page's own (a status, a date range — the grid's search box off), call
+  <code>_grid.ReloadFromFirstPageAsync()</code> (Web 2.17.0): a new result starts at its first page, with the search and
+  sort kept. After a saved or deleted row, call <code>_grid.ReloadAsync()</code> — it keeps the page the user is on (and
+  moves to the last page when that one no longer exists).</li>
 <li>A column sorts in server mode only when it has a <code>SortKey</code>; its title is localized text, not a name an API
   can sort by.</li>
 <li><strong>Export is the whole result, never the page on screen.</strong> CSV and Excel come from <code>ExportProvider</code>; without
@@ -2872,7 +2874,8 @@ more than text sets the column's <code>Template</code>; the data stays <code>Val
   as a shorter copy. PDF is in-memory mode only (the API tier has no PDF writer).</li>
 <li>A copy, print or file export that fails shows "The export could not be completed." (<code>Grid.Export.Failed</code>).</li>
 <li>A failed read shows "The list could not be loaded." (<code>Grid.LoadFailed</code>) — not "No records", which would be a
-  different answer.</li>
+  different answer. Since Web 2.17.0 the footer stays empty then; before, it said "No records" beside the
+  failure.</li>
 </ul>
 <h3 id="the-grids-own-text-asdamirgrid">The grid's own text (<code>AsdamirGrid</code>)<a class="headerlink" href="#the-grids-own-text-asdamirgrid" title="Permanent link">&para;</a></h3>
 <p>Since Web 2.12.0 every text the grid shows — the search label and placeholder, the empty row, the action
@@ -2880,8 +2883,12 @@ column's header, the export button and its menu, the refresh and pager tooltips,
 and the export sheet name — comes from the host's <code>IComponentLocalizer</code> under a <code>Grid.*</code> key
 (<code>Grid.Search</code>, <code>Grid.SearchPlaceholder</code>, <code>Grid.Empty</code>, <code>Grid.Actions</code>, <code>Grid.Export</code>, <code>Grid.ExportTitle</code>,
 <code>Grid.Copy</code>, <code>Grid.Print</code>, <code>Grid.Refresh</code>, <code>Grid.Sheet</code>, <code>Grid.FirstPage</code>, <code>Grid.PrevPage</code>, <code>Grid.NextPage</code>,
-<code>Grid.LastPage</code>, <code>Grid.GoToPage</code>, <code>Grid.Footer.Empty</code>, <code>Grid.Footer.Range</code>). A page needs to pass none of
-them. A value a page does pass (<code>EmptyText="…"</code>, <code>RefreshTitle="…"</code>) still wins; a host without a component
+<code>Grid.LastPage</code>, <code>Grid.GoToPage</code>, <code>Grid.Footer.Empty</code>, <code>Grid.Footer.Range</code>; and for server mode, copy and
+print <code>Grid.LoadFailed</code>, <code>Grid.Export.TooLarge</code>, <code>Grid.Export.AsCsv</code>, <code>Grid.Export.Failed</code>,
+<code>Grid.CopyPrint.TooLarge</code>). A page needs to pass none of them. <strong>An app does not seed them:</strong> a commercial
+app inherits them from the control plane's global rows (every managed app reads them, also one registered
+before they existed), and <code>asdamir new app --mode free</code> writes them into the app's own seed. An app seeds a
+<code>Grid.*</code> key only to word it differently. A value a page does pass (<code>EmptyText="…"</code>, <code>RefreshTitle="…"</code>) still wins; a host without a component
 localizer, or one with no row for a key, shows English. <code>Grid.Footer.Range</code> takes the first row, the last row
 and the total as <code>{0}</code>, <code>{1}</code>, <code>{2}</code>. Generated apps and the console already register the localizer and get
 the keys in three languages (see <a href="../fundamentals/localization/#text-of-the-frameworks-own-components">Localization</a>).</p>
