@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.14.0` | `2.14.1` built, pending publish |
+| `Asdamir.Tools` | `2.14.1` | — |
 | `Asdamir.Web` | `2.16.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
