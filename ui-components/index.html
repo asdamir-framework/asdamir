@@ -1434,6 +1434,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#a-cell-with-markup-a-status-pill-a-link-asdamirgridcolumntemplate-web-2160" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A cell with markup — a status pill, a link (AsdamirGridColumn.Template, Web 2.16.0)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#a-grid-over-an-api-result-asdamirgrid-server-mode-web-2140-copy-and-print-web-2150" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2053,6 +2064,17 @@
     <span class="md-ellipsis">
       
         Producing the file in the API (TabularExport, Data 2.7.0+)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-cell-with-markup-a-status-pill-a-link-asdamirgridcolumntemplate-web-2160" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A cell with markup — a status pill, a link (AsdamirGridColumn.Template, Web 2.16.0)
       
     </span>
   </a>
@@ -2781,36 +2803,54 @@ least two places and at most four, without trailing zeros, use <code>"#,##0.00##
 worksheet per <code>ExcelSheet(name, headers, rows, numberFormats)</code> — a report's summary, matches and exceptions in
 one workbook. <code>MaxRows</code> counts the rows of all sheets together (the workbook is built in memory as a whole);
 a name used twice gets " (2)".</p>
+<h3 id="a-cell-with-markup-a-status-pill-a-link-asdamirgridcolumntemplate-web-2160">A cell with markup — a status pill, a link (<code>AsdamirGridColumn.Template</code>, Web 2.16.0)<a class="headerlink" href="#a-cell-with-markup-a-status-pill-a-link-asdamirgridcolumntemplate-web-2160" title="Permanent link">&para;</a></h3>
+<p>Export, copy and print exist only on a grid with <code>Columns</code>: they read each column's <code>Value</code>. A cell that needs
+more than text sets the column's <code>Template</code>; the data stays <code>Value</code>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>new() { Title = L[&quot;Field.Run.Status&quot;], Value = r =&gt; r.Status, Sortable = true, SortKey = &quot;status&quot;,
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>        Template = r =&gt; @&lt;span class=&quot;asd-pill @(r.Failed ? &quot;err&quot; : &quot;ok&quot;)&quot;&gt;@L[$&quot;Run.Status.{r.Status}&quot;]&lt;/span&gt; },
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>new() { Title = L[&quot;Field.Run.File&quot;], Value = r =&gt; r.FileName,
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>        Template = r =&gt; @&lt;a href=&quot;@($&quot;/runs/{r.Id}&quot;)&quot;&gt;@r.FileName&lt;/a&gt; },
+</code></pre></div>
+<ul>
+<li>The template decides only how the cell <strong>looks</strong>. Search, sort, CSV / Excel / PDF, copy and print use
+  <code>Value</code> — a file carries <code>Failed</code>, never the pill's markup. <code>Display</code> and <code>Mono</code> are not used for a templated
+  cell; <code>CssClass</code> still is. <code>RowActions</code> keeps its own column beside templated ones.</li>
+<li>A grid given only <code>HeaderTemplate</code> / <code>RowTemplate</code> has nothing to export by, so it shows <strong>no export button</strong>
+  — also when <code>ShowExport</code> or an <code>ExportProvider</code> is set. It logs one warning saying so (category
+  <code>Asdamir.Web.UI.Components.AsdamirGrid</code>). Move the cells into <code>Columns</code> with a <code>Template</code> each.</li>
+<li><code>Columns</code> together with <code>RowTemplate</code> also works: the header, sort and export come from the columns and every
+  cell from the row template, which must then keep the columns' order. Prefer <code>Template</code>, which cannot drift.</li>
+</ul>
 <h3 id="a-grid-over-an-api-result-asdamirgrid-server-mode-web-2140-copy-and-print-web-2150">A grid over an API result (<code>AsdamirGrid</code> server mode, Web 2.14.0; copy and print, Web 2.15.0)<a class="headerlink" href="#a-grid-over-an-api-result-asdamirgrid-server-mode-web-2140-copy-and-print-web-2150" title="Permanent link">&para;</a></h3>
 <p><code>Items</code> holds every row in memory. For a list read from an API page by page, give the grid an
 <code>ItemsProvider</code> instead: it asks for <strong>one page at a time</strong> and shows that page and the total.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>&lt;AsdamirGrid @ref=&quot;_grid&quot; TItem=&quot;OrderRow&quot; ItemsProvider=&quot;LoadAsync&quot; ExportProvider=&quot;ExportAsync&quot;
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>             PageSize=&quot;25&quot; ShowExport=&quot;true&quot; Columns=&quot;_columns&quot; /&gt;
-<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>
-<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>@code {
-<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>    private AsdamirGrid&lt;OrderRow&gt;? _grid;
-<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a>    private readonly List&lt;AsdamirGridColumn&lt;OrderRow&gt;&gt; _columns =
-<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a>    [
-<a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a>        new() { Title = L[&quot;Field.Order.No&quot;], Value = o =&gt; o.No, Sortable = true, SortKey = &quot;no&quot; },
-<a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a>        new() { Title = L[&quot;Field.Order.Total&quot;], Value = o =&gt; o.Total, Sortable = true, SortKey = &quot;total&quot; },
-<a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a>    ];
-<a id="__codelineno-12-11" name="__codelineno-12-11" href="#__codelineno-12-11"></a>
-<a id="__codelineno-12-12" name="__codelineno-12-12" href="#__codelineno-12-12"></a>    // GridRequest: Offset, Count, Search, SortKey, SortDescending — map SortKey to a column; never interpolate it.
-<a id="__codelineno-12-13" name="__codelineno-12-13" href="#__codelineno-12-13"></a>    private async Task&lt;GridPage&lt;OrderRow&gt;&gt; LoadAsync(GridRequest r, CancellationToken ct)
-<a id="__codelineno-12-14" name="__codelineno-12-14" href="#__codelineno-12-14"></a>    {
-<a id="__codelineno-12-15" name="__codelineno-12-15" href="#__codelineno-12-15"></a>        var page = await Api.GetOrdersAsync(r.Offset, r.Count, r.Search, r.SortKey, r.SortDescending, ct);
-<a id="__codelineno-12-16" name="__codelineno-12-16" href="#__codelineno-12-16"></a>        return new GridPage&lt;OrderRow&gt;(page.Rows, page.Total);
-<a id="__codelineno-12-17" name="__codelineno-12-17" href="#__codelineno-12-17"></a>    }
-<a id="__codelineno-12-18" name="__codelineno-12-18" href="#__codelineno-12-18"></a>
-<a id="__codelineno-12-19" name="__codelineno-12-19" href="#__codelineno-12-19"></a>    // The WHOLE result under the current search and sort, written by the API with TabularExport.
-<a id="__codelineno-12-20" name="__codelineno-12-20" href="#__codelineno-12-20"></a>    private async Task&lt;GridExportFile&gt; ExportAsync(GridExportRequest r, CancellationToken ct)
-<a id="__codelineno-12-21" name="__codelineno-12-21" href="#__codelineno-12-21"></a>    {
-<a id="__codelineno-12-22" name="__codelineno-12-22" href="#__codelineno-12-22"></a>        var response = await Api.ExportOrdersAsync(r.Format, r.Search, r.SortKey, r.SortDescending, ct);
-<a id="__codelineno-12-23" name="__codelineno-12-23" href="#__codelineno-12-23"></a>        if (response.StatusCode == HttpStatusCode.RequestEntityTooLarge) throw new GridExportTooLargeException();
-<a id="__codelineno-12-24" name="__codelineno-12-24" href="#__codelineno-12-24"></a>        return new GridExportFile(await response.Content.ReadAsStreamAsync(ct), r.Format == GridExportFormat.Excel ? &quot;Orders.xlsx&quot; : &quot;Orders.csv&quot;,
-<a id="__codelineno-12-25" name="__codelineno-12-25" href="#__codelineno-12-25"></a>            response.Content.Headers.ContentType?.ToString() ?? &quot;application/octet-stream&quot;);
-<a id="__codelineno-12-26" name="__codelineno-12-26" href="#__codelineno-12-26"></a>    }
-<a id="__codelineno-12-27" name="__codelineno-12-27" href="#__codelineno-12-27"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>&lt;AsdamirGrid @ref=&quot;_grid&quot; TItem=&quot;OrderRow&quot; ItemsProvider=&quot;LoadAsync&quot; ExportProvider=&quot;ExportAsync&quot;
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>             PageSize=&quot;25&quot; ShowExport=&quot;true&quot; Columns=&quot;_columns&quot; /&gt;
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>@code {
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>    private AsdamirGrid&lt;OrderRow&gt;? _grid;
+<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>    private readonly List&lt;AsdamirGridColumn&lt;OrderRow&gt;&gt; _columns =
+<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>    [
+<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a>        new() { Title = L[&quot;Field.Order.No&quot;], Value = o =&gt; o.No, Sortable = true, SortKey = &quot;no&quot; },
+<a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a>        new() { Title = L[&quot;Field.Order.Total&quot;], Value = o =&gt; o.Total, Sortable = true, SortKey = &quot;total&quot; },
+<a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a>    ];
+<a id="__codelineno-13-11" name="__codelineno-13-11" href="#__codelineno-13-11"></a>
+<a id="__codelineno-13-12" name="__codelineno-13-12" href="#__codelineno-13-12"></a>    // GridRequest: Offset, Count, Search, SortKey, SortDescending — map SortKey to a column; never interpolate it.
+<a id="__codelineno-13-13" name="__codelineno-13-13" href="#__codelineno-13-13"></a>    private async Task&lt;GridPage&lt;OrderRow&gt;&gt; LoadAsync(GridRequest r, CancellationToken ct)
+<a id="__codelineno-13-14" name="__codelineno-13-14" href="#__codelineno-13-14"></a>    {
+<a id="__codelineno-13-15" name="__codelineno-13-15" href="#__codelineno-13-15"></a>        var page = await Api.GetOrdersAsync(r.Offset, r.Count, r.Search, r.SortKey, r.SortDescending, ct);
+<a id="__codelineno-13-16" name="__codelineno-13-16" href="#__codelineno-13-16"></a>        return new GridPage&lt;OrderRow&gt;(page.Rows, page.Total);
+<a id="__codelineno-13-17" name="__codelineno-13-17" href="#__codelineno-13-17"></a>    }
+<a id="__codelineno-13-18" name="__codelineno-13-18" href="#__codelineno-13-18"></a>
+<a id="__codelineno-13-19" name="__codelineno-13-19" href="#__codelineno-13-19"></a>    // The WHOLE result under the current search and sort, written by the API with TabularExport.
+<a id="__codelineno-13-20" name="__codelineno-13-20" href="#__codelineno-13-20"></a>    private async Task&lt;GridExportFile&gt; ExportAsync(GridExportRequest r, CancellationToken ct)
+<a id="__codelineno-13-21" name="__codelineno-13-21" href="#__codelineno-13-21"></a>    {
+<a id="__codelineno-13-22" name="__codelineno-13-22" href="#__codelineno-13-22"></a>        var response = await Api.ExportOrdersAsync(r.Format, r.Search, r.SortKey, r.SortDescending, ct);
+<a id="__codelineno-13-23" name="__codelineno-13-23" href="#__codelineno-13-23"></a>        if (response.StatusCode == HttpStatusCode.RequestEntityTooLarge) throw new GridExportTooLargeException();
+<a id="__codelineno-13-24" name="__codelineno-13-24" href="#__codelineno-13-24"></a>        return new GridExportFile(await response.Content.ReadAsStreamAsync(ct), r.Format == GridExportFormat.Excel ? &quot;Orders.xlsx&quot; : &quot;Orders.csv&quot;,
+<a id="__codelineno-13-25" name="__codelineno-13-25" href="#__codelineno-13-25"></a>            response.Content.Headers.ContentType?.ToString() ?? &quot;application/octet-stream&quot;);
+<a id="__codelineno-13-26" name="__codelineno-13-26" href="#__codelineno-13-26"></a>    }
+<a id="__codelineno-13-27" name="__codelineno-13-27" href="#__codelineno-13-27"></a>}
 </code></pre></div>
 <ul>
 <li>Paging, search and sort go to the provider. Search waits <code>SearchDelay</code> (300 ms) after the last keystroke, and
@@ -2870,14 +2910,14 @@ view, a filter. A grid title Excel cannot use as a sheet name (more than 31 char
 <code>DateTimeOffset</code> is a date in UTC. The rows are those the grid holds; the file is built in memory.</p>
 <p><code>AsdamirGrid</code>'s Copy / Print / Download actions load the package's own ES module, <code>_content/Asdamir.Web/js/asdamir-grid.js</code>, on first use (an export click — never at render). A host therefore needs <strong>no script tag and no global functions</strong> for the grid; the module is a real file served under <code>script-src 'self'</code>, so it works under an enforced CSP. The other package scripts live beside it under <code>_content/Asdamir.Web/js/</code> — including <code>auth-guard.js</code>, the back-button guard imported by <code>AuthenticationGuard</code>.</p>
 <h3 id="signature-pad-asdamirsignaturepad">Signature pad (<code>AsdamirSignaturePad</code>)<a class="headerlink" href="#signature-pad-asdamirsignaturepad" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>&lt;AsdamirSignaturePad OnSignatureValidated=&quot;OnSigned&quot; /&gt;
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>@code {
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>    private void OnSigned(AsdamirSignaturePad.SignatureValidationResult r)
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>    {
-<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>        // r.SignerName, r.SignerTitle, r.SignerOrganization, r.SignatureDate, r.Purpose, r.StrokeCount
-<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>    }
-<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>&lt;AsdamirSignaturePad OnSignatureValidated=&quot;OnSigned&quot; /&gt;
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>@code {
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>    private void OnSigned(AsdamirSignaturePad.SignatureValidationResult r)
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>    {
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>        // r.SignerName, r.SignerTitle, r.SignerOrganization, r.SignatureDate, r.Purpose, r.StrokeCount
+<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>    }
+<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>}
 </code></pre></div>
 <p>The pad draws with mouse, pen or touch and keeps the signature as <strong>strokes</strong>, not pixels: undo and redo are exact, the SVG export is real vector paths, and the drawing survives the fullscreen toggle. <strong>PNG</strong> and <strong>SVG</strong> export the signature alone on a white background; <strong>PDF</strong> is a one-page A4 document with the signature and, when filled in, the signer / title / organization / date / purpose lines beneath it (rendered by the browser, so non-Latin names come out right). <em>Validate &amp; Save</em> asks for the signer's details, downloads that PDF and raises <code>OnSignatureValidated</code>. Templates are stored in the browser's <code>localStorage</code> — they are a per-browser convenience, not server data.</p>
 <p>Like the grid, the pad imports its own module — <code>_content/Asdamir.Web/js/asdamir-signature.js</code> — so a host needs <strong>no script tag</strong>, and it runs under an enforced <code>script-src 'self'</code>. <code>AsdamirRetryMonitor</code>'s and <code>SecurityDashboard</code>'s export buttons use the same mechanism (<code>asdamir-download.js</code>).</p>
@@ -2885,17 +2925,17 @@ view, a filter. A grid title Excel cannot use as a sheet name (more than 31 char
 <p>A drawn signature is an image of a gesture. It is <strong>not</strong> an electronic signature in the legal sense — nothing here binds it to a document or proves who drew it. Use it where a visual acknowledgement is enough.</p>
 </blockquote>
 <h3 id="charts-asdamirchart">Charts (<code>AsdamirChart</code>)<a class="headerlink" href="#charts-asdamirchart" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>&lt;AsdamirChart TItem=&quot;Sale&quot; Series=&quot;_series&quot; Title=&quot;Sales&quot; Height=&quot;320px&quot;
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>              Options=&quot;@(new AsdamirChart&lt;Sale&gt;.ChartOptions { DefaultType = AsdamirChart&lt;Sale&gt;.ChartType.Bar })&quot; /&gt;
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>@code {
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>    private sealed record Sale(string Month, double Amount);
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>
-<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>    private readonly List&lt;AsdamirChart&lt;Sale&gt;.ChartSeries&lt;Sale&gt;&gt; _series =
-<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>    [
-<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a>        new() { Name = &quot;Revenue&quot;, Data = [new(&quot;Jan&quot;, 120), new(&quot;Feb&quot;, 340)], XSelector = s =&gt; s.Month, YSelector = s =&gt; s.Amount },
-<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a>    ];
-<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>&lt;AsdamirChart TItem=&quot;Sale&quot; Series=&quot;_series&quot; Title=&quot;Sales&quot; Height=&quot;320px&quot;
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>              Options=&quot;@(new AsdamirChart&lt;Sale&gt;.ChartOptions { DefaultType = AsdamirChart&lt;Sale&gt;.ChartType.Bar })&quot; /&gt;
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>@code {
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>    private sealed record Sale(string Month, double Amount);
+<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>
+<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>    private readonly List&lt;AsdamirChart&lt;Sale&gt;.ChartSeries&lt;Sale&gt;&gt; _series =
+<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a>    [
+<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a>        new() { Name = &quot;Revenue&quot;, Data = [new(&quot;Jan&quot;, 120), new(&quot;Feb&quot;, 340)], XSelector = s =&gt; s.Month, YSelector = s =&gt; s.Amount },
+<a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a>    ];
+<a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a>}
 </code></pre></div>
 <p>The package <strong>bundles Chart.js</strong> (v4.4.9, MIT — see <code>_content/Asdamir.Web/js/THIRD-PARTY-NOTICES.txt</code>) and the component loads it through its own module, <code>_content/Asdamir.Web/js/asdamir-chart.js</code>, from your application's origin. A host needs <strong>no script tag and no CDN allowance</strong>, and it works under an enforced <code>script-src 'self'</code>. If the library cannot be loaded the component shows an error note with a <em>Retry</em> button rather than an empty box.</p>
 <p><strong>Date axes.</strong> With <code>UseTimeScale = true</code> the X values are sent as labels formatted with <code>DateFormat</code> (default <code>MMM dd</code>, current culture) on a category axis — evenly spaced points, in the order given. A proportional time axis needs a Chart.js date-adapter library, which the package does not carry.</p>
@@ -2904,12 +2944,12 @@ view, a filter. A grid title Excel cannot use as a sheet name (more than 31 char
 application's language when the host registers a component localizer — <code>asdamir new app</code> does (Tools 2.1.5+) —
 and in English otherwise. See <a href="../fundamentals/localization/#text-of-the-frameworks-own-components">Localization → Text of the framework's own components</a>.</p>
 <h3 id="barcode-scanner-asdamirbarcodescanner">Barcode scanner (<code>AsdamirBarcodeScanner</code>)<a class="headerlink" href="#barcode-scanner-asdamirbarcodescanner" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>&lt;AsdamirBarcodeScanner OnDetected=&quot;OnCode&quot; OnError=&quot;OnScannerError&quot; /&gt;
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>@code {
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>    private void OnCode(string code) { /* look the item up */ }
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>    private void OnScannerError(string reason) { /* denied | nocamera | unsupported | library | failed */ }
-<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>&lt;AsdamirBarcodeScanner OnDetected=&quot;OnCode&quot; OnError=&quot;OnScannerError&quot; /&gt;
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>@code {
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>    private void OnCode(string code) { /* look the item up */ }
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>    private void OnScannerError(string reason) { /* denied | nocamera | unsupported | library | failed */ }
+<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>}
 </code></pre></div>
 <p>The package <strong>bundles the Quagga reader</strong> (v0.12.1, MIT — see <code>_content/Asdamir.Web/js/THIRD-PARTY-NOTICES.txt</code>) and the component loads it through its own module, <code>_content/Asdamir.Web/js/asdamir-barcode.js</code>, from your application's origin. A host needs <strong>no script tag</strong>, and it works under an enforced <code>script-src 'self'</code>.</p>
 <table>
@@ -2948,17 +2988,17 @@ and in English otherwise. See <a href="../fundamentals/localization/#text-of-the
 <li>1D barcodes only — no QR codes.</li>
 </ul>
 <h3 id="text-recognition-asdamirocrscanner">Text recognition (<code>AsdamirOcrScanner</code>)<a class="headerlink" href="#text-recognition-asdamirocrscanner" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>&lt;AsdamirOcrScanner Language=&quot;tur&quot; OnTextExtracted=&quot;OnText&quot; OnError=&quot;OnOcrError&quot; /&gt;
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>
-<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>@code {
-<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>    private void OnText(string text) { /* use the recognised text */ }
-<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>    private void OnOcrError(string reason) { /* policy | engine | filetype | filesize | upload | denied | nocamera | unsupported | failed */ }
-<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>&lt;AsdamirOcrScanner Language=&quot;tur&quot; OnTextExtracted=&quot;OnText&quot; OnError=&quot;OnOcrError&quot; /&gt;
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>@code {
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>    private void OnText(string text) { /* use the recognised text */ }
+<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>    private void OnOcrError(string reason) { /* policy | engine | filetype | filesize | upload | denied | nocamera | unsupported | failed */ }
+<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a>}
 </code></pre></div>
 <p>The user picks an image (PNG, JPEG, BMP, GIF or WebP, up to 10 MB) or photographs a document with the device's camera, presses <em>Read text</em>, and gets the text, the lines with their confidence and position, and a JSON export.</p>
 <p><strong>Recognition runs in the browser.</strong> The package bundles Tesseract.js 7.0.0, its WebAssembly engine and the language data (Apache-2.0 — see <code>_content/Asdamir.Web/js/THIRD-PARTY-NOTICES.txt</code>) under <code>_content/Asdamir.Web/js/ocr/</code>, and the component loads them from your application's origin. Nothing is fetched from a CDN and <strong>the image is not sent to a recognition service</strong>. (Like any file chosen in a Blazor Server app, the image does travel to your own server — that is how <code>OnImageProcessed</code> can hand you its bytes.)</p>
 <p><strong>Your script policy must allow WebAssembly.</strong> The engine is a WebAssembly module, which a Content-Security-Policy has to permit explicitly: add <strong><code>'wasm-unsafe-eval'</code></strong> to <code>script-src</code>. Despite the name it allows compiling WebAssembly only — it does <strong>not</strong> allow <code>eval()</code> or running strings as script. Apps generated by <code>asdamir new app</code> (Tools 2.1.3 and later) carry it; in an app generated earlier, add it to the policy in the Server's <code>Program.cs</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>script-src &#39;self&#39; &#39;nonce-…&#39; &#39;wasm-unsafe-eval&#39;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>script-src &#39;self&#39; &#39;nonce-…&#39; &#39;wasm-unsafe-eval&#39;
 </code></pre></div>
 <p>Without it the component does not hang: it shows a message naming the missing directive and raises <code>OnError("policy")</code>.</p>
 <table>
@@ -3082,11 +3122,11 @@ and in English otherwise. See <a href="../fundamentals/localization/#text-of-the
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>&lt;AsdamirTextInput @bind-Value=&quot;model.Code&quot;
-<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>                  Label=&quot;@L[&quot;Field.Order.Code&quot;]&quot;
-<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>                  MaxLength=&quot;12&quot;
-<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a>                  AllowedCharacter=&quot;ch =&gt; char.IsLetterOrDigit(ch)&quot;
-<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a>                  autocomplete=&quot;off&quot; /&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>&lt;AsdamirTextInput @bind-Value=&quot;model.Code&quot;
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>                  Label=&quot;@L[&quot;Field.Order.Code&quot;]&quot;
+<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>                  MaxLength=&quot;12&quot;
+<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>                  AllowedCharacter=&quot;ch =&gt; char.IsLetterOrDigit(ch)&quot;
+<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a>                  autocomplete=&quot;off&quot; /&gt;
 </code></pre></div>
 <h3 id="asdamirnumberinputtvalue"><code>AsdamirNumberInput&lt;TValue&gt;</code><a class="headerlink" href="#asdamirnumberinputtvalue" title="Permanent link">&para;</a></h3>
 <p><code>TValue</code> is constrained to <code>decimal</code> / <code>int</code> / <code>long</code> (nullable variants allowed). <strong><code>double</code>/<code>float</code> are rejected at runtime</strong> with a clear <code>NotSupportedException</code> — binary floating point cannot represent decimal money exactly, and exact decimal capture is the whole point of a numeric entry field.</p>
@@ -3174,9 +3214,9 @@ and in English otherwise. See <a href="../fundamentals/localization/#text-of-the
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>&lt;AsdamirNumberInput TValue=&quot;decimal&quot; @bind-Value=&quot;model.UnitPrice&quot;
-<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>                    Label=&quot;@L[&quot;Field.OrderItem.UnitPrice&quot;]&quot;
-<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>                    Decimals=&quot;2&quot; Min=&quot;0&quot; MaxIntegerDigits=&quot;9&quot; /&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>&lt;AsdamirNumberInput TValue=&quot;decimal&quot; @bind-Value=&quot;model.UnitPrice&quot;
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>                    Label=&quot;@L[&quot;Field.OrderItem.UnitPrice&quot;]&quot;
+<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>                    Decimals=&quot;2&quot; Min=&quot;0&quot; MaxIntegerDigits=&quot;9&quot; /&gt;
 </code></pre></div>
 <p><strong>Why <code>type="text"</code> + <code>inputmode="decimal"</code>, NOT <code>type="number"</code>.</strong> A native <code>type="number"</code> input (1) reinterprets the decimal separator per the <strong>browser's</strong> locale, not the app culture — a <code>tr-TR</code> user typing <code>1234,56</code> against an <code>en-US</code> browser silently loses the fraction; (2) ignores <code>maxlength</code>; (3) lets the <strong>mouse wheel</strong> change the value; (4) accepts <code>e</code>/<code>+</code>/<code>-</code> and scientific notation. <code>AsdamirNumberInput</code> instead uses <code>type="text"</code> + <code>inputmode="decimal"</code> (mobile numeric keypad) and a controlled, <strong>culture-aware</strong> parse/format we own: the decimal separator comes from <code>CultureInfo.CurrentCulture.NumberFormat</code>, the group separator is tolerated on parse, and the wheel is neutralized with Blazor's <code>@onwheel:preventDefault</code> (an attribute directive, not inline JS — no CSP concern). Filtering covers <strong>both</strong> typing and paste/IME so a pasted <code>$1,299.99</code> (or an IME commit) is sanitized the same as keystrokes.</p>
 <p><strong>Why these are not FluentUI wrappers (isolation).</strong> Both components carry <strong>zero</strong> <code>Microsoft.FluentUI.*</code> references — they render a native <code>&lt;input&gt;</code> and read only the shared <code>--asd-*</code> / Fluent-2 design tokens. The goal is to let consumer code (generated apps, AppManagement pages) bind to a framework field <strong>without</strong> taking a dependency on the FluentUI component API, so the FluentUI surface can evolve (or be swapped) behind the framework boundary without touching every page. Visually they sit alongside the FluentUI fields unchanged: same tokens, same focus ring/hover, same error treatment, same label alignment.</p>

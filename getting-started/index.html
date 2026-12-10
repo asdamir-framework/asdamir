@@ -1717,7 +1717,10 @@
 <p>This guide gets a new application running on Asdamir in a few minutes.</p>
 <h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>.NET 10 SDK</strong></li>
+<li><strong>.NET 10 SDK, with the 10.0.16 runtime or later</strong> — on the developer machine AND on every server that runs an
+  app. 10.0.0–10.0.15 are covered by two denial-of-service advisories (CVE-2026-128145, CVE-2026-136568); the
+  packages pin the fixed 10.0.16 libraries, but a package cannot update the runtime a server runs. Check with
+  <code>dotnet --list-runtimes</code> (<code>Microsoft.NETCore.App</code> and <code>Microsoft.AspNetCore.App</code> both 10.0.16+).</li>
 <li><strong>SQL Server</strong> running on <code>localhost:1433</code> (local or Docker). Oracle / PostgreSQL are also supported.</li>
 </ul>
 <blockquote>

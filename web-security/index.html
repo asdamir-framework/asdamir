@@ -1286,6 +1286,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="CSP nonce example">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#one-framing-intent-one-policy-header" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One framing intent, one policy header
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-api-tiers-headers-useapisecurityheaders-core-260" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The API tier's headers (UseApiSecurityHeaders, Core 2.6.0)
+      
+    </span>
+  </a>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1691,6 +1719,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="CSP nonce example">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#one-framing-intent-one-policy-header" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One framing intent, one policy header
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-api-tiers-headers-useapisecurityheaders-core-260" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The API tier's headers (UseApiSecurityHeaders, Core 2.6.0)
+      
+    </span>
+  </a>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1837,9 +1893,31 @@ text-recognition component needs it) and nothing else — it does not permit <co
 does not use that component. Keep page JavaScript out of per-page inline <code>&lt;script&gt;</code> blocks (fold it into that one nonced block, or
 serve it from <code>wwwroot</code> under <code>script-src 'self'</code>) so the policy stays clean; likewise self-host fonts rather
 than importing them from a CDN.</p>
+<h3 id="one-framing-intent-one-policy-header">One framing intent, one policy header<a class="headerlink" href="#one-framing-intent-one-policy-header" title="Permanent link">&para;</a></h3>
+<p>The generated Server says <strong>no page of this app is shown inside a frame</strong> twice, in agreement:
+<code>X-Frame-Options: DENY</code> (<code>AddFrameworkSecurity</code>'s default) and <code>frame-ancestors 'none'</code> in its policy. Blazor's
+interactive render mode would add a second <code>Content-Security-Policy</code> header of its own (<code>frame-ancestors
+'self'</code>), so the template switches it off (<code>AddInteractiveServerRenderMode(o =&gt;
+o.ContentSecurityFrameAncestorsPolicy = null)</code>) — the policy lives in one header (Tools 2.14.0). An app that does
+need to frame its own pages sets <code>XFrameOptionsValue = "SAMEORIGIN"</code> and <code>frame-ancestors 'self'</code> together.</p>
+<h2 id="the-api-tiers-headers-useapisecurityheaders-core-260">The API tier's headers (<code>UseApiSecurityHeaders</code>, Core 2.6.0)<a class="headerlink" href="#the-api-tiers-headers-useapisecurityheaders-core-260" title="Permanent link">&para;</a></h2>
+<p>An API answers JSON and files, not pages, so it needs no CSP or <code>X-Frame-Options</code>. It does need:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">app</span><span class="p">.</span><span class="n">UseTrustedProxies</span><span class="p">();</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">app</span><span class="p">.</span><span class="n">UseApiSecurityHeaders</span><span class="p">();</span><span class="w">          </span><span class="c1">// using Asdamir.Core.Http;</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">app</span><span class="p">.</span><span class="n">Environment</span><span class="p">.</span><span class="n">IsDevelopment</span><span class="p">())</span><span class="w"> </span><span class="n">app</span><span class="p">.</span><span class="n">UseHsts</span><span class="p">();</span>
+</code></pre></div>
+<ul>
+<li><code>X-Content-Type-Options: nosniff</code> on every answer — a body is not run as a type it was not served as.</li>
+<li><code>Cache-Control: no-store</code> on an answer to a <strong>signed-in</strong> request, unless the endpoint set its own
+  <code>Cache-Control</code> — a list or an exported file holds a user's data, and a cache between caller and API must not
+  keep it. Anonymous answers (health, the published key set) keep their own caching.</li>
+<li>Written when the response starts, so refusals and error answers carry them too.</li>
+</ul>
+<p>A generated Gateway (Tools 2.14.0) and the console's API call it. An older app adds the three lines after
+<code>UseTrustedProxies()</code>; <code>asdamir app doctor</code> lists them.</p>
 <h2 id="rate-limiting">Rate limiting<a class="headerlink" href="#rate-limiting" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="na">[RateLimit(3, 300)]</span><span class="w">   </span><span class="c1">// limit, windowSeconds — e.g. ForgotPassword</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">public</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="n">Task</span><span class="o">&lt;</span><span class="n">IActionResult</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ForgotPassword</span><span class="p">(...)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="na">[RateLimit(3, 300)]</span><span class="w">   </span><span class="c1">// limit, windowSeconds — e.g. ForgotPassword</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">public</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="n">Task</span><span class="o">&lt;</span><span class="n">IActionResult</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ForgotPassword</span><span class="p">(...)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
 </code></pre></div>
 <p>A request over budget is short-circuited with <strong>HTTP 429</strong> and a <strong><code>Retry-After</code></strong> header carrying the limit's window in seconds (the longest a caller can need to wait). The bucket key combines the caller (client IP / authenticated user) with the request <strong>path, normalised</strong> — lower-cased, trailing slashes removed — so <code>/Api/Login</code>, <code>/api/login</code> and <code>/api/login/</code> share one budget instead of each spelling getting its own.</p>
 <p><code>IRateLimitService</code> is a fixed-window limiter. The default <code>InMemoryRateLimitService</code> is <strong>per-process</strong> —
@@ -1856,9 +1934,9 @@ The proxy passes the real address in <code>X-Forwarded-For</code> — but so can
 believes that header from any sender lets a caller choose its own address: a fresh set of sign-in attempts
 with every request, and any address it likes in the audit trail.</p>
 <p><code>Asdamir.Core</code> 2.1.0 ships the pair that gets this right:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddTrustedProxies</span><span class="p">(</span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">);</span><span class="w">   </span><span class="c1">// using Asdamir.Core.Http;</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kt">var</span><span class="w"> </span><span class="n">app</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">builder</span><span class="p">.</span><span class="n">Build</span><span class="p">();</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">app</span><span class="p">.</span><span class="n">UseTrustedProxies</span><span class="p">();</span><span class="w">   </span><span class="c1">// FIRST: before HTTPS redirection, rate limiting, authentication, audit</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddTrustedProxies</span><span class="p">(</span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">);</span><span class="w">   </span><span class="c1">// using Asdamir.Core.Http;</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kt">var</span><span class="w"> </span><span class="n">app</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">builder</span><span class="p">.</span><span class="n">Build</span><span class="p">();</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">app</span><span class="p">.</span><span class="n">UseTrustedProxies</span><span class="p">();</span><span class="w">   </span><span class="c1">// FIRST: before HTTPS redirection, rate limiting, authentication, audit</span>
 </code></pre></div>
 <table>
 <thead>
@@ -1910,15 +1988,15 @@ whatever it does per address is done once for everybody: the sign-in limit is a 
 attempts from anyone lock everyone out), and the audit trail records the UI host. This is so with or without
 a reverse proxy.</p>
 <p><code>Asdamir.Core</code> 2.2.0 closes it in two halves:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1">// UI host</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddHttpClient</span><span class="p">(</span><span class="s">&quot;api&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">BaseAddress</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">Uri</span><span class="p">(</span><span class="n">apiUrl</span><span class="p">))</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="p">.</span><span class="n">ForwardClientAddress</span><span class="p">();</span><span class="w">          </span><span class="c1">// on every client that calls YOUR OWN API — never a third party</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="p">...</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="n">app</span><span class="p">.</span><span class="n">UseTrustedProxies</span><span class="p">();</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="n">app</span><span class="p">.</span><span class="n">UseClientAddressForwarding</span><span class="p">();</span><span class="w">     </span><span class="c1">// after UseTrustedProxies</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1">// UI host</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddHttpClient</span><span class="p">(</span><span class="s">&quot;api&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">BaseAddress</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">Uri</span><span class="p">(</span><span class="n">apiUrl</span><span class="p">))</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="p">.</span><span class="n">ForwardClientAddress</span><span class="p">();</span><span class="w">          </span><span class="c1">// on every client that calls YOUR OWN API — never a third party</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="p">...</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="n">app</span><span class="p">.</span><span class="n">UseTrustedProxies</span><span class="p">();</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="n">app</span><span class="p">.</span><span class="n">UseClientAddressForwarding</span><span class="p">();</span><span class="w">     </span><span class="c1">// after UseTrustedProxies</span>
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a># API tier — list the UI host as a proxy it believes
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>ReverseProxy__KnownProxies=&lt;the address the API sees the UI host connect from&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a># API tier — list the UI host as a proxy it believes
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>ReverseProxy__KnownProxies=&lt;the address the API sees the UI host connect from&gt;
 </code></pre></div>
 <ul>
 <li>The UI host sends the address <strong>it saw</strong> (<code>X-Forwarded-For</code>), inside a request and inside an interactive
@@ -1937,15 +2015,15 @@ too high and a client can supply the extra hops itself.</p>
 that key ring is per-host and <strong>ephemeral in containers</strong> — every restart silently logs users out and
 breaks antiforgery, and separate instances can't read each other's cookies (scale-out). Call
 <code>AddFrameworkDataProtection(builder.Configuration)</code> on each UI host to fix that:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>// appsettings.json (host)
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>&quot;DataProtection&quot;: {
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>  // Stable name so all instances share one key ring (the default discriminator is the content-root
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>  // path, which differs per deployment/container and would isolate the keys).
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>  &quot;ApplicationName&quot;: &quot;MyApp&quot;,
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>  // A durable, shared directory — a persistent / mounted volume in production. Empty = the ASP.NET
-<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>  // default location (fine for single-host dev). Filesystem keeps this UI-tier-friendly (no DB).
-<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>  &quot;KeyPath&quot;: &quot;/var/asdamir/dpkeys&quot;
-<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>// appsettings.json (host)
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>&quot;DataProtection&quot;: {
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>  // Stable name so all instances share one key ring (the default discriminator is the content-root
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>  // path, which differs per deployment/container and would isolate the keys).
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>  &quot;ApplicationName&quot;: &quot;MyApp&quot;,
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>  // A durable, shared directory — a persistent / mounted volume in production. Empty = the ASP.NET
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>  // default location (fine for single-host dev). Filesystem keeps this UI-tier-friendly (no DB).
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>  &quot;KeyPath&quot;: &quot;/var/asdamir/dpkeys&quot;
+<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>}
 </code></pre></div>
 <p>The generated app's Server and AppManagement's AdminConsole already call it; set <code>KeyPath</code> to a shared
 volume for restart-safe, multi-instance auth. (To encrypt the keys at rest or use a DB/Redis ring,
