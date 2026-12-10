@@ -1,4 +1,5 @@
 @using Asdamir.Web.Security.Models
+@inject IServiceProvider HostServices
 
 <div class="access-denied-container">
     <div class="access-denied-card">
@@ -10,8 +11,8 @@
                 </svg>
             </div>
             <div class="access-denied-title-section">
-                <h3 class="access-denied-title">@Title</h3>
-                <p class="access-denied-subtitle">@Subtitle</p>
+                <h3 class="access-denied-title">@(Title ?? Text("Component.AccessDenied", "Access denied"))</h3>
+                <p class="access-denied-subtitle">@(Subtitle ?? Text("AccessDeniedInfo.Subtitle", "You do not have permission to access this resource."))</p>
             </div>
         </div>
 
@@ -27,7 +28,7 @@
         @if (MissingPermissions?.Any() == true)
         {
             <div class="access-denied-section">
-                <strong>Missing Permissions:</strong>
+                <strong>@Text("AccessDeniedInfo.MissingPermissions", "Missing permissions:")</strong>
                 <ul>
                     @foreach (var permission in MissingPermissions)
                     {
@@ -41,7 +42,7 @@
         @if (MissingRoles?.Any() == true)
         {
             <div class="access-denied-section">
-                <strong>Missing Roles:</strong>
+                <strong>@Text("AccessDeniedInfo.MissingRoles", "Missing roles:")</strong>
                 <ul>
                     @foreach (var role in MissingRoles)
                     {
@@ -55,161 +56,36 @@
         @if (IsRateLimited && RemainingLockoutTime.HasValue)
         {
             <div class="access-denied-alert warning">
-                You have been temporarily locked out due to multiple authorization failures. 
-                Please try again in @FormatTimeSpan(RemainingLockoutTime.Value).
+                @LockedOutText(RemainingLockoutTime.Value)
             </div>
         }
 
         <!-- Actions -->
         <div class="access-denied-actions">
             <button class="btn btn-primary" @onclick="OnGoBack">
-                ← Go Back
+                ← @Text("Component.GoBack", "Go back")
             </button>
             
             @if (ShowContactAdmin)
             {
                 <button class="btn btn-secondary" @onclick="OnContactAdmin">
-                    ✉ Contact Administrator
+                    ✉ @Text("AccessDeniedInfo.ContactAdmin", "Contact the administrator")
                 </button>
             }
         </div>
 
         <!-- Help Text -->
         <p class="access-denied-help">
-            If you believe this is an error, please contact your system administrator for assistance.
+            @Text("AccessDeniedInfo.Help", "If you believe this is an error, contact your system administrator.")
         </p>
     </div>
 </div>
 
-    .access-denied-card {
-        background: #fff;
-        border-radius: 12px;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-        padding: 32px;
-        display: flex;
-        flex-direction: column;
-        gap: 24px;
-    }
-
-    .access-denied-header {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-    }
-
-    .access-denied-icon {
-        width: 64px;
-        height: 64px;
-        border-radius: 50%;
-        background: #d13438;
-        color: white;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-    }
-
-    .access-denied-title-section {
-        flex: 1;
-    }
-
-    .access-denied-title {
-        margin: 0 0 4px 0;
-        font-size: 24px;
-        font-weight: 600;
-        color: #242424;
-    }
-
-    .access-denied-subtitle {
-        margin: 0;
-        font-size: 14px;
-        color: #666;
-    }
-
-    .access-denied-alert {
-        padding: 12px 16px;
-        border-radius: 6px;
-        font-size: 14px;
-    }
-
-    .access-denied-alert.error {
-        background: #fef0f0;
-        border-left: 4px solid #d13438;
-        color: #d13438;
-    }
-
-    .access-denied-alert.warning {
-        background: #fff9e6;
-        border-left: 4px solid #f7b500;
-        color: #8b6200;
-    }
-
-    .access-denied-section {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-    }
-
-    .access-denied-section strong {
-        font-size: 15px;
-        font-weight: 600;
-        color: #242424;
-    }
-
-    .access-denied-section ul {
-        margin: 0;
-        padding-left: 24px;
-        list-style: disc;
-    }
-
-    .access-denied-section li {
-        margin: 4px 0;
-        font-size: 14px;
-        color: #424242;
-    }
-
-    .access-denied-actions {
-        display: flex;
-        gap: 12px;
-        flex-wrap: wrap;
-    }
-
-    .btn {
-        padding: 10px 20px;
-        border: none;
-        border-radius: 6px;
-        font-size: 14px;
-        font-weight: 500;
-        cursor: pointer;
-        transition: all 0.2s;
-    }
-
-    .btn-primary {
-        background: #0078d4;
-        color: white;
-    }
-
-    .btn-primary:hover {
-        background: #005a9e;
-    }
-
-    .btn-secondary {
-        background: transparent;
-        color: #0078d4;
-        border: 1px solid #0078d4;
-    }
-
-    .btn-secondary:hover {
-        background: #f3f2f1;
-    }
-
-    .access-denied-help {
-        margin: 0;
-        font-size: 12px;
-        color: #666;
 @code {
-    [Parameter] public string Title { get; set; } = "Access Denied";
-    [Parameter] public string Subtitle { get; set; } = "You don't have permission to access this resource";
+    /// <summary>The heading; <c>Component.AccessDenied</c> in the user's language when not set.</summary>
+    [Parameter] public string? Title { get; set; }
+    /// <summary>The line under the heading; <c>AccessDeniedInfo.Subtitle</c> when not set.</summary>
+    [Parameter] public string? Subtitle { get; set; }
     [Parameter] public string? Reason { get; set; }
     [Parameter] public List<string>? MissingPermissions { get; set; }
     [Parameter] public List<string>? MissingRoles { get; set; }
@@ -219,13 +95,26 @@
     [Parameter] public EventCallback OnGoBack { get; set; }
     [Parameter] public EventCallback OnContactAdmin { get; set; }
 
-    private string FormatTimeSpan(TimeSpan timeSpan)
+    private const string LockedOutEnglish = "You are temporarily locked out after repeated authorization failures. Try again in {0}.";
+
+    // The wait is written as h:mm:ss — a form every language reads, so no unit words need translating.
+    private string LockedOutText(TimeSpan wait)
     {
-        if (timeSpan.TotalHours >= 1)
-            return $"{(int)timeSpan.TotalHours} hour(s) and {timeSpan.Minutes} minute(s)";
-        else if (timeSpan.TotalMinutes >= 1)
-            return $"{(int)timeSpan.TotalMinutes} minute(s)";
-        else
-            return $"{(int)timeSpan.TotalSeconds} second(s)";
+        var time = ((int)wait.TotalHours).ToString(System.Globalization.CultureInfo.InvariantCulture) + wait.ToString(@"\:mm\:ss", System.Globalization.CultureInfo.InvariantCulture);
+        return Asdamir.Web.UI.Services.ComponentText.Format(Text("AccessDeniedInfo.LockedOut", LockedOutEnglish), LockedOutEnglish, time);
+    }
+
+    private Asdamir.Web.UI.Services.IComponentLocalizer? _localizer;
+    private bool _localizerResolved;
+
+    // The host's text for the key, or the English one (no localizer, no row, or the key answered back).
+    private string Text(string key, string english)
+    {
+        if (!_localizerResolved)
+        {
+            _localizer = HostServices.GetService(typeof(Asdamir.Web.UI.Services.IComponentLocalizer)) as Asdamir.Web.UI.Services.IComponentLocalizer;
+            _localizerResolved = true;
+        }
+        return Asdamir.Web.UI.Services.ComponentText.Resolve(_localizer, key, english);
     }
 }

@@ -386,7 +386,9 @@ new() { Title = L["Field.Run.File"], Value = r => r.FileName,
 - **Export is the whole result, never the page on screen.** CSV and Excel come from `ExportProvider`; without
   one the menu has no file items (a file of 25 rows out of 200,000 would be silently incomplete). Throw
   `GridExportTooLargeException` when the API refuses Excel for size (`ExportTooLargeException`): the grid says
-  so and offers the same export as CSV.
+  so and offers the same export as CSV. Pass the limit (`new GridExportTooLargeException(maxRows)`) and the
+  message names it — "more than 50,000 rows" (`Grid.Export.TooLargeRows`, Web 2.18.0); without it the message
+  names no number (`Grid.Export.TooLarge`).
 - **Copy and print are the whole result too** (Web 2.15.0). They read it from `ItemsProvider` under the current
   search and sort — asking for one row more than the limit, and again from where an answer ended when the
   provider returns fewer rows than asked (an API capping its page size). `CopyPrintRowLimit` (default 5,000)
@@ -406,7 +408,7 @@ and the export sheet name — comes from the host's `IComponentLocalizer` under 
 (`Grid.Search`, `Grid.SearchPlaceholder`, `Grid.Empty`, `Grid.Actions`, `Grid.Export`, `Grid.ExportTitle`,
 `Grid.Copy`, `Grid.Print`, `Grid.Refresh`, `Grid.Sheet`, `Grid.FirstPage`, `Grid.PrevPage`, `Grid.NextPage`,
 `Grid.LastPage`, `Grid.GoToPage`, `Grid.Footer.Empty`, `Grid.Footer.Range`; and for server mode, copy and
-print `Grid.LoadFailed`, `Grid.Export.TooLarge`, `Grid.Export.AsCsv`, `Grid.Export.Failed`,
+print `Grid.LoadFailed`, `Grid.Export.TooLarge`, `Grid.Export.TooLargeRows`, `Grid.Export.AsCsv`, `Grid.Export.Failed`,
 `Grid.CopyPrint.TooLarge`). A page needs to pass none of them. **An app does not seed them:** a commercial
 app inherits them from the control plane's global rows (every managed app reads them, also one registered
 before they existed), and `asdamir new app --mode free` writes them into the app's own seed. An app seeds a
@@ -429,9 +431,16 @@ the last two take the limit or the extension as `{0}`). They were English for ev
 app's confirmation dialog read "Confirm / Cancel / OK". A value the page passes (`CancelText="…"`,
 `Title="…"`) still wins.
 
+Since Web 2.18.0 the error boundary (`AsdamirErrorBoundary`, `ErrorBoundary.*`) and the security components —
+`AuthorizeView`, `AuthenticationGuard`, `AccessDenied`, `AccessDeniedInfo`, `RedirectToLogin` — do too
+(`Component.AccessDenied`, `.SignIn`, `.SignInRequired`, `.GoHome`, `.GoBack`, …, `AccessDeniedInfo.*`). They
+were Turkish (or English) for every app. `AccessDeniedInfo`'s `Title` and `Subtitle` default to the localized
+text; a value the page passes still wins, and its lockout line gives the wait as `h:mm:ss`. `AuthorizeView`
+now tells a signed-out user to sign in (it used to say "no permission").
+
 **Still in one language** (recorded, and a build gate refuses any new literal word in a component's markup):
-the signature pad, the retry monitor, the security dashboard, the scheduler monitor, the error boundary and
-the access-denied / sign-in-required pages. Pass your own texts where they take parameters.
+the signature pad, the retry monitor, the security dashboard and the scheduler monitor. Pass your own texts
+where they take parameters.
 
 ### Grid export, copy and print (`AsdamirGrid`)
 

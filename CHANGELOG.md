@@ -18,8 +18,8 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.14.2` | — |
-| `Asdamir.Web` | `2.17.0` | — |
+| `Asdamir.Tools` | `2.14.2` | `2.14.3` built, pending publish |
+| `Asdamir.Web` | `2.17.0` | `2.18.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,28 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.18.0 · Tools 2.14.3] — 2026-12-11 — the error boundary and the security components speak the user's language; the grid names the Excel limit
+
+- **Web 2.18.0 — the error boundary and the security components.** `AsdamirErrorBoundary`, `AuthorizeView`,
+  `AuthenticationGuard`, `AccessDenied` and `RedirectToLogin` showed Turkish (or English) words to every app,
+  and `AccessDeniedInfo` English ones with English parameter defaults. All resolve through `IComponentLocalizer`
+  now (`ErrorBoundary.*`, `Component.AccessDenied` / `.SignIn` / `.SignInRequired` / `.GoHome` / `.GoBack` / …,
+  `AccessDeniedInfo.*`), English when the host has no localizer or no row. `AccessDeniedInfo.Title` and
+  `Subtitle` default to `null` = the localized text (a value the page passes still wins); its lockout line
+  gives the wait as `h:mm:ss`, readable in every language. `AuthorizeView` tells a SIGNED-OUT user to sign in;
+  it used to say "you have no permission". `AccessDeniedInfo`'s stylesheet, which also sat in its markup as
+  text, is only in its `.razor.css` now.
+- **Web 2.18.0 — the grid names the Excel limit.** When the export provider throws
+  `GridExportTooLargeException(maxRows)`, the message says "more than 50,000 rows" (`Grid.Export.TooLargeRows`);
+  without a limit it names no number, as before. A NEW key, so an app on an older Asdamir.Web never shows a raw
+  `{0}`. Asked for by Recon.
+- **Tools 2.14.3** — `asdamir new app` pins Asdamir.Web 2.18.0, and a free-mode app's seed carries the new keys
+  in three languages. A free-mode app generated earlier shows English for them until it adds the rows (copy the
+  `-- Security and error components` block of a freshly generated app's management seed).
+- **Tools 2.14.3 — the generated inactivity dialog** catches `JSDisconnectedException` when it starts its idle
+  script: a user who left the page while it read its settings was logged as "Unhandled exception in circuit".
+  An app generated earlier adds the `try`/`catch` around `asdIdle.start` by hand (`Components/Layout/SessionTimeout.razor`).
 
 ## [Tools 2.14.2] — 2026-12-10 — generated apps pin Asdamir.Web 2.17.0
 

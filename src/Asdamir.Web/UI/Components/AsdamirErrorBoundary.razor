@@ -1,6 +1,7 @@
 @inherits ErrorBoundary
 @inject ILogger<AsdamirErrorBoundary> Logger
 @inject NavigationManager NavigationManager
+@inject IServiceProvider HostServices
 
 @if (CurrentException is null)
 {
@@ -11,30 +12,44 @@ else
     <div class="error-boundary">
         <div class="error-content">
             <svg class="error-icon" viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-            <h3>Bir hata oluştu</h3>
-            <p>Üzgünüz, beklenmeyen bir hata oluştu. Lütfen sayfayı yenileyin veya daha sonra tekrar deneyin.</p>
+            <h3>@Text("ErrorBoundary.Title", "Something went wrong")</h3>
+            <p>@Text("ErrorBoundary.Message", "An unexpected error occurred. Reload the page or try again later.")</p>
 
             @if (ShowDetails)
             {
                 <details class="error-details">
-                    <summary>Teknik Detaylar</summary>
+                    <summary>@Text("ErrorBoundary.Details", "Technical details")</summary>
                     <div class="error-trace">
-                        <strong>Hata ID:</strong> @_errorId<br />
-                        <strong>Zaman:</strong> @DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")<br />
-                        <strong>Hata:</strong> @CurrentException.Message
+                        <strong>@Text("ErrorBoundary.ErrorId", "Error ID:")</strong> @_errorId<br />
+                        <strong>@Text("ErrorBoundary.Time", "Time:")</strong> @DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")<br />
+                        <strong>@Text("ErrorBoundary.Error", "Error:")</strong> @CurrentException.Message
                     </div>
                 </details>
             }
 
             <div class="error-actions">
-                <button type="button" class="asd-btn asd-btn-primary" @onclick="RefreshPage">Sayfayı Yenile</button>
-                <button type="button" class="asd-btn asd-btn-ghost" @onclick="GoHome">Ana Sayfaya Dön</button>
+                <button type="button" class="asd-btn asd-btn-primary" @onclick="RefreshPage">@Text("ErrorBoundary.Reload", "Reload the page")</button>
+                <button type="button" class="asd-btn asd-btn-ghost" @onclick="GoHome">@Text("Component.GoHome", "Back to the home page")</button>
             </div>
         </div>
     </div>
 }
 
 @code {
+    private Asdamir.Web.UI.Services.IComponentLocalizer? _localizer;
+    private bool _localizerResolved;
+
+    // The host's text for the key, or the English one (no localizer, no row, or the key answered back).
+    private string Text(string key, string english)
+    {
+        if (!_localizerResolved)
+        {
+            _localizer = HostServices.GetService(typeof(Asdamir.Web.UI.Services.IComponentLocalizer)) as Asdamir.Web.UI.Services.IComponentLocalizer;
+            _localizerResolved = true;
+        }
+        return Asdamir.Web.UI.Services.ComponentText.Resolve(_localizer, key, english);
+    }
+
     [Parameter] public bool ShowDetails { get; set; } = false;
 
     private string? _errorId;

@@ -39,7 +39,15 @@
         if (!firstRender) return;
         await LoadSettingsAsync();
         _ref = DotNetObjectReference.Create(this);
-        await JS.InvokeVoidAsync("asdIdle.start", _ref, IdleSeconds * 1000);
+        try
+        {
+            await JS.InvokeVoidAsync("asdIdle.start", _ref, IdleSeconds * 1000);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The user left the page while the settings were read: the circuit is gone and there is nothing to
+            // start. Unhandled, this was logged as a circuit failure. Any other script failure still surfaces.
+        }
     }
 
     private async Task LoadSettingsAsync()

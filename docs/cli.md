@@ -22,8 +22,8 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.14.2` | — |
-| `Asdamir.Web` | `2.17.0` | — |
+| `Asdamir.Tools` | `2.14.2` | `2.14.3` built, pending publish |
+| `Asdamir.Web` | `2.17.0` | `2.18.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -576,7 +576,10 @@ a re-create and land on the dashboard with no login.
 - **The idle timeout signs out.** The inactivity dialog used to navigate to `/login` when the countdown ran
   out — leaving the cookie and the server session valid, one Back-button press from a live dashboard. It now
   goes to `/logout`. Its text is DB-backed (`App.Session.Title|Body|SignOut|Stay`, seeded in tr-TR / en-US /
-  ru-RU by `register_<app>.sql` / the free-mode management seed) instead of hardcoded English.
+  ru-RU by `register_<app>.sql` / the free-mode management seed) instead of hardcoded English. Since Tools
+  2.14.3 a user leaving the page while the dialog reads its settings is no longer logged as a circuit failure
+  (`Components/Layout/SessionTimeout.razor` catches `JSDisconnectedException` around `asdIdle.start`; an app
+  generated earlier adds the same `try`/`catch` by hand).
 - *Single instance:* the registry is in-memory, so a scale-out deployment needs a shared store — the same
   caveat as `DataProtection:KeyPath`.
 

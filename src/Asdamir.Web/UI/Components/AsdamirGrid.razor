@@ -87,7 +87,7 @@
     @if (_tooLargeForExcel)
     {
         <AsdamirMessageBar Intent="AsdamirMessageBar.BarIntent.Warning" Dismissed="@(() => _tooLargeForExcel = false)">
-            @Text("Grid.Export.TooLarge")
+            <span class="asd-grid-excellimit">@(_excelMaxRows is int maxRows ? FormatCount("Grid.Export.TooLargeRows", maxRows) : Text("Grid.Export.TooLarge"))</span>
             <button type="button" class="asd-btn asd-grid-ascsv" @onclick="@(() => DoExportAsync(ExportFormat.Csv))">@Text("Grid.Export.AsCsv")</button>
         </AsdamirMessageBar>
     }
@@ -95,7 +95,7 @@
     @if (_copyPrintTooLarge)
     {
         <AsdamirMessageBar Intent="AsdamirMessageBar.BarIntent.Warning" Dismissed="@(() => _copyPrintTooLarge = false)">
-            <span class="asd-grid-copylimit">@FormatCount(Text("Grid.CopyPrint.TooLarge"), CopyPrintLimit)</span>
+            <span class="asd-grid-copylimit">@FormatCount("Grid.CopyPrint.TooLarge", CopyPrintLimit)</span>
             @if (ExportProvider is not null)
             {
                 <button type="button" class="asd-btn asd-grid-ascsv" @onclick="@(() => DoExportAsync(ExportFormat.Csv))">@Text("Grid.Export.AsCsv")</button>
@@ -363,6 +363,7 @@
     private bool _loadFailed;
     private bool _serverLoaded;
     private bool _tooLargeForExcel;
+    private int? _excelMaxRows;
     private bool _copyPrintTooLarge;
     private bool _exportFailed;
     private CancellationTokenSource? _loadCts;
@@ -514,17 +515,18 @@
         ["Grid.Footer.Range"] = "{0}–{1} of {2}",
         ["Grid.LoadFailed"] = "The list could not be loaded.",
         ["Grid.Export.TooLarge"] = "The result has too many rows for an Excel file.",
+        ["Grid.Export.TooLargeRows"] = "The result has more than {0} rows — too many for an Excel file.",
         ["Grid.Export.AsCsv"] = "Export as CSV",
         ["Grid.CopyPrint.TooLarge"] = "The result has more than {0} rows — too many to copy or print.",
         ["Grid.Export.Failed"] = "The export could not be completed.",
     };
 
     // A translated text with a broken placeholder must not take the page down: fall back to the English one.
-    private static string FormatCount(string template, int count)
+    private string FormatCount(string key, int count)
     {
         var n = count.ToString("N0", System.Globalization.CultureInfo.CurrentCulture);
-        try { return string.Format(System.Globalization.CultureInfo.CurrentCulture, template, n); }
-        catch (FormatException) { return string.Format(System.Globalization.CultureInfo.CurrentCulture, English["Grid.CopyPrint.TooLarge"], n); }
+        try { return string.Format(System.Globalization.CultureInfo.CurrentCulture, Text(key), n); }
+        catch (FormatException) { return string.Format(System.Globalization.CultureInfo.CurrentCulture, English[key], n); }
     }
 
     // A translated range text with a broken placeholder must not take the page down: show the numbers.
@@ -699,8 +701,10 @@
         {
             file = await ExportProvider(new GridExportRequest(format, CurrentSearch, CurrentSortKey, _sortDesc), CancellationToken.None);
         }
-        catch (GridExportTooLargeException) when (format == GridExportFormat.Excel)
+        catch (GridExportTooLargeException tooLarge) when (format == GridExportFormat.Excel)
         {
+            // The limit the API gave is said to the user; without one, the message names no number.
+            _excelMaxRows = tooLarge.MaxRows is > 0 ? tooLarge.MaxRows : null;
             _tooLargeForExcel = true;
             return;
         }

@@ -1,5 +1,6 @@
 @using Asdamir.Web.UI.Components
 @inject NavigationManager Nav
+@inject IServiceProvider HostServices
 
 @* Orientation left at the default Horizontal to match the prior FluentStack (which also defaulted to
    Horizontal — spinner + label in a centered row). *@
@@ -8,11 +9,25 @@
               Class="redirect-login-stack">
     <AsdamirSpinner />
     <AsdamirLabel Typo="AsdamirLabel.LabelTypo.Body" Class="redirect-login-text">
-        Redirecting to login...
+        @Text("Component.RedirectingToSignIn", "Redirecting to sign-in…")
     </AsdamirLabel>
 </AsdamirStack>
 
 @code {
+    private Asdamir.Web.UI.Services.IComponentLocalizer? _localizer;
+    private bool _localizerResolved;
+
+    // The host's text for the key, or the English one (no localizer, no row, or the key answered back).
+    private string Text(string key, string english)
+    {
+        if (!_localizerResolved)
+        {
+            _localizer = HostServices.GetService(typeof(Asdamir.Web.UI.Services.IComponentLocalizer)) as Asdamir.Web.UI.Services.IComponentLocalizer;
+            _localizerResolved = true;
+        }
+        return Asdamir.Web.UI.Services.ComponentText.Resolve(_localizer, key, english);
+    }
+
     protected override void OnInitialized()
     {
         var returnUrl = Nav.ToAbsoluteUri(Nav.Uri).PathAndQuery;

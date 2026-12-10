@@ -2,6 +2,7 @@
 @using Microsoft.Extensions.Logging
 @inject AuthenticationStateProvider AuthProvider
 @inject ILogger<AuthorizeView> Logger
+@inject IServiceProvider HostServices
 
 @if (_isAuthorized && !_isLoading)
 {
@@ -18,9 +19,9 @@ else if (!_isAuthenticated && !_isLoading)
         <div class="unauthorized-access">
             <div class="unauthorized-content">
                 <div class="error-icon">🔐</div>
-                <h3>Yetkisiz Erişim</h3>
-                <p>Bu sayfaya erişim yetkiniz bulunmamaktadır.</p>
-                <a href="/login" class="btn btn-primary">Giriş Yap</a>
+                <h3>@Text("Component.SignInRequired", "Sign-in required")</h3>
+                <p>@Text("Component.SignInRequired.Message", "Sign in to view this page.")</p>
+                <a href="/login" class="btn btn-primary">@Text("Component.SignIn", "Sign in")</a>
             </div>
         </div>
     }
@@ -36,15 +37,29 @@ else if (_isAuthenticated && !_isAuthorized && !_isLoading)
         <div class="forbidden-access">
             <div class="forbidden-content">
                 <div class="error-icon">🚫</div>
-                <h3>Erişim Reddedildi</h3>
-                <p>Bu işlemi gerçekleştirmek için gerekli yetkiniz bulunmamaktadır.</p>
-                <a href="/dashboard" class="btn btn-secondary">Ana Sayfaya Dön</a>
+                <h3>@Text("Component.AccessDenied", "Access denied")</h3>
+                <p>@Text("Component.NoActionPermission", "You do not have the permission this action requires.")</p>
+                <a href="/dashboard" class="btn btn-secondary">@Text("Component.GoHome", "Back to the home page")</a>
             </div>
         </div>
     }
 }
 
 @code {
+    private Asdamir.Web.UI.Services.IComponentLocalizer? _localizer;
+    private bool _localizerResolved;
+
+    // The host's text for the key, or the English one (no localizer, no row, or the key answered back).
+    private string Text(string key, string english)
+    {
+        if (!_localizerResolved)
+        {
+            _localizer = HostServices.GetService(typeof(Asdamir.Web.UI.Services.IComponentLocalizer)) as Asdamir.Web.UI.Services.IComponentLocalizer;
+            _localizerResolved = true;
+        }
+        return Asdamir.Web.UI.Services.ComponentText.Resolve(_localizer, key, english);
+    }
+
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public RenderFragment? NotAuthorized { get; set; }
     [Parameter] public string? RequiredPermission { get; set; }
