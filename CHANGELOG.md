@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.14.0` | — |
+| `Asdamir.Tools` | `2.14.0` | `2.14.1` built, pending publish |
 | `Asdamir.Web` | `2.16.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,23 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.14.1] — 2026-12-10 — `app doctor` sees a value that changed inside a call
+
+- **MISSING SECURITY VALUES.** doctor compared `Program.cs` by the NAMES of its calls, so a value that changed
+  inside a call that is still there was invisible: with the Server's `frame-ancestors 'none'` back at `'self'`,
+  or `AddInteractiveServerRenderMode()` without its setting, it said "Nothing is missing" (measured by Recon,
+  the third such case). A template now marks such a value with `// asdamir:doctor require "…"` beside its line;
+  doctor requires that fragment in the app's same file (whitespace-insensitive; a value left only in a comment
+  does not count). Marked today: the Server's `frame-ancestors 'none'` and `ContentSecurityFrameAncestorsPolicy
+  = null`, the generated test host's never-resolving addresses (`Server=smoke.invalid`,
+  `https://appmanagement.invalid/`), and a commercial Gateway's ended-session check
+  (`GetRequiredService<ISessionCutoffs>().IsEnded(` — registered without it, the cutoffs refuse nothing).
+- **NOT CHECKED.** doctor also lists the code lines of the current `Program.cs` files that the app's do not
+  contain and no check covers — information, never a failure (not even with `--strict`), so "nothing is
+  missing" is no longer read as "nothing differs". Asked for by Recon on 2026-12-08.
+- **Correction to Tools 2.14.0's note:** it said `asdamir app doctor` lists the Server's two CSP changes. It did
+  not (the Gateway's `UseApiSecurityHeaders` it did). With 2.14.1 it does.
 
 ## [Core 2.6.0 · Tools 2.14.0] — 2026-12-10 — security headers on the API tier; one framing intent on the Server
 

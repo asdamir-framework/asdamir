@@ -299,7 +299,7 @@ builder.Services
                 // well signed and unexpired — nothing in it says the session is over — so the cutoffs are
                 // read from AppManagement in the background (AddCentralSessionCutoffs below) and a token that
                 // was issued before its user's cutoff is refused here. A new sign-in is issued after it.
-                else if (ctx.HttpContext.RequestServices.GetRequiredService<ISessionCutoffs>().IsEnded(
+                else if (ctx.HttpContext.RequestServices.GetRequiredService<ISessionCutoffs>().IsEnded( // asdamir:doctor require "GetRequiredService<ISessionCutoffs>().IsEnded("
                              principal.FindFirst("sub")?.Value
                                  ?? principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
                              ctx.SecurityToken.ValidFrom))

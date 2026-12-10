@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.14.0` | — |
+| `Asdamir.Tools` | `2.14.0` | `2.14.1` built, pending publish |
 | `Asdamir.Web` | `2.16.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -1670,11 +1670,13 @@ current templates produce *is* the list — and compares:
 | Section | What it reports |
 |---|---|
 | **MISSING FILES** | A framework-owned file the current tool generates and the app does not have (audit plumbing, the session store, the token-renewing state provider, the client-settings controller, …). |
-| **MISSING WIRING** | A call the current `Program.cs` makes and the app's does not: `app.UseX` / `app.MapX`, `.AddX(…)`, the session cookie being given the app's own name. A call that is only in a comment does not count. |
+| **MISSING SECURITY VALUES** (Tools 2.14.1) | A value the template marks as required and the app's same file lacks — a call can be there with the wrong value, which the wiring check cannot see. Today: the Server's `frame-ancestors 'none'` and `ContentSecurityFrameAncestorsPolicy = null`, the test host's never-resolving addresses (`Server=smoke.invalid`, `https://appmanagement.invalid/`), and a commercial Gateway's `ISessionCutoffs.IsEnded(` check. A value left only in a comment does not count. |
+| **MISSING WIRING** | A call the current `Program.cs` makes and the app's does not: `app.UseX` / `app.MapX`, `.AddX(…)`, the session cookie being given the app's own name. A call that is only in a comment does not count. Only the call's NAME is compared, not its arguments — that is what the section above is for. |
 | **ROUTES NOT SERVED** | A `gateway/…` route the app's Server calls and its Gateway has no route for. The caller usually falls back to a default without an error, so nothing shows until someone looks for the behaviour. |
 | **MISSING BROWSER HELPERS** | A `window.asd…` helper the current `App.razor` defines and the app's does not. |
 | **PACKAGE PINS BEHIND** | An `Asdamir.*` package pinned below what this tool pins. |
 | **DIFFERENT FROM THE CURRENT TEMPLATE** | A framework-owned file that is not what the tool generates today. The template moved on, or the file was changed on purpose — diff it against a freshly generated one. |
+| **NOT CHECKED** (Tools 2.14.1) | Code lines of the current `Program.cs` files that the app's do not contain and that no check above covers. Information, **never a failure** (not even with `--strict`): an app's `Program.cs` is its own. It is there so that "nothing is missing" is not read as "nothing differs". |
 
 Which files are "framework-owned" is recorded by the generator itself: since Tools 2.6.0 every generated app
 carries `.asdamir/template.json` (the tool version, the mode, and the list of those files). An app without it
@@ -1694,7 +1696,12 @@ src/Orders.Gateway/Controllers/BackgroundRunsController.cs :: the current tool g
 An accepted finding is listed and not counted. A line with no reason is ignored, and a line that no longer
 matches any finding **fails** — the list can only stay as long as what it excuses.
 
-**What it cannot see.** Behaviour inside a file the app owns (a page, a controller of its own); a wiring call
+**Marking a value in a template** (for framework developers). Put `// asdamir:doctor require "<fragment>"` at the
+end of the line that carries it; doctor then requires that fragment (whitespace-insensitive, comments ignored)
+in the app's file at the same path. Mark a value in the same edit that changes it — a changed value with no
+marker is invisible to doctor.
+
+**What it cannot see.** Behaviour inside a file the app owns (a page, a controller of its own) beyond its marked values; a wiring call
 made in another file than `Program.cs`; database content (use `localization verify` for seeds that were
 never applied). It compares structure — a clean report means "nothing the generator would add is absent",
 not "the app is correct".

@@ -39,7 +39,7 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
         // recovery; in free mode the settings source too): this was localhost,1433 — the developer's own SQL
         // Server — and every test run wrote dozens of failed 'sa' sign-ins into its log. SQL auth, so the tree
         // stays cross-platform; the password is not a secret, nothing can accept it.
-        builder.UseSetting("ConnectionStrings:Default", "Server=smoke.invalid,1433;Database=smoke;User Id=smoke;Password=smoke;TrustServerCertificate=True;Connect Timeout=2;");
+        builder.UseSetting("ConnectionStrings:Default", "Server=smoke.invalid,1433;Database=smoke;User Id=smoke;Password=smoke;TrustServerCertificate=True;Connect Timeout=2;"); // asdamir:doctor require "Server=smoke.invalid"
 {{ if IsFreeMode ~}}
         // The host refuses to start without an at-rest key. On the machine that generated the app the key is in
         // user secrets, so these tests passed there — and failed, every one, on a fresh clone or a build
@@ -83,7 +83,7 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
     }
 
     /// <summary>The control plane's address in a test host: one that no name server will ever resolve.</summary>
-    public const string ControlPlaneAddress = "https://appmanagement.invalid/";
+    public const string ControlPlaneAddress = "https://appmanagement.invalid/"; // asdamir:doctor require "https://appmanagement.invalid/"
 
 {{ if !IsFreeMode ~}}
     /// <summary>Every request this host's HTTP clients sent to the AppManagement stand-in.</summary>
