@@ -1434,10 +1434,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#a-grid-over-an-api-result-asdamirgrid-server-mode-web-2140" class="md-nav__link">
+  <a href="#a-grid-over-an-api-result-asdamirgrid-server-mode-web-2140-copy-and-print-web-2150" class="md-nav__link">
     <span class="md-ellipsis">
       
-        A grid over an API result (AsdamirGrid server mode, Web 2.14.0)
+        A grid over an API result (AsdamirGrid server mode, Web 2.14.0; copy and print, Web 2.15.0)
       
     </span>
   </a>
@@ -2060,10 +2060,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#a-grid-over-an-api-result-asdamirgrid-server-mode-web-2140" class="md-nav__link">
+  <a href="#a-grid-over-an-api-result-asdamirgrid-server-mode-web-2140-copy-and-print-web-2150" class="md-nav__link">
     <span class="md-ellipsis">
       
-        A grid over an API result (AsdamirGrid server mode, Web 2.14.0)
+        A grid over an API result (AsdamirGrid server mode, Web 2.14.0; copy and print, Web 2.15.0)
       
     </span>
   </a>
@@ -2766,15 +2766,22 @@ that length in Excel (a cell cannot hold more); a <code>DateTimeOffset</code> is
 so a <code>decimal(19,4)</code> at the top of its range (<code>123456789012345.6789</code>) would be stored, and shown, as
 <code>123456789012346</code>. Such a value is written as a <strong>text</strong> cell, digit for digit; set
 <code>ExcelExportOptions.UnrepresentableDecimals = UnrepresentableDecimal.Refuse</code> to fail the export with
-<code>ExportPrecisionException</code> (row, column, value) instead. A column of decimals is formatted with the places its
-values carry (<code>0.0003</code> shows as <code>0.0003</code>, not <code>0.00</code>), up to ten; a column holding a <code>double</code> keeps two.
-Set a column's format yourself with <code>options.NumberFormats[columnIndex] = "#,##0.0000"</code>. The grid's Excel
-export uses the same writer and behaves the same.</p>
+<code>ExportPrecisionException</code> (row, column, value) instead. A text cell shows exactly what was written, while
+the number cells beside it are shown in the reader's Excel language: by default the text is invariant and
+ungrouped (<code>123456789012345.6789</code>, the same everywhere and parseable back); set
+<code>ExcelExportOptions.TextCulture</code> (Data 2.9.0) when the readers share one language — with <code>tr-TR</code> it reads
+<code>123.456.789.012.345,6789</code>, every digit kept.</p>
+<p>A column of decimals is formatted with the places its values carry (<code>0.0003</code> shows as <code>0.0003</code>, not <code>0.00</code>),
+up to ten — <strong>one format per column</strong>, from the most places any value in it carries, so the decimal
+separators line up: in a column holding <code>1234.5678</code>, <code>0.01</code> shows as <code>0.0100</code>. A column holding a <code>double</code>
+keeps two. Set a column's format yourself with <code>options.NumberFormats[columnIndex] = "#,##0.0000"</code>; for at
+least two places and at most four, without trailing zeros, use <code>"#,##0.00##"</code> (<code>0.01</code> → <code>0.01</code>,
+<code>1234.5678</code> → <code>1,234.5678</code>). The grid's Excel export uses the same writer and behaves the same.</p>
 <p><strong>Several sheets in one file.</strong> <code>TabularExport.WriteExcelWorkbookAsync(stream, sheets, options, ct)</code> writes one
 worksheet per <code>ExcelSheet(name, headers, rows, numberFormats)</code> — a report's summary, matches and exceptions in
 one workbook. <code>MaxRows</code> counts the rows of all sheets together (the workbook is built in memory as a whole);
 a name used twice gets " (2)".</p>
-<h3 id="a-grid-over-an-api-result-asdamirgrid-server-mode-web-2140">A grid over an API result (<code>AsdamirGrid</code> server mode, Web 2.14.0)<a class="headerlink" href="#a-grid-over-an-api-result-asdamirgrid-server-mode-web-2140" title="Permanent link">&para;</a></h3>
+<h3 id="a-grid-over-an-api-result-asdamirgrid-server-mode-web-2140-copy-and-print-web-2150">A grid over an API result (<code>AsdamirGrid</code> server mode, Web 2.14.0; copy and print, Web 2.15.0)<a class="headerlink" href="#a-grid-over-an-api-result-asdamirgrid-server-mode-web-2140-copy-and-print-web-2150" title="Permanent link">&para;</a></h3>
 <p><code>Items</code> holds every row in memory. For a list read from an API page by page, give the grid an
 <code>ItemsProvider</code> instead: it asks for <strong>one page at a time</strong> and shows that page and the total.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>&lt;AsdamirGrid @ref=&quot;_grid&quot; TItem=&quot;OrderRow&quot; ItemsProvider=&quot;LoadAsync&quot; ExportProvider=&quot;ExportAsync&quot;
@@ -2813,11 +2820,17 @@ a name used twice gets " (2)".</p>
   it keeps the page the user is on.</li>
 <li>A column sorts in server mode only when it has a <code>SortKey</code>; its title is localized text, not a name an API
   can sort by.</li>
-<li><strong>Export is the whole result, never the page on screen.</strong> The menu offers CSV and Excel through
-  <code>ExportProvider</code>; without one a server-mode grid shows no export button (a file of 25 rows out of 200,000
-  would be silently incomplete). Throw <code>GridExportTooLargeException</code> when the API refuses Excel for size
-  (<code>ExportTooLargeException</code>): the grid says so and offers the same export as CSV. Copy, print and PDF work on
-  rows in the browser and are in-memory mode only.</li>
+<li><strong>Export is the whole result, never the page on screen.</strong> CSV and Excel come from <code>ExportProvider</code>; without
+  one the menu has no file items (a file of 25 rows out of 200,000 would be silently incomplete). Throw
+  <code>GridExportTooLargeException</code> when the API refuses Excel for size (<code>ExportTooLargeException</code>): the grid says
+  so and offers the same export as CSV.</li>
+<li><strong>Copy and print are the whole result too</strong> (Web 2.15.0). They read it from <code>ItemsProvider</code> under the current
+  search and sort — asking for one row more than the limit, and again from where an answer ended when the
+  provider returns fewer rows than asked (an API capping its page size). <code>CopyPrintRowLimit</code> (default 5,000)
+  is the most they take: above it nothing is copied or printed in part — the grid says so and, with an
+  <code>ExportProvider</code>, offers CSV. A read that fails, or stops short of the total, is shown as a failure, never
+  as a shorter copy. PDF is in-memory mode only (the API tier has no PDF writer).</li>
+<li>A copy, print or file export that fails shows "The export could not be completed." (<code>Grid.Export.Failed</code>).</li>
 <li>A failed read shows "The list could not be loaded." (<code>Grid.LoadFailed</code>) — not "No records", which would be a
   different answer.</li>
 </ul>
