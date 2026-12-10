@@ -40,7 +40,10 @@
          Null (default) keeps 2.8.0's invariant, ungrouped spelling; a culture writes it grouped with that culture's
          separators, every digit kept (tr-TR: 123.456.789.012.345,6789), so it reads like the number cells beside it
          in that language's Excel. Additive. Asked for by Recon (2026-12-10). -->
-    <Version>2.9.0</Version>
+    <!-- PATCH 2.9.0 -> 2.9.1: security dependency refresh — Microsoft.* / System.* 10.0.15 -> 10.0.16 and a
+         Microsoft.Bcl.Cryptography 10.0.16 pin (CVE-2026-128145 / GHSA-jhxf-6qff-p2jg, high, denial of service:
+         10.0.0–10.0.15 are affected; Microsoft.IdentityModel.Tokens pulls 10.0.2). No API or behaviour change. -->
+    <Version>2.9.1</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Data + background processing for Asdamir: Dapper multi-DB repositories, DB-backed configuration, Hangfire jobs, transactional outbox (mail/SMS dispatch).</Description>
     <PackageTags>dapper;outbox;hangfire;sql-server;oracle;postgresql;mail;sms;background-jobs</PackageTags>

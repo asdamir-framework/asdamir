@@ -19,11 +19,11 @@ dotnet tool install -g Asdamir.Tools
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.5.0` | — |
-| `Asdamir.Data` | `2.8.0` | `2.9.0` built, pending publish |
-| `Asdamir.Payments` | `1.3.1` | — |
+| `Asdamir.Core` | `2.5.0` | `2.5.1` built, pending publish |
+| `Asdamir.Data` | `2.9.0` | `2.9.1` built, pending publish |
+| `Asdamir.Payments` | `1.3.1` | `1.3.2` built, pending publish |
 | `Asdamir.Tools` | `2.13.7` | `2.13.8` built, pending publish |
-| `Asdamir.Web` | `2.14.0` | `2.15.0` built, pending publish |
+| `Asdamir.Web` | `2.15.0` | `2.15.1` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*

@@ -15,11 +15,11 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.5.0` | — |
-| `Asdamir.Data` | `2.8.0` | `2.9.0` built, pending publish |
-| `Asdamir.Payments` | `1.3.1` | — |
+| `Asdamir.Core` | `2.5.0` | `2.5.1` built, pending publish |
+| `Asdamir.Data` | `2.9.0` | `2.9.1` built, pending publish |
+| `Asdamir.Payments` | `1.3.1` | `1.3.2` built, pending publish |
 | `Asdamir.Tools` | `2.13.7` | `2.13.8` built, pending publish |
-| `Asdamir.Web` | `2.14.0` | `2.15.0` built, pending publish |
+| `Asdamir.Web` | `2.15.0` | `2.15.1` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,21 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Core 2.5.1 · Data 2.9.1 · Web 2.15.1 · Payments 1.3.2 · Tools 2.13.8] — 2026-12-10 — .NET security update (CVE-2026-128145)
+
+- **All five packages — dependency refresh, no API or behaviour change.** Microsoft's advisory of 2026-12-10
+  (CVE-2026-128145 / GHSA-jhxf-6qff-p2jg, high, denial of service) covers .NET 10.0.0–10.0.15, including the
+  `Microsoft.Bcl.Cryptography`, `System.Text.Json` and `System.Formats.Cbor` packages. `Microsoft.IdentityModel.Tokens`
+  (all releases up to 8.25.0) asks for `Microsoft.Bcl.Cryptography` 10.0.2, so every project on Asdamir.Core
+  stopped restoring with `NU1903` under warnings-as-errors. Microsoft.* / System.* move from 10.0.15 to 10.0.16
+  and `Microsoft.Bcl.Cryptography` 10.0.16 is pinned; the published dependency lists carry the pin, so an app
+  that takes these versions restores clean.
+- **Tools 2.13.8.** Generated apps (web and mobile) pin the same 10.0.16 versions.
+- **Upgrading an app:** take these versions, or add
+  `<PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />` to its `Directory.Packages.props`
+  (transitive pinning is on in generated apps). Hosts should also run the .NET 10.0.16 runtime — the runtime
+  itself is in the advisory, and a package update does not replace it.
 
 ## [Data 2.9.0 · Web 2.15.0 · Tools 2.13.8] — 2026-12-10 — copy and print the whole result of a server-mode grid
 
