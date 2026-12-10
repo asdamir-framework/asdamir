@@ -15,10 +15,10 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.5.1` | — |
+| `Asdamir.Core` | `2.5.1` | `2.6.0` built, pending publish |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.13.8` | — |
+| `Asdamir.Tools` | `2.13.8` | `2.14.0` built, pending publish |
 | `Asdamir.Web` | `2.16.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,30 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Core 2.6.0 · Tools 2.14.0] — 2026-12-10 — security headers on the API tier; one framing intent on the Server
+
+- **Core 2.6.0 — `UseApiSecurityHeaders()`** (`Asdamir.Core.Http`). An API tier's headers: `X-Content-Type-Options:
+  nosniff` on every answer, and `Cache-Control: no-store` on an answer to a signed-in request unless the endpoint
+  chose its own caching — a list or an exported file holds a user's data, and a cache between caller and API must
+  not keep it. Written when the response starts, so refusals and error answers carry them too. Asked for by Recon,
+  whose Gateway answered with no security header at all.
+- **Tools 2.14.0 — the generated Gateway** calls it right after `UseTrustedProxies()`, plus `UseHsts()` outside
+  Development; new generated `ApiSecurityHeadersTests` (both modes).
+- **Tools 2.14.0 — the generated Server** sends ONE `Content-Security-Policy` header, with `frame-ancestors 'none'`
+  — the same intent as its `X-Frame-Options: DENY`. The interactive render mode used to add a second header
+  (`frame-ancestors 'self'`), which browsers applied as an intersection and which contradicted `DENY`.
+- **Tools 2.14.0 — `audit localization`:** the AUD015 "used but never seeded" finding names the seed row form it
+  reads, `(N'Key', N'<culture>', N'Value')`. A row with a fourth column (a category) is not read; the docs say so.
+- **Tools 2.14.0 — `Microsoft.Bcl.Cryptography` is no longer pinned in the generated `Directory.Packages.props`**
+  (web and mobile): Asdamir.Core 2.5.1+ carries the 10.0.16 floor in its own dependencies, so the template pin
+  was a second place to update at the next advisory. Measured: a fresh app restores it at 10.0.16 with no
+  warning. Noted by Recon.
+- **Docs:** the 10.0.16 runtime is a stated prerequisite (a package pin does not update a server's runtime).
+- **Upgrading an app:** add `app.UseApiSecurityHeaders();` and `if (!app.Environment.IsDevelopment()) app.UseHsts();`
+  after `app.UseTrustedProxies();` in the Gateway; in the Server, `frame-ancestors 'none'` in the policy and
+  `.AddInteractiveServerRenderMode(o => o.ContentSecurityFrameAncestorsPolicy = null)`. `asdamir app doctor`
+  lists them.
 
 ## [Web 2.16.0] — 2026-12-10 — a grid column with its own cell markup
 

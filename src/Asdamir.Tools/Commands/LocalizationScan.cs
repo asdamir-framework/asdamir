@@ -325,7 +325,8 @@ public static class LocalizationScan
             {
                 findings.Add(new LocalizationFinding(file, u.Line, u.Key, FindingSeverity.Error,
                     $"localization key '{u.Key}' is used but never seeded (no localize_*/register_*/seed_* entry, " +
-                    "no in-memory seed) — the raw key will render on screen."));
+                    "no in-memory seed) — the raw key will render on screen. A seed row is read as (N'Key', N'<culture>', N'Value'); " +
+                    "a row with a fourth column, such as a category, is not."));
                 continue;
             }
 

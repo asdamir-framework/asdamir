@@ -4,7 +4,10 @@ This guide gets a new application running on Asdamir in a few minutes.
 
 ## Prerequisites
 
-- **.NET 10 SDK**
+- **.NET 10 SDK, with the 10.0.16 runtime or later** — on the developer machine AND on every server that runs an
+  app. 10.0.0–10.0.15 are covered by two denial-of-service advisories (CVE-2026-128145, CVE-2026-136568); the
+  packages pin the fixed 10.0.16 libraries, but a package cannot update the runtime a server runs. Check with
+  `dotnet --list-runtimes` (`Microsoft.NETCore.App` and `Microsoft.AspNetCore.App` both 10.0.16+).
 - **SQL Server** running on `localhost:1433` (local or Docker). Oracle / PostgreSQL are also supported.
 
 > **Package signing.** The `Asdamir.*` packages carry the **nuget.org repository signature** (applied by

@@ -119,6 +119,11 @@ and refuses the sign-in. Default code lifetime **180 s** (`Security.Otp.TtlMinut
   result — never a 200 with an error body, which the trail would record as a success.
 - **A free-mode app reads its trail on its own page** (`/audit-trail` → `GET gateway/audittrail`, policy
   `AuditView` = permission `audit.view`; Tools 2.9.0+). `gateway/admin/audittrail` takes a service token only.
+- **Don't take the security headers out of a generated app.** The Gateway calls `app.UseApiSecurityHeaders()`
+  right after `UseTrustedProxies()` (nosniff; `no-store` on signed-in answers — exports hold user data) and
+  `UseHsts()` outside Development; the Server's policy says `frame-ancestors 'none'`, matching
+  `X-Frame-Options: DENY`, in ONE header (the render mode's own is switched off). Framing an app's own pages is
+  a deliberate change of BOTH values, never of one. See `docs/web-security.md`.
 - **Don't add `[AllowAnonymous]`** without a comment justifying it (audit-lint / review flags it).
 - **Don't open `gateway/admin/*`** beyond the `AppMgmtClient` policy, or bypass `OrchestrationAppAccessFilter`.
 - **Don't add a mutating per-app endpoint without `[RequiresAppPermission]`** unless super-admin-only is the intent.

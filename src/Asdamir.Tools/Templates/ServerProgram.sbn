@@ -250,7 +250,9 @@ app.Use(async (context, next) =>
             // to run as script. AsdamirOcrScanner's recognition engine needs it; remove it if this app
             // does not read text from images.
             $"default-src 'self'; script-src 'self' 'nonce-{nonce}' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
-            "img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; " +
+            // frame-ancestors 'none' says what X-Frame-Options: DENY (AddFrameworkSecurity's default) says: no
+            // page of this app is shown inside a frame, not even its own (print opens a window, not a frame).
+            "img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; " +
             "object-src 'none'; base-uri 'self'";
     await next();
 });
@@ -270,8 +272,10 @@ app.UseAntiforgery();
 // browser cache via @Assets[...] in App.razor — otherwise scoped CSS goes stale after edits.
 app.MapStaticAssets();
 
+// The interactive render mode would add a SECOND Content-Security-Policy header (frame-ancestors 'self'); the
+// policy above already says frame-ancestors, so Blazor's own is switched off — one CSP header, one intent.
 app.MapRazorComponents<{{ ServerNamespace }}.Components.App>()
-    .AddInteractiveServerRenderMode();
+    .AddInteractiveServerRenderMode(o => o.ContentSecurityFrameAncestorsPolicy = null);
 
 // Liveness probes (anonymous) for container orchestration. The UI host has no readiness gate of its own;
 // /health/ready carries no checks (ready as soon as the process is up).

@@ -46,6 +46,34 @@ does not use that component. Keep page JavaScript out of per-page inline `<scrip
 serve it from `wwwroot` under `script-src 'self'`) so the policy stays clean; likewise self-host fonts rather
 than importing them from a CDN.
 
+### One framing intent, one policy header
+
+The generated Server says **no page of this app is shown inside a frame** twice, in agreement:
+`X-Frame-Options: DENY` (`AddFrameworkSecurity`'s default) and `frame-ancestors 'none'` in its policy. Blazor's
+interactive render mode would add a second `Content-Security-Policy` header of its own (`frame-ancestors
+'self'`), so the template switches it off (`AddInteractiveServerRenderMode(o =>
+o.ContentSecurityFrameAncestorsPolicy = null)`) — the policy lives in one header (Tools 2.14.0). An app that does
+need to frame its own pages sets `XFrameOptionsValue = "SAMEORIGIN"` and `frame-ancestors 'self'` together.
+
+## The API tier's headers (`UseApiSecurityHeaders`, Core 2.6.0)
+
+An API answers JSON and files, not pages, so it needs no CSP or `X-Frame-Options`. It does need:
+
+```csharp
+app.UseTrustedProxies();
+app.UseApiSecurityHeaders();          // using Asdamir.Core.Http;
+if (!app.Environment.IsDevelopment()) app.UseHsts();
+```
+
+- `X-Content-Type-Options: nosniff` on every answer — a body is not run as a type it was not served as.
+- `Cache-Control: no-store` on an answer to a **signed-in** request, unless the endpoint set its own
+  `Cache-Control` — a list or an exported file holds a user's data, and a cache between caller and API must not
+  keep it. Anonymous answers (health, the published key set) keep their own caching.
+- Written when the response starts, so refusals and error answers carry them too.
+
+A generated Gateway (Tools 2.14.0) and the console's API call it. An older app adds the three lines after
+`UseTrustedProxies()`; `asdamir app doctor` lists them.
+
 ## Rate limiting
 
 ```csharp

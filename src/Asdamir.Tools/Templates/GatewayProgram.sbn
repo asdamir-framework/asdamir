@@ -620,6 +620,15 @@ app.Configuration.AttachDatabaseConfigurationLogging(app.Services.GetRequiredSer
 
 // First in the pipeline: everything after it — the rate limiter's per-address bucket, the audit trail's address — must see the client, not the proxy.
 app.UseTrustedProxies();
+// API security headers (Asdamir.Core 2.6.0): X-Content-Type-Options: nosniff on every answer, and
+// Cache-Control: no-store on a signed-in one unless the endpoint chose its own — exports carry a user's data and
+// a cache between caller and API must not keep them. Early, so refusals and error answers carry them too. An API
+// answers JSON and files, not pages: no CSP / X-Frame-Options here (those are the Server's).
+app.UseApiSecurityHeaders();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
 
 // Dev: OpenAPI JSON + Swagger UI ("Try it out") so you can exercise the API without a client.
 if (app.Environment.IsDevelopment())

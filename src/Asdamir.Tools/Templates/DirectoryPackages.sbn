@@ -82,9 +82,6 @@
          GHSA-r955-8q5j-3h83 / c399-9853-6jmj / 7hqp-7c5m-4vq6. Pkcs arrives via Microsoft.Data.SqlClient,
          MimeKit and the Data Protection chain. -->
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
-    <!-- Security pin (transitive): CVE-2026-128145 / GHSA-jhxf-6qff-p2jg (high, denial of service) covers
-         Microsoft.Bcl.Cryptography 10.0.0–10.0.15, which Microsoft.IdentityModel.Tokens pulls at 10.0.2. -->
-    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
 </Project>

@@ -48,7 +48,10 @@
     <!-- PATCH 2.5.0 -> 2.5.1: security dependency refresh — Microsoft.* / System.* 10.0.15 -> 10.0.16 and a
          Microsoft.Bcl.Cryptography 10.0.16 pin (CVE-2026-128145 / GHSA-jhxf-6qff-p2jg, high, denial of service:
          10.0.0–10.0.15 are affected; Microsoft.IdentityModel.Tokens pulls 10.0.2). No API or behaviour change. -->
-    <Version>2.5.1</Version>
+    <!-- MINOR 2.5.1 -> 2.6.0: Asdamir.Core.Http.ApiSecurityHeadersExtensions.UseApiSecurityHeaders — an API tier's
+         headers: X-Content-Type-Options: nosniff on every answer, Cache-Control: no-store on a signed-in one unless
+         the endpoint set its own. Additive. Asked for by Recon (2026-12-10). -->
+    <Version>2.6.0</Version>
     <Description>Core foundation for Asdamir: shared models, abstractions, modules, error handling, and Serilog/Polly wiring.</Description>
     <PackageTags>blazor;fluentui;shared;models;dtos;constants;utilities;abstractions;error-handling;modules</PackageTags>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
