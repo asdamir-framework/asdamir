@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.14.2` | `2.14.3` built, pending publish |
+| `Asdamir.Tools` | `2.14.3` | `2.15.0` built, pending publish |
 | `Asdamir.Web` | `2.18.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -410,17 +410,24 @@ and `asdamir app doctor` of 2.12.2+ reports the old block as missing wiring ("re
 the app's settings"). On upgrade the app's row wins over a `RateLimiting__Auth__*` environment value.
 
 **The general request limit (Tools 2.12.0+, both modes) is off until you switch it on.** Besides the
-sign-in limit, the generated Gateway can limit every endpoint except the health probes, per client address:
+sign-in limit, the generated Gateway can limit every endpoint except the health probes:
 `RateLimiting:Global:Enabled` = `true`, then `RateLimiting:Global:PermitLimit` requests per
-`RateLimiting:Global:WindowSeconds` (600 / 60 as seeded). **Before switching it on**, make sure the Gateway
-sees each user's own address: a Server that calls the Gateway server-side must be listed in the Gateway's
-`ReverseProxy:KnownProxies` (same machine: `127.0.0.1,::1`). Without that every user arrives from the
-Server's address and all of them share one count — the limit then refuses ordinary use. It is a separate
-switch on purpose: apps registered before Tools 2.10.1 carry `RateLimiting:Global:PermitLimit` = 120 from
-the old seed, a number nobody chose, and it must not turn a limit on by existing. **An existing app:** copy
-the whole `AddRateLimiter` block from a freshly generated Gateway (`asdamir app doctor` does not report a
-changed block, only missing calls) and the generated
-`The_general_limit_applies_only_when_switched_on_and_never_to_the_health_probe` test.
+`RateLimiting:Global:WindowSeconds` (600 / 60 as seeded). **Since Tools 2.15.0 it counts a signed-in user as
+that user** — the tenant and subject of a token the Gateway validated — and anyone else by address. Before,
+it counted every request by address, so an office behind one NAT or VPN address was ONE count (30 people at a
+page every 10 s ≈ 1,080 requests a minute against 600) and raising the limit only let one client use the
+whole office's share. It therefore runs after `UseAuthentication()`, as its own middleware; the sign-in
+limit stays before it. A token the Gateway does not accept (wrong signature, expired) counts as no token: by
+address, never as a fresh count. **`ReverseProxy:KnownProxies` still matters** — the sign-in limit, the
+anonymous count and the audit trail read the client's address, and a Server not listed there (same machine:
+`127.0.0.1,::1`) makes every user arrive from the Server's address. It is a separate switch on purpose: apps
+registered before Tools 2.10.1 carry `RateLimiting:Global:PermitLimit` = 120 from the old seed, a number
+nobody chose, and it must not turn a limit on by existing. **An existing app:** copy the `AddRateLimiter`
+block, the `PartitionedRateLimiter` registration below it, the `app.Use(…)` right after
+`app.UseAuthentication()` and the two `RateLimitNumber` / `RateLimitSwitch` functions after `app.Run()` from a
+freshly generated Gateway, and the generated `SignInRateLimitTests` (`Two_users_behind_one_address_are_counted_separately`,
+`A_token_the_gateway_does_not_accept_is_counted_by_address`). `asdamir app doctor` of 2.15.0+ lists an older
+block ("request limits per signed-in user", and the marked value `ctx.User.Identity?.IsAuthenticated == true`).
 **A value that is not a number leaves the default (Tools 2.12.5+).** The limiter reads these rows on every
 request; a block copied from Tools 2.12.0–2.12.4 reads them with `GetValue`, which throws on `ten` or `yes`, so
 one such row makes every endpoint of the app answer 500. Take the `Positive` / `On` helpers from a freshly

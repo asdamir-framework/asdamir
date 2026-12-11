@@ -357,11 +357,13 @@ public static class AppDoctorCommand
             calls.Add($".{m.Groups[1].Value}{Short(m.Groups[2].Value)}{Arg(m.Groups[1].Value, m.Groups[3].Value)}");
 
         if (Regex.IsMatch(code, @"\.Cookie\.Name\s*=")) calls.Add("session cookie given the app's own name (.Cookie.Name = …)");
-        // The request-limit block of Tools 2.12.0+: both limits read their values on every request. An older
-        // block registers the same "auth" policy, so the calls above cannot tell it apart — and it keeps the
-        // limit it read once, whatever the app's settings say later.
-        if (Regex.IsMatch(code, @"\.GlobalLimiter\s*="))
-            calls.Add("request limits that follow the app's settings (the AddRateLimiter block with rl.GlobalLimiter = … — copy the whole block)");
+        // The request-limit block of Tools 2.15.0+: both limits read their values on every request, and the
+        // general one runs after authentication so a signed-in user is counted as that user, not as the shared
+        // address of an office (Recon, 2026-12-06). Every older block registers the same "auth" policy, so the
+        // calls above cannot tell them apart: the 2.12–2.14 block counted every user by address (rl.GlobalLimiter),
+        // and an earlier one kept the limit it read once, whatever the app's settings said later.
+        if (Regex.IsMatch(code, @"GetRequiredService<PartitionedRateLimiter<HttpContext>>\(\)\.AcquireAsync"))
+            calls.Add("request limits per signed-in user (the general limit that runs after UseAuthentication — copy the AddRateLimiter block, the PartitionedRateLimiter registration and the app.Use after UseAuthentication)");
         return calls;
 
         static string Short(string generic) => generic.Length == 0 ? "" :

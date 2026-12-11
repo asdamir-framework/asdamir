@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.14.2` | `2.14.3` built, pending publish |
+| `Asdamir.Tools` | `2.14.3` | `2.15.0` built, pending publish |
 | `Asdamir.Web` | `2.18.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,24 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.15.0] — 2026-12-11 — the general request limit counts a signed-in user as that user
+
+- **The general limit** (`RateLimiting:Global:*`, off unless `Enabled`) counted every request by the client's
+  ADDRESS: it ran in `UseRateLimiter()`, before `UseAuthentication()`, where no user is known yet. An office
+  behind one NAT or VPN address was one count — 30 people opening a page every 10 seconds is about 1,080
+  requests a minute against the default 600 — and raising the limit only let one client spend the whole
+  office's share. It now runs as its own middleware right after `UseAuthentication()` and counts a request
+  with a token the Gateway validated by tenant + subject, anything else by address. A token with a wrong
+  signature or an expired one counts as no token (by address), so a made-up token cannot open a fresh count.
+  The sign-in limit (`"auth"`) stays where it was, before authentication. Measured and asked for by Recon
+  (2026-12-06; the note had not reached us — the 2026-12-11 reminder did).
+- **Generated tests:** `Two_users_behind_one_address_are_counted_separately`,
+  `A_token_the_gateway_does_not_accept_is_counted_by_address` (both modes); the existing ones still pin the
+  anonymous count and the health probe.
+- **`asdamir app doctor`** (2.15.0) lists a Gateway with an older limit block ("request limits per signed-in user") and
+  requires the marked `ctx.User.Identity?.IsAuthenticated == true`.
+- **Existing apps:** see `docs/cli.md` → "The general request limit" for the four pieces to copy.
 
 ## [Web 2.18.0 · Tools 2.14.3] — 2026-12-11 — the error boundary and the security components speak the user's language; the grid names the Excel limit
 

@@ -348,40 +348,45 @@ builder.Services.AddAuthorization(opts =>
 //
 // A second, GENERAL limit covers every endpoint except the health probes — and is OFF unless
 // RateLimiting:Global:Enabled is true (then RateLimiting:Global:PermitLimit requests per
-// RateLimiting:Global:WindowSeconds, per client address; defaults 600 / 60). Before switching it on, make sure
-// the Gateway sees each user's own address: a Server that calls it must be listed in
-// ReverseProxy:KnownProxies, otherwise every user arrives from the Server's address and shares ONE count.
+// RateLimiting:Global:WindowSeconds; defaults 600 / 60). It counts a SIGNED-IN user as that user (tenant +
+// subject of a token this Gateway validated) and anyone else by address: an office behind one NAT or VPN
+// address is thirty users, and one count for all of them would refuse the whole office at once. So it runs
+// AFTER UseAuthentication (below), not in UseRateLimiter, which runs before it. An invalid or expired token
+// leaves the request anonymous — it is counted by address and cannot open a fresh count of its own.
+// ReverseProxy:KnownProxies still matters: the sign-in limit, the anonymous count and the audit trail read the
+// client's address, and a Server not listed there makes every user arrive from the Server's address.
 builder.Services.AddRateLimiter(rl =>
 {
     rl.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    // Read with TryParse: a row an operator typed as text ("ten", "yes") leaves the default. GetValue would throw
-    // here — inside the limiter, on every request — and the whole app would answer 500.
-    static int Positive(IConfiguration c, string key, int fallback)
-        => int.TryParse(c[key], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var v) && v > 0 ? v : fallback;
-    static bool On(IConfiguration c, string key) => bool.TryParse(c[key], out var on) && on;
-
     rl.AddPolicy("auth", ctx =>
     {
-        var permit = Positive(builder.Configuration, "RateLimiting:Auth:PermitLimit", 10);
-        var window = Positive(builder.Configuration, "RateLimiting:Auth:WindowSeconds", 60);
-        var who = ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        return RateLimitPartition.GetFixedWindowLimiter($"{who}|{permit}|{window}",
-            _ => new FixedWindowRateLimiterOptions { PermitLimit = permit, Window = TimeSpan.FromSeconds(window), QueueLimit = 0 });
-    });
-
-    rl.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
-    {
-        if (!On(builder.Configuration, "RateLimiting:Global:Enabled")
-            || ctx.Request.Path.StartsWithSegments("/gateway/health"))
-            return RateLimitPartition.GetNoLimiter("off");
-
-        var permit = Positive(builder.Configuration, "RateLimiting:Global:PermitLimit", 600);
-        var window = Positive(builder.Configuration, "RateLimiting:Global:WindowSeconds", 60);
+        var permit = RateLimitNumber(builder.Configuration, "RateLimiting:Auth:PermitLimit", 10);
+        var window = RateLimitNumber(builder.Configuration, "RateLimiting:Auth:WindowSeconds", 60);
         var who = ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         return RateLimitPartition.GetFixedWindowLimiter($"{who}|{permit}|{window}",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = permit, Window = TimeSpan.FromSeconds(window), QueueLimit = 0 });
     });
 });
+builder.Services.AddSingleton(PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+{
+    if (!RateLimitSwitch(builder.Configuration, "RateLimiting:Global:Enabled")
+        || ctx.Request.Path.StartsWithSegments("/gateway/health"))
+        return RateLimitPartition.GetNoLimiter("off");
+
+    var permit = RateLimitNumber(builder.Configuration, "RateLimiting:Global:PermitLimit", 600);
+    var window = RateLimitNumber(builder.Configuration, "RateLimiting:Global:WindowSeconds", 60);
+    // The handler maps inbound claim names by default: "sub" arrives as NameIdentifier, "tid" as its long name.
+    var subject = ctx.User.Identity?.IsAuthenticated == true // asdamir:doctor require "ctx.User.Identity?.IsAuthenticated == true"
+        ? ctx.User.FindFirst("sub")?.Value ?? ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+        : null;
+    var tenant = ctx.User.FindFirst(Asdamir.Core.MultiTenancy.TenantIds.ClaimType)?.Value
+        ?? ctx.User.FindFirst(Asdamir.Core.MultiTenancy.TenantIds.MappedClaimType)?.Value;
+    var who = subject is null
+        ? "addr:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown")
+        : "user:" + tenant + ":" + subject;
+    return RateLimitPartition.GetFixedWindowLimiter($"{who}|{permit}|{window}",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = permit, Window = TimeSpan.FromSeconds(window), QueueLimit = 0 });
+}));
 
 {{ if IsFreeMode ~}}
 // FREE MODE — self-contained identity: this app owns its users/roles/permissions in its OWN database, so
@@ -650,6 +655,18 @@ app.UseGlobalExceptionHandling();
 // credential endpoints applies. BOTH modes — the policy is registered unconditionally above.
 app.UseRateLimiter();
 app.UseAuthentication();
+// The GENERAL limit (off unless RateLimiting:Global:Enabled): here, after authentication, so a signed-in user is
+// counted as that user and not as the office's shared address — see the limiter's registration above.
+app.Use(async (ctx, next) =>
+{
+    using var lease = await ctx.RequestServices.GetRequiredService<PartitionedRateLimiter<HttpContext>>().AcquireAsync(ctx, 1, ctx.RequestAborted);
+    if (!lease.IsAcquired)
+    {
+        ctx.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        return;
+    }
+    await next(ctx);
+});
 // AFTER authentication, deliberately: ClaimsTenantResolver reads the tenant from ctx.User, which is only
 // populated once UseAuthentication has run. (Placed before it, every request resolves to "default".)
 // This call is what puts the resolved tenant into the request — AddMultiTenancy() alone does not.
@@ -668,6 +685,12 @@ app.MapHealthChecks("/gateway/health/ready", new Microsoft.AspNetCore.Diagnostic
 }).AllowAnonymous();
 
 app.Run();
+
+// Limit values are read with TryParse on every request: a row an operator typed as text ("ten", "yes") leaves the
+// default. GetValue would throw inside the limiter, on every request, and the whole app would answer 500.
+static int RateLimitNumber(IConfiguration c, string key, int fallback)
+    => int.TryParse(c[key], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var v) && v > 0 ? v : fallback;
+static bool RateLimitSwitch(IConfiguration c, string key) => bool.TryParse(c[key], out var on) && on;
 
 // For WebApplicationFactory<Program> in tests.
 public partial class Program { }
