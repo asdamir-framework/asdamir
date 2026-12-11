@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.16.0` | — |
+| `Asdamir.Tools` | `2.16.0` | `2.17.0` built, pending publish |
 | `Asdamir.Web` | `2.18.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,27 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.17.0] — 2026-12-12 — an audited endpoint can name which route value is its target
+
+### Added
+- **`[AuditAction(…, TargetRoute = "periodId")]`** in a generated Gateway's `Audit/Audit.cs`. The audit entry's
+  target was read from the route values `id`, `code` or `key` only, so an endpoint whose route names its target
+  differently (`periods/{periodId}/close`, `runs/{runId}/items/{itemId}`) was recorded with an empty target.
+  With `TargetRoute` the target is that route value — also when the request is refused before the action runs
+  (401 / 403), because the action filter and the refusal middleware now read the target through one rule. An
+  endpoint that names none behaves as before. A name the route does not have leaves the target empty and does
+  not affect the request.
+- Four generated tests in `AuditTrailTests` (both modes), on a route with two values: the named value is
+  recorded on success and on refusal, an endpoint naming none still reads `id`, a misspelt name records no
+  target.
+- The generated `CLAUDE.md` tells an app to name the target of such an endpoint.
+
+### Upgrade note
+- An existing app: replace `src/<App>.Gateway/Audit/Audit.cs` with the one a 2.17.0 app gets (`asdamir app
+  doctor` lists it as differing), then add `TargetRoute` to every write endpoint whose route has no `id`,
+  `code` or `key`. Nothing finds those endpoints for you: list the app's `[HttpPost]` / `[HttpPut]` /
+  `[HttpPatch]` / `[HttpDelete]` routes and read them. Entries already stored keep their empty target.
 
 ## [Tools 2.16.0] — 2026-12-11 — a generated app starts with its project rules and a memory folder
 

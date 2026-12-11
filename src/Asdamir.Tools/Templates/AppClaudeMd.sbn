@@ -105,6 +105,9 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
   signed-in user, also one with no rights". A new policy's permission is seeded and granted in the same change.
 - **A permission grant names its codes** — never `LIKE` / `EndsWith` over the permission list.
 - **A decision about the user reads the validated `ctx.User`, after `UseAuthentication()`.**
+- **Every write is audited with its target.** The trail reads the target from the route's `id`, `code` or
+  `key`; an endpoint whose route names it differently says so —
+  `[AuditAction("period.close", "Period", TargetRoute = "periodId")]` — and gives each action its own name.
 
 ### Tests
 - **Test through the real pipeline at least once per surface** — a test that builds a repository with a fake

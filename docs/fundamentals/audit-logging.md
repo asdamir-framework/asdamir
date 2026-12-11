@@ -47,6 +47,22 @@ state-changing request (`POST` / `PUT` / `PATCH` / `DELETE`): who, what, which t
 written after the action ran. `[AuditAction("orders.approve", "Order")]` names an action; `[SkipAudit]` opts an
 endpoint or a controller out. Where the entry goes depends on the app's mode (below).
 
+**Which route value is the target (Tools 2.17.0+).** The entry's target is read from the route: `id`, else
+`code`, else `key`. A route that carries its target under another name — `periods/{periodId}/close`, or a
+nested `runs/{runId}/items/{itemId}` where only the endpoint knows which of the two it acts on — names it:
+
+```csharp
+[HttpPost("periods/{periodId}/close")]
+[AuditAction("reporting.period-close", "ReportingPeriod", TargetRoute = "periodId")]
+public async Task<IActionResult> Close(long periodId) { … }
+```
+
+Without it such an endpoint is recorded with an empty target: the trail says a period was closed and not
+which one. The same value is recorded when the request is refused before the action runs (below). A name the
+route does not have leaves the target empty — it never falls back to another route value — and does not
+affect the request. An app generated before 2.17.0 gets this by taking the current `Audit/Audit.cs`
+(`asdamir app doctor` lists the file as differing).
+
 ### Refused requests are recorded too
 
 A filter runs only when the action runs. A request refused **before** its action — not signed in (`401`), not

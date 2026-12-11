@@ -127,3 +127,11 @@ isolation, localized text, idempotent migrations, secrets, a session note per wo
 **`.claude/memory/README.md`** (the note format). Both are committed and the file is the app's own afterwards —
 add the product's domain rules in its last section. Do not delete them when cleaning up a fresh app. An app
 generated earlier: `asdamir app doctor` reports the missing file ("NO PROJECT RULES").
+
+## Audited endpoints name their target (Tools 2.17.0)
+The generated audit trail reads an entry's target from the route's `id`, `code` or `key`. A write endpoint whose
+route names it differently (`periods/{periodId}/close`, `runs/{runId}/items/{itemId}`) is recorded with an
+empty target unless it says which value it acts on:
+`[AuditAction("reporting.period-close", "ReportingPeriod", TargetRoute = "periodId")]`. The same target is
+recorded when the request is refused (401 / 403). When adding a controller by hand, give every write action its
+own action name and, where the route needs it, its `TargetRoute`.

@@ -60,12 +60,22 @@ public sealed class AuditEntryView
 }
 
 {{ end ~}}
-/// <summary>Optional per-endpoint override for the audited <c>Action</c> label / target type.</summary>
+/// <summary>Optional per-endpoint override for the audited <c>Action</c> label / target type, and — when the
+/// route does not call its target <c>id</c>, <c>code</c> or <c>key</c> — the name of the route value that is the
+/// target: <c>[AuditAction("period.close", "Period", TargetRoute = "periodId")]</c>.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class AuditActionAttribute(string action, string? targetType = null) : Attribute
 {
     public string Action { get; } = action;
     public string? TargetType { get; } = targetType;
+
+    /// <summary>
+    /// The route value that identifies what the request acts on (<c>"periodId"</c> for
+    /// <c>periods/{periodId}/close</c>). When set, the entry's target is that value and no other: a name the
+    /// route does not have leaves the target empty rather than falling back to a different value. When not
+    /// set, the target is the route's <c>id</c>, else <c>code</c>, else <c>key</c>.
+    /// </summary>
+    public string? TargetRoute { get; set; }
 }
 
 /// <summary>Opt an endpoint (or a whole controller) OUT of auditing — machine/meta/high-frequency calls.</summary>
@@ -161,7 +171,7 @@ public sealed class AuditActionFilter(IAuditLogStore audit, ILogger<AuditActionF
         var meta = d.MethodInfo.GetCustomAttribute<AuditActionAttribute>();
         var action = meta?.Action ?? $"{d.ControllerName}.{http.Request.Method}".ToLowerInvariant();
         var targetType = meta?.TargetType ?? d.ControllerName;
-        var targetId = RouteValue(context, "id") ?? RouteValue(context, "code") ?? RouteValue(context, "key");
+        var targetId = AuditRequest.TargetId(context.RouteData.Values, meta);
 
         var (userId, userName) = AuditRequest.Actor(http);
         var (ok, error) = Outcome(executed, http);
@@ -192,9 +202,6 @@ public sealed class AuditActionFilter(IAuditLogStore audit, ILogger<AuditActionF
         if (!ok && executed.Result is ObjectResult { Value: ProblemDetails pd }) error = pd.Title ?? pd.Detail;
         return (ok, error);
     }
-
-    private static string? RouteValue(ActionExecutingContext ctx, string key)
-        => ctx.RouteData.Values.TryGetValue(key, out var v) && v is not null ? v.ToString() : null;
 }
 
 /// <summary>
@@ -241,7 +248,7 @@ public sealed class AuditRefusalMiddleware(RequestDelegate next, ILogger<AuditRe
         var method = http.Request.Method.ToLowerInvariant();
         var action = meta?.Action ?? (d is not null ? $"{d.ControllerName}.{method}".ToLowerInvariant() : $"request.{method}");
         var targetType = meta?.TargetType ?? d?.ControllerName ?? "Request";
-        var targetId = RouteValue(http, "id") ?? RouteValue(http, "code") ?? RouteValue(http, "key")
+        var targetId = AuditRequest.TargetId(http.Request.RouteValues, meta)
             ?? (d is null ? http.Request.Path.Value : null);
 
         var (userId, userName) = AuditRequest.Actor(http);
@@ -276,9 +283,6 @@ public sealed class AuditRefusalMiddleware(RequestDelegate next, ILogger<AuditRe
             UserAgent: http.Request.Headers.UserAgent.ToString() is { Length: > 0 } ua ? ua : null,
             ErrorMessage: reason, CorrelationId: http.TraceIdentifier));
     }
-
-    private static string? RouteValue(HttpContext http, string key)
-        => http.Request.RouteValues.TryGetValue(key, out var v) && v is not null ? v.ToString() : null;
 }
 
 /// <summary>
@@ -318,6 +322,21 @@ internal static class AuditRequest
         new(StringComparer.OrdinalIgnoreCase) { "POST", "PUT", "PATCH", "DELETE" };
 
     public static bool IsStateChanging(string method) => StateChangingMethods.Contains(method);
+
+    /// <summary>
+    /// What the request acts on, read from its route — ONE rule for the filter and the refusal middleware, so a
+    /// refused request names the same target its action would have. An endpoint that names its route value
+    /// (<see cref="AuditActionAttribute.TargetRoute"/>) gets that value or nothing; any other endpoint gets
+    /// <c>id</c>, else <c>code</c>, else <c>key</c>.
+    /// </summary>
+    public static string? TargetId(RouteValueDictionary route, AuditActionAttribute? meta)
+    {
+        if (!string.IsNullOrEmpty(meta?.TargetRoute)) return Value(route, meta.TargetRoute);
+        return Value(route, "id") ?? Value(route, "code") ?? Value(route, "key");
+    }
+
+    private static string? Value(RouteValueDictionary route, string key)
+        => route.TryGetValue(key, out var v) && v is not null ? v.ToString() : null;
 
     /// <summary><c>HttpContext.Items</c> key under which a sign-in endpoint names the account it was asked about.</summary>
     public const string SubmittedUserKey = "__audit.submitted-user";
