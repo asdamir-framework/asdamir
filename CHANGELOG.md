@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.15.0` | — |
+| `Asdamir.Tools` | `2.15.0` | `2.16.0` built, pending publish |
 | `Asdamir.Web` | `2.18.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,30 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.16.0] — 2026-12-11 — a generated app starts with its project rules and a memory folder
+
+### Added
+- **`asdamir new app` writes `CLAUDE.md` and `.claude/memory/README.md`** (both modes). `CLAUDE.md` gives Claude
+  Code and every developer the app's two tiers, its commands and the rules an Asdamir app follows: layered
+  architecture, where management data lives in this mode, Asdamir components before hand-written markup, CSS
+  isolation (no inline `style=`), the linked theme, localized text in three cultures, idempotent and immutable
+  migrations, secrets, endpoint policies, tests through the real pipeline, "no workaround — write the framework
+  gap down", and a session note in `.claude/memory/` at the end of every work session. The file is the app's
+  own afterwards; its last section is for the product's domain rules.
+- **`asdamir app doctor` reports an app without a `CLAUDE.md`** ("NO PROJECT RULES"). Only the file's absence
+  is reported — its content is never compared. An app that keeps its rules elsewhere accepts the line in
+  `.asdamir/doctor-accepted.txt` with the reason.
+- The generated `.gitignore` excludes `.claude/settings.local.json` (a machine's own settings); the rules file
+  and the notes are committed.
+
+### Why
+The first consumer app was generated without these rules and relearned them one defect at a time — inline
+styles, hand-written tables, literal text, no session notes — until it wrote its own file months in.
+
+### Upgrade note
+Nothing changes in a running app. To add the file to an existing app, see `docs/cli.md` →
+"A generated app starts with its rules written down".
 
 ## [Tools 2.15.0] — 2026-12-11 — the general request limit counts a signed-in user as that user
 

@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.15.0` | — |
+| `Asdamir.Tools` | `2.15.0` | `2.16.0` built, pending publish |
 | `Asdamir.Web` | `2.18.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -204,6 +204,20 @@ setup — see [free vs commercial mode](#asdamir-new-app-free-vs-commercial-mode
 | `new module <Name>` | A self-registering [module](fundamentals/modules.md) project |
 | `new mobile <Name>` | A .NET MAUI **Blazor Hybrid** app — `.Mobile` (Android host) + `.Mobile.Shared` (UI) + `.Mobile.Data` (SQLite) + tests. Login, left nav drawer, dashboard; talks to the app's Gateway. See [Mobile App](mobile.md). |
 | `add field <Name>` | Adds **one column**: patches the entity + DTO and writes + applies an **idempotent** `ALTER TABLE` (`--no-db` to skip). **A partial operation** — the stored procedures, repository, service, validator, page and localization are **not** updated, and until they are the new value is dropped on save. See [below](#asdamir-add-field-a-partial-operation). |
+
+**A generated app starts with its rules written down (Tools 2.16.0).** `new app` writes a `CLAUDE.md` at the
+app root and a `.claude/memory/` folder (with a `README.md` that gives the note format). `CLAUDE.md` is read by
+Claude Code at the start of every session and by any developer: the two tiers and their addresses, the commands
+(build, `./run-tests.sh`, `./restart-<app>.sh`, the four audits, `app doctor`), and the rules an Asdamir app
+follows — the UI never touches the database, where management data lives in this app's mode, Asdamir components
+before hand-written markup, CSS isolation with no inline `style=`, the theme linked and never copied, no literal
+UI text, idempotent and immutable migrations, no secret in the repository, a policy on every endpoint, no
+workaround for a framework gap (write it down instead), and a session note in `.claude/memory/` at the end of
+every work session. The file is **the app's own** from then on: add the product's domain rules in its last
+section. Both are committed; the generated `.gitignore` excludes only `.claude/settings.local.json`.
+**An existing app:** `asdamir app doctor` of 2.16.0+ reports a missing `CLAUDE.md` under "NO PROJECT RULES"
+(it never compares the file's content). Generate a scratch app with the same name and mode, copy `CLAUDE.md`
+and `.claude/memory/README.md`, and keep the rules the app already wrote for itself.
 
 **Generated tests run with no secrets and no database.** `new app` emits a Gateway test project whose host
 brings every setting it needs (`SmokeFactory`), so `./run-tests.sh` is green on a fresh clone and on a build

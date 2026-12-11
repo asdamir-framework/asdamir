@@ -205,9 +205,17 @@ public static class AppDoctorCommand
         return null;
     }
 
+    /// <summary>The project rules file a generated app starts with.</summary>
+    internal const string RulesFile = "CLAUDE.md";
+
     internal static List<Finding> Compare(string app, string reference, string gateway, string server)
     {
         var findings = new List<Finding>();
+
+        // 0) The project's rules file. It is the app's to write, so only its absence is reported.
+        if (File.Exists(Path.Combine(reference, RulesFile)) && !File.Exists(Path.Combine(app, RulesFile)))
+            findings.Add(new("rules", true, RulesFile,
+                "the app has no project rules file — `asdamir new app` writes one (and .claude/memory/); generate an app with this tool and copy both, then add the app's own rules"));
 
         // 1) Framework-owned files — the reference's own manifest says which they are.
         foreach (var rel in OwnedFiles(reference))
@@ -427,6 +435,8 @@ public static class AppDoctorCommand
             Console.WriteLine();
         }
 
+        Section("NO PROJECT RULES", findings.Where(f => f.Kind == "rules"),
+            "the file is the app's own from then on; doctor never compares its content. An app that already keeps its rules elsewhere accepts this line with the reason.");
         Section("MISSING FILES", findings.Where(f => f.Kind == "file" && f.Missing),
             "generate a scratch app with the same name (asdamir new app <Name> --no-db --no-secrets --output <tmp>) and copy the file; then look for the wiring it needs below.");
         Section("MISSING SECURITY VALUES", findings.Where(f => f.Kind == "value"),

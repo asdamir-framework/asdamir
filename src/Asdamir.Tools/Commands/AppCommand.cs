@@ -409,6 +409,10 @@ public static class AppCommand
             (".gitignore",                                                "GitIgnore"),
             // Free apps get a self-contained README (no control plane); commercial gets the proxy one.
             ("README.md",                                                 isFreeMode ? "FreeAppReadme" : "AppReadme"),
+            // The project's rules for Claude Code and for developers (the app's own file from here on), and
+            // the folder each session's notes go to. An app without them relearns the same rules by mistake.
+            ("CLAUDE.md",                                                 "AppClaudeMd"),
+            (".claude/memory/README.md",                                  "AppMemoryReadme"),
 
             // Server (consumes framework UI/auth/localization via DI)
             ($"src/{serverProject}/{serverProject}.csproj",               "ServerCsproj"),

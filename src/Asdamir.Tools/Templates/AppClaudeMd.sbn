@@ -1,0 +1,141 @@
+# CLAUDE.md — {{ AppName }}
+
+Project rules for Claude Code (and for every developer). Read this first, every session.
+Written by `asdamir new app {{ AppName }}` on {{ GeneratedAtUtc }}. **This file is yours:** keep the rules
+below, and add the app's own domain rules in the last section as you learn them.
+
+## What this is
+
+{{ if IsFreeMode ~}}
+**{{ AppName }}** is a self-contained (free mode) application on the **Asdamir** framework (.NET 10 + Blazor).
+There is no control plane: users, roles, permissions, menus, settings and UI text live in this app's OWN
+database, next to its business data.
+{{ else ~}}
+**{{ AppName }}** is a managed (commercial mode) application on the **Asdamir** framework (.NET 10 + Blazor).
+Users, roles, permissions, menus, settings, UI text, logs and the audit trail live CENTRALLY in AsdamirVault,
+scoped to this app, and are managed from AppManagement. This app's own database holds business data ONLY.
+{{ end ~}}
+
+| Tier | Project | Address | Owns |
+| --- | --- | --- | --- |
+| UI | `src/{{ ServerProject }}` (Blazor Server) | {{ ServerUrl }} | pages, components; calls the Gateway over HTTP |
+| API | `src/{{ GatewayProject }}` (REST) | {{ GatewayUrlNoSlash }} | every data action, migrations, background work |
+
+## Commands
+
+```bash
+dotnet build {{ AppName }}.sln      # must be 0 warnings — warnings are errors
+./run-tests.sh                      # one PASS/FAIL line per test; a SKIP is listed loudly and is not a pass
+./restart-{{ AppNameLower }}.sh     # stop + start both tiers; needed after a migration, seed, setting or secret change
+asdamir audit lint --path src       # the four static gates — run all four before every push
+asdamir audit localization --path .
+asdamir audit permissions --path src --path db
+asdamir audit seeds --path .
+asdamir app doctor                  # after upgrading Asdamir.* or the CLI: lists what this app lacks
+asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + menu/permission/text seeds, from the app root
+```
+
+## Rules
+
+### Architecture
+- **The UI never touches the database.** No connection string, no Dapper, no `DbConnection` in
+  `{{ ServerProject }}`. A page calls the Gateway; the Gateway owns the data.
+{{ if IsFreeMode ~}}
+- **One database, two kinds of tables.** The management tables (users, roles, menus, settings, text) came with
+  the app's first migrations; change them only through new migrations.
+{{ else ~}}
+- **Never add `Users`, `Roles`, `Permissions`, `Menus`, `AppConfigurations`, `LocalizationResource`, `AppLog`
+  or `AuditLog` to this app's database.** They exist once, in AsdamirVault. Seeds for them go into
+  `db/admin-onboarding/*.sql` (applied to AsdamirVault), never into this app's own migrations.
+{{ end ~}}
+- **Start a feature with `asdamir new feature`**, then edit what it generated. Repositories and services are
+  registered by convention — do not add per-entity `AddScoped` lines to `Program.cs`.
+- **Do not edit the framework's files.** `.asdamir/template.json` lists them; `asdamir app doctor` reports any
+  that differ. If one of them is wrong, that is a framework defect (see "When the framework is missing something").
+- **A registered service with a `UseX()` counterpart is wired in the same commit** (`AddMultiTenancy` /
+  `UseMultiTenancy`, …). Do not remove wiring calls from either `Program.cs`.
+- **A scope you create has no tenant.** Background work resolves its services from the run's own scope
+  (`context.Services`); after any other `CreateScope()` set the tenant explicitly.
+
+### UI
+- **Use the Asdamir components before writing markup:** `AsdamirGrid` (lists, paging, export), `AsdamirPanel`,
+  `AsdamirPageBar`, `AsdamirToolbar`, `AsdamirButton`, `AsdamirPill`, `AsdamirModal`, `AsdamirTextInput`,
+  `AsdamirNumberInput`, `AsdamirTextArea`, `AsdamirSelect`, `AsdamirDatePicker`, `AsdamirCheckbox`,
+  `AsdamirSwitch`, `AsdamirFilePicker`, `AsdamirMessageBar`, `AsdamirSpinner`, `AsdamirChart`. A hand-written
+  table, button or dialog where a component exists is a defect.
+- **CSS isolation only.** A component's styles live in its `<Component>.razor.css` (use `::deep` to reach child
+  elements). **No inline `style` attribute** — `audit lint` fails on it (AUD013). The one allowed form passes a
+  dynamic value as a CSS variable: `style="--x:@value"`.
+- **The theme is linked, never copied.** `_content/Asdamir.Web/asdamir-theme.css` carries the palette and the
+  `.asd-*` design system. `wwwroot/app.css` holds this app's own overrides only — never re-declare `.asd-*`
+  rules, `:root --asd-*` tokens or fonts there.
+- **Forms use the shared pieces:** `asd-panel-body`, `asd-form`, `asd-field`, `asd-field-label`,
+  `asd-field-control`, `asd-form-actions`. Every input carries an explicit `autocomplete`
+  (`off` for data fields, `username` / `current-password` on sign-in).
+- **A `<td>` is never a flex box** — wrap row buttons in `<div class="asd-rowactions">`.
+- **Never put `z-index` on a wrapper that contains a select**; the dropdown would open behind the next panel.
+- **A page that changes what a person sees is checked in a real browser** before it is called done — as a
+  signed-in user, reading the values on the screen, not only "the page opened".
+
+### Text
+- **No literal UI text.** Every string a person reads is `L["Key"]`, and the key is seeded for `tr-TR`,
+  `en-US` and `ru-RU` in the same change. No `.resx` files.
+- **The generator seeds English for all three cultures** (it knows only the field's name). Translate the
+  `tr-TR` and `ru-RU` values before shipping — an untranslated header is also how `QUANTİTY` appears on a
+  Turkish page.
+- **Every menu row has an icon name**, and its label is the `Menu.<Slug>` key, not the raw name.
+- **An error reaches the screen as a sentence, never as a status code.** In the Gateway throw a
+  `DomainException` with a code and seed `error.<code>` in three cultures; in a page show
+  `await response.ToUserMessageAsync(L)`.
+
+### Data
+- **Every schema object and every row a feature needs is in a migration**, written so that running it twice
+  changes nothing (`IF OBJECT_ID(...) IS NULL`, `CREATE OR ALTER`, `IF NOT EXISTS`). A feature that works only
+  on a hand-filled database is not finished.
+- **A migration that was applied or pushed is never edited** — not even a comment. Fix forward with a new one.
+- **A new entity gets sample rows** in an idempotent seed migration (`TenantId = 'default'`), or its list
+  opens empty and reads as broken.
+- **A Dapper row type uses settable properties, not a positional record.** And never take a row count from
+  `ExecuteAsync` when the procedure runs `SET NOCOUNT ON` — select `@@ROWCOUNT`.
+
+### Security
+- **No secret in `appsettings.json` or in the repository.** Development: `dotnet user-secrets`; production:
+  environment variables. Never print a secret, a connection string or `dotnet user-secrets list` output.
+- **Every Gateway endpoint carries a policy** (`[Authorize(Policy = "…")]`); a bare `[Authorize]` means "any
+  signed-in user, also one with no rights". A new policy's permission is seeded and granted in the same change.
+- **A permission grant names its codes** — never `LIKE` / `EndsWith` over the permission list.
+- **A decision about the user reads the validated `ctx.User`, after `UseAuthentication()`.**
+
+### Tests
+- **Test through the real pipeline at least once per surface** — a test that builds a repository with a fake
+  tenant proves the repository, not the request.
+- **When two refusals share a status code, assert the reason**, not the code. Beside every "must refuse" test
+  keep a control that is allowed.
+- **A test host reaches nothing that runs:** every address it is given ends in `.invalid`.
+- **A new test is run with its whole category** before it is called green; a flaky test is explained before
+  it is rerun.
+
+## When the framework is missing something
+
+Do **not** write a workaround. Stop, and write the gap down in `docs/asdamir-tasks/<date>-<slug>.md`: what is
+missing, where this app got stuck, the smallest capability that would solve it. The owner decides whether it
+is a framework change or this app's own work. Test: *would any other generated app hit the same thing?*
+
+## Session memory — part of the work, not a courtesy
+
+- **Before starting, read `.claude/memory/`** for earlier decisions on the area you are about to touch.
+- **Every work session ends by writing or extending a note there** (`YYYY-MM-DD-<slug>.md`): the decisions and
+  their reasons, assumptions the measurement refuted, your own mistakes and what caught them, what was not
+  measured and why. Not a commit list, not a success summary. A session without its note is not finished.
+- **A mistake made twice becomes a rule in this file**, in the same session.
+- The notes are committed. See [`.claude/memory/README.md`](.claude/memory/README.md).
+
+## Closing a piece of work
+
+Without being asked: build with 0 warnings, `./run-tests.sh`, the audits, the memory note. The report says
+what was run and what it printed, which migration carries the feature's objects and data (or "no database
+change"), which docs changed, and anything that was not verified — plainly.
+
+## {{ AppName }}'s own rules
+
+<!-- The domain's rules go here: what must never happen in this product, who may do what, naming, terms. -->

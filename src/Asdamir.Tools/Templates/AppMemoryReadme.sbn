@@ -1,0 +1,31 @@
+# Session memory — {{ AppName }}
+
+One dated note per work session: `YYYY-MM-DD-<slug>.md`. Read the notes on the area you are about to touch
+before starting; write or extend one before finishing. The rule is in [`CLAUDE.md`](../../CLAUDE.md).
+
+These notes exist so the next session does not have to rediscover — or repeat — what this one learned.
+
+## What a note contains
+
+```markdown
+# YYYY-MM-DD — <what the session was about>
+
+## What was decided, and why
+- <the decision> — <the reason; the alternative that was rejected>
+
+## Assumptions the measurement refuted
+- <what was believed> → <what was measured>
+
+## Own mistakes, and what caught them
+- <the mistake> — caught by <test / review / the running app>
+
+## Not measured
+- <what> — <why>
+```
+
+## What a note does not contain
+
+- A list of commits (git has it), a success summary, or "everything is fine".
+- Secrets, passwords, connection strings, personal data.
+
+A mistake that appears in two notes is promoted to a rule in `CLAUDE.md`.

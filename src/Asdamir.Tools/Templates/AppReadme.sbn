@@ -51,6 +51,9 @@ dotnet run --project src/{{ GatewayProject }}   # {{ GatewayBaseUrl }}
 dotnet run --project src/{{ ServerProject }}
 ```
 
+**Working on this app (with Claude Code or without):** read [`CLAUDE.md`](CLAUDE.md) first — the
+project rules — and leave a note in [`.claude/memory/`](.claude/memory/README.md) at the end of each session.
+
 ## Add your first real table + page
 
 ```bash

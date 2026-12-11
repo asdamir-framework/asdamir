@@ -37,3 +37,6 @@ Thumbs.db
 
 # Audit entries waiting to be delivered to AppManagement (they hold user names and addresses).
 audit-spool/
+
+# Claude Code: CLAUDE.md and .claude/memory/ are committed; a machine's own settings are not.
+.claude/settings.local.json

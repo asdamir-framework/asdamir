@@ -120,3 +120,10 @@ It is read-only and lists what the app is missing compared with the current temp
 wiring calls in `Program.cs`, routes the UI calls and the API does not serve, browser helpers, package pins).
 Fix what is missing by copying from a scratch app generated with the current tool; record a deliberate
 difference in `.asdamir/doctor-accepted.txt` with its reason. See `docs/cli.md` → `app doctor`.
+
+## What the app starts with besides code (Tools 2.16.0)
+`new app` also writes **`CLAUDE.md`** (the project rules: Asdamir components before hand-written markup, CSS
+isolation, localized text, idempotent migrations, secrets, a session note per work session) and
+**`.claude/memory/README.md`** (the note format). Both are committed and the file is the app's own afterwards —
+add the product's domain rules in its last section. Do not delete them when cleaning up a fresh app. An app
+generated earlier: `asdamir app doctor` reports the missing file ("NO PROJECT RULES").
