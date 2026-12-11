@@ -2655,12 +2655,12 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.14.2</code></td>
+<td><code>2.15.0</code></td>
 <td>—</td>
 </tr>
 <tr>
 <td><code>Asdamir.Web</code></td>
-<td><code>2.17.0</code></td>
+<td><code>2.18.0</code></td>
 <td>—</td>
 </tr>
 </tbody>
@@ -3245,17 +3245,24 @@ caught by <code>A_limit_changed_in_AppManagement_reaches_the_running_limiter</co
 and <code>asdamir app doctor</code> of 2.12.2+ reports the old block as missing wiring ("request limits that follow
 the app's settings"). On upgrade the app's row wins over a <code>RateLimiting__Auth__*</code> environment value.</p>
 <p><strong>The general request limit (Tools 2.12.0+, both modes) is off until you switch it on.</strong> Besides the
-sign-in limit, the generated Gateway can limit every endpoint except the health probes, per client address:
+sign-in limit, the generated Gateway can limit every endpoint except the health probes:
 <code>RateLimiting:Global:Enabled</code> = <code>true</code>, then <code>RateLimiting:Global:PermitLimit</code> requests per
-<code>RateLimiting:Global:WindowSeconds</code> (600 / 60 as seeded). <strong>Before switching it on</strong>, make sure the Gateway
-sees each user's own address: a Server that calls the Gateway server-side must be listed in the Gateway's
-<code>ReverseProxy:KnownProxies</code> (same machine: <code>127.0.0.1,::1</code>). Without that every user arrives from the
-Server's address and all of them share one count — the limit then refuses ordinary use. It is a separate
-switch on purpose: apps registered before Tools 2.10.1 carry <code>RateLimiting:Global:PermitLimit</code> = 120 from
-the old seed, a number nobody chose, and it must not turn a limit on by existing. <strong>An existing app:</strong> copy
-the whole <code>AddRateLimiter</code> block from a freshly generated Gateway (<code>asdamir app doctor</code> does not report a
-changed block, only missing calls) and the generated
-<code>The_general_limit_applies_only_when_switched_on_and_never_to_the_health_probe</code> test.
+<code>RateLimiting:Global:WindowSeconds</code> (600 / 60 as seeded). <strong>Since Tools 2.15.0 it counts a signed-in user as
+that user</strong> — the tenant and subject of a token the Gateway validated — and anyone else by address. Before,
+it counted every request by address, so an office behind one NAT or VPN address was ONE count (30 people at a
+page every 10 s ≈ 1,080 requests a minute against 600) and raising the limit only let one client use the
+whole office's share. It therefore runs after <code>UseAuthentication()</code>, as its own middleware; the sign-in
+limit stays before it. A token the Gateway does not accept (wrong signature, expired) counts as no token: by
+address, never as a fresh count. <strong><code>ReverseProxy:KnownProxies</code> still matters</strong> — the sign-in limit, the
+anonymous count and the audit trail read the client's address, and a Server not listed there (same machine:
+<code>127.0.0.1,::1</code>) makes every user arrive from the Server's address. It is a separate switch on purpose: apps
+registered before Tools 2.10.1 carry <code>RateLimiting:Global:PermitLimit</code> = 120 from the old seed, a number
+nobody chose, and it must not turn a limit on by existing. <strong>An existing app:</strong> copy the <code>AddRateLimiter</code>
+block, the <code>PartitionedRateLimiter</code> registration below it, the <code>app.Use(…)</code> right after
+<code>app.UseAuthentication()</code> and the two <code>RateLimitNumber</code> / <code>RateLimitSwitch</code> functions after <code>app.Run()</code> from a
+freshly generated Gateway, and the generated <code>SignInRateLimitTests</code> (<code>Two_users_behind_one_address_are_counted_separately</code>,
+<code>A_token_the_gateway_does_not_accept_is_counted_by_address</code>). <code>asdamir app doctor</code> of 2.15.0+ lists an older
+block ("request limits per signed-in user", and the marked value <code>ctx.User.Identity?.IsAuthenticated == true</code>).
 <strong>A value that is not a number leaves the default (Tools 2.12.5+).</strong> The limiter reads these rows on every
 request; a block copied from Tools 2.12.0–2.12.4 reads them with <code>GetValue</code>, which throws on <code>ten</code> or <code>yes</code>, so
 one such row makes every endpoint of the app answer 500. Take the <code>Positive</code> / <code>On</code> helpers from a freshly
@@ -3386,7 +3393,10 @@ a re-create and land on the dashboard with no login.</p>
 <li><strong>The idle timeout signs out.</strong> The inactivity dialog used to navigate to <code>/login</code> when the countdown ran
   out — leaving the cookie and the server session valid, one Back-button press from a live dashboard. It now
   goes to <code>/logout</code>. Its text is DB-backed (<code>App.Session.Title|Body|SignOut|Stay</code>, seeded in tr-TR / en-US /
-  ru-RU by <code>register_&lt;app&gt;.sql</code> / the free-mode management seed) instead of hardcoded English.</li>
+  ru-RU by <code>register_&lt;app&gt;.sql</code> / the free-mode management seed) instead of hardcoded English. Since Tools
+  2.14.3 a user leaving the page while the dialog reads its settings is no longer logged as a circuit failure
+  (<code>Components/Layout/SessionTimeout.razor</code> catches <code>JSDisconnectedException</code> around <code>asdIdle.start</code>; an app
+  generated earlier adds the same <code>try</code>/<code>catch</code> by hand).</li>
 <li>
 <p><em>Single instance:</em> the registry is in-memory, so a scale-out deployment needs a shared store — the same
   caveat as <code>DataProtection:KeyPath</code>.</p>

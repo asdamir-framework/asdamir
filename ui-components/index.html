@@ -2865,7 +2865,9 @@ more than text sets the column's <code>Template</code>; the data stays <code>Val
 <li><strong>Export is the whole result, never the page on screen.</strong> CSV and Excel come from <code>ExportProvider</code>; without
   one the menu has no file items (a file of 25 rows out of 200,000 would be silently incomplete). Throw
   <code>GridExportTooLargeException</code> when the API refuses Excel for size (<code>ExportTooLargeException</code>): the grid says
-  so and offers the same export as CSV.</li>
+  so and offers the same export as CSV. Pass the limit (<code>new GridExportTooLargeException(maxRows)</code>) and the
+  message names it — "more than 50,000 rows" (<code>Grid.Export.TooLargeRows</code>, Web 2.18.0); without it the message
+  names no number (<code>Grid.Export.TooLarge</code>).</li>
 <li><strong>Copy and print are the whole result too</strong> (Web 2.15.0). They read it from <code>ItemsProvider</code> under the current
   search and sort — asking for one row more than the limit, and again from where an answer ended when the
   provider returns fewer rows than asked (an API capping its page size). <code>CopyPrintRowLimit</code> (default 5,000)
@@ -2884,7 +2886,7 @@ and the export sheet name — comes from the host's <code>IComponentLocalizer</c
 (<code>Grid.Search</code>, <code>Grid.SearchPlaceholder</code>, <code>Grid.Empty</code>, <code>Grid.Actions</code>, <code>Grid.Export</code>, <code>Grid.ExportTitle</code>,
 <code>Grid.Copy</code>, <code>Grid.Print</code>, <code>Grid.Refresh</code>, <code>Grid.Sheet</code>, <code>Grid.FirstPage</code>, <code>Grid.PrevPage</code>, <code>Grid.NextPage</code>,
 <code>Grid.LastPage</code>, <code>Grid.GoToPage</code>, <code>Grid.Footer.Empty</code>, <code>Grid.Footer.Range</code>; and for server mode, copy and
-print <code>Grid.LoadFailed</code>, <code>Grid.Export.TooLarge</code>, <code>Grid.Export.AsCsv</code>, <code>Grid.Export.Failed</code>,
+print <code>Grid.LoadFailed</code>, <code>Grid.Export.TooLarge</code>, <code>Grid.Export.TooLargeRows</code>, <code>Grid.Export.AsCsv</code>, <code>Grid.Export.Failed</code>,
 <code>Grid.CopyPrint.TooLarge</code>). A page needs to pass none of them. <strong>An app does not seed them:</strong> a commercial
 app inherits them from the control plane's global rows (every managed app reads them, also one registered
 before they existed), and <code>asdamir new app --mode free</code> writes them into the app's own seed. An app seeds a
@@ -2903,9 +2905,15 @@ it showed Turkish; register one, or pass the texts.</p>
 the last two take the limit or the extension as <code>{0}</code>). They were English for every app: a Turkish generated
 app's confirmation dialog read "Confirm / Cancel / OK". A value the page passes (<code>CancelText="…"</code>,
 <code>Title="…"</code>) still wins.</p>
+<p>Since Web 2.18.0 the error boundary (<code>AsdamirErrorBoundary</code>, <code>ErrorBoundary.*</code>) and the security components —
+<code>AuthorizeView</code>, <code>AuthenticationGuard</code>, <code>AccessDenied</code>, <code>AccessDeniedInfo</code>, <code>RedirectToLogin</code> — do too
+(<code>Component.AccessDenied</code>, <code>.SignIn</code>, <code>.SignInRequired</code>, <code>.GoHome</code>, <code>.GoBack</code>, …, <code>AccessDeniedInfo.*</code>). They
+were Turkish (or English) for every app. <code>AccessDeniedInfo</code>'s <code>Title</code> and <code>Subtitle</code> default to the localized
+text; a value the page passes still wins, and its lockout line gives the wait as <code>h:mm:ss</code>. <code>AuthorizeView</code>
+now tells a signed-out user to sign in (it used to say "no permission").</p>
 <p><strong>Still in one language</strong> (recorded, and a build gate refuses any new literal word in a component's markup):
-the signature pad, the retry monitor, the security dashboard, the scheduler monitor, the error boundary and
-the access-denied / sign-in-required pages. Pass your own texts where they take parameters.</p>
+the signature pad, the retry monitor, the security dashboard and the scheduler monitor. Pass your own texts
+where they take parameters.</p>
 <h3 id="grid-export-copy-and-print-asdamirgrid">Grid export, copy and print (<code>AsdamirGrid</code>)<a class="headerlink" href="#grid-export-copy-and-print-asdamirgrid" title="Permanent link">&para;</a></h3>
 <p>Since Web 2.10.1 the files of the export menu (CSV, Excel, PDF) leave through <code>IFileDownloadService</code>
 (above) instead of as base64 text in one script call; a host that registered <code>IExportService</code> by hand,
