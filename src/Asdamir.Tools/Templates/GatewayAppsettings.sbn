@@ -11,6 +11,10 @@
     "KnownProxies": "",
     "KnownNetworks": ""
   },
+  "Audit": {
+    "_comment": "How an endpoint WITHOUT [AuditAction] is named in the audit trail. Method = <controller>.<action method> (reporting.close-period): two write actions of one controller get two names. Verb (or absent) = <controller>.<http verb> (reporting.post), the rule of apps generated before Tools 2.18.0. Changing it renames the entries written from then on; entries already in the trail keep their old name.",
+    "DefaultActionName": "Method"
+  },
   "App": {
     "_comment": "This app's registered code in AppManagement (Apps.Code). Login is scoped to it.",
     "Code": "{{ AppName }}"

@@ -135,3 +135,11 @@ empty target unless it says which value it acts on:
 `[AuditAction("reporting.period-close", "ReportingPeriod", TargetRoute = "periodId")]`. The same target is
 recorded when the request is refused (401 / 403). When adding a controller by hand, give every write action its
 own action name and, where the route needs it, its `TargetRoute`.
+
+## Audit names and invalid bodies (Tools 2.18.0)
+An endpoint without `[AuditAction]` is named `<controller>.<action method>` (`reporting.close-period`) in a new
+app — `Audit:DefaultActionName` is `Method` in the Gateway's `appsettings.json`. An app generated earlier has
+no such setting and keeps `<controller>.<verb>`; do not set `Method` there without the owner's decision (it
+splits an action's history across two names). `AuditTrailTests` fails when two audited write endpoints share
+a name. A write `[ApiController]` rejects for an invalid body (`400`) is recorded as a failure that names the
+refused fields, never a submitted value.

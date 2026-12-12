@@ -47,6 +47,28 @@ state-changing request (`POST` / `PUT` / `PATCH` / `DELETE`): who, what, which t
 written after the action ran. `[AuditAction("orders.approve", "Order")]` names an action; `[SkipAudit]` opts an
 endpoint or a controller out. Where the entry goes depends on the app's mode (below).
 
+**The name of an endpoint that does not name itself (Tools 2.18.0+).** The setting `Audit:DefaultActionName`
+in the Gateway's `appsettings.json` chooses it:
+
+| Value | Name | Example (`ReportingController.ClosePeriodAsync`, a `POST`) |
+|---|---|---|
+| `Method` — what a new app is generated with | controller + action method, lower case, words separated by a hyphen, a trailing `Async` dropped | `reporting.close-period` |
+| `Verb`, any other value, or absent | controller + HTTP verb | `reporting.post` |
+
+With `Verb`, every same-verb write action of a controller is recorded under one name — approving and
+rejecting a proposal are both `proposals.post` — and nothing fails: the entries simply cannot be told apart.
+With `Method` they get two names. An app generated before 2.18.0 has no such setting, so it stays on `Verb`
+when it takes the current `Audit/Audit.cs`, and **nothing in its trail is renamed**. Setting `Method` there is
+a decision: entries written from then on carry the new names, entries already stored keep the old ones, so one
+action's history is split across two names and a report filtered by the old name stops finding new entries.
+An endpoint with `[AuditAction("…")]` is unaffected either way. The action filter and the refusal middleware
+build the name through one rule (`AuditRequest.ActionName`), so a refused request is named as its action
+would have been.
+
+Two overloads of one method name still share a name under `Method`. The generated
+`AuditTrailTests.No_two_write_endpoints_of_this_app_share_an_audit_action_name` reads the app's endpoint table
+and fails on any name two audited write endpoints share, listing them; give one of them an `[AuditAction]`.
+
 **Which route value is the target (Tools 2.17.0+).** The entry's target is read from the route: `id`, else
 `code`, else `key`. A route that carries its target under another name — `periods/{periodId}/close`, or a
 nested `runs/{runId}/items/{itemId}` where only the endpoint knows which of the two it acts on — names it:
@@ -91,13 +113,30 @@ app.UseGlobalExceptionHandling();
   minute)` and the action of the endpoint it was aimed at (`auth.login`, …). The first refusal tells an
   operator that an address is hammering the sign-in; the thousand after it would say nothing new. An endpoint
   marked `[SkipAudit]` (token renewal) stays out.
-- **A request rejected by validation (`400`) is not recorded, on purpose.** Nothing was attempted against the
-  data and nobody was refused access; recording every malformed body would fill the trail with client bugs.
+- **A write rejected by automatic validation (`400`) is recorded (Tools 2.18.0+).** `[ApiController]` answers
+  a body that fails validation from its own filter, before the action and before every other action filter,
+  so the audit filter's action half never ran and the request left no entry — while a `400` the action itself
+  returned was recorded. The filter is now also a result filter that always runs: a state-changing request
+  answered by an earlier filter is recorded when that answer is written, once, as a `failure`, under the
+  endpoint's own action name and target (`TargetRoute` included), with the reason
+  `400 — refused before the action ran: the request was not valid (fields: $.amount, page)`. The reason names
+  the refused **fields** — at most ten, plain member paths only — and never a validation message or a
+  submitted value: the framework's own message quotes what was sent (`The value '4111…' is not valid for
+  page.`). A body bound to a dictionary uses the submitted keys as member names; a key that is not a plain
+  path, or carries more than five digits in a row, is counted and not named. Up to Tools 2.17.0 such a request
+  was not recorded, described here as deliberate ("nothing was attempted"); for a licensed institution a
+  refused attempt to close a period is exactly what the trail is for.
+- The same path records a write that any other filter answers before the action (a resource filter's `415`
+  for an unsupported media type, a custom filter's refusal): reason `<status> — answered before the action
+  ran`. A read is not recorded on any path.
+- **Not recorded:** a request that matched no endpoint (`404` for an unknown address, `405`): there is no
+  action to name. A `404` the action returns ("no such record") is recorded like any other answer of an action.
 - A write the action (or an inner filter) refuses with `Forbid()` or `Challenge()` is recorded as a failure
   with the reason `403 — not permitted` / `401 — not signed in`. Before Tools 2.4.1 the filter recorded it as
   a **success**: those results carry no status code until they execute, and the filter read the untouched 200.
 
-Not recorded: a request rejected by automatic model validation (`400`) or by the rate limiter (`429`).
+The console's own API (AppManagement) records a write rejected by automatic validation the same way. Its
+unnamed endpoints keep the controller-and-verb name.
 
 ### Sign-in and the other auth actions
 

@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.17.0` | — |
+| `Asdamir.Tools` | `2.17.0` | `2.18.0` built, pending publish |
 | `Asdamir.Web` | `2.18.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,50 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.18.0] — 2026-12-12 — a write refused for an invalid body is audited; unnamed endpoints are named by their action
+
+### Fixed
+- **A write rejected by automatic validation left no audit entry.** `[ApiController]` answers a body that fails
+  validation with `400` from its own filter, which runs before the action and before every other action
+  filter — so the generated audit filter never ran, and the refusal middleware records only 401 / 403 / 429.
+  A `400` the action itself returned was recorded; the automatic one was not, in every generated app.
+  `AuditActionFilter` (`src/<App>.Gateway/Audit/Audit.cs`) is now also a result filter that always runs: a
+  state-changing request answered by an earlier filter is recorded when that answer is written — once, as a
+  failure, under the endpoint's own action name and target (`TargetRoute` included). The reason names the
+  refused fields (at most ten, plain member paths) and never a validation message or a submitted value: the
+  framework's own message quotes what was sent. The same path records a write any other filter answers first
+  (`415`). Reads are not recorded. `docs/fundamentals/audit-logging.md` described the missing entry as
+  deliberate; that sentence is replaced.
+
+### Changed
+- **An endpoint without `[AuditAction]` is named by its action method in a NEW app**: `<controller>.<action
+  method>`, lower case, words separated by a hyphen, a trailing `Async` dropped — `ClosePeriod` on
+  `ReportingController` is `reporting.close-period`. The old name, `<controller>.<http verb>`, put every
+  same-verb write action of a controller under one name (approving and rejecting a proposal were both
+  `proposals.post`) and nothing failed. The rule is chosen by `Audit:DefaultActionName` in the Gateway's
+  `appsettings.json`: `Method` (what `new app` now writes) or `Verb` (also what an absent or unknown value
+  means). The action filter and the refusal middleware build the name through one rule
+  (`AuditRequest.ActionName`), so a refused request is named as its action would have been.
+
+### Added
+- Eight generated tests in `AuditTrailTests` (both modes): an invalid body is recorded once with the right
+  name and target and without the submitted value; a valid body once as a success; an action's own `400`
+  once; an invalid read not at all; two write actions of one controller under two names; the `Verb` rule
+  keeps the old names; **no two audited write endpoints of the app share an action name** (read from the
+  endpoint table — two overloads of one method name still collide), with a test proving that check can fail.
+
+### Upgrade note
+- An existing app: replace `src/<App>.Gateway/Audit/Audit.cs` with the one a 2.18.0 app gets (`asdamir app
+  doctor` lists it as differing). No `Program.cs` change is needed. **Its action names do not change**: without
+  `Audit:DefaultActionName` the app stays on `<controller>.<verb>`. Setting it to `Method` is your decision —
+  entries written from then on carry the new names, stored entries keep the old ones, and a report filtered
+  by an old name stops finding new entries. Endpoints with `[AuditAction("…")]` are unaffected either way.
+- From that file on, a write refused with an automatic `400` appears in the trail as a failure. A test that
+  asserts "no entry" for such a request goes red on purpose.
+- To get the shared-name check, copy `No_two_write_endpoints_of_this_app_share_an_audit_action_name`, its
+  twin and `SharedActionNames` from a 2.18.0 app's `tests/<App>.Gateway.Tests/AuditTrailTests.cs`. On the
+  `Verb` rule it lists every controller with two same-verb write actions that do not name themselves.
 
 ## [Tools 2.17.0] — 2026-12-12 — an audited endpoint can name which route value is its target
 

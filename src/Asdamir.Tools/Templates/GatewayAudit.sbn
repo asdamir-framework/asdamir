@@ -60,7 +60,8 @@ public sealed class AuditEntryView
 }
 
 {{ end ~}}
-/// <summary>Optional per-endpoint override for the audited <c>Action</c> label / target type, and — when the
+/// <summary>Optional per-endpoint override for the audited <c>Action</c> label / target type (an endpoint without
+/// one is named by <see cref="AuditRequest.ActionName"/>), and — when the
 /// route does not call its target <c>id</c>, <c>code</c> or <c>key</c> — the name of the route value that is the
 /// target: <c>[AuditAction("period.close", "Period", TargetRoute = "periodId")]</c>.</summary>
 [AttributeUsage(AttributeTargets.Method)]
@@ -148,16 +149,60 @@ public sealed class CentralAuditLogStore(ICentralAuditWriter central) : IAuditLo
 /// trail — who did what, to which target, with what outcome. Registered once in Program.cs. Endpoints opt out
 /// with <see cref="SkipAuditAttribute"/>; the label/target can be refined with <see cref="AuditActionAttribute"/>.
 /// An audit-write failure never surfaces to the caller (best-effort, logged).
-/// <para>A filter only runs when the action runs. A request refused earlier — 401, 403 — is recorded by
-/// <see cref="AuditRefusalMiddleware"/>; the two together cover every state-changing request once.</para>
+/// <para>An action filter only runs when the action runs. Two kinds of request never reach it:</para>
+/// <para>— one that ANOTHER FILTER answered first. <c>[ApiController]</c> answers a body that fails validation
+/// with 400 from its own filter, which runs before this one; a filter that short-circuits stops every later
+/// action filter. This class is therefore also a result filter that always runs: it records such a request when
+/// its answer is written (<see cref="OnResultExecutionAsync"/>), under the endpoint's own action name and
+/// target. Before Tools 2.18.0 a write refused for an invalid body left no entry at all.</para>
+/// <para>— one refused before any filter (401, 403, 429): recorded by <see cref="AuditRefusalMiddleware"/>.</para>
+/// <para>The three paths together record every state-changing request that matched an endpoint exactly once.</para>
 /// </summary>
-public sealed class AuditActionFilter(IAuditLogStore audit, ILogger<AuditActionFilter> logger) : IAsyncActionFilter
+public sealed class AuditActionFilter(IAuditLogStore audit, ILogger<AuditActionFilter> logger)
+    : IAsyncActionFilter, IAsyncAlwaysRunResultFilter
 {
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var executed = await next(); // audit records the OUTCOME, so it writes AFTER the action
         try { await MaybeAuditAsync(context, executed); }
         catch (Exception ex) { logger.LogWarning(ex, "Audit-action write failed for {Path}", context.HttpContext.Request.Path); }
+    }
+
+    /// <summary>
+    /// Records a state-changing request whose answer came from a filter that ran before this one, so the action
+    /// (and <see cref="OnActionExecutionAsync"/>) never ran. A request the action filter already took is left
+    /// alone. It writes AFTER the result executed, so the status is the one the caller received.
+    /// </summary>
+    public async Task OnResultExecutionAsync(ResultExecutingContext context, ResultExecutionDelegate next)
+    {
+        await next();
+        try { await MaybeAuditShortCircuitAsync(context); }
+        catch (Exception ex) { logger.LogWarning(ex, "Audit-action write failed for {Path}", context.HttpContext.Request.Path); }
+    }
+
+    private async Task MaybeAuditShortCircuitAsync(ResultExecutingContext context)
+    {
+        var http = context.HttpContext;
+        if (http.Items.ContainsKey(AuditRequest.RecordedKey)) return;   // the action ran: already recorded above
+        if (!AuditRequest.IsStateChanging(http.Request.Method)) return;
+        if (context.ActionDescriptor is not ControllerActionDescriptor d) return;
+        if (d.MethodInfo.GetCustomAttribute<SkipAuditAttribute>() is not null ||
+            d.ControllerTypeInfo.GetCustomAttribute<SkipAuditAttribute>() is not null) return;
+
+        var meta = d.MethodInfo.GetCustomAttribute<AuditActionAttribute>();
+        var status = http.Response.StatusCode;
+        var ok = status is >= 200 and < 300;
+        var (userId, userName) = AuditRequest.Actor(http);
+
+        http.Items[AuditRequest.RecordedKey] = true;
+        await audit.InsertAsync(new AuditLogEntry(
+            Action: AuditRequest.ActionName(d, meta, http.Request.Method, http.RequestServices.GetRequiredService<IConfiguration>()),
+            UserId: userId, UserName: userName,
+            TargetType: meta?.TargetType ?? d.ControllerName, TargetId: AuditRequest.TargetId(context.RouteData.Values, meta),
+            Result: ok ? "success" : "failure", IpAddress: http.Connection.RemoteIpAddress?.ToString(),
+            UserAgent: http.Request.Headers.UserAgent.ToString() is { Length: > 0 } ua ? ua : null,
+            ErrorMessage: ok ? null : AuditRequest.ShortCircuitReason(status, context.ModelState),
+            CorrelationId: http.TraceIdentifier));
     }
 
     private async Task MaybeAuditAsync(ActionExecutingContext context, ActionExecutedContext executed)
@@ -169,7 +214,7 @@ public sealed class AuditActionFilter(IAuditLogStore audit, ILogger<AuditActionF
             d.ControllerTypeInfo.GetCustomAttribute<SkipAuditAttribute>() is not null) return;
 
         var meta = d.MethodInfo.GetCustomAttribute<AuditActionAttribute>();
-        var action = meta?.Action ?? $"{d.ControllerName}.{http.Request.Method}".ToLowerInvariant();
+        var action = AuditRequest.ActionName(d, meta, http.Request.Method, http.RequestServices.GetRequiredService<IConfiguration>());
         var targetType = meta?.TargetType ?? d.ControllerName;
         var targetId = AuditRequest.TargetId(context.RouteData.Values, meta);
 
@@ -245,8 +290,7 @@ public sealed class AuditRefusalMiddleware(RequestDelegate next, ILogger<AuditRe
         // filter would have labelled it. With no endpoint at all the path is the only thing known about it.
         var d = endpoint?.Metadata.GetMetadata<ControllerActionDescriptor>();
         var meta = endpoint?.Metadata.GetMetadata<AuditActionAttribute>();
-        var method = http.Request.Method.ToLowerInvariant();
-        var action = meta?.Action ?? (d is not null ? $"{d.ControllerName}.{method}".ToLowerInvariant() : $"request.{method}");
+        var action = AuditRequest.ActionName(d, meta, http.Request.Method, http.RequestServices.GetRequiredService<IConfiguration>());
         var targetType = meta?.TargetType ?? d?.ControllerName ?? "Request";
         var targetId = AuditRequest.TargetId(http.Request.RouteValues, meta)
             ?? (d is null ? http.Request.Path.Value : null);
@@ -310,8 +354,95 @@ internal sealed class UnsignedRefusals(int perMinute = UnsignedRefusals.PerMinut
 }
 
 /// <summary>What the filter and the refusal middleware must agree on.</summary>
-internal static class AuditRequest
+public static class AuditRequest
 {
+    /// <summary>
+    /// The setting that chooses how an endpoint WITHOUT <see cref="AuditActionAttribute"/> is named:
+    /// <c>Method</c> = <c>&lt;controller&gt;.&lt;action method&gt;</c> (<c>reporting.close-period</c>), anything else or
+    /// absent = <c>&lt;controller&gt;.&lt;http verb&gt;</c> (<c>reporting.post</c>).
+    /// </summary>
+    public const string DefaultActionNameSetting = "Audit:DefaultActionName";
+
+    /// <summary>
+    /// The entry's action name — ONE rule for the filter and the refusal middleware, so a refused request is
+    /// named exactly as its action would have been. An endpoint that names itself keeps that name. Otherwise:
+    /// <list type="bullet">
+    /// <item><c>Audit:DefaultActionName = Method</c> (what a new app is generated with): the controller and the
+    /// action METHOD, lower case, words separated by a hyphen, a trailing <c>Async</c> dropped —
+    /// <c>ClosePeriod</c> on <c>ReportingController</c> is <c>reporting.close-period</c>. Two write actions of
+    /// one controller get two names.</item>
+    /// <item>absent or any other value: the controller and the HTTP verb (<c>reporting.post</c>) — the rule of
+    /// every app generated before Tools 2.18.0, kept so that replacing this file renames nothing in a trail
+    /// that already holds entries under the old names.</item>
+    /// </list>
+    /// A request that matched no controller action is <c>request.&lt;verb&gt;</c>.
+    /// </summary>
+    public static string ActionName(ControllerActionDescriptor? d, AuditActionAttribute? meta, string httpMethod, IConfiguration configuration)
+    {
+        if (meta is not null) return meta.Action;
+        if (d is null) return $"request.{httpMethod}".ToLowerInvariant();
+        var byMethod = string.Equals(configuration[DefaultActionNameSetting], "Method", StringComparison.OrdinalIgnoreCase);
+        return $"{d.ControllerName}.{(byMethod ? Hyphenated(d.MethodInfo.Name) : httpMethod)}".ToLowerInvariant();
+    }
+
+    // ClosePeriodAsync → Close-Period, ExportCSV → Export-CSV, ResetMFACode → Reset-MFA-Code (lower-cased by the caller).
+    private static string Hyphenated(string methodName)
+    {
+        var name = methodName.EndsWith("Async", StringComparison.Ordinal) && methodName.Length > 5 ? methodName[..^5] : methodName;
+        var text = new System.Text.StringBuilder(name.Length + 4);
+        for (var i = 0; i < name.Length; i++)
+        {
+            var c = name[i];
+            var startsWord = i > 0 && char.IsUpper(c) &&
+                (!char.IsUpper(name[i - 1]) || (i + 1 < name.Length && char.IsLower(name[i + 1])));
+            if (startsWord && name[i - 1] != '_') text.Append('-');
+            text.Append(c);
+        }
+        return text.ToString();
+    }
+
+    /// <summary>
+    /// Why a request was answered by a filter before its action ran. For a body that failed validation it names
+    /// the FIELDS that were refused and never a submitted value or a validation message (a message can quote
+    /// what was sent — a card number, a password). At most ten names, each a plain member path; anything else
+    /// is only counted.
+    /// </summary>
+    public static string ShortCircuitReason(int status, Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary modelState)
+    {
+        // The same words the refusal middleware uses, so one refusal reads one way whichever piece saw it.
+        if (status == StatusCodes.Status401Unauthorized) return "401 — refused before the action ran: not signed in";
+        if (status == StatusCodes.Status403Forbidden) return "403 — refused before the action ran: not permitted";
+        if (status != StatusCodes.Status400BadRequest || modelState.IsValid)
+            return $"{status} — answered before the action ran";
+
+        var fields = new List<string>();
+        var unnamed = 0;
+        foreach (var (key, entry) in modelState)
+        {
+            if (entry.Errors.Count == 0) continue;
+            if (fields.Count < 10 && IsMemberPath(key)) fields.Add(key); else unnamed++;
+        }
+        var reason = "400 — refused before the action ran: the request was not valid";
+        if (fields.Count > 0) reason += $" (fields: {string.Join(", ", fields)})";
+        if (unnamed > 0) reason += fields.Count > 0 ? $" and {unnamed} more" : $" ({unnamed} field(s))";
+        return reason;
+    }
+
+    private static bool IsMemberPath(string key)
+    {
+        // A dictionary bound from the body uses the SUBMITTED keys as member names, so a long number is not
+        // taken for a name.
+        if (key.Length is 0 or > 64) return false;
+        var digits = 0;
+        foreach (var c in key)
+        {
+            if (!(char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '$' or '[' or ']')) return false;
+            digits = char.IsAsciiDigit(c) ? digits + 1 : 0;
+            if (digits > 5) return false;
+        }
+        return true;
+    }
+
     /// <summary>The stored reason of a request the rate limiter turned away. Stable text: the console maps it to the operator's language.</summary>
     public const string ThrottledReason = "429 — refused before the action ran: too many requests from this address (recorded once a minute)";
 
