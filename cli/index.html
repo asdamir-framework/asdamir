@@ -2655,7 +2655,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.18.1</code></td>
+<td><code>2.18.2</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -4544,7 +4544,7 @@ current templates produce <em>is</em> the list — and compares:</p>
 </tr>
 <tr>
 <td><strong>MISSING WIRING</strong></td>
-<td>A call the current <code>Program.cs</code> makes and the app's does not: <code>app.UseX</code> / <code>app.MapX</code>, <code>.AddX(…)</code>, the session cookie being given the app's own name. A call that is only in a comment does not count. Only the call's NAME is compared, not its arguments — that is what the section above is for.</td>
+<td>A call the current <code>Program.cs</code> makes and the app's does not: <code>app.UseX</code> / <code>app.MapX</code>, <code>.AddX(…)</code>, the session cookie being given the app's own name. A call that is only in a comment does not count. Only the call's NAME is compared, not its arguments — that is what the section above is for. <strong>The validator scan (Tools 2.18.2+)</strong> is reported here too, though it is a <code>foreach</code> and not a call: a Gateway without it compiles and passes its tests while every controller receives an empty validator set, so its validators never run. It is reported only for a Gateway that has a validator (<code>AbstractValidator&lt;…&gt;</code>) or asks for one (<code>IValidator&lt;…&gt;</code>); <code>AddValidatorsFromAssembly…</code> counts as the same wiring.</td>
 </tr>
 <tr>
 <td><strong>ROUTES NOT SERVED</strong></td>
