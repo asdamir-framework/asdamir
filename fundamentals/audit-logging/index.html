@@ -1872,6 +1872,41 @@
 state-changing request (<code>POST</code> / <code>PUT</code> / <code>PATCH</code> / <code>DELETE</code>): who, what, which target, and the outcome,
 written after the action ran. <code>[AuditAction("orders.approve", "Order")]</code> names an action; <code>[SkipAudit]</code> opts an
 endpoint or a controller out. Where the entry goes depends on the app's mode (below).</p>
+<p><strong>The name of an endpoint that does not name itself (Tools 2.18.0+).</strong> The setting <code>Audit:DefaultActionName</code>
+in the Gateway's <code>appsettings.json</code> chooses it:</p>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Name</th>
+<th>Example (<code>ReportingController.ClosePeriodAsync</code>, a <code>POST</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Method</code> — what a new app is generated with</td>
+<td>controller + action method, lower case, words separated by a hyphen, a trailing <code>Async</code> dropped</td>
+<td><code>reporting.close-period</code></td>
+</tr>
+<tr>
+<td><code>Verb</code>, any other value, or absent</td>
+<td>controller + HTTP verb</td>
+<td><code>reporting.post</code></td>
+</tr>
+</tbody>
+</table>
+<p>With <code>Verb</code>, every same-verb write action of a controller is recorded under one name — approving and
+rejecting a proposal are both <code>proposals.post</code> — and nothing fails: the entries simply cannot be told apart.
+With <code>Method</code> they get two names. An app generated before 2.18.0 has no such setting, so it stays on <code>Verb</code>
+when it takes the current <code>Audit/Audit.cs</code>, and <strong>nothing in its trail is renamed</strong>. Setting <code>Method</code> there is
+a decision: entries written from then on carry the new names, entries already stored keep the old ones, so one
+action's history is split across two names and a report filtered by the old name stops finding new entries.
+An endpoint with <code>[AuditAction("…")]</code> is unaffected either way. The action filter and the refusal middleware
+build the name through one rule (<code>AuditRequest.ActionName</code>), so a refused request is named as its action
+would have been.</p>
+<p>Two overloads of one method name still share a name under <code>Method</code>. The generated
+<code>AuditTrailTests.No_two_write_endpoints_of_this_app_share_an_audit_action_name</code> reads the app's endpoint table
+and fails on any name two audited write endpoints share, listing them; give one of them an <code>[AuditAction]</code>.</p>
 <p><strong>Which route value is the target (Tools 2.17.0+).</strong> The entry's target is read from the route: <code>id</code>, else
 <code>code</code>, else <code>key</code>. A route that carries its target under another name — <code>periods/{periodId}/close</code>, or a
 nested <code>runs/{runId}/items/{itemId}</code> where only the endpoint knows which of the two it acts on — names it:</p>
@@ -1909,13 +1944,30 @@ file, <code>AuditRefusalMiddleware</code> (Tools 2.4.1+), registered in <code>Pr
   minute)</code> and the action of the endpoint it was aimed at (<code>auth.login</code>, …). The first refusal tells an
   operator that an address is hammering the sign-in; the thousand after it would say nothing new. An endpoint
   marked <code>[SkipAudit]</code> (token renewal) stays out.</li>
-<li><strong>A request rejected by validation (<code>400</code>) is not recorded, on purpose.</strong> Nothing was attempted against the
-  data and nobody was refused access; recording every malformed body would fill the trail with client bugs.</li>
+<li><strong>A write rejected by automatic validation (<code>400</code>) is recorded (Tools 2.18.0+).</strong> <code>[ApiController]</code> answers
+  a body that fails validation from its own filter, before the action and before every other action filter,
+  so the audit filter's action half never ran and the request left no entry — while a <code>400</code> the action itself
+  returned was recorded. The filter is now also a result filter that always runs: a state-changing request
+  answered by an earlier filter is recorded when that answer is written, once, as a <code>failure</code>, under the
+  endpoint's own action name and target (<code>TargetRoute</code> included), with the reason
+  <code>400 — refused before the action ran: the request was not valid (fields: $.amount, page)</code>. The reason names
+  the refused <strong>fields</strong> — at most ten, plain member paths only — and never a validation message or a
+  submitted value: the framework's own message quotes what was sent (<code>The value '4111…' is not valid for
+  page.</code>). A body bound to a dictionary uses the submitted keys as member names; a key that is not a plain
+  path, or carries more than five digits in a row, is counted and not named. Up to Tools 2.17.0 such a request
+  was not recorded, described here as deliberate ("nothing was attempted"); for a licensed institution a
+  refused attempt to close a period is exactly what the trail is for.</li>
+<li>The same path records a write that any other filter answers before the action (a resource filter's <code>415</code>
+  for an unsupported media type, a custom filter's refusal): reason <code>&lt;status&gt; — answered before the action
+  ran</code>. A read is not recorded on any path.</li>
+<li><strong>Not recorded:</strong> a request that matched no endpoint (<code>404</code> for an unknown address, <code>405</code>): there is no
+  action to name. A <code>404</code> the action returns ("no such record") is recorded like any other answer of an action.</li>
 <li>A write the action (or an inner filter) refuses with <code>Forbid()</code> or <code>Challenge()</code> is recorded as a failure
   with the reason <code>403 — not permitted</code> / <code>401 — not signed in</code>. Before Tools 2.4.1 the filter recorded it as
   a <strong>success</strong>: those results carry no status code until they execute, and the filter read the untouched 200.</li>
 </ul>
-<p>Not recorded: a request rejected by automatic model validation (<code>400</code>) or by the rate limiter (<code>429</code>).</p>
+<p>The console's own API (AppManagement) records a write rejected by automatic validation the same way. Its
+unnamed endpoints keep the controller-and-verb name.</p>
 <h3 id="sign-in-and-the-other-auth-actions">Sign-in and the other auth actions<a class="headerlink" href="#sign-in-and-the-other-auth-actions" title="Permanent link">&para;</a></h3>
 <p>Nobody is signed in on a sign-in request, so the filter has no user to record. The generated auth controller
 (Tools 2.5.1+) therefore labels each action and names the account it was about:</p>
