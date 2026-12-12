@@ -61,7 +61,7 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
 - **Use the Asdamir components before writing markup:** `AsdamirGrid` (lists, paging, export), `AsdamirPanel`,
   `AsdamirPageBar`, `AsdamirToolbar`, `AsdamirButton`, `AsdamirPill`, `AsdamirModal`, `AsdamirTextInput`,
   `AsdamirNumberInput`, `AsdamirTextArea`, `AsdamirSelect`, `AsdamirDatePicker`, `AsdamirCheckbox`,
-  `AsdamirSwitch`, `AsdamirFilePicker`, `AsdamirMessageBar`, `AsdamirSpinner`, `AsdamirChart`. A hand-written
+  `AsdamirSwitch`, `AsdamirFilePicker`, `AsdamirFileUpload`, `AsdamirMessageBar`, `AsdamirSpinner`, `AsdamirChart`. A hand-written
   table, button or dialog where a component exists is a defect.
 - **CSS isolation only.** A component's styles live in its `<Component>.razor.css` (use `::deep` to reach child
   elements). **No inline `style` attribute** — `audit lint` fails on it (AUD013). The one allowed form passes a

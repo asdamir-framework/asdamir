@@ -431,6 +431,51 @@ the last two take the limit or the extension as `{0}`). They were English for ev
 app's confirmation dialog read "Confirm / Cancel / OK". A value the page passes (`CancelText="…"`,
 `Title="…"`) still wins.
 
+### `AsdamirFileUpload`: choose a file and send it (Web 2.19.0+)
+
+`AsdamirFilePicker` chooses a file and stops there. A page that uploads then writes the same six steps: keep
+the selected file and drop it when it is removed, show a busy state, build the multipart request, read the
+answer, empty the picker after an accepted upload and keep the file after a refused one, and remove the last
+message when another file is chosen. `AsdamirFileUpload` does all of them except one — **what the answer
+means stays with the page**.
+
+```razor
+<AsdamirFileUpload Url="api/statements"
+                   HttpClientName="AdminApi"
+                   MaxFileSize="20_000_000" Accept=".csv,.xlsx"
+                   Fields="@(new Dictionary<string, string> { ["source"] = _source })"
+                   CanUpload="@(() => _source is null ? L["Upload.ChooseSource"].Value : null)"
+                   OnResponse="ReadAnswerAsync"
+                   OnSelectionChanged="@(_ => _result = null)" />
+
+@code {
+    private async Task ReadAnswerAsync(HttpResponseMessage response)
+        => _result = response.IsSuccessStatusCode ? L["Upload.Accepted"].Value : await response.ToUserMessageAsync(L);
+}
+```
+
+| Parameter | Meaning |
+|---|---|
+| `Url` (required) | where the file is posted; relative to the client's base address |
+| `Client` / `HttpClientName` | the page's own `HttpClient`, or the name of one in `IHttpClientFactory` (null = its default). The component adds no authorization of its own |
+| `MaxFileSize` (required, bytes) | **one number for both checks**: the picker refuses a larger choice and the stream that is sent stops there. Keep it equal to the API endpoint's own limit |
+| `Accept`, `Title`, `Hint`, `Disabled` | passed to the picker |
+| `FieldName` (`file`), `Fields` | the file's form field, and other fields sent with it |
+| `CanUpload` | asked before sending: return a message to stop (shown, nothing sent) or null |
+| `AutoUpload` | send as soon as a file is chosen; no button |
+| `ClearOnSuccess` (true) | empty the picker after a success status |
+| `OnResponse` | the answer, any status, **while it is open** — read it here; the component disposes it |
+| `OnSelectionChanged` | the user chose a file (its name) or has none any more (null). Not raised when the picker is emptied after an accepted upload: the page has just been handed that answer |
+| `OnFailed` | no answer at all (network); the component shows `FileUpload.Failed` and keeps the file |
+
+- The body is **streamed**: the file is read from the browser in pieces as it is sent and is never held in the
+  server's memory. Measured in a browser with a 5 MB file whose hash the API returned.
+- A refused upload (any non-success status) keeps the file selected, so the user corrects what the answer
+  named and sends again.
+- A missing `Url` or a `MaxFileSize` of 0 throws when the page renders — a mistake of the page, not a message
+  for its user.
+- Texts: `FileUpload.Upload`, `FileUpload.Failed` (seeded in three languages, like every component text).
+
 ### `AsdamirFilePicker`: what the page is told, and when
 
 The picker chooses and checks a file (`Accept`, `MaxFileSize`); it does not read or send it. The page gets

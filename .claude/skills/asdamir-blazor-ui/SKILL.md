@@ -46,7 +46,7 @@ markup + classes on every page:
   **`<AsdamirPageBar>`** (page title + a `List<AsdamirCrumb>` breadcrumb trail) — use these for the page
   chrome instead of `<span class="asd-pill …">` / `<div class="asd-panel">` / the pagebar boilerplate.
 - Also available: `AsdamirModal`, `AsdamirGrid`, `AsdamirContentCard`, `AsdamirNotificationHost`, `AsdamirChart`,
-  `AsdamirFilePicker`, … — reach for these before writing bespoke markup. New generic chrome → add it here
+  `AsdamirFilePicker`, `AsdamirFileUpload` (picks AND sends a file — do not hand-write the multipart request), … — reach for these before writing bespoke markup. New generic chrome → add it here
   (a shared component) + a semantic token in the theme (`--asd-success`/`--asd-warning`/`--asd-danger` exist),
   not a per-app hardcoded color.
 

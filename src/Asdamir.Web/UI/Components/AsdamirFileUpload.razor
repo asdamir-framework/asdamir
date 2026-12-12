@@ -1,0 +1,236 @@
+@using System.Net.Http
+@using Microsoft.AspNetCore.Components.Forms
+@implements IDisposable
+@inject IServiceProvider HostServices
+
+@*
+    AsdamirFileUpload — chooses a file (AsdamirFilePicker) AND sends it.
+
+    What it owns, so a page does not write it again: which file is selected and when it is gone, the busy
+    state while sending, the multipart request (the file is streamed, never held in memory), emptying the
+    picker after an accepted upload and keeping the file after a refused one, and removing its own message
+    when the selection changes.
+
+    What stays with the page: WHAT the answer means. The component hands the response to OnResponse while it
+    is still open; "accepted / already uploaded / refused because …" is the application's to say.
+*@
+
+<div class="asd-fileupload">
+    <AsdamirFilePicker @ref="_picker"
+                       Accept="@Accept"
+                       MaxFileSize="@MaxFileSize"
+                       Disabled="@Disabled"
+                       IsProcessing="@_sending"
+                       Title="@Title"
+                       Hint="@Hint"
+                       OnFileSelected="HandleSelectedAsync"
+                       OnCleared="HandleClearedAsync" />
+
+    @if (_message is not null)
+    {
+        <div class="afu-message" role="alert">@_message</div>
+    }
+
+    @if (!AutoUpload)
+    {
+        <div class="afu-actions">
+            <button type="button" class="asd-btn asd-btn-primary afu-send"
+                    disabled="@(_file is null || _sending || Disabled)" @onclick="SendAsync">
+                @(UploadText ?? Text("FileUpload.Upload", "Upload"))
+            </button>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>Where the file is posted: absolute, or relative to the HTTP client's base address. Required.</summary>
+    [Parameter, EditorRequired] public string Url { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The HTTP client that sends the request — the page's own, carrying whatever authorizes the call. Wins
+    /// over <see cref="HttpClientName"/>. The component never disposes it.
+    /// </summary>
+    [Parameter] public HttpClient? Client { get; set; }
+
+    /// <summary>
+    /// Name of the client to take from the host's <c>IHttpClientFactory</c> when <see cref="Client"/> is not
+    /// given. Null takes the factory's default client.
+    /// </summary>
+    [Parameter] public string? HttpClientName { get; set; }
+
+    /// <summary>Name of the form field the file is sent in. Default <c>file</c>.</summary>
+    [Parameter] public string FieldName { get; set; } = "file";
+
+    /// <summary>Other form fields sent with the file (a source, a profile). Read when the request is built.</summary>
+    [Parameter] public IReadOnlyDictionary<string, string>? Fields { get; set; }
+
+    /// <summary>Native <c>accept</c> filter, also checked for a dropped file. See <see cref="AsdamirFilePicker.Accept"/>.</summary>
+    [Parameter] public string? Accept { get; set; }
+
+    /// <summary>
+    /// Largest file, in bytes — ONE number for both checks: the picker refuses a larger choice, and the stream
+    /// that is sent stops there. Required and positive: with no limit a browser can be made to send any amount.
+    /// </summary>
+    [Parameter, EditorRequired] public long MaxFileSize { get; set; }
+
+    /// <summary>Disables choosing and sending.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>
+    /// False (default): a button sends the selected file. True: a file is sent as soon as it is chosen.
+    /// </summary>
+    [Parameter] public bool AutoUpload { get; set; }
+
+    /// <summary>
+    /// Empties the picker after an answer with a success status. Default true. A refused upload always keeps
+    /// the file, so the user can correct what the answer named and send again.
+    /// </summary>
+    [Parameter] public bool ClearOnSuccess { get; set; } = true;
+
+    /// <summary>
+    /// Asked just before sending. Return a message to stop (it is shown, nothing is sent), or null to go on —
+    /// for what the page requires besides the file (a source chosen, a profile picked).
+    /// </summary>
+    [Parameter] public Func<string?>? CanUpload { get; set; }
+
+    /// <summary>Drop-zone title; null = the picker's own text.</summary>
+    [Parameter] public string? Title { get; set; }
+
+    /// <summary>Line under the drop-zone title (allowed types, the size limit).</summary>
+    [Parameter] public string? Hint { get; set; }
+
+    /// <summary>Text of the send button. Null = <c>FileUpload.Upload</c> in the user's language.</summary>
+    [Parameter] public string? UploadText { get; set; }
+
+    /// <summary>
+    /// Raised with the server's answer — any status — while the response is still open: read it here. The
+    /// component disposes it afterwards. What the answer means is the page's to decide and show.
+    /// </summary>
+    [Parameter] public EventCallback<HttpResponseMessage> OnResponse { get; set; }
+
+    /// <summary>
+    /// Raised when the USER changes the selection: the name of the newly selected file, or null when there is
+    /// none any more (removed with ×, or a new choice was refused). A page removes its last result here. Not
+    /// raised when the component empties the picker after an accepted upload — <see cref="OnResponse"/> has
+    /// just told the page, and the result it shows must stay.
+    /// </summary>
+    [Parameter] public EventCallback<string?> OnSelectionChanged { get; set; }
+
+    /// <summary>Raised when the request could not be made or completed at all (no answer). The component shows <c>FileUpload.Failed</c>.</summary>
+    [Parameter] public EventCallback<Exception> OnFailed { get; set; }
+
+    private AsdamirFilePicker? _picker;
+    private IBrowserFile? _file;
+    private bool _sending;
+    private string? _message;
+    private readonly CancellationTokenSource _disposed = new();
+
+    private Asdamir.Web.UI.Services.IComponentLocalizer? _localizer;
+    private bool _localizerResolved;
+
+    private string Text(string key, string english)
+    {
+        if (!_localizerResolved)
+        {
+            _localizer = HostServices.GetService(typeof(Asdamir.Web.UI.Services.IComponentLocalizer)) as Asdamir.Web.UI.Services.IComponentLocalizer;
+            _localizerResolved = true;
+        }
+        return Asdamir.Web.UI.Services.ComponentText.Resolve(_localizer, key, english);
+    }
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        // A page's mistake, not a user's: said loudly while the page is being written, never shown as a message.
+        if (string.IsNullOrWhiteSpace(Url))
+            throw new InvalidOperationException("AsdamirFileUpload needs Url: where the file is posted.");
+        if (MaxFileSize <= 0)
+            throw new InvalidOperationException("AsdamirFileUpload needs MaxFileSize, a positive number of bytes: the picker refuses a larger file and the stream that is sent stops there.");
+    }
+
+    /// <summary>Sends the selected file now — what the button does. Does nothing when no file is selected or one is being sent.</summary>
+    public Task UploadAsync() => SendAsync();
+
+    private async Task HandleSelectedAsync(IBrowserFile file)
+    {
+        _file = file;
+        _message = null;
+        await OnSelectionChanged.InvokeAsync(file.Name);
+        if (AutoUpload) await SendAsync();
+    }
+
+    private async Task HandleClearedAsync()
+    {
+        _file = null;
+        _message = null;
+        await OnSelectionChanged.InvokeAsync(null);
+    }
+
+    private async Task SendAsync()
+    {
+        if (_file is null || _sending || Disabled) return;
+
+        var refusal = CanUpload?.Invoke();
+        if (!string.IsNullOrEmpty(refusal))
+        {
+            _message = refusal;
+            return;
+        }
+
+        var client = Client ?? (HostServices.GetService(typeof(IHttpClientFactory)) as IHttpClientFactory)?.CreateClient(HttpClientName ?? string.Empty);
+        if (client is null)
+            throw new InvalidOperationException("AsdamirFileUpload has no HttpClient: pass Client, or register IHttpClientFactory (services.AddHttpClient()).");
+
+        var file = _file;
+        _message = null;
+        _sending = true;
+        StateHasChanged();
+        try
+        {
+            // Streamed: the body is read from the browser in pieces as it is sent. The SAME limit the picker
+            // applied — a file the browser misreported stops here instead of being read without bound.
+            using var body = new MultipartFormDataContent();
+            if (Fields is not null)
+                foreach (var (name, value) in Fields) body.Add(new StringContent(value), name);
+            var content = new StreamContent(file.OpenReadStream(MaxFileSize, _disposed.Token));
+            if (!string.IsNullOrEmpty(file.ContentType) &&
+                System.Net.Http.Headers.MediaTypeHeaderValue.TryParse(file.ContentType, out var type))
+                content.Headers.ContentType = type;
+            body.Add(content, FieldName, file.Name);
+
+            using var request = new HttpRequestMessage(HttpMethod.Post, Url) { Content = body };
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, _disposed.Token);
+
+            await OnResponse.InvokeAsync(response);
+
+            // Emptied only after the page has read the answer, and only when the answer accepted the file.
+            // OnSelectionChanged is NOT raised for this: the page was just handed the answer, and a page clears
+            // its last result when the selection changes — it would erase the result it has just shown.
+            if (response.IsSuccessStatusCode && ClearOnSuccess)
+            {
+                _file = null;
+                _picker?.Clear();
+            }
+        }
+        catch (OperationCanceledException) when (_disposed.IsCancellationRequested)
+        {
+            // The page went away while sending; nobody is left to tell.
+        }
+        catch (Exception ex)
+        {
+            _message = Text("FileUpload.Failed", "The file could not be sent. Check the connection and try again.");
+            await OnFailed.InvokeAsync(ex);
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _disposed.Cancel();
+        _disposed.Dispose();
+    }
+}

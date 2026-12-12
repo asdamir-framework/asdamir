@@ -18,8 +18,8 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.18.3` | — |
-| `Asdamir.Web` | `2.18.1` | — |
+| `Asdamir.Tools` | `2.18.3` | `2.19.0` built, pending publish |
+| `Asdamir.Web` | `2.18.1` | `2.19.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,40 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.19.0] — 2026-12-12 — a generated app gets `AsdamirFileUpload`
+
+**Publish after Asdamir.Web 2.19.0 is on nuget.org and recorded** — the template names a component of that
+version.
+
+### Changed
+- `asdamir new app` pins **Asdamir.Web 2.19.0**. A free-mode app seeds the upload component's two texts
+  (`FileUpload.Upload`, `FileUpload.Failed`, tr / en / ru) into its own database; a commercial app inherits
+  them from the control plane. The generated project rules name `AsdamirFileUpload`.
+- An existing app: raise the `Asdamir.Web` pin; a free-mode app adds the six rows from a freshly generated
+  `FreeModeManagementSeed` (without them the button and the message are English).
+
+## [Web 2.19.0] — 2026-12-12 — `AsdamirFileUpload`: chooses a file and sends it
+
+### Added
+- **`AsdamirFileUpload`** — the picker plus the upload a page used to write by hand: the selected file and
+  when it is gone, the busy state, the multipart request (streamed, never held in memory), emptying the
+  picker after an accepted upload and keeping the file after a refused one, removing its message when another
+  file is chosen. The page keeps one thing: the answer is handed to `OnResponse` while it is open, and what
+  it means is the page's to say. `MaxFileSize` is required and is one number for the picker's check and the
+  stream that is sent. Proposed by Recon, whose second upload page had left three of those steps out.
+  See `docs/ui-components.md`.
+- `AsdamirFilePicker`'s invisible file input has an accessible name (the zone's title) and no browser tooltip
+  ("No file chosen", in the browser's language).
+
+### Tests
+- **Seven browser tests** (`FileUploadE2eTests`, the first for either component): the API receives the bytes
+  the test made (5 MB, compared by hash) with the page's other fields; a refused upload keeps the file; a
+  page requirement and an oversized file send nothing (read from the API's own request counter); a refused
+  second choice leaves nothing to send; auto-upload; the invisible input covers the zone, has a name and is
+  reachable by keyboard. Ten unit tests through the real input; nine mutations red.
+- The browser run found a defect in the first design: after an accepted upload the component told the page
+  "selection changed", and a page that clears its result on that event erased the success it had just shown.
 
 ## [Tools 2.18.3] — 2026-12-12 — a generated app pins Asdamir.Web 2.18.1
 

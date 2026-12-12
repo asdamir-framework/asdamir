@@ -1,0 +1,20 @@
+/* AsdamirFileUpload — the picker, a message line and the send button. Reads the global --asd-* tokens. */
+.asd-fileupload {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.afu-message {
+    padding: 10px 12px;
+    border: 1px solid color-mix(in srgb, var(--asd-danger, #b3261e) 40%, var(--asd-border, #e3ded7));
+    background: color-mix(in srgb, var(--asd-danger, #b3261e) 8%, transparent);
+    color: var(--asd-danger, #b3261e);
+    border-radius: 8px;
+    font-size: .85rem;
+}
+
+.afu-actions {
+    display: flex;
+    justify-content: flex-end;
+}

@@ -23,9 +23,12 @@
          @ondragenter="HandleDragEnter"
          @ondragleave="HandleDragLeave"
          @ondrop="HandleDrop">
+        @* aria-label: the input is invisible, so the zone's title is its name for a screen reader.
+           title="": without it the browser shows its own "No file chosen" tooltip, in the browser's language. *@
         <InputFile @key="_inputKey" class="afp-input"
                    OnChange="HandleFileChangeAsync"
                    accept="@Accept"
+                   aria-label="@CurrentTitle" title=""
                    disabled="@(Disabled || IsProcessing)" />
         <svg class="afp-drop-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
