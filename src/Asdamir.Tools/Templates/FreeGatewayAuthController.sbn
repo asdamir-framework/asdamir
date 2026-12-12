@@ -27,7 +27,7 @@ public sealed record ForgotPasswordRequest([Required, EmailAddress] string Email
 public sealed record RefreshRequest([Required] string RefreshToken);
 // No length attribute on NewPassword: the app's password policy (Password:* settings) decides, AFTER the
 // current password verified — an attribute would answer first, with a fixed 8 and an English 400.
-public sealed record ChangePasswordRequest([Required] string CurrentPassword, [Required] string NewPassword);
+public sealed record ChangePasswordRequest([Required] string CurrentPassword, [Required] string NewPassword); // asdamir:doctor require "[Required] string NewPassword"
 
 public sealed record AppProfileDto(int Id, string Email, string Name, string AppCode, IReadOnlyList<string> Permissions);
 public sealed record AppLoginResponse(bool RequiresTwoFactor, string? TwoFactorToken, TokenResponseDto? Tokens, AppProfileDto? User);

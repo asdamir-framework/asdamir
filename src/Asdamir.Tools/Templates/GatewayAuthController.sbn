@@ -16,7 +16,7 @@ public sealed record RefreshRequest([Required] string RefreshToken);
 public sealed record ChangePasswordRequest(
     [Required, EmailAddress] string Email,
     [Required] string CurrentPassword,
-    [Required] string NewPassword);
+    [Required] string NewPassword); // asdamir:doctor require "[Required] string NewPassword"
 
 /// <summary>
 /// Auth for this app — the login UI is local (no SSO redirect) but identity is CENTRAL:

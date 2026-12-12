@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.19.1` | — |
+| `Asdamir.Tools` | `2.19.1` | `2.19.2` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,23 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.19.2] — 2026-12-12 — doctor sees the two generated files Tools 2.13.4 changed
+
+### Fixed
+- **`asdamir app doctor` could not see two changes of Tools 2.13.4**, because they are in generated files an app
+  may edit, which doctor does not compare whole: the Gateway `AuthController`'s `ChangePasswordRequest` lost
+  `[MinLength(8)]` on the new password (an attribute answers first, with a fixed 8 and an English 400, before
+  the app's password policy is asked), and the change-password page sends the user's language. An app
+  generated before 2.13.4 passed doctor with both old lines. Both are marked values now
+  (`// asdamir:doctor require`), reported under MISSING SECURITY VALUES, in both modes.
+- `docs/cli.md` says what was true and unwritten: the comment lines at the very top of a framework-owned file
+  are not compared.
+- Only two template comment markers changed; a generated app behaves as with 2.19.1.
+
+### Measured
+- On a real app's two pre-2.13.4 files doctor lists both and exits 1; on the same app after its upgrade, and on
+  another upgraded app, it lists nothing new.
 
 ## [Tools 2.19.1] — 2026-12-12 — a generated app pins Asdamir.Web 2.19.1
 

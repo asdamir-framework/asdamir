@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.19.1` | — |
+| `Asdamir.Tools` | `2.19.1` | `2.19.2` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -1694,12 +1694,12 @@ current templates produce *is* the list — and compares:
 | Section | What it reports |
 |---|---|
 | **MISSING FILES** | A framework-owned file the current tool generates and the app does not have (audit plumbing, the session store, the token-renewing state provider, the client-settings controller, …). |
-| **MISSING SECURITY VALUES** (Tools 2.14.1) | A value the template marks as required and the app's same file lacks — a call can be there with the wrong value, which the wiring check cannot see. Today: the Server's `frame-ancestors 'none'` and `ContentSecurityFrameAncestorsPolicy = null`, the test host's never-resolving addresses (`Server=smoke.invalid`, `https://appmanagement.invalid/`), and a commercial Gateway's `ISessionCutoffs.IsEnded(` check. A value left only in a comment does not count. |
+| **MISSING SECURITY VALUES** (Tools 2.14.1) | A value the template marks as required and the app's same file lacks — a call can be there with the wrong value, which the wiring check cannot see. Today: the Server's `frame-ancestors 'none'` and `ContentSecurityFrameAncestorsPolicy = null`, the test host's never-resolving addresses (`Server=smoke.invalid`, `https://appmanagement.invalid/`), and a commercial Gateway's `ISessionCutoffs.IsEnded(` check. A value left only in a comment does not count. Since Tools 2.19.2 two values are marked in generated files an app may edit, which are not compared whole: the new-password field of the Gateway's `AuthController` carrying no fixed length rule (the app's password policy decides, in the caller's language) and the change-password page sending the user's language. |
 | **MISSING WIRING** | A call the current `Program.cs` makes and the app's does not: `app.UseX` / `app.MapX`, `.AddX(…)`, the session cookie being given the app's own name. A call that is only in a comment does not count. Only the call's NAME is compared, not its arguments — that is what the section above is for. **The validator scan (Tools 2.18.2+)** is reported here too, though it is a `foreach` and not a call: a Gateway without it compiles and passes its tests while every controller receives an empty validator set, so its validators never run. It is reported only for a Gateway that has a validator (`AbstractValidator<…>`) or asks for one (`IValidator<…>`); `AddValidatorsFromAssembly…` counts as the same wiring. |
 | **ROUTES NOT SERVED** | A `gateway/…` route the app's Server calls and its Gateway has no route for. The caller usually falls back to a default without an error, so nothing shows until someone looks for the behaviour. |
 | **MISSING BROWSER HELPERS** | A `window.asd…` helper the current `App.razor` defines and the app's does not. |
 | **PACKAGE PINS BEHIND** | An `Asdamir.*` package pinned below what this tool pins. |
-| **DIFFERENT FROM THE CURRENT TEMPLATE** | A framework-owned file that is not what the tool generates today. The template moved on, or the file was changed on purpose — diff it against a freshly generated one. |
+| **DIFFERENT FROM THE CURRENT TEMPLATE** | A framework-owned file that is not what the tool generates today. The template moved on, or the file was changed on purpose — diff it against a freshly generated one. The comment lines at the very top of a file are not compared: they carry the generation date, or an app's own note about a hand port. |
 | **NOT CHECKED** (Tools 2.14.1) | Code lines of the current `Program.cs` files that the app's do not contain and that no check above covers. Information, **never a failure** (not even with `--strict`): an app's `Program.cs` is its own. It is there so that "nothing is missing" is not read as "nothing differs". |
 
 Which files are "framework-owned" is recorded by the generator itself: since Tools 2.6.0 every generated app
