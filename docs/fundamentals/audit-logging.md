@@ -135,8 +135,9 @@ app.UseGlobalExceptionHandling();
   with the reason `403 — not permitted` / `401 — not signed in`. Before Tools 2.4.1 the filter recorded it as
   a **success**: those results carry no status code until they execute, and the filter read the untouched 200.
 
-The console's own API (AppManagement) records a write rejected by automatic validation the same way. Its
-unnamed endpoints keep the controller-and-verb name.
+The console's own API (AppManagement) records a write rejected by automatic validation the same way. An
+endpoint of its API without `[AuditAction]` is still named by controller and verb, and a test fails when two
+of them share a name.
 
 ### Sign-in and the other auth actions
 
