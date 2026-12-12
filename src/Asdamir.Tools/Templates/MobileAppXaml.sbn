@@ -7,6 +7,8 @@
     <Application.Resources>
         <ResourceDictionary>
             <Color x:Key="PrimaryColor">#0078D4</Color>
+            <!-- The light theme's page background: the asd-bg colour of wwwroot/css/app.css. (No double hyphen here: it ends an XML comment.) -->
+            <Color x:Key="PageBackground">#F5F6FA</Color>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

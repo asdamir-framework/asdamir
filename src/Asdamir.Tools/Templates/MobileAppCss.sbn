@@ -67,9 +67,10 @@ html, body {
 .drawer-scrim.show { opacity: 1; pointer-events: auto; }
 .drawer { position: fixed; top: 0; left: 0; bottom: 0; width: 82%; max-width: 320px; z-index: 50;
     display: flex; flex-direction: column; background: var(--asd-surface);
-    box-shadow: 2px 0 28px rgba(0,0,0,.28); transform: translateX(-100%); transition: transform .25s ease;
+    transform: translateX(-100%); transition: transform .25s ease;
     padding: calc(env(safe-area-inset-top, 24px) + 16px) 0 calc(env(safe-area-inset-bottom, 0px) + 12px); }
-.drawer.open { transform: translateX(0); }
+/* The shadow belongs to the OPEN drawer: on the closed one it showed as a grey band down the left edge. */
+.drawer.open { transform: translateX(0); box-shadow: 2px 0 28px rgba(0,0,0,.28); }
 .drawer-head { display: flex; align-items: center; gap: 12px; padding: 0 18px 16px; margin-bottom: 6px;
     border-bottom: 1px solid var(--asd-border); }
 .drawer-logo { width: 44px; height: 44px; border-radius: 12px; background: var(--asd-accent); color: #fff;

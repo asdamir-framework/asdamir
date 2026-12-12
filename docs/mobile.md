@@ -107,8 +107,20 @@ firewall to the Gateway port.
 
 - `dotnet test tests/<Name>.Mobile.Shared.Tests` runs anywhere (no device, no workload): 22 tests.
 - The framework's own suite builds the generated Android head on every run where the `maui-android` workload
-  is installed, and says loudly when it is not. **Nothing here runs the app on a device or an emulator**: the
-  screens, SecureStorage on a real keychain and the WebView are not exercised by any test.
+  is installed, and says loudly when it is not.
+- **Run once by hand on an emulator (2026-12-13, Android 15 / API 35, arm64), against a free-mode Gateway
+  generated the same hour:** the login screen renders; a wrong password shows the credentials message; the
+  right one opens the dashboard with its texts and the demo count read from the Gateway; the drawer lists the
+  menu from the database; the change-password screen shows the Gateway's own refusal ("Parola en az 8 karakter
+  olmalı.") in the screen's language. That run found three visual defects no test could see (fixed in Tools
+  2.20.1): the page drew under the status bar and the gesture bar, the logo was a fixed "G", the closed drawer
+  showed a grey band. **No test repeats this run** — it is a measurement of one day, not a gate.
+- **Edge to edge.** `MainPage.xaml` sets `SafeAreaEdges="All"`: the web view keeps clear of the system bars,
+  and the strips above and below take the page's light background (`PageBackground` in `App.xaml`). In the
+  dark theme those two strips stay light.
+- **A debug build keeps its assemblies outside the APK** (fast deployment): `adb shell pm clear <app id>`
+  removes them and the app then exits at start with "No assemblies found". Reinstall, or build with
+  `-p:EmbedAssembliesIntoApk=true`.
 - The screen texts of login / two-step / forgot / change password are a table compiled into the app
   (`UiState`, tr / en / ru), not the app's central localization: an operator cannot change them, and they are
   available before the first call to the Gateway. The dashboard's texts do come from the Gateway.

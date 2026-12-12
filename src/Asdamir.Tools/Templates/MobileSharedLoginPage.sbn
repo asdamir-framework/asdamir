@@ -28,7 +28,7 @@
 
     <div class="auth-card">
         <div class="auth-brand">
-            <div class="auth-logo">G</div>
+            <div class="auth-logo">{{ AppInitial }}</div>
             <div class="auth-title">{{ AppName }}</div>
             <div class="auth-sub">@Ui.T("subtitle")</div>
         </div>

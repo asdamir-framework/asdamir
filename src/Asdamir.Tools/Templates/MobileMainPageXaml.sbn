@@ -5,7 +5,11 @@
              xmlns:b="clr-namespace:Microsoft.AspNetCore.Components.WebView.Maui;assembly=Microsoft.AspNetCore.Components.WebView.Maui"
              xmlns:shared="clr-namespace:{{ SharedNamespace }};assembly={{ SharedProject }}"
              x:Class="{{ MobileNamespace }}.MainPage"
-             BackgroundColor="{StaticResource PrimaryColor}">
+             SafeAreaEdges="All"
+             BackgroundColor="{StaticResource PageBackground}">
+    <!-- SafeAreaEdges="All": the page keeps clear of the status bar and the gesture bar. Without it the web view
+         draws under both (Android 15+ is edge to edge): the app bar sat under the clock and the sign-out button
+         under the gesture handle. The strips above and below take the page background. -->
     <b:BlazorWebView HostPage="wwwroot/index.html">
         <b:BlazorWebView.RootComponents>
             <b:RootComponent Selector="#app" ComponentType="{x:Type shared:Routes}" />

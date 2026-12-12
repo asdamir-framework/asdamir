@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.20.0` | — |
+| `Asdamir.Tools` | `2.20.0` | `2.20.1` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,27 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.20.1] — 2026-12-13 — the mobile app, run on an emulator: three defects only a screen shows
+
+### Fixed (`asdamir new mobile`)
+- **The page drew under the system bars.** On Android 15+ an app is edge to edge: the app bar sat under the
+  clock and the sign-out button under the gesture handle. `MainPage.xaml` sets `SafeAreaEdges="All"`, and the
+  two strips take the page's background instead of a blue that belongs to no part of the app.
+- The logo on the login, forgot-password and drawer was a fixed letter "G" for every app; it is the app's own
+  initial.
+- The closed drawer's shadow showed as a grey band down the left edge of every screen.
+
+### Measured
+- The generated app was installed on an emulator (Android 15, arm64) and used against a free-mode Gateway
+  generated the same hour: sign-in refused and accepted, the dashboard and menu read from the Gateway, the
+  password policy's refusal shown in Turkish. The three defects above were found by reading the screenshots.
+  No test repeats that run.
+
+### Upgrade note
+- An existing mobile app: add `SafeAreaEdges="All"` and `BackgroundColor="{StaticResource PageBackground}"` to
+  `MainPage.xaml`, the `PageBackground` colour to `App.xaml`, and move the drawer's `box-shadow` to
+  `.drawer.open` in `wwwroot/css/app.css`.
 
 ## [Tools 2.20.0] — 2026-12-13 — the mobile app: two-step sign-in, password change, tests, and a build that is checked
 
