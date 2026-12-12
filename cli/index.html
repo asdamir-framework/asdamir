@@ -2655,7 +2655,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.19.1</code></td>
+<td><code>2.19.2</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -4540,7 +4540,7 @@ current templates produce <em>is</em> the list — and compares:</p>
 </tr>
 <tr>
 <td><strong>MISSING SECURITY VALUES</strong> (Tools 2.14.1)</td>
-<td>A value the template marks as required and the app's same file lacks — a call can be there with the wrong value, which the wiring check cannot see. Today: the Server's <code>frame-ancestors 'none'</code> and <code>ContentSecurityFrameAncestorsPolicy = null</code>, the test host's never-resolving addresses (<code>Server=smoke.invalid</code>, <code>https://appmanagement.invalid/</code>), and a commercial Gateway's <code>ISessionCutoffs.IsEnded(</code> check. A value left only in a comment does not count.</td>
+<td>A value the template marks as required and the app's same file lacks — a call can be there with the wrong value, which the wiring check cannot see. Today: the Server's <code>frame-ancestors 'none'</code> and <code>ContentSecurityFrameAncestorsPolicy = null</code>, the test host's never-resolving addresses (<code>Server=smoke.invalid</code>, <code>https://appmanagement.invalid/</code>), and a commercial Gateway's <code>ISessionCutoffs.IsEnded(</code> check. A value left only in a comment does not count. Since Tools 2.19.2 two values are marked in generated files an app may edit, which are not compared whole: the new-password field of the Gateway's <code>AuthController</code> carrying no fixed length rule (the app's password policy decides, in the caller's language) and the change-password page sending the user's language.</td>
 </tr>
 <tr>
 <td><strong>MISSING WIRING</strong></td>
@@ -4560,7 +4560,7 @@ current templates produce <em>is</em> the list — and compares:</p>
 </tr>
 <tr>
 <td><strong>DIFFERENT FROM THE CURRENT TEMPLATE</strong></td>
-<td>A framework-owned file that is not what the tool generates today. The template moved on, or the file was changed on purpose — diff it against a freshly generated one.</td>
+<td>A framework-owned file that is not what the tool generates today. The template moved on, or the file was changed on purpose — diff it against a freshly generated one. The comment lines at the very top of a file are not compared: they carry the generation date, or an app's own note about a hand port.</td>
 </tr>
 <tr>
 <td><strong>NOT CHECKED</strong> (Tools 2.14.1)</td>
