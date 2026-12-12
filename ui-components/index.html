@@ -1478,6 +1478,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#asdamirfilepicker-what-the-page-is-told-and-when" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AsdamirFilePicker: what the page is told, and when
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#grid-export-copy-and-print-asdamirgrid" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2108,6 +2119,17 @@
     <span class="md-ellipsis">
       
         The shared dialogs' and the file picker's text
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#asdamirfilepicker-what-the-page-is-told-and-when" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AsdamirFilePicker: what the page is told, and when
       
     </span>
   </a>
@@ -2905,6 +2927,32 @@ it showed Turkish; register one, or pass the texts.</p>
 the last two take the limit or the extension as <code>{0}</code>). They were English for every app: a Turkish generated
 app's confirmation dialog read "Confirm / Cancel / OK". A value the page passes (<code>CancelText="…"</code>,
 <code>Title="…"</code>) still wins.</p>
+<h3 id="asdamirfilepicker-what-the-page-is-told-and-when"><code>AsdamirFilePicker</code>: what the page is told, and when<a class="headerlink" href="#asdamirfilepicker-what-the-page-is-told-and-when" title="Permanent link">&para;</a></h3>
+<p>The picker chooses and checks a file (<code>Accept</code>, <code>MaxFileSize</code>); it does not read or send it. The page gets
+the file from <code>OnFileSelected</code> and owns the upload.</p>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Raised when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>OnFileSelected(IBrowserFile)</code></td>
+<td>a chosen or dropped file passes the checks — also a second one, which replaces the first</td>
+</tr>
+<tr>
+<td><code>OnCleared</code></td>
+<td>the picker stops holding a file the page was given: the user presses × on the card, <strong>or chooses another file that is refused</strong> (wrong type, too large) while one was selected (Web 2.18.1+)</td>
+</tr>
+</tbody>
+</table>
+<p>A page keeps the file it was given until <code>OnCleared</code>, and drops it there. Before Web 2.18.1 a refused second
+choice removed the card and showed the error but raised nothing: the page still held the first file, and its
+upload button sent a file the user no longer saw. A refused choice with no file selected raises nothing, and
+neither does <code>Clear()</code> (the page called it). <strong>Read the file before calling <code>Clear()</code></strong> — clearing recreates
+the native input, and a file handed out earlier cannot be read afterwards.</p>
 <p>Since Web 2.18.0 the error boundary (<code>AsdamirErrorBoundary</code>, <code>ErrorBoundary.*</code>) and the security components —
 <code>AuthorizeView</code>, <code>AuthenticationGuard</code>, <code>AccessDenied</code>, <code>AccessDeniedInfo</code>, <code>RedirectToLogin</code> — do too
 (<code>Component.AccessDenied</code>, <code>.SignIn</code>, <code>.SignInRequired</code>, <code>.GoHome</code>, <code>.GoBack</code>, …, <code>AccessDeniedInfo.*</code>). They
