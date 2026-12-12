@@ -1478,6 +1478,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#asdamirfileupload-choose-a-file-and-send-it-web-2190" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AsdamirFileUpload: choose a file and send it (Web 2.19.0+)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#asdamirfilepicker-what-the-page-is-told-and-when" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2119,6 +2130,17 @@
     <span class="md-ellipsis">
       
         The shared dialogs' and the file picker's text
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#asdamirfileupload-choose-a-file-and-send-it-web-2190" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AsdamirFileUpload: choose a file and send it (Web 2.19.0+)
       
     </span>
   </a>
@@ -2927,6 +2949,88 @@ it showed Turkish; register one, or pass the texts.</p>
 the last two take the limit or the extension as <code>{0}</code>). They were English for every app: a Turkish generated
 app's confirmation dialog read "Confirm / Cancel / OK". A value the page passes (<code>CancelText="…"</code>,
 <code>Title="…"</code>) still wins.</p>
+<h3 id="asdamirfileupload-choose-a-file-and-send-it-web-2190"><code>AsdamirFileUpload</code>: choose a file and send it (Web 2.19.0+)<a class="headerlink" href="#asdamirfileupload-choose-a-file-and-send-it-web-2190" title="Permanent link">&para;</a></h3>
+<p><code>AsdamirFilePicker</code> chooses a file and stops there. A page that uploads then writes the same six steps: keep
+the selected file and drop it when it is removed, show a busy state, build the multipart request, read the
+answer, empty the picker after an accepted upload and keep the file after a refused one, and remove the last
+message when another file is chosen. <code>AsdamirFileUpload</code> does all of them except one — <strong>what the answer
+means stays with the page</strong>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>&lt;AsdamirFileUpload Url=&quot;api/statements&quot;
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>                   HttpClientName=&quot;AdminApi&quot;
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>                   MaxFileSize=&quot;20_000_000&quot; Accept=&quot;.csv,.xlsx&quot;
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>                   Fields=&quot;@(new Dictionary&lt;string, string&gt; { [&quot;source&quot;] = _source })&quot;
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>                   CanUpload=&quot;@(() =&gt; _source is null ? L[&quot;Upload.ChooseSource&quot;].Value : null)&quot;
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>                   OnResponse=&quot;ReadAnswerAsync&quot;
+<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>                   OnSelectionChanged=&quot;@(_ =&gt; _result = null)&quot; /&gt;
+<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>
+<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a>@code {
+<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a>    private async Task ReadAnswerAsync(HttpResponseMessage response)
+<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a>        =&gt; _result = response.IsSuccessStatusCode ? L[&quot;Upload.Accepted&quot;].Value : await response.ToUserMessageAsync(L);
+<a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a>}
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Url</code> (required)</td>
+<td>where the file is posted; relative to the client's base address</td>
+</tr>
+<tr>
+<td><code>Client</code> / <code>HttpClientName</code></td>
+<td>the page's own <code>HttpClient</code>, or the name of one in <code>IHttpClientFactory</code> (null = its default). The component adds no authorization of its own</td>
+</tr>
+<tr>
+<td><code>MaxFileSize</code> (required, bytes)</td>
+<td><strong>one number for both checks</strong>: the picker refuses a larger choice and the stream that is sent stops there. Keep it equal to the API endpoint's own limit</td>
+</tr>
+<tr>
+<td><code>Accept</code>, <code>Title</code>, <code>Hint</code>, <code>Disabled</code></td>
+<td>passed to the picker</td>
+</tr>
+<tr>
+<td><code>FieldName</code> (<code>file</code>), <code>Fields</code></td>
+<td>the file's form field, and other fields sent with it</td>
+</tr>
+<tr>
+<td><code>CanUpload</code></td>
+<td>asked before sending: return a message to stop (shown, nothing sent) or null</td>
+</tr>
+<tr>
+<td><code>AutoUpload</code></td>
+<td>send as soon as a file is chosen; no button</td>
+</tr>
+<tr>
+<td><code>ClearOnSuccess</code> (true)</td>
+<td>empty the picker after a success status</td>
+</tr>
+<tr>
+<td><code>OnResponse</code></td>
+<td>the answer, any status, <strong>while it is open</strong> — read it here; the component disposes it</td>
+</tr>
+<tr>
+<td><code>OnSelectionChanged</code></td>
+<td>the user chose a file (its name) or has none any more (null). Not raised when the picker is emptied after an accepted upload: the page has just been handed that answer</td>
+</tr>
+<tr>
+<td><code>OnFailed</code></td>
+<td>no answer at all (network); the component shows <code>FileUpload.Failed</code> and keeps the file</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The body is <strong>streamed</strong>: the file is read from the browser in pieces as it is sent and is never held in the
+  server's memory. Measured in a browser with a 5 MB file whose hash the API returned.</li>
+<li>A refused upload (any non-success status) keeps the file selected, so the user corrects what the answer
+  named and sends again.</li>
+<li>A missing <code>Url</code> or a <code>MaxFileSize</code> of 0 throws when the page renders — a mistake of the page, not a message
+  for its user.</li>
+<li>Texts: <code>FileUpload.Upload</code>, <code>FileUpload.Failed</code> (seeded in three languages, like every component text).</li>
+</ul>
 <h3 id="asdamirfilepicker-what-the-page-is-told-and-when"><code>AsdamirFilePicker</code>: what the page is told, and when<a class="headerlink" href="#asdamirfilepicker-what-the-page-is-told-and-when" title="Permanent link">&para;</a></h3>
 <p>The picker chooses and checks a file (<code>Accept</code>, <code>MaxFileSize</code>); it does not read or send it. The page gets
 the file from <code>OnFileSelected</code> and owns the upload.</p>
@@ -2973,14 +3077,14 @@ view, a filter. A grid title Excel cannot use as a sheet name (more than 31 char
 <code>DateTimeOffset</code> is a date in UTC. The rows are those the grid holds; the file is built in memory.</p>
 <p><code>AsdamirGrid</code>'s Copy / Print / Download actions load the package's own ES module, <code>_content/Asdamir.Web/js/asdamir-grid.js</code>, on first use (an export click — never at render). A host therefore needs <strong>no script tag and no global functions</strong> for the grid; the module is a real file served under <code>script-src 'self'</code>, so it works under an enforced CSP. The other package scripts live beside it under <code>_content/Asdamir.Web/js/</code> — including <code>auth-guard.js</code>, the back-button guard imported by <code>AuthenticationGuard</code>.</p>
 <h3 id="signature-pad-asdamirsignaturepad">Signature pad (<code>AsdamirSignaturePad</code>)<a class="headerlink" href="#signature-pad-asdamirsignaturepad" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>&lt;AsdamirSignaturePad OnSignatureValidated=&quot;OnSigned&quot; /&gt;
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>@code {
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>    private void OnSigned(AsdamirSignaturePad.SignatureValidationResult r)
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>    {
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>        // r.SignerName, r.SignerTitle, r.SignerOrganization, r.SignatureDate, r.Purpose, r.StrokeCount
-<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>    }
-<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>&lt;AsdamirSignaturePad OnSignatureValidated=&quot;OnSigned&quot; /&gt;
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>@code {
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>    private void OnSigned(AsdamirSignaturePad.SignatureValidationResult r)
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>    {
+<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>        // r.SignerName, r.SignerTitle, r.SignerOrganization, r.SignatureDate, r.Purpose, r.StrokeCount
+<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>    }
+<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a>}
 </code></pre></div>
 <p>The pad draws with mouse, pen or touch and keeps the signature as <strong>strokes</strong>, not pixels: undo and redo are exact, the SVG export is real vector paths, and the drawing survives the fullscreen toggle. <strong>PNG</strong> and <strong>SVG</strong> export the signature alone on a white background; <strong>PDF</strong> is a one-page A4 document with the signature and, when filled in, the signer / title / organization / date / purpose lines beneath it (rendered by the browser, so non-Latin names come out right). <em>Validate &amp; Save</em> asks for the signer's details, downloads that PDF and raises <code>OnSignatureValidated</code>. Templates are stored in the browser's <code>localStorage</code> — they are a per-browser convenience, not server data.</p>
 <p>Like the grid, the pad imports its own module — <code>_content/Asdamir.Web/js/asdamir-signature.js</code> — so a host needs <strong>no script tag</strong>, and it runs under an enforced <code>script-src 'self'</code>. <code>AsdamirRetryMonitor</code>'s and <code>SecurityDashboard</code>'s export buttons use the same mechanism (<code>asdamir-download.js</code>).</p>
@@ -2988,17 +3092,17 @@ view, a filter. A grid title Excel cannot use as a sheet name (more than 31 char
 <p>A drawn signature is an image of a gesture. It is <strong>not</strong> an electronic signature in the legal sense — nothing here binds it to a document or proves who drew it. Use it where a visual acknowledgement is enough.</p>
 </blockquote>
 <h3 id="charts-asdamirchart">Charts (<code>AsdamirChart</code>)<a class="headerlink" href="#charts-asdamirchart" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>&lt;AsdamirChart TItem=&quot;Sale&quot; Series=&quot;_series&quot; Title=&quot;Sales&quot; Height=&quot;320px&quot;
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>              Options=&quot;@(new AsdamirChart&lt;Sale&gt;.ChartOptions { DefaultType = AsdamirChart&lt;Sale&gt;.ChartType.Bar })&quot; /&gt;
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>@code {
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>    private sealed record Sale(string Month, double Amount);
-<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>
-<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>    private readonly List&lt;AsdamirChart&lt;Sale&gt;.ChartSeries&lt;Sale&gt;&gt; _series =
-<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a>    [
-<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a>        new() { Name = &quot;Revenue&quot;, Data = [new(&quot;Jan&quot;, 120), new(&quot;Feb&quot;, 340)], XSelector = s =&gt; s.Month, YSelector = s =&gt; s.Amount },
-<a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a>    ];
-<a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>&lt;AsdamirChart TItem=&quot;Sale&quot; Series=&quot;_series&quot; Title=&quot;Sales&quot; Height=&quot;320px&quot;
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>              Options=&quot;@(new AsdamirChart&lt;Sale&gt;.ChartOptions { DefaultType = AsdamirChart&lt;Sale&gt;.ChartType.Bar })&quot; /&gt;
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>@code {
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>    private sealed record Sale(string Month, double Amount);
+<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>
+<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a>    private readonly List&lt;AsdamirChart&lt;Sale&gt;.ChartSeries&lt;Sale&gt;&gt; _series =
+<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a>    [
+<a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a>        new() { Name = &quot;Revenue&quot;, Data = [new(&quot;Jan&quot;, 120), new(&quot;Feb&quot;, 340)], XSelector = s =&gt; s.Month, YSelector = s =&gt; s.Amount },
+<a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a>    ];
+<a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a>}
 </code></pre></div>
 <p>The package <strong>bundles Chart.js</strong> (v4.4.9, MIT — see <code>_content/Asdamir.Web/js/THIRD-PARTY-NOTICES.txt</code>) and the component loads it through its own module, <code>_content/Asdamir.Web/js/asdamir-chart.js</code>, from your application's origin. A host needs <strong>no script tag and no CDN allowance</strong>, and it works under an enforced <code>script-src 'self'</code>. If the library cannot be loaded the component shows an error note with a <em>Retry</em> button rather than an empty box.</p>
 <p><strong>Date axes.</strong> With <code>UseTimeScale = true</code> the X values are sent as labels formatted with <code>DateFormat</code> (default <code>MMM dd</code>, current culture) on a category axis — evenly spaced points, in the order given. A proportional time axis needs a Chart.js date-adapter library, which the package does not carry.</p>
@@ -3007,12 +3111,12 @@ view, a filter. A grid title Excel cannot use as a sheet name (more than 31 char
 application's language when the host registers a component localizer — <code>asdamir new app</code> does (Tools 2.1.5+) —
 and in English otherwise. See <a href="../fundamentals/localization/#text-of-the-frameworks-own-components">Localization → Text of the framework's own components</a>.</p>
 <h3 id="barcode-scanner-asdamirbarcodescanner">Barcode scanner (<code>AsdamirBarcodeScanner</code>)<a class="headerlink" href="#barcode-scanner-asdamirbarcodescanner" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>&lt;AsdamirBarcodeScanner OnDetected=&quot;OnCode&quot; OnError=&quot;OnScannerError&quot; /&gt;
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>
-<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>@code {
-<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>    private void OnCode(string code) { /* look the item up */ }
-<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>    private void OnScannerError(string reason) { /* denied | nocamera | unsupported | library | failed */ }
-<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>&lt;AsdamirBarcodeScanner OnDetected=&quot;OnCode&quot; OnError=&quot;OnScannerError&quot; /&gt;
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>@code {
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>    private void OnCode(string code) { /* look the item up */ }
+<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>    private void OnScannerError(string reason) { /* denied | nocamera | unsupported | library | failed */ }
+<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a>}
 </code></pre></div>
 <p>The package <strong>bundles the Quagga reader</strong> (v0.12.1, MIT — see <code>_content/Asdamir.Web/js/THIRD-PARTY-NOTICES.txt</code>) and the component loads it through its own module, <code>_content/Asdamir.Web/js/asdamir-barcode.js</code>, from your application's origin. A host needs <strong>no script tag</strong>, and it works under an enforced <code>script-src 'self'</code>.</p>
 <table>
@@ -3051,17 +3155,17 @@ and in English otherwise. See <a href="../fundamentals/localization/#text-of-the
 <li>1D barcodes only — no QR codes.</li>
 </ul>
 <h3 id="text-recognition-asdamirocrscanner">Text recognition (<code>AsdamirOcrScanner</code>)<a class="headerlink" href="#text-recognition-asdamirocrscanner" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>&lt;AsdamirOcrScanner Language=&quot;tur&quot; OnTextExtracted=&quot;OnText&quot; OnError=&quot;OnOcrError&quot; /&gt;
-<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>
-<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>@code {
-<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>    private void OnText(string text) { /* use the recognised text */ }
-<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>    private void OnOcrError(string reason) { /* policy | engine | filetype | filesize | upload | denied | nocamera | unsupported | failed */ }
-<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>&lt;AsdamirOcrScanner Language=&quot;tur&quot; OnTextExtracted=&quot;OnText&quot; OnError=&quot;OnOcrError&quot; /&gt;
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>@code {
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a>    private void OnText(string text) { /* use the recognised text */ }
+<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a>    private void OnOcrError(string reason) { /* policy | engine | filetype | filesize | upload | denied | nocamera | unsupported | failed */ }
+<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a>}
 </code></pre></div>
 <p>The user picks an image (PNG, JPEG, BMP, GIF or WebP, up to 10 MB) or photographs a document with the device's camera, presses <em>Read text</em>, and gets the text, the lines with their confidence and position, and a JSON export.</p>
 <p><strong>Recognition runs in the browser.</strong> The package bundles Tesseract.js 7.0.0, its WebAssembly engine and the language data (Apache-2.0 — see <code>_content/Asdamir.Web/js/THIRD-PARTY-NOTICES.txt</code>) under <code>_content/Asdamir.Web/js/ocr/</code>, and the component loads them from your application's origin. Nothing is fetched from a CDN and <strong>the image is not sent to a recognition service</strong>. (Like any file chosen in a Blazor Server app, the image does travel to your own server — that is how <code>OnImageProcessed</code> can hand you its bytes.)</p>
 <p><strong>Your script policy must allow WebAssembly.</strong> The engine is a WebAssembly module, which a Content-Security-Policy has to permit explicitly: add <strong><code>'wasm-unsafe-eval'</code></strong> to <code>script-src</code>. Despite the name it allows compiling WebAssembly only — it does <strong>not</strong> allow <code>eval()</code> or running strings as script. Apps generated by <code>asdamir new app</code> (Tools 2.1.3 and later) carry it; in an app generated earlier, add it to the policy in the Server's <code>Program.cs</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>script-src &#39;self&#39; &#39;nonce-…&#39; &#39;wasm-unsafe-eval&#39;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>script-src &#39;self&#39; &#39;nonce-…&#39; &#39;wasm-unsafe-eval&#39;
 </code></pre></div>
 <p>Without it the component does not hang: it shows a message naming the missing directive and raises <code>OnError("policy")</code>.</p>
 <table>
@@ -3185,11 +3289,11 @@ and in English otherwise. See <a href="../fundamentals/localization/#text-of-the
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>&lt;AsdamirTextInput @bind-Value=&quot;model.Code&quot;
-<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>                  Label=&quot;@L[&quot;Field.Order.Code&quot;]&quot;
-<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>                  MaxLength=&quot;12&quot;
-<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>                  AllowedCharacter=&quot;ch =&gt; char.IsLetterOrDigit(ch)&quot;
-<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a>                  autocomplete=&quot;off&quot; /&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>&lt;AsdamirTextInput @bind-Value=&quot;model.Code&quot;
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>                  Label=&quot;@L[&quot;Field.Order.Code&quot;]&quot;
+<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>                  MaxLength=&quot;12&quot;
+<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a>                  AllowedCharacter=&quot;ch =&gt; char.IsLetterOrDigit(ch)&quot;
+<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a>                  autocomplete=&quot;off&quot; /&gt;
 </code></pre></div>
 <h3 id="asdamirnumberinputtvalue"><code>AsdamirNumberInput&lt;TValue&gt;</code><a class="headerlink" href="#asdamirnumberinputtvalue" title="Permanent link">&para;</a></h3>
 <p><code>TValue</code> is constrained to <code>decimal</code> / <code>int</code> / <code>long</code> (nullable variants allowed). <strong><code>double</code>/<code>float</code> are rejected at runtime</strong> with a clear <code>NotSupportedException</code> — binary floating point cannot represent decimal money exactly, and exact decimal capture is the whole point of a numeric entry field.</p>
@@ -3277,9 +3381,9 @@ and in English otherwise. See <a href="../fundamentals/localization/#text-of-the
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>&lt;AsdamirNumberInput TValue=&quot;decimal&quot; @bind-Value=&quot;model.UnitPrice&quot;
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>                    Label=&quot;@L[&quot;Field.OrderItem.UnitPrice&quot;]&quot;
-<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>                    Decimals=&quot;2&quot; Min=&quot;0&quot; MaxIntegerDigits=&quot;9&quot; /&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>&lt;AsdamirNumberInput TValue=&quot;decimal&quot; @bind-Value=&quot;model.UnitPrice&quot;
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>                    Label=&quot;@L[&quot;Field.OrderItem.UnitPrice&quot;]&quot;
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>                    Decimals=&quot;2&quot; Min=&quot;0&quot; MaxIntegerDigits=&quot;9&quot; /&gt;
 </code></pre></div>
 <p><strong>Why <code>type="text"</code> + <code>inputmode="decimal"</code>, NOT <code>type="number"</code>.</strong> A native <code>type="number"</code> input (1) reinterprets the decimal separator per the <strong>browser's</strong> locale, not the app culture — a <code>tr-TR</code> user typing <code>1234,56</code> against an <code>en-US</code> browser silently loses the fraction; (2) ignores <code>maxlength</code>; (3) lets the <strong>mouse wheel</strong> change the value; (4) accepts <code>e</code>/<code>+</code>/<code>-</code> and scientific notation. <code>AsdamirNumberInput</code> instead uses <code>type="text"</code> + <code>inputmode="decimal"</code> (mobile numeric keypad) and a controlled, <strong>culture-aware</strong> parse/format we own: the decimal separator comes from <code>CultureInfo.CurrentCulture.NumberFormat</code>, the group separator is tolerated on parse, and the wheel is neutralized with Blazor's <code>@onwheel:preventDefault</code> (an attribute directive, not inline JS — no CSP concern). Filtering covers <strong>both</strong> typing and paste/IME so a pasted <code>$1,299.99</code> (or an IME commit) is sanitized the same as keystrokes.</p>
 <p><strong>Why these are not FluentUI wrappers (isolation).</strong> Both components carry <strong>zero</strong> <code>Microsoft.FluentUI.*</code> references — they render a native <code>&lt;input&gt;</code> and read only the shared <code>--asd-*</code> / Fluent-2 design tokens. The goal is to let consumer code (generated apps, AppManagement pages) bind to a framework field <strong>without</strong> taking a dependency on the FluentUI component API, so the FluentUI surface can evolve (or be swapped) behind the framework boundary without touching every page. Visually they sit alongside the FluentUI fields unchanged: same tokens, same focus ring/hover, same error treatment, same label alignment.</p>
