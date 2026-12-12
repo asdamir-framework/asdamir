@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.18.1` | — |
+| `Asdamir.Tools` | `2.18.1` | `2.18.2` built, pending publish |
 | `Asdamir.Web` | `2.18.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -1695,7 +1695,7 @@ current templates produce *is* the list — and compares:
 |---|---|
 | **MISSING FILES** | A framework-owned file the current tool generates and the app does not have (audit plumbing, the session store, the token-renewing state provider, the client-settings controller, …). |
 | **MISSING SECURITY VALUES** (Tools 2.14.1) | A value the template marks as required and the app's same file lacks — a call can be there with the wrong value, which the wiring check cannot see. Today: the Server's `frame-ancestors 'none'` and `ContentSecurityFrameAncestorsPolicy = null`, the test host's never-resolving addresses (`Server=smoke.invalid`, `https://appmanagement.invalid/`), and a commercial Gateway's `ISessionCutoffs.IsEnded(` check. A value left only in a comment does not count. |
-| **MISSING WIRING** | A call the current `Program.cs` makes and the app's does not: `app.UseX` / `app.MapX`, `.AddX(…)`, the session cookie being given the app's own name. A call that is only in a comment does not count. Only the call's NAME is compared, not its arguments — that is what the section above is for. |
+| **MISSING WIRING** | A call the current `Program.cs` makes and the app's does not: `app.UseX` / `app.MapX`, `.AddX(…)`, the session cookie being given the app's own name. A call that is only in a comment does not count. Only the call's NAME is compared, not its arguments — that is what the section above is for. **The validator scan (Tools 2.18.2+)** is reported here too, though it is a `foreach` and not a call: a Gateway without it compiles and passes its tests while every controller receives an empty validator set, so its validators never run. It is reported only for a Gateway that has a validator (`AbstractValidator<…>`) or asks for one (`IValidator<…>`); `AddValidatorsFromAssembly…` counts as the same wiring. |
 | **ROUTES NOT SERVED** | A `gateway/…` route the app's Server calls and its Gateway has no route for. The caller usually falls back to a default without an error, so nothing shows until someone looks for the behaviour. |
 | **MISSING BROWSER HELPERS** | A `window.asd…` helper the current `App.razor` defines and the app's does not. |
 | **PACKAGE PINS BEHIND** | An `Asdamir.*` package pinned below what this tool pins. |

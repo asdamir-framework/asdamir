@@ -233,8 +233,13 @@ public static class AppDoctorCommand
             var (theirs, mine) = (Path.Combine(reference, rel), Path.Combine(app, rel));
             if (!File.Exists(theirs) || !File.Exists(mine)) continue;
             var have = WiringCalls(File.ReadAllText(mine));
+            // The validator scan is owed only by a project that HAS a validator, or asks for one: an app that
+            // validates another way (or not at all — Recon has none) is not missing anything.
+            var usesValidators = new Lazy<bool>(() => Regex.IsMatch(
+                ReadAll(Path.GetDirectoryName(mine)!, "*.cs"), @"\bIValidator<|\bAbstractValidator<"));
             foreach (var call in WiringCalls(File.ReadAllText(theirs)).Where(c => !have.Contains(c)).Order(StringComparer.Ordinal))
-                findings.Add(new("wiring", true, rel, call));
+                if (call != ValidatorScan || usesValidators.Value)
+                    findings.Add(new("wiring", true, rel, call));
         }
 
         // 3) Routes the Server calls and the Gateway does not serve — on the APP itself, not on the reference.
@@ -347,6 +352,9 @@ public static class AppDoctorCommand
         return manifest.RootElement.GetProperty("frameworkOwned").EnumerateArray().Select(e => e.GetString()!).ToList();
     }
 
+    /// <summary>How doctor names the validator scan when an app's Gateway lacks it.</summary>
+    internal const string ValidatorScan = "validators registered (the scan that registers every IValidator<> of the assembly — without it a controller's validators are never invoked and nothing fails; copy the foreach after the repository/service scan)";
+
     /// <summary>
     /// The calls that wire a host together: <c>app.UseX</c> / <c>app.MapX</c>, <c>.AddX(</c>, and the session
     /// cookie's name being set. A generic argument keeps its last name only (<c>UseMiddleware&lt;AuditRefusalMiddleware&gt;</c>),
@@ -372,6 +380,12 @@ public static class AppDoctorCommand
         // and an earlier one kept the limit it read once, whatever the app's settings said later.
         if (Regex.IsMatch(code, @"GetRequiredService<PartitionedRateLimiter<HttpContext>>\(\)\.AcquireAsync"))
             calls.Add("request limits per signed-in user (the general limit that runs after UseAuthentication — copy the AddRateLimiter block, the PartitionedRateLimiter registration and the app.Use after UseAuthentication)");
+        // The validator scan (a `foreach` over the assembly's types, so no call names it). An app generated
+        // before the template had it compiles, runs and passes its tests while every controller receives an
+        // EMPTY validator set: Mtd ran without its two validators for months (2026-12-12), and these lines were
+        // printed under "not checked". FluentValidation's own AddValidatorsFromAssembly… is the same wiring.
+        if (Regex.IsMatch(code, @"typeof\(\s*(?:FluentValidation\.)?IValidator<>\s*\)|\.AddValidatorsFromAssembly"))
+            calls.Add(ValidatorScan);
         return calls;
 
         static string Short(string generic) => generic.Length == 0 ? "" :

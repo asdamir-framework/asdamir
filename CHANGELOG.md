@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.18.1` | — |
+| `Asdamir.Tools` | `2.18.1` | `2.18.2` built, pending publish |
 | `Asdamir.Web` | `2.18.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,27 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.18.2] — 2026-12-12 — doctor reports validators that are never registered
+
+### Fixed
+- **`asdamir app doctor` did not report a Gateway whose validators never run.** The generated Gateway
+  registers every `IValidator<>` of its assembly with a `foreach`. An app generated before that scan existed
+  has none: its `<Name>DtoValidator` classes compile, its controllers receive an empty validator set, every
+  test passes, and no request is ever validated by them. Doctor compares `Program.cs` by its calls, a `foreach`
+  is not a call, and the scan's lines were printed under "NOT CHECKED" — which is never a failure. Found
+  upgrading a real app that had run without its two validators for months.
+  Doctor now lists it under MISSING WIRING ("validators registered …") and exits 1. It is reported only for a
+  Gateway that has a validator class or injects `IValidator<…>` (an app with no validators is asked for
+  nothing), and FluentValidation's own `AddValidatorsFromAssembly…` counts as the same wiring.
+- No template changed; a generated app is the same as 2.18.1.
+
+### Upgrade note
+- **Run `asdamir app doctor` on every app generated before the validator scan existed** (it lists the scan if
+  the app lacks it). Adding the scan turns the validators ON: requests they refuse were accepted until now.
+  Read what each validator requires before deploying, and run the app's tests with the scan in place.
+- Measured: on the affected app's old `Program.cs` doctor lists the finding and exits 1; on the same app after
+  its upgrade, and on an app with no validators, it lists nothing.
 
 ## [Tools 2.18.1] — 2026-12-12 — the shared-name check can be copied into an older app as it is
 
