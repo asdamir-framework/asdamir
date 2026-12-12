@@ -18,8 +18,8 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.19.0` | — |
-| `Asdamir.Web` | `2.19.0` | `2.19.1` built, pending publish |
+| `Asdamir.Tools` | `2.19.0` | `2.19.1` built, pending publish |
+| `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,13 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.19.1] — 2026-12-12 — a generated app pins Asdamir.Web 2.19.1
+
+### Changed
+- `asdamir new app` pins **Asdamir.Web 2.19.1** (`AsdamirFileUpload` takes its HTTP client at the moment of
+  sending — below). No template changed; an existing app raises the `Asdamir.Web` version in its
+  `Directory.Packages.props`.
 
 ## [Web 2.19.1] — 2026-12-12 — `AsdamirFileUpload` takes its HTTP client when it sends, not when the page renders
 
