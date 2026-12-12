@@ -18,8 +18,8 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.18.2` | — |
-| `Asdamir.Web` | `2.18.0` | `2.18.1` built, pending publish |
+| `Asdamir.Tools` | `2.18.2` | `2.18.3` built, pending publish |
+| `Asdamir.Web` | `2.18.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,13 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.18.3] — 2026-12-12 — a generated app pins Asdamir.Web 2.18.1
+
+### Changed
+- `asdamir new app` pins **Asdamir.Web 2.18.1** (the `AsdamirFilePicker` fix below). No template changed; an
+  existing app raises the `Asdamir.Web` version in its `Directory.Packages.props` (`asdamir app doctor` lists
+  the pin as behind).
 
 ## [Web 2.18.1] — 2026-12-12 — a refused second choice in `AsdamirFilePicker` tells the page the first file is gone
 
