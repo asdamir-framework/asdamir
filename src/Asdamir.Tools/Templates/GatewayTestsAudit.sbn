@@ -235,6 +235,9 @@ public sealed class AuditTrailTests
         store.Entries.Select(e => e.Action).Should().Equal("auditprobe.post", "audittargetprobe.post", "probe.period-close");
     }
 
+    // ── The three members below are self-contained (every type is written in full) so that an app generated
+    //    by an older tool can copy them into its own AuditTrailTests as they are. ──
+
     [Fact]
     public void No_two_write_endpoints_of_this_app_share_an_audit_action_name()
     {
@@ -242,33 +245,39 @@ public sealed class AuditTrailTests
         // [AuditAction("…")] to one of them (two overloads of one method name collide under either rule).
         using var factory = new SmokeFactory();
 
-        SharedActionNames(factory, typeof(Program).Assembly).Should().BeEmpty();
+        // Joined, so a failure lists EVERY shared name: a collection assertion prints only the first.
+        string.Join("\n", SharedActionNames(factory, typeof(Program).Assembly)).Should().BeEmpty();
     }
 
     [Fact]
     public void The_shared_name_check_sees_two_endpoints_under_one_name()
     {
         // Proof that the check above can fail: two test-only endpoints carry "probe.period-close" on purpose.
+        // (Under the verb rule the test probes share more names; this one is shared under either rule.)
         using var factory = new SmokeFactory();
 
-        SharedActionNames(factory, typeof(AuditTrailTests).Assembly).Should().ContainSingle().Which.Should().StartWith("probe.period-close: ");
+        SharedActionNames(factory, typeof(AuditTrailTests).Assembly)
+            .Should().Contain(s => s.StartsWith("probe.period-close: ", StringComparison.Ordinal));
     }
 
     // "<name>: <endpoint>, <endpoint>" for every audit action name that more than one audited write endpoint of
     // the assembly would be recorded under, by the rule this host is configured with.
-    private static List<string> SharedActionNames(WebApplicationFactory<Program> factory, System.Reflection.Assembly assembly)
+    private static List<string> SharedActionNames(
+        Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory, System.Reflection.Assembly assembly)
     {
-        var configuration = factory.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>();
+        var services = factory.Services;
+        var configuration = (Microsoft.Extensions.Configuration.IConfiguration)services.GetService(typeof(Microsoft.Extensions.Configuration.IConfiguration))!;
+        var endpoints = (Microsoft.AspNetCore.Routing.EndpointDataSource)services.GetService(typeof(Microsoft.AspNetCore.Routing.EndpointDataSource))!;
         var named = new List<(string Name, string Endpoint)>();
-        foreach (var endpoint in factory.Services.GetRequiredService<Microsoft.AspNetCore.Routing.EndpointDataSource>().Endpoints)
+        foreach (var endpoint in endpoints.Endpoints)
         {
             var d = endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>();
             if (d is null || d.ControllerTypeInfo.Assembly != assembly) continue;
-            if (endpoint.Metadata.GetMetadata<SkipAuditAttribute>() is not null) continue;
-            var meta = endpoint.Metadata.GetMetadata<AuditActionAttribute>();
+            if (endpoint.Metadata.GetMetadata<{{ GatewayNamespace }}.Audit.SkipAuditAttribute>() is not null) continue;
+            var meta = endpoint.Metadata.GetMetadata<{{ GatewayNamespace }}.Audit.AuditActionAttribute>();
             foreach (var method in endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>()?.HttpMethods ?? [])
-                if (AuditRequest.IsStateChanging(method))
-                    named.Add((AuditRequest.ActionName(d, meta, method, configuration), $"{method} {d.ControllerName}.{d.MethodInfo.Name}"));
+                if ({{ GatewayNamespace }}.Audit.AuditRequest.IsStateChanging(method))
+                    named.Add(({{ GatewayNamespace }}.Audit.AuditRequest.ActionName(d, meta, method, configuration), $"{method} {d.ControllerName}.{d.MethodInfo.Name}"));
         }
         return [.. named.GroupBy(n => n.Name).Where(g => g.Select(n => n.Endpoint).Distinct().Count() > 1)
             .Select(g => $"{g.Key}: {string.Join(", ", g.Select(n => n.Endpoint).Distinct())}")];
