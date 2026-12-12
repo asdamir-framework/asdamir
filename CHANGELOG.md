@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.18.2` | — |
-| `Asdamir.Web` | `2.18.0` | — |
+| `Asdamir.Web` | `2.18.0` | `2.18.1` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,27 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.18.1] — 2026-12-12 — a refused second choice in `AsdamirFilePicker` tells the page the first file is gone
+
+### Fixed
+- **`AsdamirFilePicker` dropped a selected file without telling the page.** With a file selected, choosing a
+  second one that the picker refuses (larger than `MaxFileSize`, or not matching `Accept`) removed the first
+  file's card and showed the error — and raised nothing. A page keeps the file it got from `OnFileSelected`
+  until `OnCleared`; so the page still held the first file, and its upload button sent a file the user no
+  longer saw and had just tried to replace. `OnCleared` is now raised in that case (the earlier file also
+  cannot be read any more: the native input is recreated). A refused choice with no file selected still raises
+  nothing; a second ACCEPTED choice still raises only `OnFileSelected`. Reported by Recon, measured through
+  the real `InputFile`.
+- Four tests through the real `InputFile` (too large, wrong type, nothing selected, accepted → accepted),
+  proven red by two mutations. `docs/ui-components.md` now says when each event is raised, and that a file
+  must be read before `Clear()`.
+
+### Upgrade note
+- A page that listens to `OnCleared` needs no change and is now protected. **A page that does not listen to
+  `OnCleared` is not protected by this fix** — it keeps a removed file whatever the picker does; add the
+  handler and drop the file there.
+- No public type or parameter changed.
 
 ## [Tools 2.18.2] — 2026-12-12 — doctor reports validators that are never registered
 

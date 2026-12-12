@@ -431,6 +431,22 @@ the last two take the limit or the extension as `{0}`). They were English for ev
 app's confirmation dialog read "Confirm / Cancel / OK". A value the page passes (`CancelText="…"`,
 `Title="…"`) still wins.
 
+### `AsdamirFilePicker`: what the page is told, and when
+
+The picker chooses and checks a file (`Accept`, `MaxFileSize`); it does not read or send it. The page gets
+the file from `OnFileSelected` and owns the upload.
+
+| Event | Raised when |
+|---|---|
+| `OnFileSelected(IBrowserFile)` | a chosen or dropped file passes the checks — also a second one, which replaces the first |
+| `OnCleared` | the picker stops holding a file the page was given: the user presses × on the card, **or chooses another file that is refused** (wrong type, too large) while one was selected (Web 2.18.1+) |
+
+A page keeps the file it was given until `OnCleared`, and drops it there. Before Web 2.18.1 a refused second
+choice removed the card and showed the error but raised nothing: the page still held the first file, and its
+upload button sent a file the user no longer saw. A refused choice with no file selected raises nothing, and
+neither does `Clear()` (the page called it). **Read the file before calling `Clear()`** — clearing recreates
+the native input, and a file handed out earlier cannot be read afterwards.
+
 Since Web 2.18.0 the error boundary (`AsdamirErrorBoundary`, `ErrorBoundary.*`) and the security components —
 `AuthorizeView`, `AuthenticationGuard`, `AccessDenied`, `AccessDeniedInfo`, `RedirectToLogin` — do too
 (`Component.AccessDenied`, `.SignIn`, `.SignInRequired`, `.GoHome`, `.GoBack`, …, `AccessDeniedInfo.*`). They

@@ -127,10 +127,18 @@
     /// <summary>
     /// Raised when a file passes the <see cref="Accept"/>/<see cref="MaxFileSize"/> checks, carrying the
     /// selected <see cref="IBrowserFile"/>. The component does not read the content — the caller streams it.
+    /// Read the file BEFORE calling <see cref="Clear"/>: clearing recreates the native input, and a file handed
+    /// out earlier cannot be read afterwards.
     /// </summary>
     [Parameter] public EventCallback<IBrowserFile> OnFileSelected { get; set; }
 
-    /// <summary>Raised when the user removes the selected file via the card's × button.</summary>
+    /// <summary>
+    /// Raised when the picker stops holding a file the page was given: the user removes it with the card's ×
+    /// button, or chooses another file that is REFUSED (wrong type, too large) while one was selected — the
+    /// card is gone then, and the earlier file can no longer be read. Not raised by a refused choice when no
+    /// file was selected, by a second accepted choice (<see cref="OnFileSelected"/> replaces the file), or by
+    /// <see cref="Clear"/>. A page drops its reference to the file here.
+    /// </summary>
     [Parameter] public EventCallback OnCleared { get; set; }
 
     private IBrowserFile? _file;
@@ -193,24 +201,33 @@
 
         if (!IsAccepted(file))
         {
-            _error = Asdamir.Web.UI.Services.ComponentText.Format(
-                FileTypeNotAllowedText ?? Text("FilePicker.TypeNotAllowed", EnglishTypeNotAllowed), EnglishTypeNotAllowed, Path.GetExtension(file.Name));
-            _file = null;
-            _inputKey++;
+            await RefuseAsync(Asdamir.Web.UI.Services.ComponentText.Format(
+                FileTypeNotAllowedText ?? Text("FilePicker.TypeNotAllowed", EnglishTypeNotAllowed), EnglishTypeNotAllowed, Path.GetExtension(file.Name)));
             return;
         }
 
         if (MaxFileSize > 0 && file.Size > MaxFileSize)
         {
-            _error = Asdamir.Web.UI.Services.ComponentText.Format(
-                FileTooLargeText ?? Text("FilePicker.TooLarge", EnglishTooLarge), EnglishTooLarge, FormatFileSize(MaxFileSize));
-            _file = null;
-            _inputKey++;
+            await RefuseAsync(Asdamir.Web.UI.Services.ComponentText.Format(
+                FileTooLargeText ?? Text("FilePicker.TooLarge", EnglishTooLarge), EnglishTooLarge, FormatFileSize(MaxFileSize)));
             return;
         }
 
         _file = file;
         await OnFileSelected.InvokeAsync(file);
+    }
+
+    // A refused choice leaves the picker with NO file: the native input now holds the refused one, and it is
+    // recreated so the same file can be chosen again — after which a file handed out earlier can no longer be
+    // read. So when a file had been accepted before, the page is told it is gone (OnCleared). Until Web 2.18.1
+    // the card disappeared and the page was told nothing: it kept, and could send, a file the user no longer saw.
+    private async Task RefuseAsync(string error)
+    {
+        var hadFile = _file is not null;
+        _error = error;
+        _file = null;
+        _inputKey++;
+        if (hadFile) await OnCleared.InvokeAsync();
     }
 
     private async Task RemoveFileAsync()
