@@ -441,7 +441,7 @@ means stays with the page**.
 
 ```razor
 <AsdamirFileUpload Url="api/statements"
-                   HttpClientName="AdminApi"
+                   ClientFactory="AuthedApiAsync"
                    MaxFileSize="20_000_000" Accept=".csv,.xlsx"
                    Fields="@(new Dictionary<string, string> { ["source"] = _source })"
                    CanUpload="@(() => _source is null ? L["Upload.ChooseSource"].Value : null)"
@@ -457,7 +457,9 @@ means stays with the page**.
 | Parameter | Meaning |
 |---|---|
 | `Url` (required) | where the file is posted; relative to the client's base address |
-| `Client` / `HttpClientName` | the page's own `HttpClient`, or the name of one in `IHttpClientFactory` (null = its default). The component adds no authorization of its own |
+| `ClientFactory` (Web 2.19.1+) | asked for the `HttpClient` **at the moment of sending, every time**; wins over the two below. **Use this in a generated app**: pass the page's `AuthedApiAsync`, which reads the access token from the session per call |
+| `Client` / `HttpClientName` | a fixed `HttpClient`, or the name of one in `IHttpClientFactory` (null = its default). Whatever authorizes it is what it carried when the page rendered — a token copied then is expired an hour later. For an API that needs no per-call authorization |
+| `OnSending` (Web 2.19.1+) | called with the request just before it is sent, every time: add what must be current and is not on the client (`Accept-Language` after the user changed language) |
 | `MaxFileSize` (required, bytes) | **one number for both checks**: the picker refuses a larger choice and the stream that is sent stops there. Keep it equal to the API endpoint's own limit |
 | `Accept`, `Title`, `Hint`, `Disabled` | passed to the picker |
 | `FieldName` (`file`), `Fields` | the file's form field, and other fields sent with it |
@@ -471,7 +473,11 @@ means stays with the page**.
 - The body is **streamed**: the file is read from the browser in pieces as it is sent and is never held in the
   server's memory. Measured in a browser with a 5 MB file whose hash the API returned.
 - A refused upload (any non-success status) keeps the file selected, so the user corrects what the answer
-  named and sends again.
+  named and sends again. When a non-success answer nevertheless ENDS the upload ("this file was uploaded
+  before", answered as `409`), the page empties the picker itself: `@ref` the component and call `Clear()`
+  (Web 2.19.1+; it does not raise `OnSelectionChanged`).
+- The component adds no authorization of its own. A failure of `ClientFactory` or `OnSending` is reported like
+  a request that got no answer (`OnFailed`, the file stays).
 - A missing `Url` or a `MaxFileSize` of 0 throws when the page renders — a mistake of the page, not a message
   for its user.
 - Texts: `FileUpload.Upload`, `FileUpload.Failed` (seeded in three languages, like every component text).

@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.19.0` | — |
-| `Asdamir.Web` | `2.19.0` | — |
+| `Asdamir.Web` | `2.19.0` | `2.19.1` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,31 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.19.1] — 2026-12-12 — `AsdamirFileUpload` takes its HTTP client when it sends, not when the page renders
+
+### Fixed
+- **`AsdamirFileUpload` could not be used with a generated app's own authorization.** A generated page reads
+  the access token from the session just before every call (`AuthedApiAsync`), because a token copied once is
+  an expired token an hour later. The component took a fixed `HttpClient` (or a factory name, whose handlers
+  cannot reach the session): a file sent from a page that had stayed open carried the token of the moment the
+  page rendered, the API answered 401 and the session ended. New: **`ClientFactory`** — asked for the client at
+  the moment of sending, every time (`ClientFactory="AuthedApiAsync"`), winning over `Client` /
+  `HttpClientName`; and **`OnSending`** — the request, just before it leaves, for a header that must be current
+  (`Accept-Language`). A failure of either is reported like a request that got no answer. Reported by Recon
+  before it moved a page to the component; 2.19.0 was released without trying the component in a page written
+  the way the generator writes pages.
+- **`Clear()`** on the component: the page empties the picker after an answer that is not a success and still
+  ends the upload (a `409` "uploaded before"). `ClearOnSuccess` looks at the status code only.
+
+### Tests
+- Five unit tests (a token renewed between two sends is the one sent; the hook runs once per send; a failing
+  factory or hook sends nothing and keeps the file; `Clear()`), four mutations red. The browser tests now run
+  on a page that takes its client per call, as a generated page does.
+
+### Upgrade note
+- A page already on 2.19.0 with `Client="…"`: if that client carries a per-session token, switch to
+  `ClientFactory`. Nothing else changes; no parameter was removed.
 
 ## [Tools 2.19.0] — 2026-12-12 — a generated app gets `AsdamirFileUpload`
 

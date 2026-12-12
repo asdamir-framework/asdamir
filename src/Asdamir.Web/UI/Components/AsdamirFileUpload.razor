@@ -58,6 +58,22 @@
     /// </summary>
     [Parameter] public string? HttpClientName { get; set; }
 
+    /// <summary>
+    /// Asked for the HTTP client AT THE MOMENT OF SENDING, every time — wins over <see cref="Client"/> and
+    /// <see cref="HttpClientName"/>. For a page whose authorization is read per call: a generated app's pages
+    /// take the access token from the session just before each request (<c>AuthedApiAsync</c>), because a
+    /// token copied when the page rendered is an expired token an hour later. Pass that method here:
+    /// <c>ClientFactory="AuthedApiAsync"</c>. A failure of the factory is reported like a failed request.
+    /// </summary>
+    [Parameter] public Func<Task<HttpClient>>? ClientFactory { get; set; }
+
+    /// <summary>
+    /// Called with the request just before it is sent, every time — to add what must be current at that moment
+    /// and is not on the client (a header that follows the user's language, a correlation id). The file and
+    /// the fields are already in it. A failure here is reported like a failed request.
+    /// </summary>
+    [Parameter] public Func<HttpRequestMessage, Task>? OnSending { get; set; }
+
     /// <summary>Name of the form field the file is sent in. Default <c>file</c>.</summary>
     [Parameter] public string FieldName { get; set; } = "file";
 
@@ -148,6 +164,20 @@
             throw new InvalidOperationException("AsdamirFileUpload needs MaxFileSize, a positive number of bytes: the picker refuses a larger file and the stream that is sent stops there.");
     }
 
+    /// <summary>
+    /// Empties the picker from the page: for an answer that is not a success status and still ends the upload
+    /// ("this file was uploaded before" answered as 409 is an expected outcome, not something to correct and
+    /// resend). Removes the component's own message too. Does not raise <see cref="OnSelectionChanged"/> — the
+    /// page is the one asking.
+    /// </summary>
+    public void Clear()
+    {
+        _file = null;
+        _message = null;
+        _picker?.Clear();
+        StateHasChanged();
+    }
+
     /// <summary>Sends the selected file now — what the button does. Does nothing when no file is selected or one is being sent.</summary>
     public Task UploadAsync() => SendAsync();
 
@@ -177,9 +207,10 @@
             return;
         }
 
-        var client = Client ?? (HostServices.GetService(typeof(IHttpClientFactory)) as IHttpClientFactory)?.CreateClient(HttpClientName ?? string.Empty);
-        if (client is null)
-            throw new InvalidOperationException("AsdamirFileUpload has no HttpClient: pass Client, or register IHttpClientFactory (services.AddHttpClient()).");
+        var fixedClient = ClientFactory is not null ? null
+            : Client ?? (HostServices.GetService(typeof(IHttpClientFactory)) as IHttpClientFactory)?.CreateClient(HttpClientName ?? string.Empty);
+        if (ClientFactory is null && fixedClient is null)
+            throw new InvalidOperationException("AsdamirFileUpload has no HttpClient: pass ClientFactory or Client, or register IHttpClientFactory (services.AddHttpClient()).");
 
         var file = _file;
         _message = null;
@@ -187,6 +218,9 @@
         StateHasChanged();
         try
         {
+            // Asked for now, not when the page rendered: what authorizes the call must be current (see ClientFactory).
+            var client = fixedClient ?? await ClientFactory!();
+
             // Streamed: the body is read from the browser in pieces as it is sent. The SAME limit the picker
             // applied — a file the browser misreported stops here instead of being read without bound.
             using var body = new MultipartFormDataContent();
@@ -199,6 +233,7 @@
             body.Add(content, FieldName, file.Name);
 
             using var request = new HttpRequestMessage(HttpMethod.Post, Url) { Content = body };
+            if (OnSending is not null) await OnSending(request);
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, _disposed.Token);
 
             await OnResponse.InvokeAsync(response);
