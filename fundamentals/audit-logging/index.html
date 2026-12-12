@@ -1966,8 +1966,9 @@ file, <code>AuditRefusalMiddleware</code> (Tools 2.4.1+), registered in <code>Pr
   with the reason <code>403 — not permitted</code> / <code>401 — not signed in</code>. Before Tools 2.4.1 the filter recorded it as
   a <strong>success</strong>: those results carry no status code until they execute, and the filter read the untouched 200.</li>
 </ul>
-<p>The console's own API (AppManagement) records a write rejected by automatic validation the same way. Its
-unnamed endpoints keep the controller-and-verb name.</p>
+<p>The console's own API (AppManagement) records a write rejected by automatic validation the same way. An
+endpoint of its API without <code>[AuditAction]</code> is still named by controller and verb, and a test fails when two
+of them share a name.</p>
 <h3 id="sign-in-and-the-other-auth-actions">Sign-in and the other auth actions<a class="headerlink" href="#sign-in-and-the-other-auth-actions" title="Permanent link">&para;</a></h3>
 <p>Nobody is signed in on a sign-in request, so the filter has no user to record. The generated auth controller
 (Tools 2.5.1+) therefore labels each action and names the account it was about:</p>
