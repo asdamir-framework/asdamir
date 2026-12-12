@@ -2956,7 +2956,7 @@ answer, empty the picker after an accepted upload and keep the file after a refu
 message when another file is chosen. <code>AsdamirFileUpload</code> does all of them except one — <strong>what the answer
 means stays with the page</strong>.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>&lt;AsdamirFileUpload Url=&quot;api/statements&quot;
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>                   HttpClientName=&quot;AdminApi&quot;
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>                   ClientFactory=&quot;AuthedApiAsync&quot;
 <a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>                   MaxFileSize=&quot;20_000_000&quot; Accept=&quot;.csv,.xlsx&quot;
 <a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>                   Fields=&quot;@(new Dictionary&lt;string, string&gt; { [&quot;source&quot;] = _source })&quot;
 <a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>                   CanUpload=&quot;@(() =&gt; _source is null ? L[&quot;Upload.ChooseSource&quot;].Value : null)&quot;
@@ -2981,8 +2981,16 @@ means stays with the page</strong>.</p>
 <td>where the file is posted; relative to the client's base address</td>
 </tr>
 <tr>
+<td><code>ClientFactory</code> (Web 2.19.1+)</td>
+<td>asked for the <code>HttpClient</code> <strong>at the moment of sending, every time</strong>; wins over the two below. <strong>Use this in a generated app</strong>: pass the page's <code>AuthedApiAsync</code>, which reads the access token from the session per call</td>
+</tr>
+<tr>
 <td><code>Client</code> / <code>HttpClientName</code></td>
-<td>the page's own <code>HttpClient</code>, or the name of one in <code>IHttpClientFactory</code> (null = its default). The component adds no authorization of its own</td>
+<td>a fixed <code>HttpClient</code>, or the name of one in <code>IHttpClientFactory</code> (null = its default). Whatever authorizes it is what it carried when the page rendered — a token copied then is expired an hour later. For an API that needs no per-call authorization</td>
+</tr>
+<tr>
+<td><code>OnSending</code> (Web 2.19.1+)</td>
+<td>called with the request just before it is sent, every time: add what must be current and is not on the client (<code>Accept-Language</code> after the user changed language)</td>
 </tr>
 <tr>
 <td><code>MaxFileSize</code> (required, bytes)</td>
@@ -3026,7 +3034,11 @@ means stays with the page</strong>.</p>
 <li>The body is <strong>streamed</strong>: the file is read from the browser in pieces as it is sent and is never held in the
   server's memory. Measured in a browser with a 5 MB file whose hash the API returned.</li>
 <li>A refused upload (any non-success status) keeps the file selected, so the user corrects what the answer
-  named and sends again.</li>
+  named and sends again. When a non-success answer nevertheless ENDS the upload ("this file was uploaded
+  before", answered as <code>409</code>), the page empties the picker itself: <code>@ref</code> the component and call <code>Clear()</code>
+  (Web 2.19.1+; it does not raise <code>OnSelectionChanged</code>).</li>
+<li>The component adds no authorization of its own. A failure of <code>ClientFactory</code> or <code>OnSending</code> is reported like
+  a request that got no answer (<code>OnFailed</code>, the file stays).</li>
 <li>A missing <code>Url</code> or a <code>MaxFileSize</code> of 0 throws when the page renders — a mistake of the page, not a message
   for its user.</li>
 <li>Texts: <code>FileUpload.Upload</code>, <code>FileUpload.Failed</code> (seeded in three languages, like every component text).</li>
