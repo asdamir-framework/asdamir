@@ -16,7 +16,7 @@ permissions all come from AppManagement through the Gateway).
 | `<Name>.Mobile` | `net10.0-android` | MAUI host — native shell + `BlazorWebView`, DI, `appsettings.json` |
 | `<Name>.Mobile.Shared` | `net10.0` | Razor class library — pages, layout, services (the UI) |
 | `<Name>.Mobile.Data` | `net10.0` | SQLite offline cache |
-| `<Name>.Mobile.Shared.Tests` | `net10.0` | xUnit tests (token store contract, …) |
+| `<Name>.Mobile.Shared.Tests` | `net10.0` | xUnit tests: the token store contract, and (Tools 2.20.0+) sign-in, two-step sign-in, token renewal and password change against a stand-in Gateway |
 
 Android is the default target; iOS/Windows are present but commented in `<Name>.Mobile.csproj`.
 
@@ -36,6 +36,14 @@ running the app's Gateway**, reachable from the device — not `localhost`. For 
 - **Auth is token-based** (not the web's HttpOnly cookie): `MobileAuthService` posts to
   `gateway/auth/login`, stores the access + refresh tokens in **SecureStorage** (`ITokenStore`), and
   `MobileApiClient` stamps `Authorization: Bearer …` on every call.
+- **A sign-in has five outcomes, and the screen tells them apart (Tools 2.20.0+):** signed in; a second step
+  is required; credentials refused; too many attempts (`429`); the Gateway could not be reached (no answer,
+  or `5xx`). Before, the last four were all "invalid username or password" — and an account with two-step
+  sign-in could not sign in at all, because the Gateway answers it with a token for the second step and no
+  session tokens. The app now asks for the code and posts it to `gateway/auth/twofactor/verify`.
+- **Sign-out is local.** It removes the tokens from the device. The Gateway has no sign-out call, so the
+  refresh token is not revoked on the server: it stays usable until it expires, the user's sessions are ended
+  from the console, or the password is changed.
 - **Auto-refresh on 401:** `MobileApiClient` refreshes the token once via `gateway/auth/refresh` and
   retries; if that fails it clears the tokens and routes to `/login`. See
   [Authentication](fundamentals/authentication.md#per-app-login-mobile-token-flow).
@@ -54,7 +62,13 @@ running the app's Gateway**, reachable from the device — not `localhost`. For 
 
 - **Login** (`/login`) — INSPINIA-styled card with a **language selector** (TR/EN/RU), **theme toggle**
   (light/dark), a **password show/hide eye**, and a **Forgot password** link. Posts to the Gateway.
+- **Two-step sign-in** — when the account requires it, the login card asks for the code that was sent
+  (`autocomplete="one-time-code"`) and has its own "wrong or expired code" message.
 - **Forgot password** (`/forgot-password`) — emails a reset link via `gateway/auth/forgot-password`.
+- **Change password** (`/change-password`, Tools 2.20.0+; in the drawer) — current password, new password
+  twice. The rule for the new password is the app's password policy, applied by the Gateway: a refusal is
+  shown in the Gateway's own words, in the language the screen is in. A change ends every session of the
+  user, so the app returns to the login screen.
 - **App shell** (authed) — a top **app bar** (hamburger + brand) and a **left navigation drawer** that
   reads the menu items from the **DB** (`gateway/menu` → AsdamirVault `dbo.Menus`, AppId-scoped,
   filtered by the user's permissions), with the signed-in user and a logout.
@@ -88,6 +102,16 @@ The dev Gateway uses a self-signed ASP.NET HTTPS certificate the device won't tr
 MAUI app's gateway `HttpClient` accepts any server certificate (guarded by `#if DEBUG`, never in
 Release) so the device can reach the dev Gateway over HTTPS. For a physical device also open the host
 firewall to the Gateway port.
+
+### What is and is not verified
+
+- `dotnet test tests/<Name>.Mobile.Shared.Tests` runs anywhere (no device, no workload): 22 tests.
+- The framework's own suite builds the generated Android head on every run where the `maui-android` workload
+  is installed, and says loudly when it is not. **Nothing here runs the app on a device or an emulator**: the
+  screens, SecureStorage on a real keychain and the WebView are not exercised by any test.
+- The screen texts of login / two-step / forgot / change password are a table compiled into the app
+  (`UiState`, tr / en / ru), not the app's central localization: an operator cannot change them, and they are
+  available before the first call to the Gateway. The dashboard's texts do come from the Gateway.
 
 ## Conventions
 

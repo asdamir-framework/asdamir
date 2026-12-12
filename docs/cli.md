@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.19.2` | — |
+| `Asdamir.Tools` | `2.19.2` | `2.20.0` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -202,7 +202,7 @@ setup — see [free vs commercial mode](#asdamir-new-app-free-vs-commercial-mode
 | `new page <Name>` | A Blazor CRUD page (DataGrid + edit dialog + delete confirm) **plus** its localization seed (`localize_<plural>.sql`) and an idempotent, role-based **menu + permission seed** (`seed_menu_<plural>.sql`, AppId-scoped). `--icon` sets the nav icon. See [below](#asdamir-new-page-localization-menu-permission-seeds). |
 | `new feature <Name>` | **The one-command path for a complete CRUD feature** — an entity slice (Gateway) + a CRUD page (Server) + the menu/permission & localization seeds, in one go. Runs from the app root and **applies the entity migration automatically** (`--no-db` to skip); `--vault-connection` also applies the AsdamirVault menu/permission seed. See [below](#asdamir-new-feature). |
 | `new module <Name>` | A self-registering [module](fundamentals/modules.md) project |
-| `new mobile <Name>` | A .NET MAUI **Blazor Hybrid** app — `.Mobile` (Android host) + `.Mobile.Shared` (UI) + `.Mobile.Data` (SQLite) + tests. Login, left nav drawer, dashboard; talks to the app's Gateway. See [Mobile App](mobile.md). |
+| `new mobile <Name>` | A .NET MAUI **Blazor Hybrid** app — `.Mobile` (Android host) + `.Mobile.Shared` (UI) + `.Mobile.Data` (SQLite) + tests. Login (with two-step sign-in and distinct failure messages, Tools 2.20.0+), change password, left nav drawer, dashboard; talks to the app's Gateway. The generated tests cover sign-in, token renewal and password change against a stand-in Gateway. See [Mobile App](mobile.md). |
 | `add field <Name>` | Adds **one column**: patches the entity + DTO and writes + applies an **idempotent** `ALTER TABLE` (`--no-db` to skip). **A partial operation** — the stored procedures, repository, service, validator, page and localization are **not** updated, and until they are the new value is dropped on save. See [below](#asdamir-add-field-a-partial-operation). |
 
 **A generated app starts with its rules written down (Tools 2.16.0).** `new app` writes a `CLAUDE.md` at the

@@ -43,10 +43,19 @@ or `TaskCanceledException`) returns `null` and **never throws to the UI**. Each 
 `JsonContent`** (retry-safe). `GetCachedAsync<T>(path, cacheKey)` writes fresh responses to the SQLite cache
 and serves the cached copy when offline (`FromCache` flag).
 
-**Auth — `MobileAuthService`** (`MobileAuthService.sbn`). `LoginAsync` → `gateway/auth/login`;
-`RefreshAsync` → `gateway/auth/refresh` (rotates both tokens); `LogoutAsync` → clears tokens;
-`IsAuthenticatedAsync`; `GetCurrentUserAsync` decodes the JWT payload **locally** (no network).
-**AUD007:** never log password/email/raw token — only an 8-char access-token prefix.
+**Auth — `MobileAuthService`** (`MobileAuthService.sbn`). `LoginAsync` → `gateway/auth/login` and returns a
+`SignInResult` (Tools 2.20.0): `SignedIn`, `TwoFactorRequired` (+ the token for `VerifyTwoFactorAsync` →
+`gateway/auth/twofactor/verify`), `InvalidCredentials`, `InvalidCode`, `TooManyAttempts` (429), `Unreachable`
+(no answer or 5xx). **Never collapse these into one message** — an account with two-step sign-in gets no
+tokens from the first call. `ChangePasswordAsync(current, new, culture)` → `gateway/auth/change-password` as
+the signed-in user with `Accept-Language`; a 422 carries the password policy's own sentence.
+`RefreshAsync` → `gateway/auth/refresh` (rotates both tokens, one at a time); `LogoutAsync` clears the
+tokens ON THE DEVICE only (the Gateway has no sign-out call); `IsAuthenticatedAsync`; `GetCurrentUserAsync`
+decodes the JWT payload **locally** (no network).
+**AUD007:** never log a password, a code, an e-mail or a token.
+**Tests:** `tests/<Name>.Mobile.Shared.Tests/AuthServiceTests.cs` drives the service against a stand-in
+Gateway — add a case there when a new answer shape is handled. A `.sbn` file is rendered by the CLI's own
+engine: `{{ x }}` inside a C# raw string is read as a template member, so build such JSON by concatenation.
 
 **Localization — `MobileLocalizationService`** (`MobileLocalizationService.sbn`). Loads
 `gateway/localization/all?culture=…` and caches in-process; `SupportedCultures` = `tr-TR`/`en-US`/`ru-RU`,

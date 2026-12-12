@@ -168,6 +168,7 @@ public static class MobileCommand
             ($"src/{name}.Mobile.Shared/Layout/MainLayout.razor",                  "MobileSharedMainLayout"),
             ($"src/{name}.Mobile.Shared/Pages/Login.razor",                        "MobileSharedLoginPage"),
             ($"src/{name}.Mobile.Shared/Pages/ForgotPassword.razor",               "MobileSharedForgotPasswordPage"),
+            ($"src/{name}.Mobile.Shared/Pages/ChangePassword.razor",               "MobileSharedChangePasswordPage"),
             ($"src/{name}.Mobile.Shared/Pages/Home.razor",                         "MobileSharedHomePage"),
             ($"src/{name}.Mobile.Shared/Services/UiState.cs",                       "MobileUiState"),
             ($"src/{name}.Mobile.Shared/Services/MobileAuthService.cs",            "MobileAuthService"),
@@ -184,6 +185,7 @@ public static class MobileCommand
             ($"tests/{name}.Mobile.Shared.Tests/{name}.Mobile.Shared.Tests.csproj","MobileSharedTestsCsproj"),
             ($"tests/{name}.Mobile.Shared.Tests/Usings.cs",                        "ServerTestsUsings"),
             ($"tests/{name}.Mobile.Shared.Tests/TokenStoreContractTests.cs",       "MobileTokenStoreTests"),
+            ($"tests/{name}.Mobile.Shared.Tests/AuthServiceTests.cs",              "MobileAuthServiceTests"),
         };
 
         var written = 0;

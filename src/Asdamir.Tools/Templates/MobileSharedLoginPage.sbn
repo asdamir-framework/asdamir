@@ -33,6 +33,29 @@
             <div class="auth-sub">@Ui.T("subtitle")</div>
         </div>
 
+        @if (_twoFactorToken is not null)
+        {
+            @* Second step: the account uses two-step sign-in and the code was sent to the user. *@
+            <EditForm Model="@_code" OnValidSubmit="OnVerifyAsync">
+                <div class="auth-sub">@Ui.T("codeInfo")</div>
+                <div class="auth-field">
+                    <label>@Ui.T("code")</label>
+                    <InputText @bind-Value="_code.Value" inputmode="numeric" autocomplete="one-time-code" />
+                </div>
+
+                @if (!string.IsNullOrEmpty(_error))
+                {
+                    <div class="auth-error">@_error</div>
+                }
+
+                <button class="btn btn-block" type="submit" disabled="@_busy">
+                    @(_busy ? Ui.T("signingIn") : Ui.T("verify"))
+                </button>
+                <a class="auth-forgot" href="/login" @onclick="BackToPassword" @onclick:preventDefault="true">@Ui.T("back")</a>
+            </EditForm>
+        }
+        else
+        {
         <EditForm Model="@_form" OnValidSubmit="OnSubmitAsync">
             <DataAnnotationsValidator />
             <div class="auth-field">
@@ -69,6 +92,7 @@
 
             <a class="auth-forgot" href="/forgot-password">@Ui.T("forgot")</a>
         </EditForm>
+        }
     </div>
 </div>
 
@@ -82,17 +106,53 @@
     public void Dispose() => Ui.OnChange -= OnUiChanged;
     private void OnUiChanged() => InvokeAsync(StateHasChanged);
 
-    private async Task OnSubmitAsync()
+    // Set while the second step is shown; null on the password step.
+    private string? _twoFactorToken;
+    private readonly CodeForm _code = new();
+
+    private Task OnSubmitAsync() => RunAsync(() => Auth.LoginAsync(_form.Email, _form.Password));
+
+    private Task OnVerifyAsync() => RunAsync(() => Auth.VerifyTwoFactorAsync(_twoFactorToken!, _code.Value.Trim()));
+
+    private void BackToPassword()
+    {
+        _twoFactorToken = null;
+        _code.Value = "";
+        _error = null;
+    }
+
+    private async Task RunAsync(Func<Task<SignInResult>> step)
     {
         _busy = true; _error = null;
         try
         {
-            var ok = await Auth.LoginAsync(_form.Email, _form.Password);
-            if (!ok) { _error = Ui.T("invalid"); return; }
-            Nav.NavigateTo("/", replace: true);
+            var result = await step();
+            switch (result.Outcome)
+            {
+                case SignInOutcome.SignedIn:
+                    Nav.NavigateTo("/", replace: true);
+                    break;
+                case SignInOutcome.TwoFactorRequired:
+                    _twoFactorToken = result.TwoFactorToken;
+                    _code.Value = "";
+                    break;
+                // Each of these asks the user for something different, so each has its own sentence.
+                case SignInOutcome.InvalidCredentials: _error = Ui.T("invalid"); break;
+                case SignInOutcome.InvalidCode: _error = Ui.T("codeInvalid"); break;
+                case SignInOutcome.TooManyAttempts: _error = Ui.T("tooMany"); break;
+                default: _error = Ui.T("unreachable"); break;
+            }
         }
-        catch (Exception ex) { _error = $"Hata: {ex.GetType().Name}"; }
+        catch (Exception)
+        {
+            _error = Ui.T("unreachable");
+        }
         finally { _busy = false; }
+    }
+
+    private sealed class CodeForm
+    {
+        public string Value { get; set; } = "";
     }
 
     private sealed class LoginForm

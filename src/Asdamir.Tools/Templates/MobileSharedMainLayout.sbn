@@ -35,6 +35,10 @@
                     </a>
                 }
             </nav>
+            <a class="drawer-item" href="/change-password" @onclick="() => _open = false">
+                <span class="drawer-item-ico">*</span>
+                <span>@Ui.T("cpTitle")</span>
+            </a>
             <button class="drawer-logout" @onclick="LogoutAsync">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 17l5-5-5-5M21 12H9M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/></svg>
                 <span>@Ui.T("logout")</span>

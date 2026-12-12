@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.19.2` | — |
+| `Asdamir.Tools` | `2.19.2` | `2.20.0` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,39 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.20.0] — 2026-12-13 — the mobile app: two-step sign-in, password change, tests, and a build that is checked
+
+### Fixed (`asdamir new mobile`)
+- **An account with two-step sign-in could not sign in on mobile.** The Gateway answers such an account with a
+  token for the second step and no session tokens; the app read "no tokens" as "wrong password". The login
+  card now asks for the code and completes the sign-in at `gateway/auth/twofactor/verify`.
+- **Every failed sign-in was "invalid username or password"** — also too many attempts (`429`), a server error
+  and no network. They are five outcomes now, each with its own sentence; an unexpected error showed the
+  Turkish literal `Hata: <type>` in every language.
+- `MobileAuthService.sbn` carried a literal date in its header instead of the generation time.
+
+### Added
+- **Change password** screen (`/change-password`, in the drawer): the Gateway applies the app's password policy
+  and its refusal is shown in its own words, in the screen's language; a change ends every session and the
+  app returns to login.
+- **19 generated tests** of the auth service against a stand-in Gateway (`AuthServiceTests`): each sign-in
+  outcome, the two steps, single renewal for several rejected calls, the password change (who it is sent as,
+  in which language, what ends). The generated suite was three token-store tests.
+- **The framework builds what it generates.** A scaffold test runs the generated mobile tests and builds the
+  Android head (`net10.0-android`, `android-arm64`) where the `maui-android` workload is installed — and skips
+  loudly where it is not. Until now no suite built the head.
+
+### Not changed, and said
+- Sign-out is local: the Gateway has no sign-out call, so the refresh token is not revoked on the server.
+- The login-side texts are compiled into the app, not read from the app's localization.
+- Nothing runs the app on a device or an emulator.
+
+### Upgrade note
+- An existing mobile app: take `Services/MobileAuthService.cs`, `Pages/Login.razor`, `Pages/ChangePassword.razor`
+  and the new keys of `Services/UiState.cs` from a freshly generated app; `LoginAsync` now returns a
+  `SignInResult` instead of `bool` (a caller of the old signature does not compile — on purpose). `asdamir
+  app doctor` does not cover a mobile app.
 
 ## [Tools 2.19.2] — 2026-12-12 — doctor sees the two generated files Tools 2.13.4 changed
 
