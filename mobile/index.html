@@ -1471,6 +1471,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#what-is-and-is-not-verified" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is and is not verified
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1672,6 +1683,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#what-is-and-is-not-verified" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is and is not verified
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1743,7 +1765,7 @@ permissions all come from AppManagement through the Gateway).</p>
 <tr>
 <td><code>&lt;Name&gt;.Mobile.Shared.Tests</code></td>
 <td><code>net10.0</code></td>
-<td>xUnit tests (token store contract, …)</td>
+<td>xUnit tests: the token store contract, and (Tools 2.20.0+) sign-in, two-step sign-in, token renewal and password change against a stand-in Gateway</td>
 </tr>
 </tbody>
 </table>
@@ -1761,6 +1783,14 @@ running the app's Gateway</strong>, reachable from the device — not <code>loca
 <li><strong>Auth is token-based</strong> (not the web's HttpOnly cookie): <code>MobileAuthService</code> posts to
   <code>gateway/auth/login</code>, stores the access + refresh tokens in <strong>SecureStorage</strong> (<code>ITokenStore</code>), and
   <code>MobileApiClient</code> stamps <code>Authorization: Bearer …</code> on every call.</li>
+<li><strong>A sign-in has five outcomes, and the screen tells them apart (Tools 2.20.0+):</strong> signed in; a second step
+  is required; credentials refused; too many attempts (<code>429</code>); the Gateway could not be reached (no answer,
+  or <code>5xx</code>). Before, the last four were all "invalid username or password" — and an account with two-step
+  sign-in could not sign in at all, because the Gateway answers it with a token for the second step and no
+  session tokens. The app now asks for the code and posts it to <code>gateway/auth/twofactor/verify</code>.</li>
+<li><strong>Sign-out is local.</strong> It removes the tokens from the device. The Gateway has no sign-out call, so the
+  refresh token is not revoked on the server: it stays usable until it expires, the user's sessions are ended
+  from the console, or the password is changed.</li>
 <li><strong>Auto-refresh on 401:</strong> <code>MobileApiClient</code> refreshes the token once via <code>gateway/auth/refresh</code> and
   retries; if that fails it clears the tokens and routes to <code>/login</code>. See
   <a href="../fundamentals/authentication/#per-app-login-mobile-token-flow">Authentication</a>.</li>
@@ -1779,7 +1809,13 @@ running the app's Gateway</strong>, reachable from the device — not <code>loca
 <ul>
 <li><strong>Login</strong> (<code>/login</code>) — INSPINIA-styled card with a <strong>language selector</strong> (TR/EN/RU), <strong>theme toggle</strong>
   (light/dark), a <strong>password show/hide eye</strong>, and a <strong>Forgot password</strong> link. Posts to the Gateway.</li>
+<li><strong>Two-step sign-in</strong> — when the account requires it, the login card asks for the code that was sent
+  (<code>autocomplete="one-time-code"</code>) and has its own "wrong or expired code" message.</li>
 <li><strong>Forgot password</strong> (<code>/forgot-password</code>) — emails a reset link via <code>gateway/auth/forgot-password</code>.</li>
+<li><strong>Change password</strong> (<code>/change-password</code>, Tools 2.20.0+; in the drawer) — current password, new password
+  twice. The rule for the new password is the app's password policy, applied by the Gateway: a refusal is
+  shown in the Gateway's own words, in the language the screen is in. A change ends every session of the
+  user, so the app returns to the login screen.</li>
 <li><strong>App shell</strong> (authed) — a top <strong>app bar</strong> (hamburger + brand) and a <strong>left navigation drawer</strong> that
   reads the menu items from the <strong>DB</strong> (<code>gateway/menu</code> → AsdamirVault <code>dbo.Menus</code>, AppId-scoped,
   filtered by the user's permissions), with the signed-in user and a logout.</li>
@@ -1809,6 +1845,16 @@ and fail with <code>NETSDK1047</code>. The template omits it — build/deploy a 
 MAUI app's gateway <code>HttpClient</code> accepts any server certificate (guarded by <code>#if DEBUG</code>, never in
 Release) so the device can reach the dev Gateway over HTTPS. For a physical device also open the host
 firewall to the Gateway port.</p>
+<h3 id="what-is-and-is-not-verified">What is and is not verified<a class="headerlink" href="#what-is-and-is-not-verified" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>dotnet test tests/&lt;Name&gt;.Mobile.Shared.Tests</code> runs anywhere (no device, no workload): 22 tests.</li>
+<li>The framework's own suite builds the generated Android head on every run where the <code>maui-android</code> workload
+  is installed, and says loudly when it is not. <strong>Nothing here runs the app on a device or an emulator</strong>: the
+  screens, SecureStorage on a real keychain and the WebView are not exercised by any test.</li>
+<li>The screen texts of login / two-step / forgot / change password are a table compiled into the app
+  (<code>UiState</code>, tr / en / ru), not the app's central localization: an operator cannot change them, and they are
+  available before the first call to the Gateway. The dashboard's texts do come from the Gateway.</li>
+</ul>
 <h2 id="conventions">Conventions<a class="headerlink" href="#conventions" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Token lifetimes are <strong>DB-driven per app</strong> (<code>AppConfigurations</code> → <code>Jwt:AccessTokenLifetimeMinutes</code> /
