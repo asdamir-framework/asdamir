@@ -85,6 +85,14 @@ route does not have leaves the target empty — it never falls back to another r
 affect the request. An app generated before 2.17.0 gets this by taking the current `Audit/Audit.cs`
 (`asdamir app doctor` lists the file as differing).
 
+**A test lists the endpoints that would be recorded without a target (Tools 2.23.1+).**
+`Every_audited_write_endpoint_whose_route_carries_a_value_names_its_target` (in the generated
+`AuditTrailTests`) reads the app's endpoint table and fails with a list of the write endpoints whose route
+has values and whose entry would name none of them: no `id` / `code` / `key`, and no `TargetRoute` — or a
+`TargetRoute` the route does not have. A write with no value in its address (a create, a bulk action) is not
+listed: there is nothing to name. The test is self-contained; an app generated earlier copies it, together
+with its twin that proves the check can fail and the test-only `AuditUntargetedProbeController`.
+
 ### Refused requests are recorded too
 
 A filter runs only when the action runs. A request refused **before** its action — not signed in (`401`), not

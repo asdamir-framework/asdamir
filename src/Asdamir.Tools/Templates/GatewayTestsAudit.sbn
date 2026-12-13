@@ -293,6 +293,64 @@ public sealed class AuditTrailTests
             .Should().Contain(s => s.StartsWith("probe.period-close: ", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void Every_audited_write_endpoint_whose_route_carries_a_value_names_its_target()
+    {
+        // The entry's target is read from the route: `id`, else `code`, else `key`, or the value the endpoint
+        // names. A value under another name (`periods/{periodId}/close`) leaves the entry without a target —
+        // it is written, it just cannot say what was acted on. Name it:
+        // [AuditAction("…", "<Type>", TargetRoute = "periodId")].
+        using var factory = new SmokeFactory();
+
+        string.Join("\n", TargetlessWrites(factory, typeof(Program).Assembly)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void The_target_check_sees_an_endpoint_whose_route_value_the_trail_does_not_read()
+    {
+        // Proof that the check above can fail, for both of its reasons: one test-only endpoint carries its
+        // record under `periodId` and names no target route; another names a route value it does not have.
+        using var factory = new SmokeFactory();
+
+        var listed = TargetlessWrites(factory, typeof(AuditTrailTests).Assembly);
+        listed.Should().Contain(s => s.Contains("__audit-untargeted/{periodId}", StringComparison.Ordinal) && s.Contains("none of its values", StringComparison.Ordinal));
+        listed.Should().Contain(s => s.Contains("is not a value of this route", StringComparison.Ordinal));
+        // Control: the endpoint that names `periodId` correctly is not listed.
+        listed.Should().NotContain(s => s.EndsWith("/close — ", StringComparison.Ordinal) || s.Contains("{id}/close", StringComparison.Ordinal));
+    }
+
+    // "<METHOD> <route> — <why>" for every audited write endpoint of the assembly whose route has values and
+    // whose audit entry would name none of them as its target.
+    private static List<string> TargetlessWrites(
+        Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory, System.Reflection.Assembly assembly)
+    {
+        string[] probed = ["id", "code", "key"];
+        var endpoints = (Microsoft.AspNetCore.Routing.EndpointDataSource)factory.Services.GetService(typeof(Microsoft.AspNetCore.Routing.EndpointDataSource))!;
+        var found = new List<string>();
+        foreach (var endpoint in endpoints.Endpoints.OfType<Microsoft.AspNetCore.Routing.RouteEndpoint>())
+        {
+            var d = endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>();
+            if (d is null || d.ControllerTypeInfo.Assembly != assembly) continue;
+            if (endpoint.Metadata.GetMetadata<{{ GatewayNamespace }}.Audit.SkipAuditAttribute>() is not null) continue;
+            var method = (endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>()?.HttpMethods ?? [])
+                .FirstOrDefault({{ GatewayNamespace }}.Audit.AuditRequest.IsStateChanging);
+            if (method is null) continue;
+            var values = endpoint.RoutePattern.Parameters.Select(p => p.Name).ToList();
+            if (values.Count == 0) continue;   // nothing in the address to name
+            var meta = endpoint.Metadata.GetMetadata<{{ GatewayNamespace }}.Audit.AuditActionAttribute>();
+            string? why = null;
+            if (!string.IsNullOrEmpty(meta?.TargetRoute))
+            {
+                if (!values.Contains(meta.TargetRoute, StringComparer.OrdinalIgnoreCase))
+                    why = "TargetRoute \"" + meta.TargetRoute + "\" is not a value of this route";
+            }
+            else if (!probed.Any(k => values.Contains(k, StringComparer.OrdinalIgnoreCase)))
+                why = "none of its values (" + string.Join(", ", values) + ") is one the trail reads";
+            if (why is not null) found.Add(method + " " + endpoint.RoutePattern.RawText + " — " + why);
+        }
+        return [.. found.Distinct().Order()];
+    }
+
     // "<name>: <endpoint>, <endpoint>" for every audit action name that more than one audited write endpoint of
     // the assembly would be recorded under, by the rule this host is configured with.
     private static List<string> SharedActionNames(
@@ -438,6 +496,20 @@ public sealed class AuditProbeController : ControllerBase
     [HttpPost("answers-403")]
     [AllowAnonymous]
     public IActionResult AnswersForbidden() => Forbid();
+}
+
+/// <summary>
+/// TEST ONLY: a write whose route carries its record under a name the trail does not read, and names no
+/// target route — what the target check must list. Loaded into the test host by <see cref="SmokeFactory"/>.
+/// </summary>
+[ApiController]
+[Route("__audit-untargeted/{periodId}")]
+public sealed class AuditUntargetedProbeController : ControllerBase
+{
+    /// <summary>Open to every caller; its audit entry has no target.</summary>
+    [HttpPost]
+    [AllowAnonymous]
+    public IActionResult Write() => Ok();
 }
 
 /// <summary>

@@ -20,9 +20,9 @@ dotnet tool install -g Asdamir.Tools
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
 | `Asdamir.Core` | `2.6.0` | — |
-| `Asdamir.Data` | `2.9.1` | — |
+| `Asdamir.Data` | `2.9.1` | `2.9.2` built, pending publish |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.23.0` | — |
+| `Asdamir.Tools` | `2.23.0` | `2.23.1` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but

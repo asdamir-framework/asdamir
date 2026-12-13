@@ -42,8 +42,10 @@
          in that language's Excel. Additive. Asked for by Recon (2026-12-10). -->
     <!-- PATCH 2.9.0 -> 2.9.1: security dependency refresh — Microsoft.* / System.* 10.0.15 -> 10.0.16 and a
          Microsoft.Bcl.Cryptography 10.0.16 pin (CVE-2026-128145 / GHSA-jhxf-6qff-p2jg, high, denial of service:
-         10.0.0–10.0.15 are affected; Microsoft.IdentityModel.Tokens pulls 10.0.2). No API or behaviour change. -->
-    <Version>2.9.1</Version>
+         10.0.0–10.0.15 are affected; Microsoft.IdentityModel.Tokens pulls 10.0.2). No API or behaviour change.
+         2.9.2: CentralAuditForwarder.StopAsync no longer throws ObjectDisposedException when the host disposed
+         the forwarder before stopping it; what it still held is written to the log. -->
+    <Version>2.9.2</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Data + background processing for Asdamir: Dapper multi-DB repositories, DB-backed configuration, Hangfire jobs, transactional outbox (mail/SMS dispatch).</Description>
     <PackageTags>dapper;outbox;hangfire;sql-server;oracle;postgresql;mail;sms;background-jobs</PackageTags>

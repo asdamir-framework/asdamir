@@ -109,7 +109,8 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
   `key`; an endpoint whose route names it differently says so —
   `[AuditAction("period.close", "Period", TargetRoute = "periodId")]`. An endpoint without `[AuditAction]` is
   named `<controller>.<action method>` (`Audit:DefaultActionName` in the Gateway's `appsettings.json`); two
-  write endpoints never share a name (`AuditTrailTests` fails on it). A write refused for an invalid body is
+  write endpoints never share a name, and a write whose route carries a value names it as its target
+  (`AuditTrailTests` fails on either). A write refused for an invalid body is
   recorded too — a test asserting "no entry" for a 400 is wrong.
 
 ### Tests

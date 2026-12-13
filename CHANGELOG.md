@@ -16,9 +16,9 @@ sentence that was, when this was written, three releases stale.
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
 | `Asdamir.Core` | `2.6.0` | — |
-| `Asdamir.Data` | `2.9.1` | — |
+| `Asdamir.Data` | `2.9.1` | `2.9.2` built, pending publish |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.23.0` | — |
+| `Asdamir.Tools` | `2.23.0` | `2.23.1` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,26 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.23.1 · Data 2.9.2] — 2026-12-13 — a test lists the writes that would be recorded without a target
+
+### Fixed (Data 2.9.2)
+- **`CentralAuditForwarder.StopAsync` threw `ObjectDisposedException` when the host had disposed the forwarder
+  before stopping it.** A commercial app's test host torn down early reached a disposed token source and the
+  whole shutdown failed — an intermittent red in a generated app's own tests. A stop after a dispose now ends
+  quietly, and entries still queued are written to the log like any other undelivered entry.
+
+### Added
+- **`Every_audited_write_endpoint_whose_route_carries_a_value_names_its_target`** in the generated
+  `AuditTrailTests`. An endpoint whose route carries its record under a name the trail does not read
+  (`periods/{periodId}/close` without `TargetRoute`) was recorded with an empty target, and nothing said so.
+  The test reads the endpoint table and lists such endpoints, and a `TargetRoute` the route does not have.
+  Its twin proves the check can fail on a test-only endpoint.
+
+### Upgrade note
+- An existing app copies the two tests, the `TargetlessWrites` helper and `AuditUntargetedProbeController`
+  from a freshly generated `AuditTrailTests.cs` (every type is written in full). Expect it to list endpoints
+  on first run: each needs `TargetRoute = "<route value>"` on its `[AuditAction]`.
 
 ## [Tools 2.23.0] — 2026-12-13 — a read a caller may not make is in the audit trail
 

@@ -193,6 +193,17 @@ public sealed class CentralAuditForwarder : BackgroundService, ICentralAuditWrit
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         _queue.Writer.TryComplete(); // from here on, Write() logs instead of queueing
+
+        // A host can dispose its services before it stops them (a test host torn down early does). Nothing can
+        // be sent any more — the token source and the spool are gone — so what is still queued is written to
+        // the log, and the stop ends quietly instead of failing the host's shutdown.
+        if (Volatile.Read(ref _disposed) == 1)
+        {
+            while (_queue.Reader.TryRead(out var lost))
+                Undelivered([lost], "the host disposed the forwarder before stopping it");
+            return;
+        }
+
         await base.StopAsync(cancellationToken).ConfigureAwait(false);
 
         if (ExecuteTask is { IsCompleted: false })
