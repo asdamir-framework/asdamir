@@ -2262,6 +2262,24 @@ the Gateway rejects every token.</p>
 <li>Refresh tokens are <strong>SHA-256 hashed before storage</strong> — the raw token never touches the database.</li>
 <li><strong>Rotation on use:</strong> every refresh issues a new token and invalidates the old one. The spend is <strong>atomic</strong> — when two requests present the same token at once, exactly one is rotated.</li>
 <li><strong>Reuse detection:</strong> presenting an already-rotated token revokes the user's entire token tree (theft response). The loser of a concurrent race is a second spend like any other and is handled the same way, so a client must serialize its own refreshes (one refresh in flight per session).</li>
+<li><strong>A session has a maximum lifetime</strong> (Tools 2.22.0, <code>AsdamirVault_217</code>). A refresh token is single-use and
+  every renewal issues a new one, so without a limit a session that keeps renewing never ends. Each session
+  carries the moment of its sign-in; a renewal hands that moment on to the next token, and a renewal is
+  refused once the session is older than <code>Session:MaxLifetimeHours</code> — the user signs in again. The setting is
+  the console's own row (default <strong>12</strong>), a managed app's row read by the control plane (default <strong>720</strong>, 30
+  days), or a free-mode app's own row (720). <code>0</code> switches the limit off. A refresh token also never expires
+  later than its session ends. A token refused for this reason is not revoked: reaching the limit is not a
+  sign of a copied token, so the user's other sessions go on. The last access token issued before the limit
+  stays valid until it expires (its own lifetime, minutes). Idle sign-out (<code>Session:IdleSeconds</code>) is a
+  different rule: it ends a session nobody is using; this one ends a session however much it is used.</li>
+<li><strong>Sign-out ends the session where the tokens are issued</strong> (Tools 2.21.0). A generated app's sign-out — the
+  web app's <code>/logout</code>, the mobile app's <code>LogoutAsync</code> — posts the session's refresh token to
+  <code>gateway/auth/logout</code>. In a commercial app the Gateway passes it to <code>app-logout</code> on the control plane; a
+  free-mode Gateway spends it in its own database. The token is spent exactly as a refresh spends it and no
+  new one is issued, so a copy of it renews nothing afterwards. The endpoint needs no access token (sign-out
+  must work after it expired), accepts only a token of this app, and always answers 204. If the Gateway
+  cannot be reached the user is still signed out locally and the failure is logged. An app generated before
+  2.21.0 only forgets the tokens on its own side until it is upgraded (<code>asdamir app doctor</code> lists it).</li>
 <li><strong>Context binding:</strong> a refresh token is redeemable only where it was issued — a console token at the console refresh endpoint, an app token at that app's <code>app-refresh</code>.</li>
 <li>Expiry is checked against <code>DateTime.UtcNow</code>.</li>
 </ul>
@@ -2299,6 +2317,11 @@ that app, never the admin pool):</p>
 <td><code>gateway/auth/refresh</code></td>
 <td><code>api/admin/auth/app-refresh</code></td>
 <td>rotate the refresh token → fresh app-scoped token pair</td>
+</tr>
+<tr>
+<td><code>gateway/auth/logout</code></td>
+<td><code>api/admin/auth/app-logout</code></td>
+<td>sign-out: the refresh token is spent and nothing is issued for it (always 204)</td>
 </tr>
 <tr>
 <td><code>gateway/auth/forgot-password</code></td>
