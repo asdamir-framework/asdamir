@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.22.0` | — |
+| `Asdamir.Tools` | `2.22.0` | `2.23.0` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,21 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.23.0] — 2026-12-13 — a read a caller may not make is in the audit trail
+
+### Added
+- **A read answered `403` is recorded.** Until now only state-changing requests left an entry, so a signed-in
+  user working through addresses they have no right to read left no trace. The refusal middleware now
+  records a `GET` answered `403` — caller, endpoint, target — once per caller, endpoint and target in ten
+  minutes (a list that reloads would otherwise write an entry per request).
+  `Audit:RecordRefusedReads = false` switches it off.
+- Not recorded, by decision: a read answered `401` (nobody to name; an expired session would write one per
+  page element) and successful reads.
+
+### Upgrade note
+- An existing app: `asdamir app doctor` lists `Audit/Audit.cs` as different; replace it. No `Program.cs`
+  change. The trail starts to receive refused reads from that moment; nothing stored is renamed.
 
 ## [Tools 2.22.0] — 2026-12-13 — a session has a maximum lifetime
 

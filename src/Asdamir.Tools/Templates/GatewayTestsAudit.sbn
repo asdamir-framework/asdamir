@@ -66,14 +66,47 @@ public sealed class AuditTrailTests
     }
 
     [Fact]
-    public async Task A_refused_read_is_not_recorded()
+    public async Task A_read_by_nobody_is_not_recorded()
     {
-        // Control: same host, same endpoint, same refusal — only the verb differs.
+        // Control: same host, same endpoint — a 401 on a read names nobody and is left out on purpose.
         using var factory = new SmokeFactory();
 
         (await SendAsync(factory, HttpMethod.Get, "__audit-probe/7", token: null)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         factory.AuditEntries.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_read_a_signed_in_user_may_not_make_is_recorded_once_and_names_the_user()
+    {
+        using var factory = new SmokeFactory();
+
+        // Asked three times, as a page that reloads would: one entry, not three.
+        for (var i = 0; i < 3; i++)
+            (await SendAsync(factory, HttpMethod.Get, "__audit-probe/7", UserToken())).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var entry = factory.AuditEntries.Should().ContainSingle("the same refused read is recorded once in ten minutes").Subject;
+        entry.UserId.Should().Be(41);
+        entry.TargetId.Should().Be("7");
+        entry.Result.Should().Be("failure");
+        entry.ErrorMessage.Should().Be({{ GatewayNamespace }}.Audit.AuditRequest.RefusedReadReason);
+
+        // Another record of the same kind is another thing reached for: its own entry.
+        (await SendAsync(factory, HttpMethod.Get, "__audit-probe/8", UserToken())).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        factory.AuditEntries.Should().HaveCount(2);
+        factory.AuditEntries.Select(e => e.TargetId).Should().BeEquivalentTo("7", "8");
+    }
+
+    [Fact]
+    public void The_same_refused_read_is_recorded_again_after_ten_minutes_and_not_before()
+    {
+        var reads = new {{ GatewayNamespace }}.Audit.RefusedReads();
+        var start = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+
+        reads.Admit("41", "probe.read", "7", start).Should().BeTrue();
+        reads.Admit("41", "probe.read", "7", start.AddMinutes(9)).Should().BeFalse("nine minutes is inside the ten-minute window");
+        reads.Admit("42", "probe.read", "7", start.AddMinutes(9)).Should().BeTrue("another caller is another entry");
+        reads.Admit("41", "probe.read", "7", start.AddMinutes(11)).Should().BeTrue("eleven minutes after the recorded one");
     }
 
     [Fact]

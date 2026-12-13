@@ -267,6 +267,8 @@ public sealed class AuditRefusalMiddleware(RequestDelegate next, ILogger<AuditRe
     // A throttled address is recorded ONCE a minute: the first refusal says an attack (or a broken client) is
     // under way; the thousand that follow say nothing new and would bury everything else in the trail.
     private readonly UnsignedRefusals _throttled = new(perMinute: 1);
+    // A read a caller may not make: recorded once per caller, endpoint and target in ten minutes.
+    private readonly RefusedReads _reads = new();
 
     public async Task InvokeAsync(HttpContext http)
     {
@@ -280,11 +282,16 @@ public sealed class AuditRefusalMiddleware(RequestDelegate next, ILogger<AuditRe
         var status = http.Response.StatusCode;
         var throttledRequest = status == StatusCodes.Status429TooManyRequests;
         if (!throttledRequest && status is not (StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden)) return;
-        if (!AuditRequest.IsStateChanging(http.Request.Method)) return;
+        // A READ is recorded only when it was refused with 403: a known caller reached for data they may not
+        // see. A 401 on a read names nobody (and every expired session would write one per page element), and
+        // a throttled read says nothing the limiter's own log does not.
+        var read = !AuditRequest.IsStateChanging(http.Request.Method);
+        if (read && !AuditRequest.IsRefusedReadToRecord(http, status)) return;
         if (http.Items.ContainsKey(AuditRequest.RecordedKey)) return;
 
         var endpoint = http.GetEndpoint();
         if (endpoint?.Metadata.GetMetadata<SkipAuditAttribute>() is not null) return;
+        if (read && endpoint?.Metadata.GetMetadata<ControllerActionDescriptor>() is null) return;   // a path that is no endpoint of the app
 
         // A refused request still matched its endpoint (routing runs first), so it is labelled exactly as the
         // filter would have labelled it. With no endpoint at all the path is the only thing known about it.
@@ -307,8 +314,13 @@ public sealed class AuditRefusalMiddleware(RequestDelegate next, ILogger<AuditRe
             // The rate limiter turned the request away (sign-in attempts, mostly). Once a minute per address.
             if (_throttled.Admit(ip ?? "unknown", DateTime.UtcNow) == UnsignedRefusals.Verdict.Drop) return;
         }
+        else if (read)
+        {
+            if (!_reads.Admit(userId?.ToString() ?? userName ?? ip ?? "unknown", action, targetId, DateTime.UtcNow)) return;
+            reason = AuditRequest.RefusedReadReason;
+        }
         // A caller nobody can be held to account for is bounded: anyone on the network can send unsigned
-        // writes, and each would otherwise become an audit entry. A signed-in user's refusals are never dropped.
+        // writes, and each would otherwise become an audit entry. A signed-in user's refused WRITES are never dropped.
         else if (http.User.Identity?.IsAuthenticated != true)
         {
             switch (_unsigned.Admit(ip ?? "unknown", DateTime.UtcNow))
@@ -353,9 +365,48 @@ internal sealed class UnsignedRefusals(int perMinute = UnsignedRefusals.PerMinut
     }
 }
 
+/// <summary>
+/// Bounds how often ONE refused read becomes an audit entry: the same caller refused the same read is recorded
+/// once in <see cref="Window"/>. A page that asks again every few seconds (a list that reloads, a poll) would
+/// otherwise write an entry per request and bury the trail. In memory, one per application.
+/// </summary>
+public sealed class RefusedReads
+{
+    public static readonly TimeSpan Window = TimeSpan.FromMinutes(10);
+    private const int MaxTracked = 10_000;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> _last = new();
+
+    /// <summary>True when this refusal is to be recorded (the first of its kind in the window).</summary>
+    public bool Admit(string who, string action, string? target, DateTime nowUtc)
+    {
+        if (_last.Count > MaxTracked) _last.Clear();   // many callers at once: start over rather than grow
+        var key = who + "|" + action + "|" + target;
+        var now = nowUtc.Ticks;
+        var recorded = false;
+        _last.AddOrUpdate(key, _ => { recorded = true; return now; },
+            (_, last) => { if (now - last >= Window.Ticks) { recorded = true; return now; } return last; });
+        return recorded;
+    }
+}
+
 /// <summary>What the filter and the refusal middleware must agree on.</summary>
 public static class AuditRequest
 {
+    /// <summary>Turns the recording of refused reads off (<c>false</c>). Absent = on.</summary>
+    public const string RecordRefusedReadsSetting = "Audit:RecordRefusedReads";
+
+    /// <summary>The stored reason of a refused read. Stable text.</summary>
+    public const string RefusedReadReason = "403 — a read was refused: not permitted (the same refusal is recorded once in ten minutes)";
+
+    /// <summary>
+    /// A refused READ that belongs in the trail: a <c>GET</c> answered 403, unless
+    /// <see cref="RecordRefusedReadsSetting"/> is <c>false</c>. Not 401 (nobody to name), not HEAD / OPTIONS.
+    /// </summary>
+    public static bool IsRefusedReadToRecord(HttpContext http, int status)
+        => status == StatusCodes.Status403Forbidden
+           && HttpMethods.IsGet(http.Request.Method)
+           && !string.Equals(http.RequestServices.GetService<IConfiguration>()?[RecordRefusedReadsSetting], "false", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// The setting that chooses how an endpoint WITHOUT <see cref="AuditActionAttribute"/> is named:
     /// <c>Method</c> = <c>&lt;controller&gt;.&lt;action method&gt;</c> (<c>reporting.close-period</c>), anything else or

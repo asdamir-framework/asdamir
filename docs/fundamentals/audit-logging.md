@@ -104,7 +104,15 @@ app.UseGlobalExceptionHandling();
   the handler turns into `403`; only from outside does the middleware see that status. Moved after
   `UseAuthentication()`, it misses those requests (the generated tests go red if it is moved).
 - A request is recorded **once**: the filter marks the requests it took, and the middleware skips them.
-- Reads are not recorded, and neither is an endpoint marked `[SkipAudit]`.
+- **A read answered `403` is recorded (Tools 2.23.0+)**: a known caller reached for data they may not see.
+  The entry names the caller, the endpoint and the target, with result `failure` and the reason
+  `403 — a read was refused: not permitted (the same refusal is recorded once in ten minutes)`. The same
+  caller refused the same read is recorded **once in ten minutes** — a page that reloads or polls would
+  otherwise write an entry per request. Only `GET`; only a request that matched an endpoint.
+  `Audit:RecordRefusedReads = false` (the Gateway's configuration) switches it off.
+- **Not recorded, on purpose:** a read answered `401` (it names nobody, and every expired session would write
+  one per page element — the sign-in entries and the application log cover it), a successful read, and an
+  endpoint marked `[SkipAudit]`.
 - **Unsigned** refusals are bounded to 20 a minute per address — anyone on the network can send unsigned
   writes, and each would otherwise become an entry. The twentieth says the limit was reached. A signed-in
   user's refusals are never dropped. The bound is in memory, per process.
@@ -128,7 +136,7 @@ app.UseGlobalExceptionHandling();
   refused attempt to close a period is exactly what the trail is for.
 - The same path records a write that any other filter answers before the action (a resource filter's `415`
   for an unsupported media type, a custom filter's refusal): reason `<status> — answered before the action
-  ran`. A read is not recorded on any path.
+  ran`. A read is recorded only for the `403` case above.
 - **Not recorded:** a request that matched no endpoint (`404` for an unknown address, `405`): there is no
   action to name. A `404` the action returns ("no such record") is recorded like any other answer of an action.
 - A write the action (or an inner filter) refuses with `Forbid()` or `Challenge()` is recorded as a failure
