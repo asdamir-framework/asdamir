@@ -16,9 +16,9 @@ sentence that was, when this was written, three releases stale.
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
 | `Asdamir.Core` | `2.6.0` | — |
-| `Asdamir.Data` | `2.9.1` | `2.9.2` built, pending publish |
+| `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.23.0` | `2.23.1` built, pending publish |
+| `Asdamir.Tools` | `2.23.1` | `2.23.2` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,12 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.23.2] — 2026-12-13 — new apps pin Asdamir.Data 2.9.2
+
+### Changed
+- A generated app pins **Asdamir.Data 2.9.2** (the audit forwarder no longer fails a host's shutdown when it
+  was disposed before being stopped). An existing commercial app raises the pin in `Directory.Packages.props`.
 
 ## [Tools 2.23.1 · Data 2.9.2] — 2026-12-13 — a test lists the writes that would be recorded without a target
 
