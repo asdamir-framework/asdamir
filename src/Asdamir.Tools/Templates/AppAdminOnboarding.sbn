@@ -173,6 +173,8 @@ INSERT INTO @Cfg VALUES
     -- Session timeout (answered to the app by app-client-settings; the UI countdown)
     (N'Session:IdleSeconds', N'300', N'Session', N'1'),
     (N'Session:CountdownSeconds', N'30', N'Session', N'1'),
+    -- Hours after sign-in at which a session ends whatever the activity (0 = no limit).
+    (N'Session:MaxLifetimeHours', N'720', N'Session', N'1'),
     -- Token lifetimes — AppManagement reads these (AppId-scoped) when issuing this app's JWTs.
     (N'Jwt:AccessTokenLifetimeMinutes', N'60', N'Jwt', N'1'),
     (N'Jwt:RefreshTokenLifetimeDays', N'14', N'Jwt', N'1'),

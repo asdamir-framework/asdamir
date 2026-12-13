@@ -21,8 +21,13 @@ public interface IFreeIdentityRepository
     Task ChangePasswordAsync(int userId, string newHash, CancellationToken ct);
     Task RevokeAllRefreshTokensAsync(int userId, CancellationToken ct);
     Task<IReadOnlyList<string>> GetPermissionsAsync(int userId, CancellationToken ct);
-    Task CreateRefreshTokenAsync(int userId, string tokenHash, DateTime expiresAtUtc, CancellationToken ct);
+    Task CreateRefreshTokenAsync(int userId, string tokenHash, DateTime expiresAtUtc, CancellationToken ct, DateTime? sessionStartedAtUtc = null);
     Task<int?> ValidateAndRotateRefreshAsync(string tokenHash, CancellationToken ct);
+
+    /// <summary>Spends a refresh token and answers with its user and the moment its session began (the sign-in).
+    /// Refuses — without revoking anything — when the session is older than <paramref name="maxSessionLifetime"/>
+    /// (null = no maximum).</summary>
+    Task<(int UserId, DateTime SessionStartedAtUtc)?> RotateRefreshAsync(string tokenHash, TimeSpan? maxSessionLifetime, CancellationToken ct);
     /// <summary>Stores a challenge. <paramref name="codeDigest"/> is the keyed digest of the code, never the code.</summary>
     Task CreateTwoFactorChallengeAsync(string token, int userId, string codeDigest, int attempts, DateTime expiresAtUtc, CancellationToken ct);
     /// <summary>
@@ -103,23 +108,30 @@ public sealed class FreeIdentityRepository : IFreeIdentityRepository
         return rows.ToList();
     }
 
-    public async Task CreateRefreshTokenAsync(int userId, string tokenHash, DateTime expiresAtUtc, CancellationToken ct)
+    public async Task CreateRefreshTokenAsync(int userId, string tokenHash, DateTime expiresAtUtc, CancellationToken ct, DateTime? sessionStartedAtUtc = null)
     {
         using var conn = await _factory.CreateAsync(ct);
         await conn.ExecuteAsync("dbo.RefreshToken_Create",
-            new { userId, hash = tokenHash, expiresAtUtc }, commandType: CommandType.StoredProcedure);
+            new { userId, hash = tokenHash, expiresAtUtc, sessionStartedAtUtc }, commandType: CommandType.StoredProcedure);
     }
 
     public async Task<int?> ValidateAndRotateRefreshAsync(string tokenHash, CancellationToken ct)
+        => (await RotateRefreshAsync(tokenHash, null, ct))?.UserId;
+
+    public async Task<(int UserId, DateTime SessionStartedAtUtc)?> RotateRefreshAsync(string tokenHash, TimeSpan? maxSessionLifetime, CancellationToken ct)
     {
+        long? maxSessionSeconds = maxSessionLifetime is { } max && max > TimeSpan.Zero ? (long)max.TotalSeconds : null;
         using var conn = await _factory.CreateAsync(ct);
 
         // ONE statement decides who spends the token (RefreshToken_ValidateAndRotate): of two requests that
         // present the same token together, exactly one is given a new pair. A token presented again after it
         // was spent means it was copied — the procedure revokes every token of that user, and this refuses.
         var row = await conn.QuerySingleOrDefaultAsync<RotateRow>("dbo.RefreshToken_ValidateAndRotate",
-            new { hash = tokenHash }, commandType: CommandType.StoredProcedure);
-        return row is { Outcome: 1, UserId: { } userId } ? userId : null; // unknown / reused / expired → refused
+            new { hash = tokenHash, maxSessionSeconds }, commandType: CommandType.StoredProcedure);
+        // unknown / reused / expired / session past its maximum lifetime → refused
+        return row is { Outcome: 1, UserId: { } userId }
+            ? (userId, DateTime.SpecifyKind(row.SessionStartedAtUtc ?? DateTime.UtcNow, DateTimeKind.Utc))
+            : null;
     }
 
     public async Task CreateTwoFactorChallengeAsync(string token, int userId, string codeDigest, int attempts, DateTime expiresAtUtc, CancellationToken ct)
@@ -140,5 +152,6 @@ public sealed class FreeIdentityRepository : IFreeIdentityRepository
     {
         public int Outcome { get; set; }
         public int? UserId { get; set; }
+        public DateTime? SessionStartedAtUtc { get; set; }
     }
 }

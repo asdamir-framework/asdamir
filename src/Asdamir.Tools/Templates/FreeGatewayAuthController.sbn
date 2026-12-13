@@ -167,12 +167,15 @@ public sealed class AuthController : ControllerBase
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
-        var userId = await _identity.ValidateAndRotateRefreshAsync(HashToken(req.RefreshToken), ct);
-        if (userId is null) return Unauthorized(new { error = "Invalid or expired refresh token" });
+        // A session has a maximum lifetime (Session:MaxLifetimeHours, counted from the sign-in): past it the
+        // renewal is refused and the user signs in again, however active the session was.
+        var maxLifetime = MaxSessionLifetime(); // asdamir:doctor require "MaxSessionLifetime()"
+        var spent = await _identity.RotateRefreshAsync(HashToken(req.RefreshToken), maxLifetime, ct);
+        if (spent is null) return Unauthorized(new { error = "Invalid or expired refresh token" });
 
-        var user = await _identity.FindByIdAsync(userId.Value, ct);
+        var user = await _identity.FindByIdAsync(spent.Value.UserId, ct);
         if (user is null) return Unauthorized(new { error = Opaque });
-        return Ok(await IssueAsync(user, ct));
+        return Ok(await IssueAsync(user, ct, (spent.Value.SessionStartedAtUtc, maxLifetime)));
     }
 
     // Sign-out: spends the refresh token exactly as a refresh would and issues nothing for it. Without this a
@@ -287,7 +290,10 @@ public sealed class AuthController : ControllerBase
         return "tr-TR";
     }
 
-    private async Task<AppLoginResponse> IssueAsync(UserAuth user, CancellationToken ct)
+    /// <param name="session">Given by a renewal: the sign-in's moment and the limit, so the new refresh token
+    /// belongs to the same session and does not outlive it. Null = a sign-in (a session starts now).</param>
+    private async Task<AppLoginResponse> IssueAsync(UserAuth user, CancellationToken ct,
+        (DateTime StartedAtUtc, TimeSpan? Max)? session = null)
     {
         // Permissions come from the user's local roles (User_GetPermissions: UserRoles -> RolePermissions
         // -> Permissions) — the free-mode equivalent of the commercial per-app role matrix.
@@ -302,7 +308,9 @@ public sealed class AuthController : ControllerBase
 
         // Persist only the SHA-256 hash of the refresh token (never the raw value) — matches the free-mode
         // RefreshToken_Create proc + the validation path in gateway/auth/refresh.
-        await _identity.CreateRefreshTokenAsync(user.Id, HashToken(tokens.RefreshToken), tokens.RefreshExpiresAtUtc, ct);
+        var refreshExpires = tokens.RefreshExpiresAtUtc;
+        if (session is { Max: { } max } s && s.StartedAtUtc + max < refreshExpires) refreshExpires = s.StartedAtUtc + max;
+        await _identity.CreateRefreshTokenAsync(user.Id, HashToken(tokens.RefreshToken), refreshExpires, ct, session?.StartedAtUtc);
         _logger.LogInformation("Local login ok: user {UserId} -> app {AppCode}", user.Id, AppCode);
 
         return new AppLoginResponse(false, null, tokens,
@@ -321,6 +329,16 @@ public sealed class AuthController : ControllerBase
         => int.TryParse(_config[key], NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n > 0
             ? Math.Clamp(n, min, max)
             : fallback;
+
+    /// <summary>
+    /// <c>Session:MaxLifetimeHours</c> from this app's settings: how long after the sign-in a session may still
+    /// renew. Missing or not a number → 720 (30 days); 0 → no maximum; never more than ten years.
+    /// </summary>
+    private TimeSpan? MaxSessionLifetime()
+    {
+        var hours = int.TryParse(_config["Session:MaxLifetimeHours"], NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 720;
+        return hours == 0 ? null : TimeSpan.FromHours(Math.Min(hours, 24 * 3650));
+    }
 
     private string TwoFactorCodeDigest(string token, string code)
         => TwoFactorCode.Digest(_config["Security:EncryptionKey"], token, code);

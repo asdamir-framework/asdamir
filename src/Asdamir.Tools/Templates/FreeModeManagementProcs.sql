@@ -141,15 +141,21 @@ GO
 ------------------------------------------------------------------------------------------------------
 -- Sessions (refresh tokens) — no [Context] column in free mode (single audience).
 ------------------------------------------------------------------------------------------------------
+-- A database created by an earlier version of this file has no session start on its tokens yet.
+IF COL_LENGTH('dbo.RefreshTokens', 'SessionStartedAtUtc') IS NULL
+    ALTER TABLE dbo.RefreshTokens ADD [SessionStartedAtUtc] DATETIME2(7) NULL;
+GO
+
 CREATE OR ALTER PROCEDURE [dbo].[RefreshToken_Create]
-    @userId       INT,
-    @hash         NVARCHAR(256),
-    @expiresAtUtc DATETIME2(7)
+    @userId              INT,
+    @hash                NVARCHAR(256),
+    @expiresAtUtc        DATETIME2(7),
+    @sessionStartedAtUtc DATETIME2(7) = NULL   -- NULL = this token starts a session (a sign-in)
 AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT INTO dbo.RefreshTokens (UserId, TokenHash, ExpiresAtUtc)
-    VALUES (@userId, @hash, @expiresAtUtc);
+    INSERT INTO dbo.RefreshTokens (UserId, TokenHash, ExpiresAtUtc, SessionStartedAtUtc)
+    VALUES (@userId, @hash, @expiresAtUtc, ISNULL(@sessionStartedAtUtc, SYSUTCDATETIME()));
 END
 GO
 
@@ -157,40 +163,50 @@ GO
 -- revoking it in separate calls lets two requests presenting the same token both pass the reads before
 -- either writes — both are then issued a fresh pair, and reuse is never noticed in the very race it exists
 -- to catch. Outcome: 1 = spent by this call, 2 = presented again after it was spent (every token of that
--- user is revoked here), 0 = unknown, 3 = expired.
+-- user is revoked here), 0 = unknown, 3 = expired, 5 = the session is older than @maxSessionSeconds.
+--
+-- A session has a maximum lifetime: it is counted from the sign-in (SessionStartedAtUtc, handed on by each
+-- renewal), so a session that keeps renewing still ends. A token refused for that reason is NOT revoked —
+-- a revoked token presented again counts as reuse and would end the user's other sessions.
 CREATE OR ALTER PROCEDURE [dbo].[RefreshToken_ValidateAndRotate]
-    @hash NVARCHAR(256)
+    @hash              NVARCHAR(256),
+    @maxSessionSeconds BIGINT = NULL          -- NULL or 0 = no maximum
 AS
 BEGIN
     SET NOCOUNT ON;
 
     DECLARE @now DATETIME2(7) = SYSUTCDATETIME();
-    DECLARE @claimed TABLE (UserId INT NOT NULL);
+    DECLARE @limit BIGINT = NULLIF(@maxSessionSeconds, 0);
+    DECLARE @claimed TABLE (UserId INT NOT NULL, SessionStartedAtUtc DATETIME2(7) NOT NULL);
 
     UPDATE dbo.RefreshTokens
        SET RevokedAtUtc = @now
-    OUTPUT inserted.UserId INTO @claimed (UserId)
+    OUTPUT inserted.UserId, ISNULL(inserted.SessionStartedAtUtc, inserted.CreatedAtUtc)
+      INTO @claimed (UserId, SessionStartedAtUtc)
      WHERE TokenHash    = @hash
        AND RevokedAtUtc IS NULL
-       AND ExpiresAtUtc > @now;
+       AND ExpiresAtUtc > @now
+       AND (@limit IS NULL
+            OR DATEDIFF_BIG(SECOND, ISNULL(SessionStartedAtUtc, CreatedAtUtc), @now) < @limit);
 
     IF EXISTS (SELECT 1 FROM @claimed)
     BEGIN
-        SELECT TOP 1 CAST(1 AS INT) AS Outcome, UserId FROM @claimed;
+        SELECT TOP 1 CAST(1 AS INT) AS Outcome, UserId, SessionStartedAtUtc FROM @claimed;
         RETURN;
     END
 
-    DECLARE @found BIT = 0, @userId INT, @revokedAt DATETIME2(7);
+    DECLARE @found BIT = 0, @userId INT, @revokedAt DATETIME2(7), @expiresAt DATETIME2(7), @startedAt DATETIME2(7);
 
     -- A revoked row wins over any other row with the same hash: presenting a spent token is reuse.
-    SELECT TOP 1 @found = 1, @userId = UserId, @revokedAt = RevokedAtUtc
+    SELECT TOP 1 @found = 1, @userId = UserId, @revokedAt = RevokedAtUtc, @expiresAt = ExpiresAtUtc,
+                 @startedAt = ISNULL(SessionStartedAtUtc, CreatedAtUtc)
       FROM dbo.RefreshTokens
      WHERE TokenHash = @hash
      ORDER BY CASE WHEN RevokedAtUtc IS NOT NULL THEN 0 ELSE 1 END, Id DESC;
 
     IF @found = 0
     BEGIN
-        SELECT CAST(0 AS INT) AS Outcome, CAST(NULL AS INT) AS UserId;
+        SELECT CAST(0 AS INT) AS Outcome, CAST(NULL AS INT) AS UserId, CAST(NULL AS DATETIME2(7)) AS SessionStartedAtUtc;
         RETURN;
     END
 
@@ -200,11 +216,17 @@ BEGIN
            SET RevokedAtUtc = @now
          WHERE UserId = @userId AND RevokedAtUtc IS NULL;
 
-        SELECT CAST(2 AS INT) AS Outcome, @userId AS UserId;
+        SELECT CAST(2 AS INT) AS Outcome, @userId AS UserId, CAST(NULL AS DATETIME2(7)) AS SessionStartedAtUtc;
         RETURN;
     END
 
-    SELECT CAST(3 AS INT) AS Outcome, @userId AS UserId;
+    IF @expiresAt <= @now
+    BEGIN
+        SELECT CAST(3 AS INT) AS Outcome, @userId AS UserId, CAST(NULL AS DATETIME2(7)) AS SessionStartedAtUtc;
+        RETURN;
+    END
+
+    SELECT CAST(5 AS INT) AS Outcome, @userId AS UserId, @startedAt AS SessionStartedAtUtc;
 END
 GO
 

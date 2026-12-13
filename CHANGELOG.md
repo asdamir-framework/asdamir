@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.21.0` | — |
+| `Asdamir.Tools` | `2.21.0` | `2.22.0` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,6 +31,25 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
 
+## [Tools 2.22.0] — 2026-12-13 — a session has a maximum lifetime
+
+### Added
+- **`Session:MaxLifetimeHours`.** A session that kept renewing never ended: each renewal issued a refresh
+  token with a new expiry. A session now carries the moment of its sign-in, every renewal hands it on, and a
+  renewal is refused once the session is older than the limit — the user signs in again. Defaults: the
+  a managed app **720** hours (30 days), a free-mode app **720**; `0` = no limit. A refresh
+  token never expires later than its session ends. Reaching the limit revokes nothing else of the user.
+- Commercial apps need no change: the control plane applies the app's own row. New apps are registered with
+  the row.
+
+### Upgrade note
+- **An existing free-mode app** has no limit until it is upgraded: add a migration with the
+  `RefreshToken_Create` / `RefreshToken_ValidateAndRotate` statements and the `ALTER TABLE` above them from a
+  freshly generated `FreeModeManagementProcs` migration, take `IdentityRepository.cs` from a new app and the
+  `Refresh` / `IssueAsync` / `MaxSessionLifetime` members of `AuthController.cs` (`asdamir app doctor` lists
+  the controller), and add the settings row. The two fake repositories in the app's Gateway tests gain one
+  member (`RotateRefreshAsync`).
+
 ## [Tools 2.21.0] — 2026-12-13 — sign-out ends the session on the server
 
 ### Fixed
@@ -40,7 +59,7 @@ commercial customers.
   which spends it — in the app's own database (free mode) or on the control plane (commercial,
   `api/admin/auth/app-logout`). No new token is issued; the answer is always 204; only a token of this app is
   accepted. A Gateway that cannot be reached never blocks a sign-out.
-- The audit trail records it as `auth.logout` (label seeded by `AsdamirVault_216`).
+- The audit trail records it as `auth.logout`.
 
 ### Upgrade note
 - **Commercial apps need the control plane updated first** (the `app-logout` endpoint). Against an older

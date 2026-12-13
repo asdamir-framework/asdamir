@@ -178,6 +178,16 @@ The management app demonstrates the recommended pattern (see `Asdamir.AdminConso
 - Refresh tokens are **SHA-256 hashed before storage** — the raw token never touches the database.
 - **Rotation on use:** every refresh issues a new token and invalidates the old one. The spend is **atomic** — when two requests present the same token at once, exactly one is rotated.
 - **Reuse detection:** presenting an already-rotated token revokes the user's entire token tree (theft response). The loser of a concurrent race is a second spend like any other and is handled the same way, so a client must serialize its own refreshes (one refresh in flight per session).
+- **A session has a maximum lifetime** (Tools 2.22.0, `AsdamirVault_217`). A refresh token is single-use and
+  every renewal issues a new one, so without a limit a session that keeps renewing never ends. Each session
+  carries the moment of its sign-in; a renewal hands that moment on to the next token, and a renewal is
+  refused once the session is older than `Session:MaxLifetimeHours` — the user signs in again. The setting is
+  the console's own row (default **12**), a managed app's row read by the control plane (default **720**, 30
+  days), or a free-mode app's own row (720). `0` switches the limit off. A refresh token also never expires
+  later than its session ends. A token refused for this reason is not revoked: reaching the limit is not a
+  sign of a copied token, so the user's other sessions go on. The last access token issued before the limit
+  stays valid until it expires (its own lifetime, minutes). Idle sign-out (`Session:IdleSeconds`) is a
+  different rule: it ends a session nobody is using; this one ends a session however much it is used.
 - **Sign-out ends the session where the tokens are issued** (Tools 2.21.0). A generated app's sign-out — the
   web app's `/logout`, the mobile app's `LogoutAsync` — posts the session's refresh token to
   `gateway/auth/logout`. In a commercial app the Gateway passes it to `app-logout` on the control plane; a

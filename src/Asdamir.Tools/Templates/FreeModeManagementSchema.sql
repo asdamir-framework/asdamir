@@ -117,6 +117,7 @@ BEGIN
         [RevokedAtUtc] [datetime2](7) NULL,
         [CreatedIp]    [nvarchar](64) NULL,
         [UserAgent]    [nvarchar](256) NULL,
+        [SessionStartedAtUtc] [datetime2](7) NULL,   -- the sign-in this token descends from (maximum session lifetime)
         CONSTRAINT [FK_RefreshTokens_Users] FOREIGN KEY ([UserId]) REFERENCES [dbo].[Users]([Id]) ON DELETE CASCADE
     );
     CREATE NONCLUSTERED INDEX [IX_RefreshTokens_TokenHash] ON [dbo].[RefreshTokens]([TokenHash]);
