@@ -41,6 +41,9 @@ running the app's Gateway**, reachable from the device — not `localhost`. For 
   or `5xx`). Before, the last four were all "invalid username or password" — and an account with two-step
   sign-in could not sign in at all, because the Gateway answers it with a token for the second step and no
   session tokens. The app now asks for the code and posts it to `gateway/auth/twofactor/verify`.
+- **The offline cache's SQLite is patched** (Tools 2.25.1): `SQLitePCLRaw` 2.1.14 (CVE-2025-6965 affected
+  2.1.11 and earlier). An existing app raises the five `SQLitePCLRaw.*` pins in `Directory.Packages.props`
+  and removes the `NuGetAuditSuppress` line for GHSA-2m69-gcr7-jv3q.
 - **The API client has its own tests** (Tools 2.25.0): the token on every call, one renewal when it is
   refused and the call repeated, the sign-out when renewal is refused too, five calls refused at once renewing
   once, "offline answers nothing and signs nobody out", and the saved copy shown when the connection is gone.

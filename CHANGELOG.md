@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.25.0` | — |
+| `Asdamir.Tools` | `2.25.0` | `2.25.1` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,20 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.25.1] — 2026-12-14 — mobile: the offline cache's SQLite is patched (CVE-2025-6965)
+
+### Security
+- **A new mobile app restored `SQLitePCLRaw.lib.e_sqlite3` 2.1.11**, affected by CVE-2025-6965 (high). It
+  was a recorded risk acceptance from June, with the NuGet audit warning suppressed until "a fixed
+  e_sqlite3 ships"; 2.1.12 shipped, and the suppression kept the build quiet. The template now pins the
+  SQLitePCLRaw packages (native Android and iOS included) to 2.1.14 and no longer suppresses the advisory.
+
+### Upgrade note
+- An existing mobile app: in `Directory.Packages.props` set `SQLitePCLRaw.lib.e_sqlite3`,
+  `SQLitePCLRaw.lib.e_sqlite3.android`, `SQLitePCLRaw.lib.e_sqlite3.ios`, `SQLitePCLRaw.provider.e_sqlite3`
+  and `SQLitePCLRaw.core` to `2.1.14`, and delete the `NuGetAuditSuppress` item for
+  `GHSA-2m69-gcr7-jv3q`.
 
 ## [Tools 2.25.0] — 2026-12-13 — mobile: tests for the API client; the app's own project rules
 

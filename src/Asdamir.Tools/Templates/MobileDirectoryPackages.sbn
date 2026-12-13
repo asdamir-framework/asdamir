@@ -28,20 +28,16 @@
   <ItemGroup Label="Data (offline cache)">
     <PackageVersion Include="sqlite-net-pcl" Version="1.9.172" />
     <PackageVersion Include="SQLitePCLRaw.bundle_green" Version="2.1.11" />
-    <!-- Pinned to the latest available (2.1.11); the audit suppression below explains why it's flagged. -->
-    <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.11" />
-  </ItemGroup>
-
-  <!-- Narrow, documented NuGet-audit risk-acceptance — suppresses ONLY this one advisory by its GHSA id
-       (NU1903 stays active for every other package). Mobile-only (this is the mobile Directory.Packages.props).
-       GHSA-2m69-gcr7-jv3q / CVE-2025-6965 (SQLitePCLRaw.lib.e_sqlite3 <= 2.1.11): NO patched version exists
-       yet (needs bundled SQLite >= 3.50.2). The flaw requires processing UNTRUSTED SQL input (an
-       aggregate-term-vs-columns overflow → memory corruption); this offline cache runs only app-controlled,
-       parameterized sqlite-net CRUD over a fixed schema, never raw/external SQL, and the .db is created by
-       the app in an OS-protected per-app directory (no externally-supplied .db) → exploitability in this
-       usage is low. Risk-accepted 2026-06-19. REMOVE this suppression once a fixed e_sqlite3 ships. -->
-  <ItemGroup>
-    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-2m69-gcr7-jv3q" />
+    <!-- The bundle is 2.1.11 (its latest); the packages it brings in are pinned to 2.1.14, the first line with a
+         SQLite that is not affected by GHSA-2m69-gcr7-jv3q / CVE-2025-6965 (the advisory covers <= 2.1.11).
+         Until 2026-12-14 this was a recorded risk acceptance with an audit suppression, "to be removed once a
+         fixed e_sqlite3 ships"; 2.1.12 shipped and the suppression hid it — `packaging/advisory-check.sh`
+         found it. No suppression any more: a new advisory on these packages turns the build red. -->
+    <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" />
+    <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3.android" Version="2.1.14" />
+    <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3.ios" Version="2.1.14" />
+    <PackageVersion Include="SQLitePCLRaw.provider.e_sqlite3" Version="2.1.14" />
+    <PackageVersion Include="SQLitePCLRaw.core" Version="2.1.14" />
   </ItemGroup>
 
   <ItemGroup Label="Asdamir (NuGet feed)">
