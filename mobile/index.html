@@ -1849,8 +1849,20 @@ firewall to the Gateway port.</p>
 <ul>
 <li><code>dotnet test tests/&lt;Name&gt;.Mobile.Shared.Tests</code> runs anywhere (no device, no workload): 22 tests.</li>
 <li>The framework's own suite builds the generated Android head on every run where the <code>maui-android</code> workload
-  is installed, and says loudly when it is not. <strong>Nothing here runs the app on a device or an emulator</strong>: the
-  screens, SecureStorage on a real keychain and the WebView are not exercised by any test.</li>
+  is installed, and says loudly when it is not.</li>
+<li><strong>Run once by hand on an emulator (2026-12-13, Android 15 / API 35, arm64), against a free-mode Gateway
+  generated the same hour:</strong> the login screen renders; a wrong password shows the credentials message; the
+  right one opens the dashboard with its texts and the demo count read from the Gateway; the drawer lists the
+  menu from the database; the change-password screen shows the Gateway's own refusal ("Parola en az 8 karakter
+  olmalı.") in the screen's language. That run found three visual defects no test could see (fixed in Tools
+  2.20.1): the page drew under the status bar and the gesture bar, the logo was a fixed "G", the closed drawer
+  showed a grey band. <strong>No test repeats this run</strong> — it is a measurement of one day, not a gate.</li>
+<li><strong>Edge to edge.</strong> <code>MainPage.xaml</code> sets <code>SafeAreaEdges="All"</code>: the web view keeps clear of the system bars,
+  and the strips above and below take the page's light background (<code>PageBackground</code> in <code>App.xaml</code>). In the
+  dark theme those two strips stay light.</li>
+<li><strong>A debug build keeps its assemblies outside the APK</strong> (fast deployment): <code>adb shell pm clear &lt;app id&gt;</code>
+  removes them and the app then exits at start with "No assemblies found". Reinstall, or build with
+  <code>-p:EmbedAssembliesIntoApk=true</code>.</li>
 <li>The screen texts of login / two-step / forgot / change password are a table compiled into the app
   (<code>UiState</code>, tr / en / ru), not the app's central localization: an operator cannot change them, and they are
   available before the first call to the Gateway. The dashboard's texts do come from the Gateway.</li>
