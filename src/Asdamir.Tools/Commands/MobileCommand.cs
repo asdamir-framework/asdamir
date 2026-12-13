@@ -182,12 +182,17 @@ public static class MobileCommand
             ($"src/{name}.Mobile.Data/Entities/CachedSetting.cs",                  "MobileDataCachedSetting"),
             ($"src/{name}.Mobile.Data/CacheStore.cs",                              "MobileDataCacheStore"),
 
+            // Project rules + session notes (the rules a mobile app must follow, written where its developer reads them)
+            ("CLAUDE.md",                                                          "MobileClaudeMd"),
+            (".claude/memory/README.md",                                           "AppMemoryReadme"),
+
             // Tests
             ($"tests/{name}.Mobile.Shared.Tests/{name}.Mobile.Shared.Tests.csproj","MobileSharedTestsCsproj"),
             ($"tests/{name}.Mobile.Shared.Tests/Usings.cs",                        "ServerTestsUsings"),
             ($"tests/{name}.Mobile.Shared.Tests/TokenStoreContractTests.cs",       "MobileTokenStoreTests"),
             ($"tests/{name}.Mobile.Shared.Tests/AuthServiceTests.cs",              "MobileAuthServiceTests"),
             ($"tests/{name}.Mobile.Shared.Tests/MobileMenuTests.cs",               "MobileMenuTests"),
+            ($"tests/{name}.Mobile.Shared.Tests/ApiClientTests.cs",                "MobileApiClientTests"),
         };
 
         var written = 0;

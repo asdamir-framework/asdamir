@@ -1,0 +1,69 @@
+# CLAUDE.md — {{ AppName }} (mobile)
+
+Project rules for Claude Code (and for every developer). Read this first, every session.
+Written by `asdamir new mobile {{ AppName }}` on {{ GeneratedAtUtc }}. **This file is yours:** keep the rules
+below, and add the app's own rules in the last section as you learn them.
+
+## What this is
+
+**{{ AppName }}** is a .NET MAUI Blazor Hybrid app (Android) on the **Asdamir** framework. It is a client of
+an Asdamir app's **Gateway** — the same REST API the web app uses. It has no database of its own business
+data and no connection string: everything it shows comes from the Gateway over HTTPS.
+
+| Project | What it holds |
+| --- | --- |
+| `src/{{ AppName }}.Mobile` | the Android head: `MauiProgram.cs` (services), `appsettings.json` (`Gateway:BaseUrl`), platform files |
+| `src/{{ AppName }}.Mobile.Shared` | every screen (`Pages/`), the layout, and the services the screens use |
+| `src/{{ AppName }}.Mobile.Data` | the offline cache (SQLite): last-known answers, nothing else |
+| `tests/{{ AppName }}.Mobile.Shared.Tests` | tests of the services; they need no device and no workload |
+
+## Commands
+
+```bash
+dotnet test tests/{{ AppName }}.Mobile.Shared.Tests       # runs anywhere; run it before every commit
+dotnet build src/{{ AppName }}.Mobile/{{ AppName }}.Mobile.csproj -f net10.0-android -r android-arm64
+                                                          # needs the maui-android workload; a build without -r fails (NETSDK1047)
+dotnet build src/{{ AppName }}.Mobile/{{ AppName }}.Mobile.csproj -t:Install -f net10.0-android -r android-arm64
+                                                          # installs on the running emulator / connected device
+```
+
+On an emulator the host machine is `10.0.2.2`, not `localhost`: `Gateway:BaseUrl` = `https://10.0.2.2:<port>/`.
+
+## Rules
+
+- **Every call to the Gateway goes through `MobileApiClient`.** It puts the token on the request, renews it
+  once when the Gateway refuses it, signs the user out when renewal is refused too, and never throws for a
+  lost connection. A screen does not create an `HttpClient` and does not read a token.
+- **Tokens live in `ITokenStore` only** (the device's secure storage). Never in `Preferences`, a file, a log
+  line or a page's field. The app holds no other secret: nothing goes into `appsettings.json` but the
+  Gateway's address.
+- **Signing in, renewing, signing out and changing a password are `MobileAuthService`'s.** Sign-out hands the
+  refresh token to the Gateway so the session ends there too; a screen calls `LogoutAsync`, it does not
+  clear the store itself.
+- **A screen says why a sign-in failed.** `SignInOutcome` distinguishes wrong credentials, a wrong code, too
+  many attempts and "the Gateway cannot be reached"; do not collapse them into one message.
+- **Text is never written into markup.** Screen chrome comes from `UiState.T("key")` (three languages in
+  `Services/UiState.cs` — add a key in all three); texts the Gateway owns come from
+  `MobileLocalizationService`. A refusal the Gateway words (a password policy) is shown as the Gateway sent it.
+- **The drawer is `MobileMenu`'s.** The Gateway's menu is the web app's: an item is listed only when this app
+  has a page for it, and is labelled with the web navigation's text key. When you add a page with `@page`,
+  its menu item appears by itself; do not add items by hand.
+- **Offline is a state, not an error.** Read lists with `GetCachedAsync` and tell the user when the data is
+  the saved copy (`FromCache`). Do not queue writes silently: a write that did not reach the Gateway returns
+  `false`, and the screen says so.
+- **A page is inside the safe area.** `MainPage.xaml` keeps the web view clear of the status bar and the
+  gesture bar; do not remove `SafeAreaEdges`.
+- **A change to a service gets a test** in `tests/{{ AppName }}.Mobile.Shared.Tests` — against a stand-in
+  Gateway that checks what it is sent, with a control beside every "refused" case.
+- **A screen is looked at on an emulator before it is called done.** The tests cannot see a layout. A debug
+  build keeps its assemblies outside the APK: after `adb shell pm clear` reinstall, or the app exits at start.
+
+## Session notes
+
+Write a dated note under `.claude/memory/` at the end of every work session: what was decided and why, what
+a measurement refuted, your own mistakes and what caught them, what was not measured. Read the notes on the
+area you are about to touch before starting. See `.claude/memory/README.md`.
+
+## This app's own rules
+
+<!-- Add the rules of this app as you learn them. -->

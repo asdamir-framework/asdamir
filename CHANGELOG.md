@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.24.0` | — |
+| `Asdamir.Tools` | `2.24.0` | `2.25.0` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,22 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.25.0] — 2026-12-13 — mobile: tests for the API client; the app's own project rules
+
+### Added (`asdamir new mobile`)
+- **`ApiClientTests`** — eleven generated tests of `MobileApiClient` against a stand-in Gateway that checks
+  the token it is sent: the token on every call; a refused token renewed once and the call repeated; the
+  sign-out when renewal is refused too; five calls refused at once renewing once; no connection answers
+  nothing and signs nobody out; the saved copy shown when the connection is gone (with a control: nothing
+  saved, nothing shown). 53 generated tests in all.
+- **`CLAUDE.md` and `.claude/memory/README.md`** for the mobile app: which service owns calls, tokens,
+  sign-in and the drawer; text never in markup; offline as a state; a screen looked at on an emulator before
+  it is called done. A test of the generator checks that every identifier the file names exists in the app.
+
+### Upgrade note
+- An existing mobile app copies `tests/…/ApiClientTests.cs` from a new app, and `CLAUDE.md` if it wants the
+  rules. No source file of the app changes.
 
 ## [Tools 2.24.0] — 2026-12-13 — mobile: the drawer in the screen's language, and only pages the app has
 

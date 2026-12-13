@@ -41,6 +41,13 @@ running the app's Gateway**, reachable from the device — not `localhost`. For 
   or `5xx`). Before, the last four were all "invalid username or password" — and an account with two-step
   sign-in could not sign in at all, because the Gateway answers it with a token for the second step and no
   session tokens. The app now asks for the code and posts it to `gateway/auth/twofactor/verify`.
+- **The API client has its own tests** (Tools 2.25.0): the token on every call, one renewal when it is
+  refused and the call repeated, the sign-out when renewal is refused too, five calls refused at once renewing
+  once, "offline answers nothing and signs nobody out", and the saved copy shown when the connection is gone.
+  53 generated tests in all.
+- **The app has its project rules** (Tools 2.25.0): `CLAUDE.md` and `.claude/memory/README.md` are written
+  by `new mobile` — which service owns what (calls, tokens, sign-in, the drawer), text never in markup,
+  offline as a state, a screen looked at on an emulator before it is called done.
 - **The drawer shows the menu in the screen's language, and only pages the app has** (Tools 2.24.0). The
   Gateway's menu is the web app's: every page of the web app, under the name stored on the row. The drawer
   labels each item with the text `Menu.<Slug>` derived from its address — the keys the web navigation uses
