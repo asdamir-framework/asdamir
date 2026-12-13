@@ -174,6 +174,7 @@ public static class MobileCommand
             ($"src/{name}.Mobile.Shared/Services/MobileAuthService.cs",            "MobileAuthService"),
             ($"src/{name}.Mobile.Shared/Services/MobileApiClient.cs",              "MobileApiClient"),
             ($"src/{name}.Mobile.Shared/Services/MobileLocalizationService.cs",    "MobileLocalizationService"),
+            ($"src/{name}.Mobile.Shared/Services/MobileMenu.cs",                   "MobileMenu"),
             ($"src/{name}.Mobile.Shared/Services/ITokenStore.cs",                  "MobileTokenStore"),
 
             // Data (SQLite)
@@ -186,6 +187,7 @@ public static class MobileCommand
             ($"tests/{name}.Mobile.Shared.Tests/Usings.cs",                        "ServerTestsUsings"),
             ($"tests/{name}.Mobile.Shared.Tests/TokenStoreContractTests.cs",       "MobileTokenStoreTests"),
             ($"tests/{name}.Mobile.Shared.Tests/AuthServiceTests.cs",              "MobileAuthServiceTests"),
+            ($"tests/{name}.Mobile.Shared.Tests/MobileMenuTests.cs",               "MobileMenuTests"),
         };
 
         var written = 0;

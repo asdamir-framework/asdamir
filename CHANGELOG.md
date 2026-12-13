@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.23.2` | — |
+| `Asdamir.Tools` | `2.23.2` | `2.24.0` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,25 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.24.0] — 2026-12-13 — mobile: the drawer in the screen's language, and only pages the app has
+
+### Fixed (`asdamir new mobile`)
+- **The drawer showed the menu's stored names** ("Dashboard", "Audit Trail") whatever the screen's language.
+  Each item is now labelled with the text the web navigation uses for the same address (`Menu.<Slug>`;
+  `App.Nav.Dashboard` for `/`), falling back to the stored name; changing the language changes the labels.
+- **The drawer listed pages the mobile app does not have.** The Gateway's menu is the web app's; an item with
+  no page in the app (the web app's Audit Trail) opened "this page was not found". Only items the app has a
+  `@page` for are listed.
+- A failed load of the texts was cached as "no texts" for the life of the app; it is no longer cached.
+- The menu button's label is in the screen's language.
+
+### Added
+- `Services/MobileMenu.cs` and its tests (42 generated tests in all).
+
+### Upgrade note
+- An existing mobile app: take `Services/MobileMenu.cs` and its test file from a new app, and the
+  `MainLayout.razor` lines that use it (`MobileMenu.Label`, `MobileMenu.HasPage`, the `Loc` inject).
 
 ## [Tools 2.23.2] — 2026-12-13 — new apps pin Asdamir.Data 2.9.2
 

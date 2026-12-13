@@ -41,6 +41,14 @@ running the app's Gateway**, reachable from the device — not `localhost`. For 
   or `5xx`). Before, the last four were all "invalid username or password" — and an account with two-step
   sign-in could not sign in at all, because the Gateway answers it with a token for the second step and no
   session tokens. The app now asks for the code and posts it to `gateway/auth/twofactor/verify`.
+- **The drawer shows the menu in the screen's language, and only pages the app has** (Tools 2.24.0). The
+  Gateway's menu is the web app's: every page of the web app, under the name stored on the row. The drawer
+  labels each item with the text `Menu.<Slug>` derived from its address — the keys the web navigation uses
+  (`/order-items` → `Menu.OrderItems`; `/` → `App.Nav.Dashboard`) — and falls back to the stored name when no
+  text exists. An item the app has no page for is not listed (the pages are read from the app's own
+  `@page` routes), so the web app's Audit Trail no longer opens "this page was not found". Changing the
+  language changes the labels. The rules are in `Services/MobileMenu.cs`, with tests.
+- A failed load of the texts is no longer remembered for the life of the app: the next screen asks again.
 - **Sign-out ends the session on the server** (Tools 2.21.0). `LogoutAsync` hands the refresh token to
   `gateway/auth/logout`, which spends it, and then removes the tokens from the device. With no connection the
   device is still emptied (the call waits five seconds at most); the refresh token then lives until it

@@ -5,12 +5,13 @@
 @inject NavigationManager Nav
 @inject MobileApiClient Api
 @inject MobileAuthService Auth
+@inject MobileLocalizationService Loc
 
 <div class="app-shell @(Ui.IsDark ? "theme-dark" : "theme-light")">
     @if (_chrome)
     {
         <header class="appbar">
-            <button class="appbar-burger" @onclick="() => _open = true" aria-label="Menu">
+            <button class="appbar-burger" @onclick="() => _open = true" aria-label="@Ui.T("menu")">
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
             </button>
             <span class="appbar-brand">{{ AppName }}</span>
@@ -29,9 +30,10 @@
                 @foreach (var m in _menu)
                 {
                     var url = string.IsNullOrWhiteSpace(m.Url) ? "/" : m.Url;
+                    var label = MobileMenu.Label(_texts, m.Name, m.Url);
                     <a class="drawer-item @(IsActive(url) ? "active" : "")" href="@url" @onclick="() => _open = false">
-                        <span class="drawer-item-ico">@Initial(m.Name)</span>
-                        <span>@m.Name</span>
+                        <span class="drawer-item-ico">@Initial(label)</span>
+                        <span>@label</span>
                     </a>
                 }
             </nav>
@@ -56,6 +58,11 @@
     private bool _chrome;
     private string? _userName;
     private List<MenuItem> _menu = new();
+    // The menu's labels in the screen's language (Menu.<Slug>, the keys the web app's navigation uses).
+    private IReadOnlyDictionary<string, string> _texts = new Dictionary<string, string>();
+    private string? _textsCulture;
+    // The pages this app has: the Gateway's menu is the web app's and lists pages that exist only there.
+    private static readonly IReadOnlyList<string> Pages = MobileMenu.Pages(typeof(MobileMenu).Assembly);
 
     protected override void OnInitialized()
     {
@@ -70,7 +77,7 @@
     }
 
     protected override Task OnInitializedAsync() => RefreshAsync();
-    private void OnUiChanged() => InvokeAsync(StateHasChanged);
+    private void OnUiChanged() => InvokeAsync(RefreshAsync);   // the language may have changed: labels follow
     private async void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
         _open = false;
@@ -87,7 +94,13 @@
         {
             _userName ??= (await Auth.GetCurrentUserAsync()) is { } u ? (u.Name ?? u.Email) : null;
             if (_menu.Count == 0)
-                _menu = await Api.GetAsync<List<MenuItem>>("gateway/menu") ?? new();
+                _menu = (await Api.GetAsync<List<MenuItem>>("gateway/menu") ?? new())
+                    .Where(m => MobileMenu.HasPage(Pages, m.Url)).ToList();
+            if (_textsCulture != Ui.Culture)
+            {
+                _texts = await Loc.GetAllAsync(Ui.Culture);
+                _textsCulture = _texts.Count > 0 ? Ui.Culture : null;   // nothing came back: ask again next time
+            }
         }
         await InvokeAsync(StateHasChanged);
     }

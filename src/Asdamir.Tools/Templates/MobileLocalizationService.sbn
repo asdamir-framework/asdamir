@@ -65,10 +65,10 @@ public sealed class MobileLocalizationService
         }
         catch (Exception ex)
         {
+            // NOT cached: one failed call (no signal for a moment) must not leave every label untranslated for
+            // the life of the app. The next page asks again.
             _logger.LogWarning(ex, "Failed to load localization for {Culture} — returning empty map", culture);
-            var empty = new Dictionary<string, string>();
-            _cache[culture] = empty;
-            return empty;
+            return new Dictionary<string, string>();
         }
     }
 }
