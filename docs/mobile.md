@@ -41,9 +41,10 @@ running the app's Gateway**, reachable from the device — not `localhost`. For 
   or `5xx`). Before, the last four were all "invalid username or password" — and an account with two-step
   sign-in could not sign in at all, because the Gateway answers it with a token for the second step and no
   session tokens. The app now asks for the code and posts it to `gateway/auth/twofactor/verify`.
-- **Sign-out is local.** It removes the tokens from the device. The Gateway has no sign-out call, so the
-  refresh token is not revoked on the server: it stays usable until it expires, the user's sessions are ended
-  from the console, or the password is changed.
+- **Sign-out ends the session on the server** (Tools 2.21.0). `LogoutAsync` hands the refresh token to
+  `gateway/auth/logout`, which spends it, and then removes the tokens from the device. With no connection the
+  device is still emptied (the call waits five seconds at most); the refresh token then lives until it
+  expires, the user's sessions are ended from the console, or the password is changed.
 - **Auto-refresh on 401:** `MobileApiClient` refreshes the token once via `gateway/auth/refresh` and
   retries; if that fails it clears the tokens and routes to `/login`. See
   [Authentication](fundamentals/authentication.md#per-app-login-mobile-token-flow).

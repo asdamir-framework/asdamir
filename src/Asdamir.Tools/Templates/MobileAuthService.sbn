@@ -216,7 +216,30 @@ public sealed class MobileAuthService
     /// token is not revoked on the server — it stays usable until it expires or the user's sessions are ended
     /// from the console (or by a password change).
     /// </summary>
-    public Task LogoutAsync() => _tokens.ClearAsync();
+    public async Task LogoutAsync()
+    {
+        // End the session at the Gateway too: clearing the phone's storage alone leaves the refresh token
+        // valid for anyone who holds a copy. Signing out never fails because of the network and waits five
+        // seconds at most — with no connection the tokens are still removed from this device.
+        var refreshToken = await _tokens.GetRefreshTokenAsync();
+        try
+        {
+            if (!string.IsNullOrEmpty(refreshToken))
+            {
+                using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                using var answer = await _httpFactory.CreateClient("gateway")
+                    .PostAsJsonAsync("gateway/auth/logout", new { refreshToken }, limit.Token);
+            }
+        }
+        catch (Exception)
+        {
+            // Offline or unreachable: signed out on this device; the refresh token expires on its own.
+        }
+        finally
+        {
+            await _tokens.ClearAsync();
+        }
+    }
 
     /// <summary>True when an access token is present (a previous login persists across launches).</summary>
     public async Task<bool> IsAuthenticatedAsync()

@@ -15,9 +15,38 @@ public static class AuthEndpoints
         // The ONE way a session ends from the browser: the profile menu, the idle timeout and a page that
         // finds its Gateway token dead all navigate here. It removes the server-side session FIRST, so the
         // cookie is rejected immediately even if the browser keeps it.
-        app.MapGet("/logout", async (HttpContext http, {{ ServerNamespace }}.Auth.AppUserSessionStore sessions) =>
+        app.MapGet("/logout", async (HttpContext http, {{ ServerNamespace }}.Auth.AppUserSessionStore sessions,
+            IHttpClientFactory clients, ILoggerFactory logs) =>
         {
-            sessions.Remove(http.User.FindFirst(SessionIdClaim)?.Value);
+            var sid = http.User.FindFirst(SessionIdClaim)?.Value;
+            var tokens = sessions.TokensOf(sid);
+            sessions.Remove(sid);
+
+            // End the session where the tokens are issued too: until this call the refresh token would go on
+            // renewing for anyone holding a copy. Never in the way of signing out — a Gateway that cannot be
+            // reached is logged, and the user is signed out here regardless.
+            if (tokens is not null)
+            {
+                try
+                {
+                    using var limit = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted);
+                    limit.CancelAfter(TimeSpan.FromSeconds(5));
+                    // The access token goes along so the Gateway's audit entry names who signed out; the
+                    // endpoint does not require it (an expired one must not stop a sign-out).
+                    using var request = new HttpRequestMessage(HttpMethod.Post, "gateway/auth/logout")
+                    {
+                        Content = JsonContent.Create(new { refreshToken = tokens.RefreshToken }),
+                    };
+                    request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", tokens.AccessToken);
+                    using var answer = await clients.CreateClient("gatewayNoAuth").SendAsync(request, limit.Token);
+                }
+                catch (Exception ex)
+                {
+                    logs.CreateLogger("Auth").LogWarning(ex,
+                        "Sign-out could not be passed to the Gateway; the session is ended here only.");
+                }
+            }
+
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             // Legacy cookie from apps generated before the tokens moved server-side — clear it if present.
             http.Response.Cookies.Delete("asd_access_token");

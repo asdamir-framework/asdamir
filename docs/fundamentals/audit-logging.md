@@ -150,6 +150,7 @@ Nobody is signed in on a sign-in request, so the filter has no user to record. T
 | `POST gateway/auth/twofactor/verify` | `auth.twofactor` | none (the request carries a token and a code) |
 | `POST gateway/auth/change-password` | `auth.change-password` | the e-mail submitted (commercial) / the signed-in user (free) |
 | `POST gateway/auth/forgot-password` | `auth.forgot-password` | the e-mail submitted |
+| `POST gateway/auth/logout` | `auth.logout` | the signed-in user when the access token is still valid |
 | `POST gateway/auth/refresh` | — not audited (`[SkipAudit]`) | |
 
 An endpoint of your own that is reached before sign-in does the same with one call —

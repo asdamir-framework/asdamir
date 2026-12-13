@@ -193,6 +193,46 @@ public sealed class AuthServiceTests
         return (new MobileAuthService(new Factory(gateway), tokens, NullLogger<MobileAuthService>.Instance), gateway, tokens);
     }
 
+
+    [Fact]
+    public async Task Signing_out_hands_the_refresh_token_to_the_gateway_and_empties_the_device()
+    {
+        var (auth, gateway, tokens) = Service();
+        await tokens.SetTokensAsync(Jwt("ada@example.test"), "ref-1");
+        gateway.Answer("gateway/auth/logout", HttpStatusCode.NoContent, "");
+
+        await auth.LogoutAsync();
+
+        var request = gateway.Requests.Should().ContainSingle("the session must end where the tokens are issued, not only on the phone").Subject;
+        request.Path.Should().Be("gateway/auth/logout");
+        request.Body.Should().Contain("ref-1");
+        (await tokens.GetAccessTokenAsync()).Should().BeNull();
+        (await tokens.GetRefreshTokenAsync()).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Signing_out_with_no_connection_still_empties_the_device()
+    {
+        var (auth, gateway, tokens) = Service();
+        await tokens.SetTokensAsync(Jwt("ada@example.test"), "ref-1");
+        gateway.Fail("gateway/auth/logout");
+
+        await auth.LogoutAsync();
+
+        (await tokens.GetAccessTokenAsync()).Should().BeNull("a phone with no network must still be able to sign out");
+        (await tokens.GetRefreshTokenAsync()).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Signing_out_when_nobody_is_signed_in_calls_nothing()
+    {
+        var (auth, gateway, _) = Service();
+
+        await auth.LogoutAsync();
+
+        gateway.Requests.Should().BeEmpty();
+    }
+
     private static string Jwt(string email, string perm = "\"orders.view\"")
     {
         static string Part(string json) => Convert.ToBase64String(Encoding.UTF8.GetBytes(json)).TrimEnd('=').Replace('+', '-').Replace('/', '_');

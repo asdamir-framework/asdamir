@@ -175,6 +175,19 @@ public sealed class AuthController : ControllerBase
         return Ok(await IssueAsync(user, ct));
     }
 
+    // Sign-out: spends the refresh token exactly as a refresh would and issues nothing for it. Without this a
+    // sign-out only forgets the tokens on the client, and a copy of the refresh token keeps renewing until it
+    // expires. Always 204: the caller learns nothing about the token it sent.
+    [HttpPost("logout")]
+    [AllowAnonymous]
+    [AuditAction("auth.logout", "User")]
+    public async Task<IActionResult> Logout([FromBody] RefreshRequest req, CancellationToken ct) // asdamir:doctor require "Task<IActionResult> Logout("
+    {
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        await _identity.ValidateAndRotateRefreshAsync(HashToken(req.RefreshToken), ct);
+        return NoContent();
+    }
+
     // Identity is local; answer generically so callers can't probe which emails exist. Wiring the actual
     // reset email is the app's to do (free mode ships no mail transport by default).
     [HttpPost("forgot-password")]

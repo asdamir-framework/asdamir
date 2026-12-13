@@ -52,6 +52,11 @@ public sealed class AppUserSessionStore
     /// <summary>True while this session is live (signed in since the last restart, not signed out).</summary>
     public bool IsActive(string? sid) => !string.IsNullOrEmpty(sid) && _sessions.ContainsKey(sid);
 
+    /// <summary>The session's current tokens, or null — read by sign-out, which hands the refresh token to the
+    /// Gateway so the session ends there too and not only in this process.</summary>
+    public Tokens? TokensOf(string? sid)
+        => !string.IsNullOrEmpty(sid) && _sessions.TryGetValue(sid, out var s) ? s.Current : null;
+
     /// <summary>Ends ONE session (sign-out in this browser) so its cookie is rejected on the next request.</summary>
     public void Remove(string? sid)
     {

@@ -178,6 +178,14 @@ The management app demonstrates the recommended pattern (see `Asdamir.AdminConso
 - Refresh tokens are **SHA-256 hashed before storage** — the raw token never touches the database.
 - **Rotation on use:** every refresh issues a new token and invalidates the old one. The spend is **atomic** — when two requests present the same token at once, exactly one is rotated.
 - **Reuse detection:** presenting an already-rotated token revokes the user's entire token tree (theft response). The loser of a concurrent race is a second spend like any other and is handled the same way, so a client must serialize its own refreshes (one refresh in flight per session).
+- **Sign-out ends the session where the tokens are issued** (Tools 2.21.0). A generated app's sign-out — the
+  web app's `/logout`, the mobile app's `LogoutAsync` — posts the session's refresh token to
+  `gateway/auth/logout`. In a commercial app the Gateway passes it to `app-logout` on the control plane; a
+  free-mode Gateway spends it in its own database. The token is spent exactly as a refresh spends it and no
+  new one is issued, so a copy of it renews nothing afterwards. The endpoint needs no access token (sign-out
+  must work after it expired), accepts only a token of this app, and always answers 204. If the Gateway
+  cannot be reached the user is still signed out locally and the failure is logged. An app generated before
+  2.21.0 only forgets the tokens on its own side until it is upgraded (`asdamir app doctor` lists it).
 - **Context binding:** a refresh token is redeemable only where it was issued — a console token at the console refresh endpoint, an app token at that app's `app-refresh`.
 - Expiry is checked against `DateTime.UtcNow`.
 
@@ -199,6 +207,7 @@ that app, never the admin pool):
 | `gateway/auth/login` | `api/admin/auth/app-login` | email + password (+ `App:Code`) → token pair |
 | `gateway/auth/twofactor/verify` | `api/admin/auth/app-twofactor/verify` | complete 2FA → token pair |
 | `gateway/auth/refresh` | `api/admin/auth/app-refresh` | rotate the refresh token → fresh app-scoped token pair |
+| `gateway/auth/logout` | `api/admin/auth/app-logout` | sign-out: the refresh token is spent and nothing is issued for it (always 204) |
 | `gateway/auth/forgot-password` | `api/admin/auth/forgot-password` | request a reset link (always 200) |
 
 The Gateway injects the app's `App:Code` so the token is scoped to it.

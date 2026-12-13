@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.20.1` | — |
+| `Asdamir.Tools` | `2.20.1` | `2.21.0` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,24 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.21.0] — 2026-12-13 — sign-out ends the session on the server
+
+### Fixed
+- **A generated app's sign-out only forgot the tokens on its own side.** The web app removed its server-side
+  session and the mobile app emptied the device; the refresh token stayed valid where it was issued, so a copy
+  of it went on renewing until it expired. Sign-out now posts the refresh token to `gateway/auth/logout`,
+  which spends it — in the app's own database (free mode) or on the control plane (commercial,
+  `api/admin/auth/app-logout`). No new token is issued; the answer is always 204; only a token of this app is
+  accepted. A Gateway that cannot be reached never blocks a sign-out.
+- The audit trail records it as `auth.logout` (label seeded by `AsdamirVault_216`).
+
+### Upgrade note
+- **Commercial apps need the control plane updated first** (the `app-logout` endpoint). Against an older
+  control plane the Gateway's call is answered 404 and the sign-out stays local, as before.
+- An existing app: `asdamir app doctor` lists `Auth/AppUserSessionStore.cs` and `Auth/AuthEndpoints.cs` as
+  different (replace them) and the Gateway's `AuthController` as missing the `Logout` action (copy it from a
+  freshly generated app). A mobile app: copy `LogoutAsync` from a new `MobileAuthService.cs`.
 
 ## [Tools 2.20.1] — 2026-12-13 — the mobile app, run on an emulator: three defects only a screen shows
 

@@ -71,6 +71,19 @@ public sealed class AuthController : ControllerBase
         => ProxyAsync(null, "api/admin/auth/app-refresh",
             new { refreshToken = req.RefreshToken, appCode = AppCode }, ct);
 
+    // Sign-out: ends the session on AppManagement — the refresh token is spent there and nothing is issued for
+    // it. Without this call a sign-out only forgets the tokens on the client, and a copy of the refresh token
+    // keeps renewing until it expires. Always 204: the caller learns nothing about the token it sent.
+    [HttpPost("logout")]
+    [AuditAction("auth.logout", "User")]
+    public async Task<IActionResult> Logout([FromBody] RefreshRequest req, CancellationToken ct) // asdamir:doctor require "Task<IActionResult> Logout("
+    {
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        await ProxyAsync(null, "api/admin/auth/app-logout",
+            new { refreshToken = req.RefreshToken, appCode = AppCode }, ct);
+        return NoContent();
+    }
+
     // Self-service password change (the profile menu's page posts here). The credential is CENTRAL, so
     // this proxies to AppManagement's app-change-password with the appCode injected — the same pattern as
     // login. Anonymous by design (like app-login: the CURRENT password IS the authentication); failures
