@@ -1788,6 +1788,13 @@ running the app's Gateway</strong>, reachable from the device — not <code>loca
   or <code>5xx</code>). Before, the last four were all "invalid username or password" — and an account with two-step
   sign-in could not sign in at all, because the Gateway answers it with a token for the second step and no
   session tokens. The app now asks for the code and posts it to <code>gateway/auth/twofactor/verify</code>.</li>
+<li><strong>The screens' texts are kept centrally</strong> (Tools 2.27.0). The 36 texts of the app's own screens (sign-in,
+  two-step code, forgotten password, password change, drawer) are <code>Mobile.&lt;key&gt;</code> rows: globally for every
+  managed app (<code>AsdamirVault_222</code>, the scope all apps inherit) and in a free-mode app's own seed. The app asks
+  its Gateway for them — before sign-in too — and uses the copy compiled into <code>Services/UiState.cs</code> only when
+  the Gateway has not answered (offline, or the first moment). A wording is changed in the database, not by
+  reinstalling every phone; an app that wants its own wording upserts the key under its AppId. A key added to
+  <code>UiState</code> must be seeded in both places (<code>MobileScreenTextIsSeededTests</code>).</li>
 <li><strong><code>asdamir app doctor</code> reads a mobile app</strong> (Tools 2.26.0): it lists the services, generated tests, package
   pins and silenced advisories that differ from what the current tool generates — the way a fix made in a
   mobile template reaches an app generated earlier. See <code>docs/cli.md</code>.</li>
@@ -1880,8 +1887,9 @@ firewall to the Gateway port.</p>
   2.20.1): the page drew under the status bar and the gesture bar, the logo was a fixed "G", the closed drawer
   showed a grey band. <strong>No test repeats this run</strong> — it is a measurement of one day, not a gate.</li>
 <li><strong>Edge to edge.</strong> <code>MainPage.xaml</code> sets <code>SafeAreaEdges="All"</code>: the web view keeps clear of the system bars,
-  and the strips above and below take the page's light background (<code>PageBackground</code> in <code>App.xaml</code>). In the
-  dark theme those two strips stay light.</li>
+  and the strips above and below take the page's background. Since Tools 2.27.1 they follow the theme
+  (<code>MainPage.xaml.cs</code> listens to <code>UiState</code>), and on Android the status-bar and navigation-bar icons turn light
+  on the dark strip — before, the dark theme left a light strip, or dark icons on a dark page.</li>
 <li><strong>A debug build keeps its assemblies outside the APK</strong> (fast deployment): <code>adb shell pm clear &lt;app id&gt;</code>
   removes them and the app then exits at start with "No assemblies found". Reinstall, or build with
   <code>-p:EmbedAssembliesIntoApk=true</code>.</li>
