@@ -29,6 +29,16 @@ dotnet build src/{{ AppName }}.Mobile/{{ AppName }}.Mobile.csproj -t:Install -f 
 
 On an emulator the host machine is `10.0.2.2`, not `localhost`: `Gateway:BaseUrl` = `https://10.0.2.2:<port>/`.
 
+iOS (a Mac with Xcode and the `maui-ios` workload) is opt-in — `-p:IncludeIos=true`:
+
+```bash
+dotnet build src/{{ AppName }}.Mobile/{{ AppName }}.Mobile.csproj -f net10.0-ios -r iossimulator-arm64 -p:IncludeIos=true
+xcrun simctl install booted src/{{ AppName }}.Mobile/bin/Debug/net10.0-ios/iossimulator-arm64/{{ AppName }}.Mobile.app
+```
+
+The simulator shares the Mac's network: there `localhost` IS the host. A device build needs the team's signing
+identity and a provisioning profile.
+
 ## Rules
 
 - **Every call to the Gateway goes through `MobileApiClient`.** It puts the token on the request, renews it

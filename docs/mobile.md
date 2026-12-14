@@ -41,6 +41,16 @@ running the app's Gateway**, reachable from the device — not `localhost`. For 
   or `5xx`). Before, the last four were all "invalid username or password" — and an account with two-step
   sign-in could not sign in at all, because the Gateway answers it with a token for the second step and no
   session tokens. The app now asks for the code and posts it to `gateway/auth/twofactor/verify`.
+- **iOS** (Tools 2.28.0). `new mobile` writes an iOS head (`Platforms/iOS`: `AppDelegate`, the scene delegate,
+  `Info.plist`, the keychain entitlement SecureStorage needs). It is opt-in — `-p:IncludeIos=true` — because
+  with iOS in the target list a Mac without the iOS workload cannot even restore the app:
+  `dotnet build src/<Name>.Mobile/<Name>.Mobile.csproj -f net10.0-ios -r iossimulator-arm64 -p:IncludeIos=true`.
+  The simulator build is signed ad hoc (no Apple certificate); a device needs the team's signing identity and a
+  provisioning profile. The iOS 27 SDK refuses an app without the UIKit scene lifecycle (MT7199), so `Info.plist`
+  declares one. The framework's scaffold suite builds the iOS head on every run where the workload is installed.
+  **Measured (2026-12-14, iPhone 18 Pro simulator, iOS 27.2):** it installs and the sign-in screen renders,
+  inside the safe area. **Not measured on iOS:** signing in, the drawer, sign-out — the emulator script drives
+  Android only (iOS has no `adb input`), and the dark theme's status-bar icons are an Android-only setting.
 - **The screens' texts are kept centrally** (Tools 2.27.0). The 36 texts of the app's own screens (sign-in,
   two-step code, forgotten password, password change, drawer) are `Mobile.<key>` rows: globally for every
   managed app (`AsdamirVault_222`, the scope all apps inherit) and in a free-mode app's own seed. The app asks

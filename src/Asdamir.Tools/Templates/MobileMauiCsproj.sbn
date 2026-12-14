@@ -2,9 +2,10 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
 
   <PropertyGroup>
-    <!-- Android only by default. Uncomment iOS / Windows when their workloads + Platforms folders are ready. -->
+    <!-- Android always. iOS on request: `-p:IncludeIos=true` (on a Mac with Xcode and the maui-ios workload).
+         Not on by default: with iOS in the list, a Mac WITHOUT the iOS workload cannot even restore the app. -->
     <TargetFrameworks>net10.0-android</TargetFrameworks>
-    <!-- <TargetFrameworks>$(TargetFrameworks);net10.0-ios;net10.0-maccatalyst</TargetFrameworks> -->
+    <TargetFrameworks Condition="'$(IncludeIos)' == 'true'">$(TargetFrameworks);net10.0-ios</TargetFrameworks>
     <!-- <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks> -->
 
     <OutputType>Exe</OutputType>
@@ -23,6 +24,7 @@
          and lived with CA1416; we set the floor explicitly so the warning becomes silent
          and the compatibility analyzer is happy. -->
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">23.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
 
     <!-- Non-critical Android build warnings — same set as v1. -->
     <NoWarn>$(NoWarn);XA0119;XA4304;XA0141</NoWarn>
@@ -44,6 +46,16 @@
     <EmbedAssembliesIntoApk>false</EmbedAssembliesIntoApk>
     <AndroidLinkMode>None</AndroidLinkMode>
     <RunAOTCompilation>false</RunAOTCompilation>
+  </PropertyGroup>
+
+  <!-- iOS: the keychain entitlement SecureStorage needs (the sign-in tokens), also on the simulator. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-ios'">
+    <CodesignEntitlements>Platforms/iOS/Entitlements.plist</CodesignEntitlements>
+  </PropertyGroup>
+  <!-- The simulator is signed ad hoc: no Apple developer certificate is needed to build and run there. A device
+       build needs the team's signing identity and a provisioning profile (set CodesignKey / CodesignProvision). -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-ios' And $(RuntimeIdentifier.StartsWith('iossimulator'))">
+    <CodesignKey>-</CodesignKey>
   </PropertyGroup>
 
   <ItemGroup>

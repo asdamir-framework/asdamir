@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.27.1` | — |
+| `Asdamir.Tools` | `2.27.1` | `2.28.0` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,22 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.28.0] — 2026-12-14 — mobile: an iOS head
+
+### Added (`asdamir new mobile`)
+- **`Platforms/iOS`**: the app delegate, a scene delegate, `Info.plist` and the keychain entitlement SecureStorage
+  needs. Opt-in with `-p:IncludeIos=true` (on a Mac with Xcode and the `maui-ios` workload) — with iOS always in
+  the target list, a Mac without the iOS workload could not even restore the app.
+- The simulator build is signed ad hoc, so no Apple certificate is needed to run it there.
+- `Info.plist` declares the UIKit scene lifecycle: apps built with the iOS 27 SDK must, or they crash at launch.
+- Run once on an iPhone simulator (iOS 27.2): installs and the sign-in screen renders. Sign-in, the drawer and
+  sign-out are measured on Android only.
+
+### Upgrade note
+- An existing mobile app that wants iOS copies `Platforms/iOS` from a new app and the `IncludeIos`,
+  `SupportedOSPlatformVersion` (ios), `CodesignEntitlements` and simulator `CodesignKey` lines of the new
+  `<Name>.Mobile.csproj`. Nothing changes for Android.
 
 ## [Tools 2.27.1] — 2026-12-14 — mobile: the dark theme reaches the system bars
 

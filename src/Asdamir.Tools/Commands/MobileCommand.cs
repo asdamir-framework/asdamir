@@ -159,6 +159,10 @@ public static class MobileCommand
             ($"src/{name}.Mobile/Platforms/Android/AndroidManifest.xml",           "MobileAndroidManifest"),
             ($"src/{name}.Mobile/Platforms/Android/MainActivity.cs",               "MobileMainActivity"),
             ($"src/{name}.Mobile/Platforms/Android/MainApplication.cs",            "MobileMainApplication"),
+            ($"src/{name}.Mobile/Platforms/iOS/AppDelegate.cs",                    "MobileIosAppDelegate"),
+            ($"src/{name}.Mobile/Platforms/iOS/Program.cs",                        "MobileIosProgram"),
+            ($"src/{name}.Mobile/Platforms/iOS/Info.plist",                        "MobileIosInfoPlist"),
+            ($"src/{name}.Mobile/Platforms/iOS/Entitlements.plist",                "MobileIosEntitlements"),
             ($"src/{name}.Mobile/appsettings.json",                                "MobileAppsettings"),
 
             // Shared (Razor class library)
