@@ -96,11 +96,14 @@
             if (_menu.Count == 0)
                 _menu = (await Api.GetAsync<List<MenuItem>>("gateway/menu") ?? new())
                     .Where(m => MobileMenu.HasPage(Pages, m.Url)).ToList();
-            if (_textsCulture != Ui.Culture)
-            {
-                _texts = await Loc.GetAllAsync(Ui.Culture);
-                _textsCulture = _texts.Count > 0 ? Ui.Culture : null;   // nothing came back: ask again next time
-            }
+        }
+        // The screens' texts come from the Gateway too — also before sign-in (the endpoint is anonymous), so the
+        // sign-in screen uses the wording kept centrally and falls back to its compiled copy only offline.
+        if (_textsCulture != Ui.Culture)
+        {
+            _texts = await Loc.GetAllAsync(Ui.Culture);
+            _textsCulture = _texts.Count > 0 ? Ui.Culture : null;   // nothing came back: ask again next time
+            if (_texts.Count > 0) Ui.ApplyCentral(Ui.Culture, _texts);
         }
         await InvokeAsync(StateHasChanged);
     }

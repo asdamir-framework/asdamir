@@ -21,7 +21,7 @@ internal static class MobileDoctor
 
     /// <summary>The generated tests that pin those services; an app without them has lost its safety net.</summary>
     internal static readonly string[] GeneratedTests =
-        ["TokenStoreContractTests.cs", "AuthServiceTests.cs", "MobileMenuTests.cs", "ApiClientTests.cs"];
+        ["TokenStoreContractTests.cs", "AuthServiceTests.cs", "MobileMenuTests.cs", "ApiClientTests.cs", "UiStateTests.cs"];
 
     /// <summary>The app's name when <paramref name="src"/> holds a mobile app (<c>&lt;Name&gt;.Mobile.Shared</c>), else null.</summary>
     internal static string? NameOf(string src)

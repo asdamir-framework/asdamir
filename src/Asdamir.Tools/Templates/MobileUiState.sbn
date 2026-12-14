@@ -39,9 +39,37 @@ public sealed class UiState
         OnChange?.Invoke();
     }
 
-    /// <summary>Localized UI string for the current culture (login/forgot screens).</summary>
+    /// <summary>
+    /// The text of one of the app's own screens in the current culture: the Gateway's <c>Mobile.&lt;key&gt;</c>
+    /// when it has been received for this culture, else the copy compiled into the app (used offline, and before
+    /// the first answer), else the key itself.
+    /// </summary>
     public string T(string key)
-        => Strings.TryGetValue(Culture, out var d) && d.TryGetValue(key, out var v) ? v : key;
+        => _central.TryGetValue(Culture, out var c) && c.TryGetValue(key, out var fromGateway) && !string.IsNullOrWhiteSpace(fromGateway) ? fromGateway
+            : Strings.TryGetValue(Culture, out var d) && d.TryGetValue(key, out var v) ? v : key;
+
+    // The Gateway's texts per culture, keyed without the "Mobile." prefix.
+    private readonly Dictionary<string, Dictionary<string, string>> _central = new();
+
+    /// <summary>
+    /// Takes the screen texts the Gateway answered for <paramref name="culture"/> (its whole text map; the
+    /// <c>Mobile.*</c> keys are used). Re-renders only when something changed, so a page that applies the same
+    /// answer twice does not loop. Returns true when it changed what the screens show.
+    /// </summary>
+    public bool ApplyCentral(string culture, IReadOnlyDictionary<string, string> texts)
+    {
+        var mine = texts.Where(t => t.Key.StartsWith("Mobile.", StringComparison.Ordinal))
+            .ToDictionary(t => t.Key["Mobile.".Length..], t => t.Value, StringComparer.Ordinal);
+        if (mine.Count == 0) return false;
+        if (_central.TryGetValue(culture, out var had) && had.Count == mine.Count && had.All(h => mine.TryGetValue(h.Key, out var v) && v == h.Value))
+            return false;
+        _central[culture] = mine;
+        if (culture == Culture) OnChange?.Invoke();
+        return true;
+    }
+
+    /// <summary>The keys compiled into the app — what the Gateway is expected to have as <c>Mobile.&lt;key&gt;</c>.</summary>
+    public static IReadOnlyCollection<string> CompiledKeys => Strings["en-US"].Keys;
 
     private static readonly Dictionary<string, Dictionary<string, string>> Strings = new()
     {

@@ -193,6 +193,7 @@ public static class MobileCommand
             ($"tests/{name}.Mobile.Shared.Tests/AuthServiceTests.cs",              "MobileAuthServiceTests"),
             ($"tests/{name}.Mobile.Shared.Tests/MobileMenuTests.cs",               "MobileMenuTests"),
             ($"tests/{name}.Mobile.Shared.Tests/ApiClientTests.cs",                "MobileApiClientTests"),
+            ($"tests/{name}.Mobile.Shared.Tests/UiStateTests.cs",                  "MobileUiStateTests"),
         };
 
         var written = 0;

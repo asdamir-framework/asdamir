@@ -41,6 +41,13 @@ running the app's Gateway**, reachable from the device — not `localhost`. For 
   or `5xx`). Before, the last four were all "invalid username or password" — and an account with two-step
   sign-in could not sign in at all, because the Gateway answers it with a token for the second step and no
   session tokens. The app now asks for the code and posts it to `gateway/auth/twofactor/verify`.
+- **The screens' texts are kept centrally** (Tools 2.27.0). The 36 texts of the app's own screens (sign-in,
+  two-step code, forgotten password, password change, drawer) are `Mobile.<key>` rows: globally for every
+  managed app (`AsdamirVault_222`, the scope all apps inherit) and in a free-mode app's own seed. The app asks
+  its Gateway for them — before sign-in too — and uses the copy compiled into `Services/UiState.cs` only when
+  the Gateway has not answered (offline, or the first moment). A wording is changed in the database, not by
+  reinstalling every phone; an app that wants its own wording upserts the key under its AppId. A key added to
+  `UiState` must be seeded in both places (`MobileScreenTextIsSeededTests`).
 - **`asdamir app doctor` reads a mobile app** (Tools 2.26.0): it lists the services, generated tests, package
   pins and silenced advisories that differ from what the current tool generates — the way a fix made in a
   mobile template reaches an app generated earlier. See `docs/cli.md`.

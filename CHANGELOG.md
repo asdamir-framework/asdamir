@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.26.0` | — |
+| `Asdamir.Tools` | `2.26.0` | `2.27.0` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,29 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.27.0] — 2026-12-14 — mobile: the screens' texts are kept centrally
+
+### Changed (`asdamir new mobile`)
+- **The 36 texts of the app's own screens** (sign-in, two-step code, forgotten password, password change,
+  drawer) were compiled into the app: changing a word meant rebuilding and reinstalling it on every phone.
+  They are now `Mobile.<key>` texts the app asks its Gateway for — also before sign-in — with the compiled copy
+  used only when the Gateway has not answered, so the sign-in screen still speaks the user's language offline.
+- Seeded for every managed app at once (the global scope) and in a free-mode app's own seed. An app that
+  wants different wording sets the key for itself.
+- New generated tests: `UiStateTests` (the Gateway's wording wins for its culture; blank and other-culture
+  answers do not; the same answer twice redraws once).
+
+### Fixed (`asdamir new app --mode free`, found before release)
+- Appending these texts to the free-mode seed made one `INSERT … VALUES` statement exceed SQL Server's 1000
+  rows, and the migration failed. They are a statement of their own; a test now counts the rows of every such
+  statement in the templates and migrations.
+
+### Upgrade note
+- An existing mobile app: take `Services/UiState.cs`, `Layout/MainLayout.razor` and
+  `tests/…/UiStateTests.cs` from a new app (`asdamir app doctor` lists the missing test file). A free-mode
+  Gateway needs the `Mobile.*` rows: copy the second `INSERT INTO @Seed` block of a new app's
+  `freemode_management_seed` migration into a new migration of its own.
 
 ## [Tools 2.26.0] — 2026-12-14 — `app doctor` reads a mobile app
 
