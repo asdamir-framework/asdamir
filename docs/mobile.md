@@ -41,6 +41,9 @@ running the app's Gateway**, reachable from the device — not `localhost`. For 
   or `5xx`). Before, the last four were all "invalid username or password" — and an account with two-step
   sign-in could not sign in at all, because the Gateway answers it with a token for the second step and no
   session tokens. The app now asks for the code and posts it to `gateway/auth/twofactor/verify`.
+- **`asdamir app doctor` reads a mobile app** (Tools 2.26.0): it lists the services, generated tests, package
+  pins and silenced advisories that differ from what the current tool generates — the way a fix made in a
+  mobile template reaches an app generated earlier. See `docs/cli.md`.
 - **The offline cache's SQLite is patched** (Tools 2.25.1): `SQLitePCLRaw` 2.1.14 (CVE-2025-6965 affected
   2.1.11 and earlier). An existing app raises the five `SQLitePCLRaw.*` pins in `Directory.Packages.props`
   and removes the `NuGetAuditSuppress` line for GHSA-2m69-gcr7-jv3q.
