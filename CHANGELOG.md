@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.6.0` | — |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.26.0` | `2.27.0` built, pending publish |
+| `Asdamir.Tools` | `2.27.0` | `2.27.1` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,16 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.27.1] — 2026-12-14 — mobile: the dark theme reaches the system bars
+
+### Fixed (`asdamir new mobile`)
+- In the dark theme the strips above and below the page stayed light. `MainPage` now follows the app's theme:
+  the strips take the dark page colour, and on Android the status-bar and navigation-bar icons turn light so
+  the clock and the battery stay readable.
+
+### Upgrade note
+- An existing mobile app takes `MainPage.xaml.cs` from a new app.
 
 ## [Tools 2.27.0] — 2026-12-14 — mobile: the screens' texts are kept centrally
 

@@ -145,8 +145,9 @@ firewall to the Gateway port.
   2.20.1): the page drew under the status bar and the gesture bar, the logo was a fixed "G", the closed drawer
   showed a grey band. **No test repeats this run** — it is a measurement of one day, not a gate.
 - **Edge to edge.** `MainPage.xaml` sets `SafeAreaEdges="All"`: the web view keeps clear of the system bars,
-  and the strips above and below take the page's light background (`PageBackground` in `App.xaml`). In the
-  dark theme those two strips stay light.
+  and the strips above and below take the page's background. Since Tools 2.27.1 they follow the theme
+  (`MainPage.xaml.cs` listens to `UiState`), and on Android the status-bar and navigation-bar icons turn light
+  on the dark strip — before, the dark theme left a light strip, or dark icons on a dark page.
 - **A debug build keeps its assemblies outside the APK** (fast deployment): `adb shell pm clear <app id>`
   removes them and the app then exits at start with "No assemblies found". Reinstall, or build with
   `-p:EmbedAssembliesIntoApk=true`.
