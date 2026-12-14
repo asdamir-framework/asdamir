@@ -1788,6 +1788,12 @@ running the app's Gateway</strong>, reachable from the device — not <code>loca
   or <code>5xx</code>). Before, the last four were all "invalid username or password" — and an account with two-step
   sign-in could not sign in at all, because the Gateway answers it with a token for the second step and no
   session tokens. The app now asks for the code and posts it to <code>gateway/auth/twofactor/verify</code>.</li>
+<li><strong><code>asdamir app doctor</code> reads a mobile app</strong> (Tools 2.26.0): it lists the services, generated tests, package
+  pins and silenced advisories that differ from what the current tool generates — the way a fix made in a
+  mobile template reaches an app generated earlier. See <code>docs/cli.md</code>.</li>
+<li><strong>The offline cache's SQLite is patched</strong> (Tools 2.25.1): <code>SQLitePCLRaw</code> 2.1.14 (CVE-2025-6965 affected
+  2.1.11 and earlier). An existing app raises the five <code>SQLitePCLRaw.*</code> pins in <code>Directory.Packages.props</code>
+  and removes the <code>NuGetAuditSuppress</code> line for GHSA-2m69-gcr7-jv3q.</li>
 <li><strong>The API client has its own tests</strong> (Tools 2.25.0): the token on every call, one renewal when it is
   refused and the call repeated, the sign-out when renewal is refused too, five calls refused at once renewing
   once, "offline answers nothing and signs nobody out", and the saved copy shown when the connection is gone.
