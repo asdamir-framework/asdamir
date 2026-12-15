@@ -2662,6 +2662,45 @@ tamper evidence is unaffected either way.</p>
 <p>The key is read from the SPKI by the framework itself (RFC 9881 form) and the signer takes the FIPS 204 seed,
 not PKCS#8: in .NET 10 the SPKI and PKCS#8 imports of ML-DSA are marked for evaluation (<code>SYSLIB5006</code>), and a
 stored contract is not tied to an API that may still change.</p>
+<p><strong>Hybrid — ECDSA P-256 and ML-DSA-65 together</strong> (<code>ecdsa-p256+ml-dsa-65</code>; Core 2.8.0). One key id names a
+pair, and a record is <strong>valid only when both signatures verify</strong>. It keeps its standing while either algorithm
+is unbroken: the classical half covers a flaw found in the young post-quantum algorithm, the post-quantum half
+covers a quantum computer. This is the choice for an agent whose records must stay provable for years.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">using</span><span class="w"> </span><span class="nn">var</span><span class="w"> </span><span class="n">signer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HybridAgentActionSigner</span><span class="p">.</span><span class="n">FromPrivateKeys</span><span class="p">(</span><span class="s">&quot;agent-key-3&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">ecdsaPkcs8</span><span class="p">,</span><span class="w"> </span><span class="n">mlDsaSeed</span><span class="p">);</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kt">byte</span><span class="p">[]</span><span class="w"> </span><span class="n">publicKey</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">signer</span><span class="p">.</span><span class="n">ExportPublicKey</span><span class="p">();</span><span class="w">   </span><span class="c1">// register this, Algo = &#39;ecdsa-p256+ml-dsa-65&#39; (~2070 bytes)</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Where it is verified</th>
+<th>Both halves good</th>
+<th>Classical half bad</th>
+<th>Post-quantum half bad</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Host with ML-DSA (OpenSSL 3.5, current Windows)</td>
+<td><strong>Valid</strong></td>
+<td>Invalid</td>
+<td>Invalid</td>
+</tr>
+<tr>
+<td>Host without (macOS, OpenSSL 3.0)</td>
+<td><strong>KeyUnavailable</strong> — not checked</td>
+<td>Invalid</td>
+<td>KeyUnavailable — not checked</td>
+</tr>
+</tbody>
+</table>
+<p>Without ML-DSA the classical half is still checked, and a bad one is reported; a good one is not enough to call
+the record verified. <strong>Format</strong> (so another tool can verify it): the public key is DER
+<code>SEQUENCE { ecdsaP256Spki, mlDsa65Spki }</code>; the signature is DER <code>SEQUENCE { OCTET STRING ecdsa(64),
+OCTET STRING mlDsa(3309) }</code>; ECDSA-SHA256 signs <code>"asdamir/agent-action/hybrid/v1" ‖ 0x00 ‖ canonical prefix</code>
+and ML-DSA-65 signs the canonical prefix with that label as its FIPS 204 context. The label means a half cut out
+of a hybrid record does not verify as a single-algorithm one. It is our own format: the IETF composite-signature
+draft is still changing, and .NET's implementation of it is marked for evaluation. Registering such a key needs
+<code>AsdamirVault_223</code> (the column was 2000 bytes; the registration procedure used to cut a longer key silently).</p>
 <h3 id="key-handling-is-the-operators-responsibility">Key handling is the operator's responsibility<a class="headerlink" href="#key-handling-is-the-operators-responsibility" title="Permanent link">&para;</a></h3>
 <p>Private keys never reach the control plane; signing happens on the agent's side. A design where the server
 could sign would empty the claim the signature exists to make.</p>

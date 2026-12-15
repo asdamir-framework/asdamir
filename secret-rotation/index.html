@@ -2113,6 +2113,9 @@ console encrypted on save, or written by a seed or a script — is not ciphertex
 <p>Run it under the <strong>current</strong> key, then rotate. <code>rotate-key</code> stops with a message naming the row if it meets
 one that is flagged encrypted but holds plaintext, and prints the number of plaintext secrets it left alone.</p>
 <h3 id="not-covered-by-the-tool-do-these-manually">Not covered by the tool (do these manually)<a class="headerlink" href="#not-covered-by-the-tool-do-these-manually" title="Permanent link">&para;</a></h3>
+<p>Values still in the <strong>legacy v1 form</strong> (AES-CBC, written before <code>v2:</code> existed) are ciphertext: <code>rotate-key</code>
+carries them to the new key, and <code>asdamir secrets upgrade-legacy --apply</code> rewrites them as <code>v2:</code> under the
+current key at any time. Its dry-run exits <code>1</code> while any remain — run it until it exits <code>0</code>.</p>
 <ul>
 <li><strong>Companies connection strings in <code>appsettings.json</code></strong> (multi-company catalog, <code>v2:</code>-prefixed): produce
   new ciphertext under the new key with <code>asdamir secrets encrypt</code> and paste it in.</li>
