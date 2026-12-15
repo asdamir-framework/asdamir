@@ -1788,6 +1788,16 @@ running the app's Gateway</strong>, reachable from the device — not <code>loca
   or <code>5xx</code>). Before, the last four were all "invalid username or password" — and an account with two-step
   sign-in could not sign in at all, because the Gateway answers it with a token for the second step and no
   session tokens. The app now asks for the code and posts it to <code>gateway/auth/twofactor/verify</code>.</li>
+<li><strong>iOS</strong> (Tools 2.28.0). <code>new mobile</code> writes an iOS head (<code>Platforms/iOS</code>: <code>AppDelegate</code>, the scene delegate,
+  <code>Info.plist</code>, the keychain entitlement SecureStorage needs). It is opt-in — <code>-p:IncludeIos=true</code> — because
+  with iOS in the target list a Mac without the iOS workload cannot even restore the app:
+  <code>dotnet build src/&lt;Name&gt;.Mobile/&lt;Name&gt;.Mobile.csproj -f net10.0-ios -r iossimulator-arm64 -p:IncludeIos=true</code>.
+  The simulator build is signed ad hoc (no Apple certificate); a device needs the team's signing identity and a
+  provisioning profile. The iOS 27 SDK refuses an app without the UIKit scene lifecycle (MT7199), so <code>Info.plist</code>
+  declares one. The framework's scaffold suite builds the iOS head on every run where the workload is installed.
+  <strong>Measured (2026-12-14, iPhone 18 Pro simulator, iOS 27.2):</strong> it installs and the sign-in screen renders,
+  inside the safe area. <strong>Not measured on iOS:</strong> signing in, the drawer, sign-out — the emulator script drives
+  Android only (iOS has no <code>adb input</code>), and the dark theme's status-bar icons are an Android-only setting.</li>
 <li><strong>The screens' texts are kept centrally</strong> (Tools 2.27.0). The 36 texts of the app's own screens (sign-in,
   two-step code, forgotten password, password change, drawer) are <code>Mobile.&lt;key&gt;</code> rows: globally for every
   managed app (<code>AsdamirVault_222</code>, the scope all apps inherit) and in a free-mode app's own seed. The app asks
