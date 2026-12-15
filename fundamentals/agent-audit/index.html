@@ -1257,6 +1257,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#hash-version-sha-256-or-sha-512" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hash version: SHA-256 or SHA-512
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#key-handling-is-the-operators-responsibility" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1435,6 +1446,62 @@
     
   
     Agent Audit — Archive Format v1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-audit-canonicalization-v2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent Audit — Canonicalization v2 (SHA-512)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-audit-archive-format-v2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent Audit — Archive Format v2
   
 
     
@@ -2150,6 +2217,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#hash-version-sha-256-or-sha-512" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hash version: SHA-256 or SHA-512
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#key-handling-is-the-operators-responsibility" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2701,6 +2779,37 @@ and ML-DSA-65 signs the canonical prefix with that label as its FIPS 204 context
 of a hybrid record does not verify as a single-algorithm one. It is our own format: the IETF composite-signature
 draft is still changing, and .NET's implementation of it is marked for evaluation. Registering such a key needs
 <code>AsdamirVault_223</code> (the column was 2000 bytes; the registration procedure used to cut a longer key silently).</p>
+<h3 id="hash-version-sha-256-or-sha-512">Hash version: SHA-256 or SHA-512<a class="headerlink" href="#hash-version-sha-256-or-sha-512" title="Permanent link">&para;</a></h3>
+<p>The chain is written in one of two canonicalization versions, chosen by the console setting
+<strong><code>AgentAudit:LedgerHashVersion</code></strong> (Core 2.11.0, <code>AsdamirVault_224</code>/<code>_225</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Row hash and segment digest</th>
+<th>Specification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 (the seeded default)</td>
+<td>SHA-256, 32 bytes</td>
+<td><a href="../agent-audit-canonicalization-v1/">Canonicalization v1</a>, <a href="../agent-audit-archive-format-v1/">Archive Format v1</a></td>
+</tr>
+<tr>
+<td>2</td>
+<td>SHA-512, <strong>64 bytes</strong></td>
+<td><a href="../agent-audit-canonicalization-v2/">Canonicalization v2</a>, <a href="../agent-audit-archive-format-v2/">Archive Format v2</a></td>
+</tr>
+</tbody>
+</table>
+<p>Why 2: a quantum computer weakens collision resistance by the hash's output length — about 2^85 for 32 bytes —
+and the chain is what an archive kept for years is proven by. Setting 2 switches each chain at its next row (it
+links to the last v1 hash); the setting is read on every write, no restart. <strong>A chain never goes back:</strong> with the
+setting returned to 1, a chain that already holds v2 rows keeps writing v2. Verification never reads the setting —
+every row is checked under the version it carries — and old rows are never re-hashed. Agents need no change: the
+console builds the canonical body, and an agent's signature covers its own v1 body whatever the ledger's version.
+An archive holds one version; export or fold each side of the switch separately.</p>
 <h3 id="key-handling-is-the-operators-responsibility">Key handling is the operator's responsibility<a class="headerlink" href="#key-handling-is-the-operators-responsibility" title="Permanent link">&para;</a></h3>
 <p>Private keys never reach the control plane; signing happens on the agent's side. A design where the server
 could sign would empty the claim the signature exists to make.</p>
@@ -2889,11 +2998,16 @@ adds is that the reading is no longer performed solely by the party with the mos
 property, not a cryptographic one.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong><a href="../agent-audit-canonicalization-v1/">Canonicalization Specification v1</a></strong> — the normative wire format:
+<li>
+<p><a href="../agent-audit-canonicalization-v2/">Canonicalization v2 (SHA-512)</a> · <a href="../agent-audit-archive-format-v2/">Archive Format v2</a></p>
+</li>
+<li>
+<p><strong><a href="../agent-audit-canonicalization-v1/">Canonicalization Specification v1</a></strong> — the normative wire format:
   field order, byte encodings, the hash chain, the tombstone exception, and the verification algorithm.
   Enough to write an <strong>independent verifier</strong> in any language, with frozen
   <a href="../agent-audit-golden-vectors-v1.json">golden vectors</a> to check it against. Read it if you need to prove the
-  ledger's integrity without trusting our tooling.</li>
+  ledger's integrity without trusting our tooling.</p>
+</li>
 <li><strong><a href="../agent-audit-archive-format-v1/">Archive Format v1</a></strong> — what a folded segment is exported to, and
   how to verify one <strong>without the product</strong>: no database, no control plane, no network. Read its
   "assurance boundary" section before quoting any verification result.</li>

@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://docs.asdamir.com/fundamentals/encryption/">
       
       
-        <link rel="prev" href="../agent-audit-archive-format-v1/">
+        <link rel="prev" href="../agent-audit-archive-format-v2/">
       
       
         <link rel="next" href="../observability/">
@@ -1039,6 +1039,62 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-audit-canonicalization-v2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent Audit — Canonicalization v2 (SHA-512)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-audit-archive-format-v2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent Audit — Archive Format v2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -1814,7 +1870,7 @@ in step with the code):</p>
 </tr>
 <tr>
 <td>SHA-256 / 384 / 512</td>
-<td>token and code digests, the agent-audit hash chain and segment digests</td>
+<td>token and code digests; the agent-audit hash chain and segment digests (SHA-512 with 64-byte hashes when <code>AgentAudit:LedgerHashVersion</code> is 2 — Core 2.11.0)</td>
 <td>weakened (128-bit preimage resistance for SHA-256), enough</td>
 </tr>
 <tr>
