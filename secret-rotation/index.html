@@ -2116,6 +2116,9 @@ one that is flagged encrypted but holds plaintext, and prints the number of plai
 <p>Values still in the <strong>legacy v1 form</strong> (AES-CBC, written before <code>v2:</code> existed) are ciphertext: <code>rotate-key</code>
 carries them to the new key, and <code>asdamir secrets upgrade-legacy --apply</code> rewrites them as <code>v2:</code> under the
 current key at any time. Its dry-run exits <code>1</code> while any remain — run it until it exits <code>0</code>.</p>
+<p>Since Core 2.10.0 a new value is encrypted under a key derived with PBKDF2-<strong>SHA512</strong> (the older PBKDF2-SHA256
+key is still read). The CLI writes under the SHA-256 key by default — <code>--kdf sha512</code> once every reader runs Core
+2.10.0+ — and <code>asdamir secrets upgrade-legacy --kdf sha512 --apply</code> moves the stored values over.</p>
 <ul>
 <li><strong>Companies connection strings in <code>appsettings.json</code></strong> (multi-company catalog, <code>v2:</code>-prefixed): produce
   new ciphertext under the new key with <code>asdamir secrets encrypt</code> and paste it in.</li>

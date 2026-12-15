@@ -2345,7 +2345,7 @@ and routes to <code>/login</code>. See <a href="../../mobile/">Mobile App</a>.</
 <li><strong>A wrong code counts toward account lockout</strong> exactly like a wrong password, and the failed-attempt counter is cleared only when authentication is complete (after the code step for a 2FA user).</li>
 <li><strong>Delivery:</strong> outside <code>Development</code> the code is sent by <strong>SMS</strong> through the <a href="../outbox/">transactional outbox</a>; the message body is the <code>TwoFactor:SmsTemplate</code> setting (<code>{0}</code> = the code), with a built-in default. In <code>Development</code> the code is only logged, never sent.</li>
 <li><strong>A 2FA-enabled user without a phone number cannot sign in</strong> outside <code>Development</code>: a challenge nobody can answer is not issued, and the login is refused with the same opaque failure as a wrong password.</li>
-<li><strong>The code is never stored.</strong> The database holds a keyed digest (HMAC-SHA256 over the challenge token and the code; the key is derived from <code>Security:EncryptionKey</code>), and one statement decides each attempt, so a reader of the table cannot read a live code and guesses sent together get no extra attempts.</li>
+<li><strong>The code is never stored.</strong> The database holds a keyed digest (HMAC-SHA512, truncated to 32 bytes, over the challenge token and the code — HMAC-SHA256 before 2026-12-15, so a code issued just before an upgrade must be requested again; the key is derived from <code>Security:EncryptionKey</code>), and one statement decides each attempt, so a reader of the table cannot read a live code and guesses sent together get no extra attempts.</li>
 <li><strong>A free-mode app delivers the code itself</strong>, through <code>ITwoFactorCodeSender</code> in its Gateway; the generated default delivers nothing and refuses the sign-in. See <a href="../../cli/#asdamir-new-app-free-vs-commercial-mode">the CLI guide</a>.</li>
 <li><strong>Code lifetime</strong> defaults to <strong>180 seconds</strong> (<code>Security.Otp.TtlMinutes</code>, default <code>3</code>, clamped to 30 s – 30 min) — the same value the login page counts down.</li>
 </ul>
@@ -2371,6 +2371,14 @@ and routes to <code>/login</code>. See <a href="../../mobile/">Mobile App</a>.</
 <p>The Blazor host holds <strong>no <code>Jwt:Key</code></strong> (secrets live on the API tier), so it never trusts a claim it reads out of a token it was handed. Before it creates the cookie session it presents the token to the API (<code>GET api/admin/auth/me</code>) and builds the cookie principal from the <strong>API's answer</strong>; a rejected token — or an API that cannot be reached — means no session (fail closed). Each cookie session is identified by a random, server-minted session id (the <code>sid</code> claim), not by the user id, so two browsers of the same user are independent sessions: each keeps its own rotating refresh token, and signing out of one leaves the other alone. The server-side session map is in-memory and single-node; after a restart it is rebuilt from the cookies.</p>
 <h2 id="login-failure-hygiene">Login failure hygiene<a class="headerlink" href="#login-failure-hygiene" title="Permanent link">&para;</a></h2>
 <p>All login failures (unknown email, locked account, wrong password) return the <strong>same opaque response</strong> to avoid username-enumeration. Lockout state is enforced server-side but never disclosed in the response body.</p>
+<p><strong>Password hashes</strong> are PBKDF2-HMAC-SHA512, 210 000 rounds, a fresh 16-byte salt per hash, stored self-describing
+as <code>$pbkdf2-sha512$&lt;rounds&gt;$&lt;salt&gt;$&lt;hash&gt;</code> (Core 2.9.0). A hash written earlier (<code>$pbkdf2-sha256$…</code>) still
+verifies and is <strong>rewritten as SHA-512 at the user's next successful sign-in</strong> — console operators, a managed
+app's users and a free-mode app's users alike; only the hash changes, so a password change that is due stays due.
+While both kinds exist every verification costs one derivation of each, so the time a sign-in takes says nothing
+about which kind an account holds (or whether the account exists). A free-mode app generated before Tools 2.33.0
+verifies both kinds once it is on Core 2.9.0, but rewrites old hashes only after adding the rehash call and the
+<code>User_RehashPassword</code> procedure — <code>asdamir app doctor</code> lists it.</p>
 <p>The anonymous auth endpoints are rate limited per client IP, each in its own bucket, overridable through <code>RateLimiting:&lt;Bucket&gt;:PermitLimit</code> / <code>RateLimiting:&lt;Bucket&gt;:WindowSeconds</code>:</p>
 <table>
 <thead>
