@@ -38,6 +38,14 @@ namespace Asdamir.Core.Contracts;
 /// Legacy ciphertexts (raw base64 of iv[16] || ciphertext) are still decryptable
 /// during a migration window so existing stored values keep working. On the next
 /// re-encrypt, the value is rewritten as v2.
+///
+/// Key derivation since Core 2.10.0: a new value is encrypted under a key from PBKDF2-SHA512 (210 000
+/// iterations; salt = <c>Security:EncryptionSalt</c>, else SHA-512 of a labelled passphrase). The format and
+/// the "v2:" prefix do not change — every reader that asks "is this ciphertext?" keeps its answer — and a value
+/// written under the earlier PBKDF2-SHA256 key still decrypts: the SHA-512 key is tried first, and when the GCM
+/// tag refuses it the SHA-256 key is tried. The tag makes that trial safe (a wrong key fails, it does not
+/// produce other plaintext). A reader older than 2.10.0 cannot read a new value and FAILS rather than taking it
+/// for plaintext. Both keys are derived on first use, not at construction.
 /// </summary>
 public class EncryptionService : IEncryptionService
 {
@@ -46,13 +54,15 @@ public class EncryptionService : IEncryptionService
     private const int TagSizeBytes = 16;
     private const int LegacyIvSizeBytes = 16;    // AES-CBC IV size (v1)
     private const int Pbkdf2Iterations = 200_000;
+    private const int Pbkdf2Sha512Iterations = 210_000;
 
-    private readonly byte[] _key;
+    private readonly Lazy<byte[]> _key;       // PBKDF2-SHA256 — reads values written before Core 2.10.0, and v1
+    private readonly Lazy<byte[]> _keySha512; // PBKDF2-SHA512 — writes every new value
 
     /// <summary>
-    /// Derives the 256-bit AES-GCM key at construction via PBKDF2-SHA256 (200k iterations) from
-    /// <c>Security:EncryptionKey</c>, salted by <c>Security:EncryptionSalt</c> when set (else a
-    /// deterministic salt derived from the passphrase). The key lives in memory only; never log it.
+    /// Reads <c>Security:EncryptionKey</c> (and <c>Security:EncryptionSalt</c> when set) and prepares the two
+    /// 256-bit AES-GCM keys derived from it — PBKDF2-SHA512 for new values, PBKDF2-SHA256 for older ones; each
+    /// is derived on first use. The keys live in memory only; never log them.
     /// </summary>
     /// <param name="configuration">Application configuration supplying the <c>Security:*</c> section.</param>
     /// <exception cref="InvalidOperationException"><c>Security:EncryptionKey</c> is missing or shorter than 32 characters.</exception>
@@ -70,23 +80,19 @@ public class EncryptionService : IEncryptionService
         // Salt: prefer an explicit value, fall back to a deterministic SHA-256 of the
         // passphrase so existing deployments continue to function without new config.
         var saltSource = configuration["Security:EncryptionSalt"];
-        byte[] salt;
-        if (!string.IsNullOrWhiteSpace(saltSource) && saltSource.Length >= 16)
-        {
-            salt = Encoding.UTF8.GetBytes(saltSource);
-        }
-        else
-        {
-            using var sha = SHA256.Create();
-            salt = sha.ComputeHash(Encoding.UTF8.GetBytes("Asdamir:salt:" + encryptionKey));
-        }
+        var explicitSalt = !string.IsNullOrWhiteSpace(saltSource) && saltSource.Length >= 16
+            ? Encoding.UTF8.GetBytes(saltSource)
+            : null;
+        var password = Encoding.UTF8.GetBytes(encryptionKey);
 
-        _key = Rfc2898DeriveBytes.Pbkdf2(
-            password: Encoding.UTF8.GetBytes(encryptionKey),
-            salt: salt,
-            iterations: Pbkdf2Iterations,
-            hashAlgorithm: HashAlgorithmName.SHA256,
-            outputLength: 32); // 256-bit key
+        _key = new Lazy<byte[]>(() => Rfc2898DeriveBytes.Pbkdf2(
+            password,
+            explicitSalt ?? SHA256.HashData(Encoding.UTF8.GetBytes("Asdamir:salt:" + encryptionKey)),
+            Pbkdf2Iterations, HashAlgorithmName.SHA256, 32));
+        _keySha512 = new Lazy<byte[]>(() => Rfc2898DeriveBytes.Pbkdf2(
+            password,
+            explicitSalt ?? SHA512.HashData(Encoding.UTF8.GetBytes("Asdamir:salt:sha512:" + encryptionKey)),
+            Pbkdf2Sha512Iterations, HashAlgorithmName.SHA512, 32));
     }
 
     /// <inheritdoc/>
@@ -100,7 +106,7 @@ public class EncryptionService : IEncryptionService
         var cipherBytes = new byte[plainBytes.Length];
         var tag = new byte[TagSizeBytes];
 
-        using var aes = new AesGcm(_key, TagSizeBytes);
+        using var aes = new AesGcm(_keySha512.Value, TagSizeBytes);
         aes.Encrypt(nonce, plainBytes, cipherBytes, tag);
 
         var output = new byte[NonceSizeBytes + cipherBytes.Length + TagSizeBytes];
@@ -152,8 +158,17 @@ public class EncryptionService : IEncryptionService
         Buffer.BlockCopy(combined, NonceSizeBytes + cipherLen, tag, 0, TagSizeBytes);
 
         var plainBytes = new byte[cipherLen];
-        using var aes = new AesGcm(_key, TagSizeBytes);
-        aes.Decrypt(nonce, cipherBytes, tag, plainBytes);
+        try
+        {
+            using var current = new AesGcm(_keySha512.Value, TagSizeBytes);
+            current.Decrypt(nonce, cipherBytes, tag, plainBytes);
+        }
+        catch (AuthenticationTagMismatchException)
+        {
+            // Written before Core 2.10.0 (or under another key — then this fails too, and the caller sees it).
+            using var earlier = new AesGcm(_key.Value, TagSizeBytes);
+            earlier.Decrypt(nonce, cipherBytes, tag, plainBytes);
+        }
 
         return Encoding.UTF8.GetString(plainBytes);
     }
@@ -172,7 +187,7 @@ public class EncryptionService : IEncryptionService
         Buffer.BlockCopy(combined, LegacyIvSizeBytes, cipherBytes, 0, cipherBytes.Length);
 
         using var aes = Aes.Create();
-        aes.Key = _key;
+        aes.Key = _key.Value;
         aes.IV = iv;
         aes.Mode = CipherMode.CBC;
         aes.Padding = PaddingMode.PKCS7;

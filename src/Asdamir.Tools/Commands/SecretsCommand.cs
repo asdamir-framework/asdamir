@@ -66,12 +66,13 @@ public static class SecretsCommand
         var newKeyOpt = new Option<string>("--new-key", () => "", $"New encryption key (≥32 chars). Default: ${EnvNewKey}.");
         var newSaltOpt = new Option<string>("--new-salt", () => "", $"New encryption salt (if you use one). Default: ${EnvNewSalt}.");
         var applyOpt = new Option<bool>("--apply", () => false, "Write the re-encrypted values. Without it, runs a DRY-RUN (decrypt + re-encrypt + verify in memory, no writes).");
+        var rotateKdfOpt = KdfOption();
 
         var cmd = new Command("rotate-key",
             "Re-encrypt every at-rest secret in AsdamirVault from the OLD key to the NEW key (Apps.EncryptedClientSecret, AppConfigurations where IsEncrypted=1, and queued secret pushes in FailedSyncOps). Dry-run unless --apply; refuses, naming every row, if any value opens under neither key.")
         {
             connOpt, serverOpt, databaseOpt, userOpt, passwordOpt,
-            oldKeyOpt, oldSaltOpt, newKeyOpt, newSaltOpt, applyOpt,
+            oldKeyOpt, oldSaltOpt, newKeyOpt, newSaltOpt, applyOpt, rotateKdfOpt,
         };
 
         cmd.SetHandler(async ctx =>
@@ -83,15 +84,16 @@ public static class SecretsCommand
                 p.GetValueForOption(passwordOpt) ?? "",
                 Resolve(p.GetValueForOption(oldKeyOpt), EnvOldKey), Resolve(p.GetValueForOption(oldSaltOpt), EnvOldSalt),
                 Resolve(p.GetValueForOption(newKeyOpt), EnvNewKey), Resolve(p.GetValueForOption(newSaltOpt), EnvNewSalt),
-                p.GetValueForOption(applyOpt));
+                p.GetValueForOption(applyOpt), p.GetValueForOption(rotateKdfOpt));
         });
         return cmd;
     }
 
     private static async Task<int> RotateAsync(
         string connection, string server, string database, string user, string password,
-        string oldKey, string oldSalt, string newKey, string newSalt, bool apply)
+        string oldKey, string oldSalt, string newKey, string newSalt, bool apply, string? kdfName = "sha256")
     {
+        if (ParseKdf(kdfName) is not { } kdf) { Console.Error.WriteLine(KdfUsage); return ExitCodes.Usage; }
         if (string.IsNullOrWhiteSpace(oldKey) || string.IsNullOrWhiteSpace(newKey))
         {
             Console.Error.WriteLine($"Both keys are required. Set --old-key/--new-key or the {EnvOldKey}/{EnvNewKey} env vars.");
@@ -107,7 +109,7 @@ public static class SecretsCommand
         try
         {
             oldSvc = MakeService(oldKey, oldSalt);
-            newSvc = MakeService(newKey, newSalt);
+            newSvc = MakeService(newKey, newSalt, kdf);
         }
         catch (Exception ex)
         {
@@ -282,11 +284,12 @@ public static class SecretsCommand
         var keyOpt = new Option<string>("--key", () => "", $"The deployment's Security:EncryptionKey (≥32 chars). Default: ${EnvKey}.");
         var saltOpt = new Option<string>("--salt", () => "", $"Encryption salt (if you use Security:EncryptionSalt). Default: ${EnvSalt}.");
         var applyOpt = new Option<bool>("--apply", () => false, "Write the encrypted values. Without it, runs a DRY-RUN that lists what would change.");
+        var kdfOpt = KdfOption();
 
         var cmd = new Command("encrypt-plaintext",
             "Encrypt every secret setting in AsdamirVault that is still stored as plaintext (AppConfigurations where IsSecret=1 or IsEncrypted=1 and the value is not ciphertext), and flag it encrypted. Dry-run unless --apply. Values are never printed.")
         {
-            connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, keyOpt, saltOpt, applyOpt,
+            connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, keyOpt, saltOpt, applyOpt, kdfOpt,
         };
 
         cmd.SetHandler(async ctx =>
@@ -297,7 +300,7 @@ public static class SecretsCommand
                 p.GetValueForOption(databaseOpt) ?? "", p.GetValueForOption(userOpt) ?? "",
                 p.GetValueForOption(passwordOpt) ?? "",
                 Resolve(p.GetValueForOption(keyOpt), EnvKey), Resolve(p.GetValueForOption(saltOpt), EnvSalt),
-                p.GetValueForOption(applyOpt));
+                p.GetValueForOption(applyOpt), p.GetValueForOption(kdfOpt));
         });
         return cmd;
     }
@@ -309,16 +312,17 @@ public static class SecretsCommand
     /// </summary>
     private static async Task<int> EncryptPlaintextAsync(
         string connection, string server, string database, string user, string password,
-        string key, string salt, bool apply)
+        string key, string salt, bool apply, string? kdfName = "sha256")
     {
         if (string.IsNullOrWhiteSpace(key))
         {
             Console.Error.WriteLine($"The encryption key is required. Set --key or the {EnvKey} env var (the deployment's Security:EncryptionKey).");
             return ExitCodes.Usage;
         }
+        if (ParseKdf(kdfName) is not { } kdf) { Console.Error.WriteLine(KdfUsage); return ExitCodes.Usage; }
 
         SecretCrypto svc;
-        try { svc = MakeService(key, salt); }
+        try { svc = MakeService(key, salt, kdf); }
         catch (Exception ex) { Console.Error.WriteLine($"Invalid key/salt: {ex.Message}"); return ExitCodes.Usage; }
 
         string connStr;
@@ -428,11 +432,13 @@ public static class SecretsCommand
         var keyOpt = new Option<string>("--key", () => "", $"The deployment's Security:EncryptionKey (≥32 chars). Default: ${EnvKey}.");
         var saltOpt = new Option<string>("--salt", () => "", $"Encryption salt (if you use Security:EncryptionSalt). Default: ${EnvSalt}.");
         var applyOpt = new Option<bool>("--apply", () => false, "Rewrite the legacy values. Without it, lists them and exits 1 if any remain.");
+        var kdfOpt = new Option<string>("--kdf", () => "sha256",
+            "sha256: legacy = the v1 (AES-CBC) form. sha512: ALSO the v2 values still under the PBKDF2-SHA256 key — rewritten under the SHA-512 one (every reader must run Core 2.10.0+).");
 
         var cmd = new Command("upgrade-legacy",
             "List the at-rest secrets in AsdamirVault still in the legacy v1 form (AES-CBC, no integrity check) — Apps.EncryptedClientSecret and AppConfigurations secrets — and, with --apply, rewrite them in the current v2 form (AES-256-GCM). Exit 0 = none remain. Values are never printed.")
         {
-            connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, keyOpt, saltOpt, applyOpt,
+            connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, keyOpt, saltOpt, applyOpt, kdfOpt,
         };
 
         cmd.SetHandler(async ctx =>
@@ -443,7 +449,7 @@ public static class SecretsCommand
                 p.GetValueForOption(databaseOpt) ?? "", p.GetValueForOption(userOpt) ?? "",
                 p.GetValueForOption(passwordOpt) ?? "",
                 Resolve(p.GetValueForOption(keyOpt), EnvKey), Resolve(p.GetValueForOption(saltOpt), EnvSalt),
-                p.GetValueForOption(applyOpt));
+                p.GetValueForOption(applyOpt), p.GetValueForOption(kdfOpt));
         });
         return cmd;
     }
@@ -461,8 +467,9 @@ public static class SecretsCommand
     /// </remarks>
     private static async Task<int> UpgradeLegacyAsync(
         string connection, string server, string database, string user, string password,
-        string key, string salt, bool apply)
+        string key, string salt, bool apply, string? kdfName = "sha256")
     {
+        if (ParseKdf(kdfName) is not { } kdf) { Console.Error.WriteLine(KdfUsage); return ExitCodes.Usage; }
         if (string.IsNullOrWhiteSpace(key))
         {
             Console.Error.WriteLine($"The encryption key is required. Set --key or the {EnvKey} env var (the deployment's Security:EncryptionKey).");
@@ -470,7 +477,7 @@ public static class SecretsCommand
         }
 
         SecretCrypto svc;
-        try { svc = MakeService(key, salt); }
+        try { svc = MakeService(key, salt, kdf); }
         catch (Exception ex) { Console.Error.WriteLine($"Invalid key/salt: {ex.Message}"); return ExitCodes.Usage; }
 
         string connStr;
@@ -489,8 +496,9 @@ public static class SecretsCommand
             await using var tx = (SqlTransaction)await conn.BeginTransactionAsync();
 
             var found = new List<(string Table, string Column, string KeyColumn, object Key, string Name, string Plain)>();
-            await CollectLegacyAsync(conn, tx, svc, found, "dbo.Apps", "EncryptedClientSecret", "AppId", "Code", null);
-            await CollectLegacyAsync(conn, tx, svc, found, "dbo.AppConfigurations", "Value", "Id", "[Key]", "(IsSecret = 1 OR IsEncrypted = 1)");
+            var sha512 = kdf == SecretCrypto.KeyDerivation.Sha512;
+            await CollectLegacyAsync(conn, tx, svc, found, "dbo.Apps", "EncryptedClientSecret", "AppId", "Code", null, sha512);
+            await CollectLegacyAsync(conn, tx, svc, found, "dbo.AppConfigurations", "Value", "Id", "[Key]", "(IsSecret = 1 OR IsEncrypted = 1)", sha512);
 
             foreach (var row in found)
             {
@@ -539,7 +547,7 @@ public static class SecretsCommand
     private static async Task CollectLegacyAsync(
         SqlConnection conn, SqlTransaction tx, SecretCrypto svc,
         List<(string Table, string Column, string KeyColumn, object Key, string Name, string Plain)> found,
-        string table, string column, string keyColumn, string nameColumn, string? filter)
+        string table, string column, string keyColumn, string nameColumn, string? filter, bool includeSha256Key)
     {
         await using var read = conn.CreateCommand();
         read.Transaction = tx;
@@ -551,6 +559,8 @@ public static class SecretsCommand
             var value = r.GetString(2);
             if (svc.TryDecryptLegacy(value, out var plain))
                 found.Add((table, column, keyColumn, r.GetValue(0), r.GetString(1), plain));
+            else if (includeSha256Key && svc.IsOnSha256Key(value))
+                found.Add((table, column, keyColumn, r.GetValue(0), r.GetString(1), svc.Decrypt(value)));
         }
     }
 
@@ -561,11 +571,12 @@ public static class SecretsCommand
         var valueOpt = new Option<string>(new[] { "--value", "-v" }, () => "", "Plaintext to encrypt. If omitted, read a single line from stdin.");
         var keyOpt = new Option<string>("--key", () => "", $"Encryption key (≥32 chars). Default: ${EnvKey}.");
         var saltOpt = new Option<string>("--salt", () => "", $"Encryption salt (if you use Security:EncryptionSalt). Default: ${EnvSalt}.");
+        var kdfOpt = KdfOption();
 
         var cmd = new Command("encrypt",
             "Encrypt a value with Security:EncryptionKey and print the v2 ciphertext — e.g. to seed an encrypted AppConfigurations value or a Companies connection string.")
         {
-            valueOpt, keyOpt, saltOpt,
+            valueOpt, keyOpt, saltOpt, kdfOpt,
         };
 
         cmd.SetHandler(ctx =>
@@ -578,10 +589,11 @@ public static class SecretsCommand
 
             if (string.IsNullOrEmpty(value)) { Console.Error.WriteLine("Nothing to encrypt (pass --value or pipe a line on stdin)."); ctx.ExitCode = ExitCodes.Usage; return; }
             if (string.IsNullOrWhiteSpace(key)) { Console.Error.WriteLine($"No key. Set --key or the {EnvKey} env var."); ctx.ExitCode = ExitCodes.Usage; return; }
+            if (ParseKdf(p.GetValueForOption(kdfOpt)) is not { } kdf) { Console.Error.WriteLine(KdfUsage); ctx.ExitCode = ExitCodes.Usage; return; }
 
             try
             {
-                Console.WriteLine(MakeService(key, salt).Encrypt(value));
+                Console.WriteLine(MakeService(key, salt, kdf).Encrypt(value));
                 ctx.ExitCode = 0;
             }
             catch (Exception ex) { Console.Error.WriteLine($"Encrypt failed: {ex.Message}"); ctx.ExitCode = 1; }
@@ -677,8 +689,25 @@ public static class SecretsCommand
     private static string Resolve(string? flag, string envVar)
         => !string.IsNullOrWhiteSpace(flag) ? flag : Environment.GetEnvironmentVariable(envVar) ?? "";
 
-    private static SecretCrypto MakeService(string key, string salt)
-        => new(key, string.IsNullOrWhiteSpace(salt) ? null : salt);
+    private static SecretCrypto MakeService(string key, string salt, SecretCrypto.KeyDerivation write = SecretCrypto.KeyDerivation.Sha256)
+        => new(key, string.IsNullOrWhiteSpace(salt) ? null : salt, write);
+
+    /// <summary>
+    /// <c>--kdf</c>: which PBKDF2 key a value this command WRITES is encrypted under. Reading accepts both.
+    /// Default <c>sha256</c> because the reader is a control plane that may run a Core older than 2.10.0, which
+    /// cannot open a SHA-512 value; pass <c>sha512</c> once every reader runs Core 2.10.0 or later.
+    /// </summary>
+    private static Option<string> KdfOption() => new("--kdf", () => "sha256",
+        "Key derivation for the values this writes: sha256 (any Core can read it) or sha512 (Core 2.10.0+). Reading accepts both.");
+
+    private static SecretCrypto.KeyDerivation? ParseKdf(string? value) => (value ?? "").Trim().ToLowerInvariant() switch
+    {
+        "sha256" => SecretCrypto.KeyDerivation.Sha256,
+        "sha512" => SecretCrypto.KeyDerivation.Sha512,
+        _ => null,
+    };
+
+    private const string KdfUsage = "--kdf must be sha256 or sha512.";
 
     private static string BuildConnString(string connection, string server, string database, string user, string password)
     {

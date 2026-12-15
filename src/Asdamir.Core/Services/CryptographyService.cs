@@ -239,7 +239,9 @@ public class CryptographyService
     ///
     /// Audit fix: previously used AES-CBC + PKCS7 with NO MAC (malleable; padding-oracle
     /// vulnerable) and derived the AES key as a single SHA-256 of the passphrase
-    /// (not a real KDF). v2 uses AEAD + PBKDF2. Never log the plaintext.
+    /// (not a real KDF). v2 uses AEAD + PBKDF2. Never log the plaintext. Since Core 2.10.0 the key comes from
+    /// PBKDF2-SHA512 (210 000 iterations); <see cref="Decrypt"/> still reads values written under the earlier
+    /// PBKDF2-SHA256 key (same format, same prefix).
     /// </summary>
     /// <param name="plainText">Value to encrypt; null/empty is returned unchanged.</param>
     /// <returns>The versioned <c>"v2:"</c> ciphertext string.</returns>
@@ -248,7 +250,7 @@ public class CryptographyService
         if (string.IsNullOrEmpty(plainText))
             return plainText;
 
-        var key = DeriveKey();
+        var key = DeriveKeySha512();
         var nonce = RandomNumberGenerator.GetBytes(GcmNonceSize);
         var plainBytes = Encoding.UTF8.GetBytes(plainText);
         var cipher = new byte[plainBytes.Length];
@@ -350,11 +352,19 @@ public class CryptographyService
         Buffer.BlockCopy(combined, GcmNonceSize + cipherLen, tag, 0, GcmTagSize);
 
         var plain = new byte[cipherLen];
-        var key = DeriveKey();
         try
         {
-            using var aes = new AesGcm(key, GcmTagSize);
-            aes.Decrypt(nonce, cipher, tag, plain);
+            try
+            {
+                using var current = new AesGcm(DeriveKeySha512(), GcmTagSize);
+                current.Decrypt(nonce, cipher, tag, plain);
+            }
+            catch (AuthenticationTagMismatchException)
+            {
+                // Written before Core 2.10.0 under the PBKDF2-SHA256 key; the GCM tag makes this trial safe.
+                using var earlier = new AesGcm(DeriveKey(), GcmTagSize);
+                earlier.Decrypt(nonce, cipher, tag, plain);
+            }
         }
         catch (CryptographicException ex)
         {
@@ -364,6 +374,16 @@ public class CryptographyService
     }
 
     private byte[]? _derivedKeyCache;
+    private byte[]? _derivedKeySha512Cache;
+
+    private byte[] DeriveKeySha512()
+    {
+        if (_derivedKeySha512Cache is not null) return _derivedKeySha512Cache;
+        var salt = SHA512.HashData(Encoding.UTF8.GetBytes("Core:CryptographyService:sha512:" + _encryptionKey));
+        _derivedKeySha512Cache = Rfc2898DeriveBytes.Pbkdf2(
+            Encoding.UTF8.GetBytes(_encryptionKey), salt, Pbkdf2Iterations, HashAlgorithmName.SHA512, 32);
+        return _derivedKeySha512Cache;
+    }
 
     private byte[] DeriveKey()
     {

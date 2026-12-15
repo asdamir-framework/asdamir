@@ -59,7 +59,9 @@
          HybridAgentActionSignatureVerifier, HybridAgentSignature). Additive. -->
     <!-- MINOR 2.8.0 -> 2.9.0: password hashes are PBKDF2-SHA512 (CryptographyService.PasswordHashScheme,
          LegacyPasswordHashScheme, Pbkdf2Sha512HashSizeBytes); SHA-256 hashes still verify, NeedsRehash flags them. -->
-    <Version>2.9.0</Version>
+    <!-- MINOR 2.9.0 -> 2.10.0: EncryptionService / CryptographyService encrypt under a PBKDF2-SHA512 key; the
+         PBKDF2-SHA256 key is still read (same v2 format). A Core older than 2.10.0 cannot read a new value. -->
+    <Version>2.10.0</Version>
     <Description>Core foundation for Asdamir: shared models, abstractions, modules, error handling, and Serilog/Polly wiring.</Description>
     <PackageTags>blazor;fluentui;shared;models;dtos;constants;utilities;abstractions;error-handling;modules</PackageTags>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>

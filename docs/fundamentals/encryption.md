@@ -30,7 +30,7 @@ public sealed class SecretStore(IEncryptionService crypto)
 
 - **v2 (default):** `AES-GCM` — authenticated encryption with a random per-message nonce and an auth tag, so tampering is detected on decrypt.
 - **Legacy (read path):** `AES-CBC` values written by older versions still decrypt, so you can re-encrypt on next write during a migration.
-- **Key derivation:** the symmetric key is derived from `Security:EncryptionKey` with `PBKDF2` (`Rfc2898DeriveBytes.Pbkdf2`) — the configured key is a passphrase, not the raw AES key.
+- **Key derivation:** the symmetric key is derived from `Security:EncryptionKey` with `PBKDF2` (`Rfc2898DeriveBytes.Pbkdf2`) — the configured key is a passphrase, not the raw AES key. Since Core 2.10.0 a new value is encrypted under a **PBKDF2-SHA512** key (210 000 iterations); a value written earlier under the PBKDF2-SHA256 key still decrypts — the SHA-512 key is tried first, and when the GCM tag refuses it the SHA-256 key is tried (the tag makes that safe: a wrong key fails, it never yields other text). The format and the `v2:` prefix are unchanged. A reader older than Core 2.10.0 cannot open a new value and **fails** on it — it never takes it for plaintext. To move stored values onto the SHA-512 key once every reader runs 2.10.0+: `asdamir secrets upgrade-legacy --kdf sha512 --apply`.
 
 `IsEncrypted` lets call sites detect already-protected values (idempotent encrypt-on-save).
 
@@ -59,7 +59,8 @@ in step with the code):
 | AES-256-GCM | values at rest (`v2:`) | weakened: Grover's search leaves 128-bit security — enough, nothing to change |
 | AES-CBC | **decrypting only** values written before `v2:` existed | weakened; no new value is written this way |
 | PBKDF2-SHA512 | password hashes (Core 2.9.0; older SHA-256 hashes still verify and are rewritten at the next sign-in) | weakened, enough |
-| PBKDF2-SHA256, HKDF-SHA256 | the AES key from `Security:EncryptionKey`, the two-factor code key | weakened, enough (SHA-512 is planned) |
+| PBKDF2-SHA512 | the AES key from `Security:EncryptionKey` for new values (Core 2.10.0; the SHA-256 key still read) | weakened, enough |
+| HKDF-SHA256 | the two-factor code key | weakened, enough (SHA-512 is planned) |
 | SHA-256 / 384 / 512 | token and code digests, the agent-audit hash chain and segment digests | weakened (128-bit preimage resistance for SHA-256), enough |
 | HMAC-SHA256 (HS256) | free-mode tokens, forwarder service tokens, two-factor codes | weakened, enough |
 | ECDSA P-256 (ES256) | commercial-mode tokens and their key set, app service keys, agent-action signatures | **breakable** (Shor's algorithm) |

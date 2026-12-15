@@ -15,10 +15,10 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.9.0` | — |
+| `Asdamir.Core` | `2.9.0` | `2.10.0` built, pending publish |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.33.0` | — |
+| `Asdamir.Tools` | `2.33.0` | `2.34.0` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,21 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Core 2.10.0 · Tools 2.34.0] — 2026-12-15 — the encryption key derived with PBKDF2-SHA512
+
+### Changed
+- **Core 2.10.0:** `EncryptionService` and `CryptographyService` encrypt a new value under a key derived with
+  **PBKDF2-SHA512** (210 000 iterations). The `v2:` format and prefix are unchanged; a value written under the
+  earlier PBKDF2-SHA256 key still decrypts (the SHA-512 key is tried first, the GCM tag refuses it, the SHA-256
+  key is tried). Both keys are derived on first use, not at construction.
+- **Tools 2.34.0:** the `secrets` commands read either; `--kdf sha256|sha512` chooses what they write (default
+  `sha256`). `upgrade-legacy --kdf sha512` lists and rewrites the values still under the SHA-256 key.
+
+### Upgrading
+- **Order matters:** a reader older than Core 2.10.0 cannot open a value 2.10.0 writes — it fails (it does not
+  take it for plaintext). Upgrade every process that reads the vault (the control plane; a free-mode app reads
+  its own) before one that writes runs 2.10.0. Pass `--kdf sha512` to the CLI only after that.
 
 ## [Core 2.9.0 · Tools 2.33.0] — 2026-12-15 — password hashes on SHA-512
 

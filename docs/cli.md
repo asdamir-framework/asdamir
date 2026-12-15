@@ -19,10 +19,10 @@ dotnet tool install -g Asdamir.Tools
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.9.0` | — |
+| `Asdamir.Core` | `2.9.0` | `2.10.0` built, pending publish |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.33.0` | — |
+| `Asdamir.Tools` | `2.33.0` | `2.34.0` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -1843,7 +1843,9 @@ asdamir secrets upgrade-legacy --apply    # rewrite as v2
 
 Why it exists: the framework still READS the legacy form, and that read path accepts ciphertext nobody can
 check for tampering. It is removed in a future major version; an installation runs this until it exits `0`
-first. A value is taken for legacy only when it decrypts under this key to valid text — plaintext, the
+first. With `--kdf sha512` the `v2:` values still under the PBKDF2-SHA256 key count as legacy too, and are
+rewritten under the PBKDF2-SHA512 key (Core 2.10.0+ must be what reads them). A value is taken for legacy only
+when it decrypts under this key to valid text — plaintext, the
 console's `(self-managed)` marker and ciphertext under another key are left to `encrypt-plaintext` and
 `rotate-key`. Restart AppManagement after `--apply`.
 
@@ -1855,6 +1857,12 @@ a stored secret back.)
 export ASDAMIR_ENCRYPTION_KEY='<key>'
 asdamir secrets encrypt --value 'the-plaintext'     # or: echo 'the-plaintext' | asdamir secrets encrypt
 ```
+
+**`--kdf sha256|sha512` (Tools 2.34.0) — on every `secrets` command that WRITES a value** (`encrypt`,
+`encrypt-plaintext`, `rotate-key`, `upgrade-legacy`): which PBKDF2 key the value is encrypted under. Reading
+accepts both. The default is `sha256` because the reader is a control plane that may run a Core older than
+2.10.0, which cannot open a SHA-512 value; pass `sha512` once every reader runs Core 2.10.0 or later. On
+`upgrade-legacy`, `--kdf sha512` also lists and rewrites the `v2:` values still under the SHA-256 key.
 
 ### `secrets new-signing-key`
 

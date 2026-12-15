@@ -86,6 +86,10 @@ Values still in the **legacy v1 form** (AES-CBC, written before `v2:` existed) a
 carries them to the new key, and `asdamir secrets upgrade-legacy --apply` rewrites them as `v2:` under the
 current key at any time. Its dry-run exits `1` while any remain — run it until it exits `0`.
 
+Since Core 2.10.0 a new value is encrypted under a key derived with PBKDF2-**SHA512** (the older PBKDF2-SHA256
+key is still read). The CLI writes under the SHA-256 key by default — `--kdf sha512` once every reader runs Core
+2.10.0+ — and `asdamir secrets upgrade-legacy --kdf sha512 --apply` moves the stored values over.
+
 - **Companies connection strings in `appsettings.json`** (multi-company catalog, `v2:`-prefixed): produce
   new ciphertext under the new key with `asdamir secrets encrypt` and paste it in.
 - **Managed apps' own encrypted config** in their own databases: run `rotate-key` against each app's DB

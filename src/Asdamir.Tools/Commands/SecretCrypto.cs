@@ -24,34 +24,51 @@ namespace Asdamir.Tools.Commands;
 /// tag[16])</c> (AES-256-GCM), key = PBKDF2-SHA256(passphrase, salt, 200_000) where salt is
 /// <c>Security:EncryptionSalt</c> or <c>SHA256("Asdamir:salt:" + key)</c>. Legacy v1 (AES-CBC) is still
 /// decryptable for rotating old data. A cross-compat test (Tools.Tests ↔ Core.EncryptionService) pins this.
+///
+/// Since Tools 2.34.0 it reads a v2 value under either key Core derives — PBKDF2-SHA512 (Core 2.10.0+, tried
+/// first) or PBKDF2-SHA256 — and writes with the one <see cref="KeyDerivation"/> names. The default is SHA-256:
+/// the value is read by a control plane that may run an older Core, which cannot open a SHA-512 one.
 /// </summary>
 public sealed class SecretCrypto
 {
+    /// <summary>Which PBKDF2 key a v2 value is written under.</summary>
+    public enum KeyDerivation
+    {
+        /// <summary>PBKDF2-SHA256, 200 000 iterations — readable by every Core.</summary>
+        Sha256,
+
+        /// <summary>PBKDF2-SHA512, 210 000 iterations — readable by Core 2.10.0 and later.</summary>
+        Sha512,
+    }
+
     private const string V2Prefix = "v2:";
     private const int NonceSizeBytes = 12;
     private const int TagSizeBytes = 16;
     private const int LegacyIvSizeBytes = 16;
     private const int Pbkdf2Iterations = 200_000;
 
-    private readonly byte[] _key;
+    private const int Pbkdf2Sha512Iterations = 210_000;
 
-    public SecretCrypto(string encryptionKey, string? encryptionSalt = null)
+    private readonly byte[] _key;
+    private readonly byte[] _keySha512;
+    private readonly KeyDerivation _write;
+
+    public SecretCrypto(string encryptionKey, string? encryptionSalt = null, KeyDerivation write = KeyDerivation.Sha256)
     {
         if (string.IsNullOrEmpty(encryptionKey))
             throw new ArgumentException("Encryption key is required.", nameof(encryptionKey));
         if (encryptionKey.Length < 32)
             throw new ArgumentException("Encryption key must be at least 32 characters to derive a strong 256-bit key.", nameof(encryptionKey));
 
-        byte[] salt;
-        if (!string.IsNullOrWhiteSpace(encryptionSalt) && encryptionSalt.Length >= 16)
-        {
-            salt = Encoding.UTF8.GetBytes(encryptionSalt);
-        }
-        else
-        {
-            using var sha = SHA256.Create();
-            salt = sha.ComputeHash(Encoding.UTF8.GetBytes("Asdamir:salt:" + encryptionKey));
-        }
+        _write = write;
+        var explicitSalt = !string.IsNullOrWhiteSpace(encryptionSalt) && encryptionSalt.Length >= 16
+            ? Encoding.UTF8.GetBytes(encryptionSalt)
+            : null;
+        var salt = explicitSalt ?? SHA256.HashData(Encoding.UTF8.GetBytes("Asdamir:salt:" + encryptionKey));
+        _keySha512 = Rfc2898DeriveBytes.Pbkdf2(
+            Encoding.UTF8.GetBytes(encryptionKey),
+            explicitSalt ?? SHA512.HashData(Encoding.UTF8.GetBytes("Asdamir:salt:sha512:" + encryptionKey)),
+            Pbkdf2Sha512Iterations, HashAlgorithmName.SHA512, 32);
 
         _key = Rfc2898DeriveBytes.Pbkdf2(
             password: Encoding.UTF8.GetBytes(encryptionKey),
@@ -70,7 +87,7 @@ public sealed class SecretCrypto
         var cipherBytes = new byte[plainBytes.Length];
         var tag = new byte[TagSizeBytes];
 
-        using var aes = new AesGcm(_key, TagSizeBytes);
+        using var aes = new AesGcm(_write == KeyDerivation.Sha512 ? _keySha512 : _key, TagSizeBytes);
         aes.Encrypt(nonce, plainBytes, cipherBytes, tag);
 
         var output = new byte[NonceSizeBytes + cipherBytes.Length + TagSizeBytes];
@@ -118,10 +135,42 @@ public sealed class SecretCrypto
         Buffer.BlockCopy(combined, NonceSizeBytes + cipherLen, tag, 0, TagSizeBytes);
 
         var plainBytes = new byte[cipherLen];
-        using var aes = new AesGcm(_key, TagSizeBytes);
-        aes.Decrypt(nonce, cipherBytes, tag, plainBytes);
+        try
+        {
+            using var current = new AesGcm(_keySha512, TagSizeBytes);
+            current.Decrypt(nonce, cipherBytes, tag, plainBytes);
+        }
+        catch (AuthenticationTagMismatchException)
+        {
+            using var earlier = new AesGcm(_key, TagSizeBytes);
+            earlier.Decrypt(nonce, cipherBytes, tag, plainBytes);
+        }
 
         return Encoding.UTF8.GetString(plainBytes);
+    }
+
+    /// <summary>True for a v2 value this key opens only through the earlier PBKDF2-SHA256 derivation.</summary>
+    /// <param name="value">A stored value.</param>
+    /// <returns>False for plaintext, a legacy v1 value, a value on the SHA-512 key, or one under another key.</returns>
+    public bool IsOnSha256Key(string value)
+    {
+        if (string.IsNullOrEmpty(value) || !value.StartsWith(V2Prefix, StringComparison.Ordinal)) return false;
+        byte[] combined;
+        try { combined = Convert.FromBase64String(value[V2Prefix.Length..]); }
+        catch (FormatException) { return false; }
+        if (combined.Length < NonceSizeBytes + TagSizeBytes) return false;
+        var nonce = combined[..NonceSizeBytes];
+        var cipher = combined[NonceSizeBytes..^TagSizeBytes];
+        var tag = combined[^TagSizeBytes..];
+        // The GCM tag opens under exactly one key, so "opens under the SHA-256 key" already means "not the SHA-512
+        // one" (a mutation adding that second check changed nothing — measured).
+        try
+        {
+            using var g = new AesGcm(_key, TagSizeBytes);
+            g.Decrypt(nonce, cipher, tag, new byte[cipher.Length]);
+            return true;
+        }
+        catch (AuthenticationTagMismatchException) { return false; }
     }
 
     /// <summary>
