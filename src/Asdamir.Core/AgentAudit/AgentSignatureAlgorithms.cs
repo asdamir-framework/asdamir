@@ -51,4 +51,22 @@ public static class AgentSignatureAlgorithms
     /// place that must verify its records runs on such a platform.</para>
     /// </remarks>
     public const string MlDsa65 = "ml-dsa-65";
+
+    /// <summary>
+    /// Hybrid: ECDSA P-256 AND ML-DSA-65 over the same record, both of which must hold. A record keeps its
+    /// standing as long as either algorithm is unbroken — the classical half against a flaw found in the young
+    /// post-quantum algorithm, the post-quantum half against a quantum computer. Encoding:
+    /// <see cref="HybridAgentSignature"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Valid only when both halves verify.</b> One bad half is <see cref="AgentSignatureState.Invalid"/>.
+    /// Where ML-DSA is not available (macOS, Linux before OpenSSL 3.5) the classical half is still checked — a
+    /// bad one is Invalid there too — but a good one is reported as
+    /// <see cref="AgentSignatureState.KeyUnavailable"/>: half a hybrid signature verified is not a verified
+    /// record.</para>
+    /// <para>Both halves sign the record under a domain label, so neither half verifies as a plain
+    /// <see cref="EcdsaP256Sha256"/> or <see cref="MlDsa65"/> signature: a half cut out of a hybrid record
+    /// cannot be passed off as a single-algorithm one.</para>
+    /// </remarks>
+    public const string HybridEcdsaP256MlDsa65 = "ecdsa-p256+ml-dsa-65";
 }

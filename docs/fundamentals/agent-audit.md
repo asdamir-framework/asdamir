@@ -347,6 +347,30 @@ The key is read from the SPKI by the framework itself (RFC 9881 form) and the si
 not PKCS#8: in .NET 10 the SPKI and PKCS#8 imports of ML-DSA are marked for evaluation (`SYSLIB5006`), and a
 stored contract is not tied to an API that may still change.
 
+**Hybrid — ECDSA P-256 and ML-DSA-65 together** (`ecdsa-p256+ml-dsa-65`; Core 2.8.0). One key id names a
+pair, and a record is **valid only when both signatures verify**. It keeps its standing while either algorithm
+is unbroken: the classical half covers a flaw found in the young post-quantum algorithm, the post-quantum half
+covers a quantum computer. This is the choice for an agent whose records must stay provable for years.
+
+```csharp
+using var signer = HybridAgentActionSigner.FromPrivateKeys("agent-key-3", ecdsaPkcs8, mlDsaSeed);
+byte[] publicKey = signer.ExportPublicKey();   // register this, Algo = 'ecdsa-p256+ml-dsa-65' (~2070 bytes)
+```
+
+| Where it is verified | Both halves good | Classical half bad | Post-quantum half bad |
+|---|---|---|---|
+| Host with ML-DSA (OpenSSL 3.5, current Windows) | **Valid** | Invalid | Invalid |
+| Host without (macOS, OpenSSL 3.0) | **KeyUnavailable** — not checked | Invalid | KeyUnavailable — not checked |
+
+Without ML-DSA the classical half is still checked, and a bad one is reported; a good one is not enough to call
+the record verified. **Format** (so another tool can verify it): the public key is DER
+`SEQUENCE { ecdsaP256Spki, mlDsa65Spki }`; the signature is DER `SEQUENCE { OCTET STRING ecdsa(64),
+OCTET STRING mlDsa(3309) }`; ECDSA-SHA256 signs `"asdamir/agent-action/hybrid/v1" ‖ 0x00 ‖ canonical prefix`
+and ML-DSA-65 signs the canonical prefix with that label as its FIPS 204 context. The label means a half cut out
+of a hybrid record does not verify as a single-algorithm one. It is our own format: the IETF composite-signature
+draft is still changing, and .NET's implementation of it is marked for evaluation. Registering such a key needs
+`AsdamirVault_223` (the column was 2000 bytes; the registration procedure used to cut a longer key silently).
+
 ### Key handling is the operator's responsibility
 
 Private keys never reach the control plane; signing happens on the agent's side. A design where the server

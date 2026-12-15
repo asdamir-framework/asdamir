@@ -62,7 +62,7 @@ in step with the code):
 | SHA-256 / 384 / 512 | token and code digests, the agent-audit hash chain and segment digests | weakened (128-bit preimage resistance for SHA-256), enough |
 | HMAC-SHA256 (HS256) | free-mode tokens, forwarder service tokens, two-factor codes | weakened, enough |
 | ECDSA P-256 (ES256) | commercial-mode tokens and their key set, app service keys, agent-action signatures | **breakable** (Shor's algorithm) |
-| ML-DSA-65 | agent-action signatures, when the agent's key is one (Core 2.7.0) | not affected (post-quantum) |
+| ML-DSA-65 | agent-action signatures, when the agent's key is one (Core 2.7.0), alone or beside ECDSA in a hybrid key (Core 2.8.0) | not affected (post-quantum) |
 | Random numbers | keys, nonces, salts, tokens, codes | not affected |
 
 What follows from it:

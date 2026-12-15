@@ -15,10 +15,10 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.7.0` | — |
+| `Asdamir.Core` | `2.7.0` | `2.8.0` built, pending publish |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.29.0` | — |
+| `Asdamir.Tools` | `2.29.0` | `2.30.0` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,22 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Core 2.8.0 · Tools 2.30.0] — 2026-12-15 — hybrid agent signatures (ECDSA P-256 + ML-DSA-65)
+
+### Added
+- **Core 2.8.0:** an agent key can be a **hybrid** of ECDSA P-256 and ML-DSA-65 (`ecdsa-p256+ml-dsa-65`): every
+  record carries both signatures and is **valid only when both verify**, so it stays provable while either
+  algorithm holds. `HybridAgentActionSigner` (`FromPrivateKeys`, `ExportPublicKey`),
+  `HybridAgentActionSignatureVerifier`, `HybridAgentSignature` (the documented DER format), and
+  `AgentActionSignatureVerifier` dispatches to it. Both halves sign under a domain label: a half cut out of a hybrid
+  record does not verify as a single-algorithm record.
+- **Tools 2.30.0:** `asdamir audit verify-signatures` verifies hybrid records.
+
+### Where it can be verified
+- Where ML-DSA is not available (macOS, OpenSSL 3.0) the classical half is still checked — a bad one is
+  **Invalid** — and a good one is **not checked** (`KeyUnavailable`): half a hybrid signature is not a verified
+  record. Format and the full table: `docs/fundamentals/agent-audit.md` → Algorithm.
 
 ## [Core 2.7.0 · Tools 2.29.0] — 2026-12-15 — post-quantum agent signatures (ML-DSA-65)
 

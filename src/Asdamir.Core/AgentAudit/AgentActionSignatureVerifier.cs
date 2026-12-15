@@ -11,7 +11,7 @@
 namespace Asdamir.Core.AgentAudit;
 
 /// <summary>
-/// Verifies a signature with the verifier for the algorithm the record names — ECDSA P-256 or ML-DSA-65. The
+/// Verifies a signature with the verifier for the algorithm the record names — ECDSA P-256, ML-DSA-65, or the hybrid of both. The
 /// one a control plane or a tool should use: an agent can move to a post-quantum key without anyone changing
 /// which verifier is registered.
 /// </summary>
@@ -20,6 +20,7 @@ public sealed class AgentActionSignatureVerifier : IAgentActionSignatureVerifier
 {
     private readonly EcdsaP256AgentActionSignatureVerifier _ecdsa = new();
     private readonly MlDsa65AgentActionSignatureVerifier _mlDsa = new();
+    private readonly HybridAgentActionSignatureVerifier _hybrid = new();
 
     /// <inheritdoc />
     public AgentSignatureState Verify(
@@ -35,6 +36,7 @@ public sealed class AgentActionSignatureVerifier : IAgentActionSignatureVerifier
         {
             AgentSignatureAlgorithms.EcdsaP256Sha256 => _ecdsa.Verify(canonicalPrefix, signature, key, signedAtUtc),
             AgentSignatureAlgorithms.MlDsa65 => _mlDsa.Verify(canonicalPrefix, signature, key, signedAtUtc),
+            AgentSignatureAlgorithms.HybridEcdsaP256MlDsa65 => _hybrid.Verify(canonicalPrefix, signature, key, signedAtUtc),
             _ => AgentSignatureState.KeyUnavailable,
         };
     }
