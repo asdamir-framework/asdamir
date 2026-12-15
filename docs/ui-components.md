@@ -338,6 +338,12 @@ new() { Title = L["Field.Run.File"], Value = r => r.FileName,
   `Asdamir.Web.UI.Components.AsdamirGrid`). Move the cells into `Columns` with a `Template` each.
 - `Columns` together with `RowTemplate` also works: the header, sort and export come from the columns and every
   cell from the row template, which must then keep the columns' order. Prefer `Template`, which cannot drift.
+  A column's `CssClass` then reaches **only the header** — the row template draws its own `<td>`, so put the
+  class there.
+- **A long value with no space in it** (an e-mail, a key, a URL, a JSON preview) widens its column until the
+  table runs past the window. Give such a column `CssClass = "cell-long"` (Web 2.20.0): it breaks anywhere, also
+  inside `<code>`. `wrap` breaks only at spaces. Keep numbers, dates and status
+  words unwrapped.
 
 ### A grid over an API result (`AsdamirGrid` server mode, Web 2.14.0; copy and print, Web 2.15.0)
 

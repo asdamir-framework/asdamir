@@ -63,6 +63,12 @@ public sealed class AsdamirGridColumn<TItem>
     /// <summary>Render the cell value in a monospace <c>&lt;code&gt;</c> wrapper.</summary>
     public bool Mono { get; set; }
 
-    /// <summary>Optional CSS class applied to both the <c>&lt;th&gt;</c> and the <c>&lt;td&gt;</c> (e.g. "num", "wrap").</summary>
+    /// <summary>
+    /// Optional CSS class for the column (e.g. "num", "wrap", "cell-long"). It always reaches the header
+    /// <c>&lt;th&gt;</c>; it reaches the <c>&lt;td&gt;</c> only when the grid draws the row from <see cref="AsdamirGrid{TItem}.Columns"/>.
+    /// A grid given a <c>RowTemplate</c> draws its own cells, so the template puts the class on its <c>&lt;td&gt;</c>
+    /// itself — setting it here then changes only the header (measured on nine console pages, 2026-12-15).
+    /// <c>cell-long</c> (Web 2.20.0) lets a long value with no space in it wrap instead of widening the table.
+    /// </summary>
     public string? CssClass { get; set; }
 }

@@ -677,6 +677,15 @@ h1:focus { outline: none; }
 .asd-table tbody tr.asd-row-selected td:first-child { font-weight: 700; }
 .asd-sel-pill { margin-left: 8px; vertical-align: middle; }
 .asd-table td.wrap { white-space: normal; }
+/* A cell that can hold a long value with no space in it — an e-mail, a key, a URL, a JSON preview. `wrap` breaks
+   only at spaces, so one such value widened its column until the rest of the table was off screen (the console's
+   Audit Trail: a 2134-px table in a 1280-px window). Breaks anywhere. (No max-width: a table cell
+   ignores it when the table hands out spare width — measured 450 px under a 16rem cap in three engines.) Inside <code>,
+   break-all is a second guard: in the console's settings table anywhere alone left the column at its longest key
+   (24 px over; break-all fixed it), while on the harness page anywhere alone is enough — not understood, so both
+   stay. Gate: GridLongCellE2eTests (RED without anywhere, and without both). Web 2.20.0. */
+.asd-table td.cell-long { white-space: normal; overflow-wrap: anywhere; }
+.asd-table td.cell-long code { word-break: break-all; }
 .asd-table td.muted { color: var(--asd-ink-soft); }
 .asd-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .asd-table code { background: var(--asd-surface-muted); padding: 1px 6px; border-radius: 4px; font-size: .8rem; }

@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.35.0` | — |
-| `Asdamir.Web` | `2.19.1` | — |
+| `Asdamir.Web` | `2.19.1` | `2.20.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,13 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.20.0] — 2026-12-15 — a long value no longer widens a table past the window
+
+- The theme's `.asd-table td.cell-long` — a cell whose long value with no space in it (an e-mail, a key, a URL)
+  breaks anywhere instead of widening the table, also inside `<code>`. Use it as
+  `AsdamirGridColumn.CssClass = "cell-long"`. `AsdamirGridColumn.CssClass`'s doc now says what it does with a
+  `RowTemplate`: it reaches only the header. Additive. Proven in a browser (Chromium, Firefox, WebKit).
 
 ## [Core 2.11.0 · Tools 2.35.0] — 2026-12-15 — agent-audit chain on SHA-512 (HashVersion 2)
 
