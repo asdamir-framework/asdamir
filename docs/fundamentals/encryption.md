@@ -48,6 +48,40 @@ The key must be **≥ 32 characters**. Rotating it is a data-migration event: va
 
 `CryptographyService` provides hashing helpers used for non-reversible needs (e.g. the management app hashes refresh tokens with SHA-256 before storage — the raw token is never persisted). Use encryption for values you must read back, hashing for values you only need to compare.
 
+## Post-quantum posture
+
+A large quantum computer would break some of today's cryptography and only weaken the rest. Which kind each
+primitive in Asdamir is (measured from the source on 2026-12-15; the framework's own test suite keeps the list
+in step with the code):
+
+| Primitive | Used for | Against a quantum computer |
+|---|---|---|
+| AES-256-GCM | values at rest (`v2:`) | weakened: Grover's search leaves 128-bit security — enough, nothing to change |
+| AES-CBC | **decrypting only** values written before `v2:` existed | weakened; no new value is written this way |
+| PBKDF2-SHA256, HKDF-SHA256 | the AES key from `Security:EncryptionKey`, passwords, the two-factor code key | weakened, enough |
+| SHA-256 / 384 / 512 | token and code digests, the agent-audit hash chain and segment digests | weakened (128-bit preimage resistance for SHA-256), enough |
+| HMAC-SHA256 (HS256) | free-mode tokens, forwarder service tokens, two-factor codes | weakened, enough |
+| ECDSA P-256 (ES256) | commercial-mode tokens and their key set, app service keys, agent-action signatures | **breakable** (Shor's algorithm) |
+| Random numbers | keys, nonces, salts, tokens, codes | not affected |
+
+What follows from it:
+
+- **Data at rest does not need re-encrypting.** Symmetric encryption and hashing at 256 bits stay sound.
+- **Tokens:** an ES256 token lives minutes, so a forged one is a risk only once a machine that breaks P-256
+  exists — the move to a post-quantum signature is needed before then, not now. The token handler already
+  accepts several keys at once (`kid` + the published key set), which is what such a move needs.
+- **The agent-audit ledger:** its tamper evidence is the SHA-256 chain and the segment digest an archive is
+  anchored to — not the signatures. A forged agent signature cannot change an anchored archive without
+  breaking the chain. What a signature adds is *which agent wrote the row*; that is the part a post-quantum
+  signature (ML-DSA) will protect for the long term.
+- **Traffic (TLS)** is negotiated by the host's TLS stack, not by the framework. A hybrid post-quantum key
+  exchange arrives with the operating system's TLS library; check the reverse proxy or Kestrel host you deploy on.
+
+**Platform support (measured 2026-12-15, .NET 10):** `MLDsa`, `MLKem`, `SlhDsa` and `CompositeMLDsa` report
+`IsSupported = false` on macOS and on Linux with OpenSSL 3.0 (Ubuntu 24.04, the default .NET 10 image); all
+four are available on Linux with OpenSSL 3.5 (Ubuntu 26.04). That is why no post-quantum algorithm is the
+default yet: a deployment on an older system could not verify it.
+
 ## Related: Data Protection (web)
 
 For browser-facing token protection (email/refresh tokens in cookies), `Asdamir.Web` exposes ASP.NET Core **Data Protection** via `DataProtectionService` with keyed purposes — see [Web Security](../web-security.md).
