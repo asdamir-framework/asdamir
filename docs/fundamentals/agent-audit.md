@@ -324,6 +324,29 @@ The one property lost is determinism, and its consequence is bounded: the signat
 body, so it affects neither the chain nor an archive's digest — it only means a conformance vector verifies a
 signature instead of comparing it byte for byte.
 
+**ML-DSA-65** (`ml-dsa-65`, FIPS 204; Core 2.7.0) is the post-quantum alternative: a quantum computer that
+breaks P-256 does not break it. Signature 3309 bytes, public key registered as SPKI (1974 bytes, fits the
+existing column). An agent chooses per key; the control plane and `asdamir audit verify-signatures` verify
+both, by the algorithm the record names, with no setting.
+
+```csharp
+using var key = MLDsa.GenerateKey(MLDsaAlgorithm.MLDsa65);          // where the agent's key is made
+byte[] seed = key.ExportMLDsaPrivateSeed();                          // 32 bytes — store it like any private key
+byte[] spki = MlDsa65PublicKey.ToSubjectPublicKeyInfo(key.ExportMLDsaPublicKey()); // register this, Algo = 'ml-dsa-65'
+var signer = MlDsa65AgentActionSigner.FromPrivateSeed("agent-key-2", seed);
+```
+
+**Where it can be verified.** .NET 10 implements ML-DSA only on top of OpenSSL 3.5 (Linux) or a current
+Windows; on macOS and on Linux with OpenSSL 3.0 (Ubuntu 24.04) `MLDsa.IsSupported` is false. There a signed
+ML-DSA record is reported as **`KeyUnavailable` — not checked**, never `Invalid`; the same record verifies on a
+host that has the algorithm. So move an agent to ML-DSA once every place that verifies its records (the control
+plane's host, the machine running `verify-signatures`) has it. The signature does not carry the chain, so
+tamper evidence is unaffected either way.
+
+The key is read from the SPKI by the framework itself (RFC 9881 form) and the signer takes the FIPS 204 seed,
+not PKCS#8: in .NET 10 the SPKI and PKCS#8 imports of ML-DSA are marked for evaluation (`SYSLIB5006`), and a
+stored contract is not tied to an API that may still change.
+
 ### Key handling is the operator's responsibility
 
 Private keys never reach the control plane; signing happens on the agent's side. A design where the server

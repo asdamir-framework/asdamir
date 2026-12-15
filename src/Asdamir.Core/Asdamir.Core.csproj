@@ -51,7 +51,10 @@
     <!-- MINOR 2.5.1 -> 2.6.0: Asdamir.Core.Http.ApiSecurityHeadersExtensions.UseApiSecurityHeaders — an API tier's
          headers: X-Content-Type-Options: nosniff on every answer, Cache-Control: no-store on a signed-in one unless
          the endpoint set its own. Additive. Asked for by Recon (2026-12-10). -->
-    <Version>2.6.0</Version>
+    <!-- MINOR 2.6.0 -> 2.7.0: ML-DSA-65 agent-action signatures (AgentSignatureAlgorithms.MlDsa65,
+         MlDsa65AgentActionSigner, MlDsa65AgentActionSignatureVerifier, MlDsa65PublicKey) and
+         AgentActionSignatureVerifier, which verifies either algorithm by the record's name. Additive. -->
+    <Version>2.7.0</Version>
     <Description>Core foundation for Asdamir: shared models, abstractions, modules, error handling, and Serilog/Polly wiring.</Description>
     <PackageTags>blazor;fluentui;shared;models;dtos;constants;utilities;abstractions;error-handling;modules</PackageTags>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>

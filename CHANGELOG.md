@@ -15,10 +15,10 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.6.0` | — |
+| `Asdamir.Core` | `2.6.0` | `2.7.0` built, pending publish |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.28.0` | — |
+| `Asdamir.Tools` | `2.28.0` | `2.29.0` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,26 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Core 2.7.0 · Tools 2.29.0] — 2026-12-15 — post-quantum agent signatures (ML-DSA-65)
+
+### Added
+- **Core 2.7.0:** an agent can sign its actions with **ML-DSA-65** (FIPS 204), which a quantum computer does not
+  break: `AgentSignatureAlgorithms.MlDsa65` (`ml-dsa-65`), `MlDsa65AgentActionSigner.FromPrivateSeed`,
+  `MlDsa65AgentActionSignatureVerifier`, `MlDsa65PublicKey` (SPKI in the RFC 9881 form, 1974 bytes — fits the
+  existing key column) and `AgentActionSignatureVerifier`, which verifies either algorithm by the name the record
+  carries.
+- **Tools 2.29.0:** `asdamir audit verify-signatures` does the same.
+
+### Where it can be verified
+- .NET 10 implements ML-DSA on OpenSSL 3.5 (Linux) or a current Windows. On macOS and on Ubuntu 24.04
+  (OpenSSL 3.0) an ML-DSA record is reported **not checked** (`KeyUnavailable`), never invalid. Move an agent to
+  ML-DSA when every host that verifies its records has the algorithm. Tamper evidence (the SHA-256 chain) is the
+  same either way.
+
+### Also
+- `docs/fundamentals/encryption.md` → "Post-quantum posture": the measured list of primitives and what a quantum
+  computer does to each.
 
 ## [Tools 2.28.0] — 2026-12-14 — mobile: an iOS head
 

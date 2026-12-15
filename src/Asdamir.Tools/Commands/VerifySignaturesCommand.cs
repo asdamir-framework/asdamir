@@ -98,7 +98,7 @@ public static class VerifySignaturesCommand
 
     private static int Verify(string connectionString, string? appCode, string? tenantId)
     {
-        var verifier = new EcdsaP256AgentActionSignatureVerifier();
+        var verifier = new AgentActionSignatureVerifier();
         int unsigned = 0, valid = 0, invalid = 0, unavailable = 0, silentlyUnsigned = 0;
         var offenders = new List<string>();
         var silent = new List<string>();

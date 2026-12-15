@@ -62,6 +62,7 @@ in step with the code):
 | SHA-256 / 384 / 512 | token and code digests, the agent-audit hash chain and segment digests | weakened (128-bit preimage resistance for SHA-256), enough |
 | HMAC-SHA256 (HS256) | free-mode tokens, forwarder service tokens, two-factor codes | weakened, enough |
 | ECDSA P-256 (ES256) | commercial-mode tokens and their key set, app service keys, agent-action signatures | **breakable** (Shor's algorithm) |
+| ML-DSA-65 | agent-action signatures, when the agent's key is one (Core 2.7.0) | not affected (post-quantum) |
 | Random numbers | keys, nonces, salts, tokens, codes | not affected |
 
 What follows from it:
@@ -72,8 +73,8 @@ What follows from it:
   accepts several keys at once (`kid` + the published key set), which is what such a move needs.
 - **The agent-audit ledger:** its tamper evidence is the SHA-256 chain and the segment digest an archive is
   anchored to — not the signatures. A forged agent signature cannot change an anchored archive without
-  breaking the chain. What a signature adds is *which agent wrote the row*; that is the part a post-quantum
-  signature (ML-DSA) will protect for the long term.
+  breaking the chain. What a signature adds is *which agent wrote the row*; an agent can sign with the
+  post-quantum **ML-DSA-65** for that (Core 2.7.0, see [Agent Audit → Algorithm](agent-audit.md#algorithm)).
 - **Traffic (TLS)** is negotiated by the host's TLS stack, not by the framework. A hybrid post-quantum key
   exchange arrives with the operating system's TLS library; check the reverse proxy or Kestrel host you deploy on.
 

@@ -38,4 +38,17 @@ public static class AgentSignatureAlgorithms
     /// no parsing surface and no length ambiguity between producers.
     /// </remarks>
     public const string EcdsaP256Sha256 = "ecdsa-p256-sha256";
+
+    /// <summary>
+    /// ML-DSA-65 (FIPS 204), the post-quantum signature — a quantum computer that breaks P-256 does not break it.
+    /// Pure ML-DSA over the canonical body with an empty context; signature 3309 bytes, SPKI public key 1974.
+    /// </summary>
+    /// <remarks>
+    /// <para>.NET 10 implements it only where the platform's library does: OpenSSL 3.5 on Linux, current
+    /// Windows. On macOS and on Linux with an older OpenSSL <c>MLDsa.IsSupported</c> is false — measured
+    /// 2026-12-15 — and a verifier there reports such a record as <see cref="AgentSignatureState.KeyUnavailable"/>
+    /// (not checked), never <see cref="AgentSignatureState.Invalid"/>. So an agent signs with it only when every
+    /// place that must verify its records runs on such a platform.</para>
+    /// </remarks>
+    public const string MlDsa65 = "ml-dsa-65";
 }
