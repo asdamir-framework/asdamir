@@ -43,12 +43,12 @@ namespace Asdamir.Core.AgentAudit;
 /// </summary>
 public sealed class AgentLedgerArchiveVerifier
 {
-    /// <summary>The archive format versions this verifier implements. v1 is frozen; a future revision is v2.</summary>
+    /// <summary>The archive format versions this verifier implements: v1 (frozen) and v2 (HashVersion 2, SHA-512).</summary>
     public static IReadOnlyCollection<int> SupportedFormatVersions { get; } =
-        new[] { AgentLedgerArchiveManifest.FormatVersion1 };
+        new[] { AgentLedgerArchiveManifest.FormatVersion1, AgentLedgerArchiveManifest.FormatVersion2 };
 
     /// <summary>
-    /// A ready-made verifier that implements canonicalization v1 only — what almost every caller wants.
+    /// A ready-made verifier that implements canonicalization v1 and v2 — what almost every caller wants.
     /// </summary>
     public static AgentLedgerArchiveVerifier Default { get; } = new();
 
@@ -78,7 +78,7 @@ public sealed class AgentLedgerArchiveVerifier
 
     /// <summary>Builds a verifier that implements canonicalization v1 — the only version in existence.</summary>
     public AgentLedgerArchiveVerifier()
-        : this([AgentActionCanonicalizer.V1])
+        : this([AgentActionCanonicalizer.V1, AgentActionCanonicalizerV2.Instance])
     {
     }
 
@@ -229,10 +229,10 @@ public sealed class AgentLedgerArchiveVerifier
         byte[]? expectedDigest = null;
         if (expectedSegmentDigestHex is not null)
         {
-            if (!TryHash(expectedSegmentDigestHex, out var parsedExpected))
+            if (!TryHex(expectedSegmentDigestHex, out var parsedExpected) || parsedExpected.Length is not (32 or 64))
             {
                 throw new ArgumentException(
-                    "The expected segment digest must be 64 hex characters (a 32-byte SHA-256), in either case.",
+                    "The expected segment digest must be 64 hex characters (a v1 SHA-256) or 128 (a v2 SHA-512), in either case.",
                     nameof(expectedSegmentDigestHex));
             }
 
@@ -318,12 +318,23 @@ public sealed class AgentLedgerArchiveVerifier
                     + $"{manifest.SeqEnd - manifest.SeqStart + 1}. NO checks were performed.");
             }
 
-            if (!TryHash(manifest.SegmentDigest, out var manifestDigest))
-                return ManifestMemberMalformed("SegmentDigest", "64 hex characters");
-            if (!TryHash(manifest.PrevHashAtStart, out var manifestPrevHashAtStart))
-                return ManifestMemberMalformed("PrevHashAtStart", "64 hex characters");
-            if (!TryHash(manifest.RowHashAtEnd, out var manifestRowHashAtEnd))
-                return ManifestMemberMalformed("RowHashAtEnd", "64 hex characters");
+            // Format and hash version travel together: v1 archives hold v1 rows, v2 archives v2 rows.
+            if (formatVersion != manifestHashVersion)
+            {
+                return FormatError(
+                    "manifest_versions_inconsistent",
+                    $"FormatVersion {formatVersion} with HashVersion {manifestHashVersion}: Archive Format v1 holds "
+                    + "HashVersion 1 rows and v2 holds HashVersion 2 rows. NO checks were performed.");
+            }
+
+            var hashLength = manifestCanonicalizer.RowHashLength;
+            var hexLength = $"{hashLength * 2} hex characters";
+            if (!TryHash(manifest.SegmentDigest, hashLength, out var manifestDigest))
+                return ManifestMemberMalformed("SegmentDigest", hexLength);
+            if (!TryPrevHash(manifest.PrevHashAtStart, hashLength, out var manifestPrevHashAtStart))
+                return ManifestMemberMalformed("PrevHashAtStart", hexLength);
+            if (!TryHash(manifest.RowHashAtEnd, hashLength, out var manifestRowHashAtEnd))
+                return ManifestMemberMalformed("RowHashAtEnd", hexLength);
 
             return VerifySegment(
                 manifest, manifestHashVersion, manifestCanonicalizer, manifestDigest, manifestPrevHashAtStart,
@@ -367,12 +378,12 @@ public sealed class AgentLedgerArchiveVerifier
                 row.SeqNo);
         }
 
-        var malformed = MalformedRowMember(row);
+        var malformed = MalformedRowMember(row, canonicalizer.RowHashLength);
         if (malformed is not null)
         {
             return FormatError(
                 "row_member_malformed",
-                $"Row {row.SeqNo} has a malformed member ({malformed}), so it is not an Archive Format v1 row "
+                $"Row {row.SeqNo} has a malformed member ({malformed}), so it is not a well-formed archive row "
                 + "and NOTHING was checked.",
                 row.SeqNo);
         }
@@ -535,7 +546,7 @@ public sealed class AgentLedgerArchiveVerifier
                         SeqNoOf(documents[i].RootElement), manifest);
                 }
 
-                var malformed = MalformedRowMember(row);
+                var malformed = MalformedRowMember(row, manifestCanonicalizer.RowHashLength);
                 if (malformed is not null)
                 {
                     return FormatError(
@@ -611,7 +622,8 @@ public sealed class AgentLedgerArchiveVerifier
             }
 
             // ---- 7: the segment digest the manifest claims -----------------------------------------------
-            var computedDigest = ComputeSegmentDigest(rows);
+            var computedDigest = manifestCanonicalizer.ComputeSegmentDigest(
+                rows.Select(r => Convert.FromHexString(r.RowHash)).ToArray());
             var computedDigestHex = Convert.ToHexString(computedDigest).ToLowerInvariant();
 
             if (!computedDigest.AsSpan().SequenceEqual(manifestDigest))
@@ -726,7 +738,7 @@ public sealed class AgentLedgerArchiveVerifier
                 Code = "row_hash_mismatch",
                 DivergedIn = "row_hash",
                 Message =
-                    $"Row {row.SeqNo}: RowHash mismatch. SHA-256(PrevHash || prefix || SeqNo || "
+                    $"Row {row.SeqNo}: RowHash mismatch. {(canonicalizer.HashVersion == 1 ? "SHA-256" : "SHA-512")}(PrevHash || prefix || SeqNo || "
                     + "RecordedAtTicks) over this row's own values does not equal the stored RowHash.",
                 SeqNo = row.SeqNo,
                 RowsChecked = rowsChecked,
@@ -755,16 +767,6 @@ public sealed class AgentLedgerArchiveVerifier
         return null;
     }
 
-    /// <summary>SHA-256 over the raw 32-byte row hashes, ascending, no separator — exactly 32 x RowCount bytes.</summary>
-    private static byte[] ComputeSegmentDigest(IReadOnlyList<AgentLedgerArchiveRow> rows)
-    {
-        var body = new byte[rows.Count * 32];
-        for (var i = 0; i < rows.Count; i++)
-            Convert.FromHexString(rows[i].RowHash).CopyTo(body, i * 32);
-
-        return SHA256.HashData(body);
-    }
-
     // =================================================================================================
     // Shape helpers
     // =================================================================================================
@@ -774,7 +776,7 @@ public sealed class AgentLedgerArchiveVerifier
     /// SHAPE failure (a hash that is not 64 hex characters, an enum byte outside 0-255), so it is a format
     /// error — unlike a well-formed value that simply disagrees, which is tampering.
     /// </summary>
-    private static string? MalformedRowMember(AgentLedgerArchiveRow row)
+    private static string? MalformedRowMember(AgentLedgerArchiveRow row, int hashLength)
     {
         if (!InByteRange(row.HashVersion)) return "HashVersion is outside 0-255";
         if (!InByteRange(row.RecordKind)) return "RecordKind is outside 0-255";
@@ -782,8 +784,8 @@ public sealed class AgentLedgerArchiveVerifier
         if (!InByteRange(row.Decision)) return "Decision is outside 0-255";
         if (!InByteRange(row.Outcome)) return "Outcome is outside 0-255";
 
-        if (!TryHash(row.PrevHash, out _)) return "PrevHash is not 64 hex characters";
-        if (!TryHash(row.RowHash, out _)) return "RowHash is not 64 hex characters";
+        if (!TryPrevHash(row.PrevHash, hashLength, out _)) return $"PrevHash is not {hashLength * 2} hex characters";
+        if (!TryHash(row.RowHash, hashLength, out _)) return $"RowHash is not {hashLength * 2} hex characters";
         if (row.CanonicalPrefix is not null && !TryHex(row.CanonicalPrefix, out _))
             return "CanonicalPrefix is not hex";
         if (row.InputDigest is not null && !TryHex(row.InputDigest, out _)) return "InputDigest is not hex";
@@ -818,8 +820,13 @@ public sealed class AgentLedgerArchiveVerifier
         }
     }
 
-    private static bool TryHash(string? text, out byte[] bytes)
-        => TryHex(text, out bytes) && bytes.Length == 32;
+    private static bool TryHash(string? text, int length, out byte[] bytes)
+        => TryHex(text, out bytes) && bytes.Length == length;
+
+    /// <summary>A PrevHash is this version's length — or, for a v2 row, 32 bytes: the v1 row its chain switched after.
+    /// Whether a 32-byte PrevHash is in the right PLACE is the chain-link check's question, not a shape one.</summary>
+    private static bool TryPrevHash(string? text, int length, out byte[] bytes)
+        => TryHex(text, out bytes) && (bytes.Length == length || (length == 64 && bytes.Length == 32));
 
     private static bool Missing(JsonElement element, string member, out JsonElement value)
         => !element.TryGetProperty(member, out value) || value.ValueKind == JsonValueKind.Null;

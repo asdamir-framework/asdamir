@@ -371,6 +371,24 @@ of a hybrid record does not verify as a single-algorithm one. It is our own form
 draft is still changing, and .NET's implementation of it is marked for evaluation. Registering such a key needs
 `AsdamirVault_223` (the column was 2000 bytes; the registration procedure used to cut a longer key silently).
 
+### Hash version: SHA-256 or SHA-512
+
+The chain is written in one of two canonicalization versions, chosen by the console setting
+**`AgentAudit:LedgerHashVersion`** (Core 2.11.0, `AsdamirVault_224`/`_225`):
+
+| Version | Row hash and segment digest | Specification |
+|---|---|---|
+| 1 (the seeded default) | SHA-256, 32 bytes | [Canonicalization v1](agent-audit-canonicalization-v1.md), [Archive Format v1](agent-audit-archive-format-v1.md) |
+| 2 | SHA-512, **64 bytes** | [Canonicalization v2](agent-audit-canonicalization-v2.md), [Archive Format v2](agent-audit-archive-format-v2.md) |
+
+Why 2: a quantum computer weakens collision resistance by the hash's output length — about 2^85 for 32 bytes —
+and the chain is what an archive kept for years is proven by. Setting 2 switches each chain at its next row (it
+links to the last v1 hash); the setting is read on every write, no restart. **A chain never goes back:** with the
+setting returned to 1, a chain that already holds v2 rows keeps writing v2. Verification never reads the setting —
+every row is checked under the version it carries — and old rows are never re-hashed. Agents need no change: the
+console builds the canonical body, and an agent's signature covers its own v1 body whatever the ledger's version.
+An archive holds one version; export or fold each side of the switch separately.
+
 ### Key handling is the operator's responsibility
 
 Private keys never reach the control plane; signing happens on the agent's side. A design where the server
@@ -530,6 +548,8 @@ adds is that the reading is no longer performed solely by the party with the mos
 property, not a cryptographic one.
 
 ## See also
+
+- [Canonicalization v2 (SHA-512)](agent-audit-canonicalization-v2.md) · [Archive Format v2](agent-audit-archive-format-v2.md)
 
 - **[Canonicalization Specification v1](agent-audit-canonicalization-v1.md)** — the normative wire format:
   field order, byte encodings, the hash chain, the tombstone exception, and the verification algorithm.

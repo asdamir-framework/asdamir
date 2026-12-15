@@ -15,10 +15,10 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.10.0` | — |
+| `Asdamir.Core` | `2.10.0` | `2.11.0` built, pending publish |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.34.0` | — |
+| `Asdamir.Tools` | `2.34.0` | `2.35.0` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,22 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Core 2.11.0 · Tools 2.35.0] — 2026-12-15 — agent-audit chain on SHA-512 (HashVersion 2)
+
+### Added
+- **Core 2.11.0:** canonicalization **HashVersion 2** — the agent-audit row hash and segment digest are SHA-512 with
+  the full **64-byte** output (a quantum computer weakens collision resistance by output length; a truncated
+  SHA-512 would gain nothing). `AgentActionCanonicalizerV2`; Archive Format v2 (`FormatVersion` 2 ⇔ `HashVersion`
+  2); `AgentLedgerArchiveVerifier.Default` verifies v1 and v2. v1 is frozen and every existing row and archive
+  verifies exactly as before. Specifications: `docs/fundamentals/agent-audit-canonicalization-v2.md`,
+  `agent-audit-archive-format-v2.md`, golden vectors `agent-audit-golden-vectors-v2.json` (independent Python
+  implementation).
+- **Tools 2.35.0:** `asdamir audit verify-archive` reads Archive Format v2; `--expected-digest` takes 64 or 128 hex.
+
+### Upgrading
+- Archives exported after a ledger switched to v2 need Core 2.11.0 / Tools 2.35.0 to verify; an older verifier
+  refuses a v2 archive (format error), it never misreads it.
 
 ## [Core 2.10.0 · Tools 2.34.0] — 2026-12-15 — the encryption key derived with PBKDF2-SHA512
 

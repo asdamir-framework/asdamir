@@ -81,7 +81,7 @@ public static class VerifyArchiveCommand
         var digestOpt = new Option<string?>(
             new[] { "--expected-digest" },
             description: "The anchor — the FoldSegmentDigest recorded on the tombstone in the live ledger "
-                       + "(64 hex characters). WITHOUT it the archive can only be shown to be internally "
+                       + "(64 hex characters for a v1 archive, 128 for a v2 / SHA-512 one). WITHOUT it the archive can only be shown to be internally "
                        + "consistent, never anchored, and the result is never VERIFIED.",
             getDefaultValue: () => null);
 
@@ -140,8 +140,8 @@ public static class VerifyArchiveCommand
 
         if (expectedDigestHex is not null && !IsHash(expectedDigestHex))
         {
-            err.WriteLine($"--expected-digest '{expectedDigestHex}' is not 64 hex characters. It is the "
-                          + "FoldSegmentDigest from the tombstone in the live ledger (a 32-byte SHA-256).");
+            err.WriteLine($"--expected-digest '{expectedDigestHex}' is not 64 or 128 hex characters. It is the "
+                          + "FoldSegmentDigest from the tombstone in the live ledger (SHA-256 for a v1 archive, SHA-512 for v2).");
             return ExitUsage;
         }
 
@@ -281,7 +281,7 @@ public static class VerifyArchiveCommand
 
     private static bool IsHash(string text)
     {
-        if (text.Length != 64) return false;
+        if (text.Length is not (64 or 128)) return false;
 
         foreach (var c in text)
         {

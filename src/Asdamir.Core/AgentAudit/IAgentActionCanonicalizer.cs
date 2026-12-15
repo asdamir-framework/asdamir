@@ -79,4 +79,22 @@ public interface IAgentActionCanonicalizer
     /// <returns>The 32-byte row hash.</returns>
     byte[] ComputeRowHash(
         ReadOnlySpan<byte> prevHash, ReadOnlySpan<byte> canonicalPrefix, long seqNo, long recordedAtTicks);
+
+    /// <summary>
+    /// Length in bytes of a row hash this version produces: 32 for v1 (SHA-256), 64 for v2 (SHA-512). A chain's
+    /// first row is anchored on this many zero bytes.
+    /// </summary>
+    int RowHashLength => 32;
+
+    /// <summary>
+    /// The segment digest over a run of this version's row hashes — the raw hashes, ascending, no separator —
+    /// with this version's hash function (SHA-256 for v1, SHA-512 for v2).
+    /// </summary>
+    /// <param name="rowHashes">The rows' hashes in sequence order.</param>
+    /// <returns>The digest.</returns>
+    byte[] ComputeSegmentDigest(IReadOnlyList<byte[]> rowHashes)
+    {
+        ArgumentNullException.ThrowIfNull(rowHashes);
+        return System.Security.Cryptography.SHA256.HashData(rowHashes.SelectMany(h => h).ToArray());
+    }
 }

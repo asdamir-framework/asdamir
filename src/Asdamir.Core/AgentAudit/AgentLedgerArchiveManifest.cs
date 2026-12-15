@@ -38,6 +38,14 @@ public sealed record AgentLedgerArchiveManifest
     /// <summary>The only archive format version in existence. Its layout, member names and encodings are frozen.</summary>
     public const int FormatVersion1 = 1;
 
+    /// <summary>
+    /// Archive Format v2 — the v1 layout for HashVersion 2 rows: row hashes, PrevHashAtStart, RowHashAtEnd and the
+    /// SegmentDigest are 64-byte SHA-512 values (128 hex characters); the first row's PrevHash may be 32 bytes when
+    /// the segment starts at the row where its chain switched from v1. A v2 archive carries HashVersion 2 and a v1
+    /// archive HashVersion 1 — any other pairing is a format error.
+    /// </summary>
+    public const int FormatVersion2 = 2;
+
     /// <summary>The container's manifest entry name. Case-sensitive, at the root of the ZIP.</summary>
     public const string ManifestEntryName = "manifest.json";
 
