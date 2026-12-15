@@ -2644,6 +2644,24 @@ to avoid that weight. P-256 is in the box and produces the same 64-byte signatur
 <p>The one property lost is determinism, and its consequence is bounded: the signature is outside the canonical
 body, so it affects neither the chain nor an archive's digest — it only means a conformance vector verifies a
 signature instead of comparing it byte for byte.</p>
+<p><strong>ML-DSA-65</strong> (<code>ml-dsa-65</code>, FIPS 204; Core 2.7.0) is the post-quantum alternative: a quantum computer that
+breaks P-256 does not break it. Signature 3309 bytes, public key registered as SPKI (1974 bytes, fits the
+existing column). An agent chooses per key; the control plane and <code>asdamir audit verify-signatures</code> verify
+both, by the algorithm the record names, with no setting.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">using</span><span class="w"> </span><span class="nn">var</span><span class="w"> </span><span class="n">key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MLDsa</span><span class="p">.</span><span class="n">GenerateKey</span><span class="p">(</span><span class="n">MLDsaAlgorithm</span><span class="p">.</span><span class="n">MLDsa65</span><span class="p">);</span><span class="w">          </span><span class="c1">// where the agent&#39;s key is made</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kt">byte</span><span class="p">[]</span><span class="w"> </span><span class="n">seed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">key</span><span class="p">.</span><span class="n">ExportMLDsaPrivateSeed</span><span class="p">();</span><span class="w">                          </span><span class="c1">// 32 bytes — store it like any private key</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kt">byte</span><span class="p">[]</span><span class="w"> </span><span class="n">spki</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MlDsa65PublicKey</span><span class="p">.</span><span class="n">ToSubjectPublicKeyInfo</span><span class="p">(</span><span class="n">key</span><span class="p">.</span><span class="n">ExportMLDsaPublicKey</span><span class="p">());</span><span class="w"> </span><span class="c1">// register this, Algo = &#39;ml-dsa-65&#39;</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="kt">var</span><span class="w"> </span><span class="n">signer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MlDsa65AgentActionSigner</span><span class="p">.</span><span class="n">FromPrivateSeed</span><span class="p">(</span><span class="s">&quot;agent-key-2&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">seed</span><span class="p">);</span>
+</code></pre></div>
+<p><strong>Where it can be verified.</strong> .NET 10 implements ML-DSA only on top of OpenSSL 3.5 (Linux) or a current
+Windows; on macOS and on Linux with OpenSSL 3.0 (Ubuntu 24.04) <code>MLDsa.IsSupported</code> is false. There a signed
+ML-DSA record is reported as <strong><code>KeyUnavailable</code> — not checked</strong>, never <code>Invalid</code>; the same record verifies on a
+host that has the algorithm. So move an agent to ML-DSA once every place that verifies its records (the control
+plane's host, the machine running <code>verify-signatures</code>) has it. The signature does not carry the chain, so
+tamper evidence is unaffected either way.</p>
+<p>The key is read from the SPKI by the framework itself (RFC 9881 form) and the signer takes the FIPS 204 seed,
+not PKCS#8: in .NET 10 the SPKI and PKCS#8 imports of ML-DSA are marked for evaluation (<code>SYSLIB5006</code>), and a
+stored contract is not tied to an API that may still change.</p>
 <h3 id="key-handling-is-the-operators-responsibility">Key handling is the operator's responsibility<a class="headerlink" href="#key-handling-is-the-operators-responsibility" title="Permanent link">&para;</a></h3>
 <p>Private keys never reach the control plane; signing happens on the agent's side. A design where the server
 could sign would empty the claim the signature exists to make.</p>

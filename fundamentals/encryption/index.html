@@ -1157,6 +1157,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#post-quantum-posture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Post-quantum posture
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#related-data-protection-web" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1677,6 +1688,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#post-quantum-posture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Post-quantum posture
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#related-data-protection-web" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1752,6 +1774,78 @@
 <p>The key must be <strong>≥ 32 characters</strong>. Rotating it is a data-migration event: values encrypted under the old key cannot be read under a new one, so decrypt-then-re-encrypt during rotation — use <code>asdamir secrets rotate-key</code>. See the <strong><a href="../../secret-rotation/">Secret Management &amp; Key Rotation runbook</a></strong>.</p>
 <h2 id="hashing">Hashing<a class="headerlink" href="#hashing" title="Permanent link">&para;</a></h2>
 <p><code>CryptographyService</code> provides hashing helpers used for non-reversible needs (e.g. the management app hashes refresh tokens with SHA-256 before storage — the raw token is never persisted). Use encryption for values you must read back, hashing for values you only need to compare.</p>
+<h2 id="post-quantum-posture">Post-quantum posture<a class="headerlink" href="#post-quantum-posture" title="Permanent link">&para;</a></h2>
+<p>A large quantum computer would break some of today's cryptography and only weaken the rest. Which kind each
+primitive in Asdamir is (measured from the source on 2026-12-15; the framework's own test suite keeps the list
+in step with the code):</p>
+<table>
+<thead>
+<tr>
+<th>Primitive</th>
+<th>Used for</th>
+<th>Against a quantum computer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AES-256-GCM</td>
+<td>values at rest (<code>v2:</code>)</td>
+<td>weakened: Grover's search leaves 128-bit security — enough, nothing to change</td>
+</tr>
+<tr>
+<td>AES-CBC</td>
+<td><strong>decrypting only</strong> values written before <code>v2:</code> existed</td>
+<td>weakened; no new value is written this way</td>
+</tr>
+<tr>
+<td>PBKDF2-SHA256, HKDF-SHA256</td>
+<td>the AES key from <code>Security:EncryptionKey</code>, passwords, the two-factor code key</td>
+<td>weakened, enough</td>
+</tr>
+<tr>
+<td>SHA-256 / 384 / 512</td>
+<td>token and code digests, the agent-audit hash chain and segment digests</td>
+<td>weakened (128-bit preimage resistance for SHA-256), enough</td>
+</tr>
+<tr>
+<td>HMAC-SHA256 (HS256)</td>
+<td>free-mode tokens, forwarder service tokens, two-factor codes</td>
+<td>weakened, enough</td>
+</tr>
+<tr>
+<td>ECDSA P-256 (ES256)</td>
+<td>commercial-mode tokens and their key set, app service keys, agent-action signatures</td>
+<td><strong>breakable</strong> (Shor's algorithm)</td>
+</tr>
+<tr>
+<td>ML-DSA-65</td>
+<td>agent-action signatures, when the agent's key is one (Core 2.7.0)</td>
+<td>not affected (post-quantum)</td>
+</tr>
+<tr>
+<td>Random numbers</td>
+<td>keys, nonces, salts, tokens, codes</td>
+<td>not affected</td>
+</tr>
+</tbody>
+</table>
+<p>What follows from it:</p>
+<ul>
+<li><strong>Data at rest does not need re-encrypting.</strong> Symmetric encryption and hashing at 256 bits stay sound.</li>
+<li><strong>Tokens:</strong> an ES256 token lives minutes, so a forged one is a risk only once a machine that breaks P-256
+  exists — the move to a post-quantum signature is needed before then, not now. The token handler already
+  accepts several keys at once (<code>kid</code> + the published key set), which is what such a move needs.</li>
+<li><strong>The agent-audit ledger:</strong> its tamper evidence is the SHA-256 chain and the segment digest an archive is
+  anchored to — not the signatures. A forged agent signature cannot change an anchored archive without
+  breaking the chain. What a signature adds is <em>which agent wrote the row</em>; an agent can sign with the
+  post-quantum <strong>ML-DSA-65</strong> for that (Core 2.7.0, see <a href="../agent-audit/#algorithm">Agent Audit → Algorithm</a>).</li>
+<li><strong>Traffic (TLS)</strong> is negotiated by the host's TLS stack, not by the framework. A hybrid post-quantum key
+  exchange arrives with the operating system's TLS library; check the reverse proxy or Kestrel host you deploy on.</li>
+</ul>
+<p><strong>Platform support (measured 2026-12-15, .NET 10):</strong> <code>MLDsa</code>, <code>MLKem</code>, <code>SlhDsa</code> and <code>CompositeMLDsa</code> report
+<code>IsSupported = false</code> on macOS and on Linux with OpenSSL 3.0 (Ubuntu 24.04, the default .NET 10 image); all
+four are available on Linux with OpenSSL 3.5 (Ubuntu 26.04). That is why no post-quantum algorithm is the
+default yet: a deployment on an older system could not verify it.</p>
 <h2 id="related-data-protection-web">Related: Data Protection (web)<a class="headerlink" href="#related-data-protection-web" title="Permanent link">&para;</a></h2>
 <p>For browser-facing token protection (email/refresh tokens in cookies), <code>Asdamir.Web</code> exposes ASP.NET Core <strong>Data Protection</strong> via <code>DataProtectionService</code> with keyed purposes — see <a href="../../web-security/">Web Security</a>.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
