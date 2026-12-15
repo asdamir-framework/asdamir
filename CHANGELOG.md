@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.8.0` | — |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.30.0` | `2.31.0` built, pending publish |
+| `Asdamir.Tools` | `2.30.0` | `2.32.0` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,16 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.32.0] — 2026-12-15 — rotate-key covers queued secret pushes and names every unreadable value
+
+### Fixed
+- **`secrets rotate-key` left a queued secret push unreadable.** A secret setting's push waiting to be retried is
+  stored encrypted (`FailedSyncOps.AppConfigBody`); the rotation did not include it, so once the new key was live
+  that retry could not be read. It is re-encrypted with the rest now (a non-secret push is plain JSON and is
+  left alone).
+- **A refused rotation names every value neither key opens**, not just the first, so all of them can be fixed
+  before the next attempt.
 
 ## [Tools 2.31.0] — 2026-12-15 — find and retire legacy (AES-CBC) secrets; two fixes in the secrets commands
 

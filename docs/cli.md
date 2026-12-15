@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.8.0` | — |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.30.0` | `2.31.0` built, pending publish |
+| `Asdamir.Tools` | `2.30.0` | `2.32.0` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -1765,11 +1765,14 @@ for interactive use.
 - **A value in the legacy v1 form is carried to the new key** (and written as v2), and the console's own
   registration row — `(self-managed)`, which every vault has — is left alone. (Before Tools 2.31.0 that row
   stopped every rotation of a real vault: it was read as ciphertext no key could open.)
-Re-encrypts every at-rest secret in AsdamirVault from an OLD key to a NEW key — `Apps.EncryptedClientSecret`
-and `AppConfigurations` rows with `IsEncrypted=1` — so you can rotate `Security:EncryptionKey` without
-losing data. **Dry-run by default** (decrypt + re-encrypt + verify, no writes); `--apply` commits in a
-single transaction. Idempotent (rows already on the new key are skipped) and aborts+rolls back if a value
-can't be decrypted with the old key.
+Re-encrypts every at-rest secret in AsdamirVault from an OLD key to a NEW key — `Apps.EncryptedClientSecret`,
+`AppConfigurations` rows with `IsEncrypted=1`, and a secret setting's push still queued for retry
+(`FailedSyncOps`, since Tools 2.32.0) — so you can rotate `Security:EncryptionKey` without losing data.
+**Dry-run by default** (decrypt + re-encrypt + verify, no writes); `--apply` commits in a single
+transaction. Idempotent (rows already on the new key are skipped). If any value opens under neither key it
+refuses and rolls back, **naming every such row** (before Tools 2.32.0 it stopped at the first). Such a value
+was written under some other key: replace it (an app's client secret: rotate it in the console), then run
+again.
 
 ```bash
 export ASDAMIR_OLD_ENCRYPTION_KEY='<current key>'

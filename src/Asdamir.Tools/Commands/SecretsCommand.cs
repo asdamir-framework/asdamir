@@ -20,7 +20,7 @@ namespace Asdamir.Tools.Commands;
 ///
 /// Rotating that key is destructive: every value encrypted under it (the AsdamirVault
 /// <c>Apps.EncryptedClientSecret</c> rows and any <c>AppConfigurations</c> row with
-/// <c>IsEncrypted = 1</c>) becomes undecryptable the moment the deployment switches keys,
+/// <c>IsEncrypted = 1</c>, and a secret setting's push queued in <c>FailedSyncOps</c>) becomes undecryptable the moment the deployment switches keys,
 /// which breaks AppManagement's orchestration (it can't fetch app client secrets).
 /// <c>secrets rotate-key</c> performs the re-encryption pass so the rotation is safe.
 ///
@@ -68,7 +68,7 @@ public static class SecretsCommand
         var applyOpt = new Option<bool>("--apply", () => false, "Write the re-encrypted values. Without it, runs a DRY-RUN (decrypt + re-encrypt + verify in memory, no writes).");
 
         var cmd = new Command("rotate-key",
-            "Re-encrypt every at-rest secret in AsdamirVault from the OLD key to the NEW key (Apps.EncryptedClientSecret + AppConfigurations where IsEncrypted=1). Dry-run unless --apply.")
+            "Re-encrypt every at-rest secret in AsdamirVault from the OLD key to the NEW key (Apps.EncryptedClientSecret, AppConfigurations where IsEncrypted=1, and queued secret pushes in FailedSyncOps). Dry-run unless --apply; refuses, naming every row, if any value opens under neither key.")
         {
             connOpt, serverOpt, databaseOpt, userOpt, passwordOpt,
             oldKeyOpt, oldSaltOpt, newKeyOpt, newSaltOpt, applyOpt,
@@ -130,10 +130,22 @@ public static class SecretsCommand
             await conn.OpenAsync();
             await using var tx = (SqlTransaction)await conn.BeginTransactionAsync();
 
-            var apps = await RotateTableAsync(conn, tx, oldSvc, newSvc, apply,
+            var unreadable = new List<string>();
+            var apps = await RotateTableAsync(conn, tx, oldSvc, newSvc, apply, unreadable,
                 table: "dbo.Apps", keyCol: "AppId", valueCol: "EncryptedClientSecret", filter: null);
-            var cfgs = await RotateTableAsync(conn, tx, oldSvc, newSvc, apply,
+            var cfgs = await RotateTableAsync(conn, tx, oldSvc, newSvc, apply, unreadable,
                 table: "dbo.AppConfigurations", keyCol: "Id", valueCol: "Value", filter: "IsEncrypted = 1", plaintextIsAnError: true);
+            // A secret setting's push waiting to be retried carries the value encrypted (AsdamirVault_161);
+            // a non-secret one is plain JSON and is not selected. Left out, a queued secret push could not
+            // be read once the new key is live.
+            var queued = await RotateTableAsync(conn, tx, oldSvc, newSvc, apply, unreadable,
+                table: "dbo.FailedSyncOps", keyCol: "Id", valueCol: "AppConfigBody", filter: "AppConfigBody LIKE N'v2:%'");
+            if (unreadable.Count > 0)
+                throw new RotationException(
+                    $"{unreadable.Count} value(s) cannot be decrypted with the OLD key (nor the NEW key):\n  " +
+                    string.Join("\n  ", unreadable) +
+                    "\nCheck --old-key/--old-salt — they must match the key the data was encrypted with. A value that was " +
+                    "written under some other key must be replaced (for an app's client secret: rotate it in the console) before the rotation can run.");
             var plaintextSecrets = await CountPlaintextSecretsAsync(conn, tx);
 
             if (apply) await tx.CommitAsync(); else await tx.RollbackAsync();
@@ -141,6 +153,7 @@ public static class SecretsCommand
             Console.WriteLine();
             Console.WriteLine($"Apps.EncryptedClientSecret : {apps.Rotated} re-encrypted, {apps.AlreadyNew} already on new key, {apps.Total} total.");
             Console.WriteLine($"AppConfigurations (IsEncrypted=1): {cfgs.Rotated} re-encrypted, {cfgs.AlreadyNew} already on new key, {cfgs.Total} total.");
+            Console.WriteLine($"FailedSyncOps (queued secret pushes): {queued.Rotated} re-encrypted, {queued.AlreadyNew} already on new key, {queued.Total} total.");
             if (plaintextSecrets > 0)
                 Console.WriteLine($"Note: {plaintextSecrets} secret setting(s) are stored as PLAINTEXT and were not part of this rotation. " +
                                   "Encrypt them with `asdamir secrets encrypt-plaintext` (under the key that will be live).");
@@ -164,10 +177,13 @@ public static class SecretsCommand
 
     private readonly record struct TableResult(int Total, int Rotated, int AlreadyNew);
 
-    /// <summary>Re-encrypts one table's encrypted column. Idempotent: rows already on the new key are skipped.</summary>
+    /// <summary>
+    /// Re-encrypts one table's encrypted column. Idempotent: rows already on the new key are skipped. A row
+    /// neither key opens is added to <paramref name="unreadable"/>; the caller refuses the rotation if any are.
+    /// </summary>
     private static async Task<TableResult> RotateTableAsync(
         SqlConnection conn, SqlTransaction tx, SecretCrypto oldSvc, SecretCrypto newSvc,
-        bool apply, string table, string keyCol, string valueCol, string? filter, bool plaintextIsAnError = false)
+        bool apply, List<string> unreadable, string table, string keyCol, string valueCol, string? filter, bool plaintextIsAnError = false)
     {
         // Read the (key, cipher) pairs first, then update — so the read cursor isn't open during writes.
         var rows = new List<(object Key, string Cipher)>();
@@ -213,9 +229,9 @@ public static class SecretsCommand
                 try { newSvc.Decrypt(cipher); alreadyNew++; continue; }
                 catch
                 {
-                    throw new RotationException(
-                        $"{table}.{valueCol} for {keyCol}={key} cannot be decrypted with the OLD key (nor the NEW key). " +
-                        "Check --old-key/--old-salt — they must match the key the data was encrypted with.");
+                    // Collected, not thrown: an operator who must fix such rows needs all of them, not the first.
+                    unreadable.Add($"{table}.{valueCol} for {keyCol}={key}");
+                    continue;
                 }
             }
 
