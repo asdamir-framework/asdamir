@@ -107,6 +107,19 @@ GO
 -- Self-service password change (the profile menu's change-password endpoint calls this after verifying
 -- the current password). Also resets the legacy ForcePasswordChange bit — the forced first-login flow is
 -- gone (self-service is always available), but the column keeps a sane value. PasswordHash is NVARCHAR(500).
+-- A sign-in rewrites a hash in an older scheme (PBKDF2-SHA256 before Core 2.9.0) with the password in hand.
+-- ONLY the hash: User_ChangePassword below also clears ForcePasswordChange, and a starter password
+-- rehashed at its first sign-in must still have to be changed.
+CREATE OR ALTER PROCEDURE [dbo].[User_RehashPassword]
+    @userId  INT,
+    @newHash NVARCHAR(500)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE dbo.Users SET PasswordHash = @newHash, UpdatedAt = SYSUTCDATETIME() WHERE Id = @userId;
+END
+GO
+
 CREATE OR ALTER PROCEDURE [dbo].[User_ChangePassword]
     @userId  INT,
     @newHash NVARCHAR(500)

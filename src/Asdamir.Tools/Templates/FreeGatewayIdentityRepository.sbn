@@ -19,6 +19,8 @@ public interface IFreeIdentityRepository
     Task IncrementFailedLoginAsync(int userId, int maxAttempts, int lockoutMinutes, CancellationToken ct);
     Task ResetFailedLoginsAsync(int userId, CancellationToken ct);
     Task ChangePasswordAsync(int userId, string newHash, CancellationToken ct);
+    /// <summary>Replaces only the stored hash (a newer scheme of the same password, at sign-in). Leaves a due password change due.</summary>
+    Task RehashPasswordAsync(int userId, string newHash, CancellationToken ct);
     Task RevokeAllRefreshTokensAsync(int userId, CancellationToken ct);
     Task<IReadOnlyList<string>> GetPermissionsAsync(int userId, CancellationToken ct);
     Task CreateRefreshTokenAsync(int userId, string tokenHash, DateTime expiresAtUtc, CancellationToken ct, DateTime? sessionStartedAtUtc = null);
@@ -89,6 +91,13 @@ public sealed class FreeIdentityRepository : IFreeIdentityRepository
         using var conn = await _factory.CreateAsync(ct);
         // Sets the new PBKDF2 hash (User_ChangePassword also resets the legacy ForcePasswordChange bit).
         await conn.ExecuteAsync("dbo.User_ChangePassword",
+            new { userId, newHash }, commandType: CommandType.StoredProcedure);
+    }
+
+    public async Task RehashPasswordAsync(int userId, string newHash, CancellationToken ct)
+    {
+        using var conn = await _factory.CreateAsync(ct);
+        await conn.ExecuteAsync("dbo.User_RehashPassword",
             new { userId, newHash }, commandType: CommandType.StoredProcedure);
     }
 

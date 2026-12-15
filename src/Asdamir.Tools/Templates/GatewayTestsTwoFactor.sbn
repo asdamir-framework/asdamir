@@ -159,6 +159,7 @@ public sealed class TwoFactorSignInTests
         public Task IncrementFailedLoginAsync(int userId, int maxAttempts, int lockoutMinutes, CancellationToken ct) => Task.CompletedTask;
         public Task ResetFailedLoginsAsync(int userId, CancellationToken ct) => Task.CompletedTask;
         public Task ChangePasswordAsync(int userId, string newHash, CancellationToken ct) => Task.CompletedTask;
+        public Task RehashPasswordAsync(int userId, string newHash, CancellationToken ct) => Task.CompletedTask;
         public Task RevokeAllRefreshTokensAsync(int userId, CancellationToken ct) => Task.CompletedTask;
         public Task<IReadOnlyList<string>> GetPermissionsAsync(int userId, CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>([]);
         public Task CreateRefreshTokenAsync(int userId, string tokenHash, DateTime expiresAtUtc, CancellationToken ct, DateTime? sessionStartedAtUtc = null) => Task.CompletedTask;

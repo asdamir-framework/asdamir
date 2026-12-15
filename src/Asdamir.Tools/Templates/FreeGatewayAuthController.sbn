@@ -50,7 +50,7 @@ public sealed class AuthController : ControllerBase
     // A fixed, valid PBKDF2 hash (210k iterations — matching the seeded admin) used ONLY to pay the same
     // verify cost on the unknown-email path, so response timing can't be used to enumerate valid accounts.
     // It corresponds to no real account; the verify result is discarded (always 401 there).
-    private const string DummyHash = "$pbkdf2-sha256$210000$obLD1OX2BxgpOktcbX6PkA==$+3AwpoTxALwgj5aTqaKJOwKxhfTYaoj8zplwhc8lWoY=";
+    private const string DummyHash = "$pbkdf2-sha512$210000$EI/q5pQ8JNUAZm/eomwAsg==$lXLop0ZDJo5tRx+JwE851qUEpesd75BNSDupr5IzKpLFXHfSXd7188unDUFevezMEDHQNAIDS4RbrOr/EYulOA==";
 
     private readonly IFreeIdentityRepository _identity;
     private readonly IJwtService _jwt;
@@ -107,6 +107,8 @@ public sealed class AuthController : ControllerBase
             await _identity.IncrementFailedLoginAsync(user.Id, maxAttempts, lockoutMinutes, ct);
             return Unauthorized(new { error = Opaque });
         }
+        // A hash in an older scheme (SHA-256 before Core 2.9.0) is rewritten while the password is in hand.
+        if (_crypto.NeedsRehash(user.PasswordHash)) await _identity.RehashPasswordAsync(user.Id, _crypto.HashPassword(req.Password), ct); // asdamir:doctor require "NeedsRehash(user.PasswordHash)"
         await _identity.ResetFailedLoginsAsync(user.Id, ct);
 
         if (user.IsTwoFactorEnabled)

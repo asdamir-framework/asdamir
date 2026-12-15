@@ -279,6 +279,15 @@ The Blazor host holds **no `Jwt:Key`** (secrets live on the API tier), so it nev
 
 All login failures (unknown email, locked account, wrong password) return the **same opaque response** to avoid username-enumeration. Lockout state is enforced server-side but never disclosed in the response body.
 
+**Password hashes** are PBKDF2-HMAC-SHA512, 210 000 rounds, a fresh 16-byte salt per hash, stored self-describing
+as `$pbkdf2-sha512$<rounds>$<salt>$<hash>` (Core 2.9.0). A hash written earlier (`$pbkdf2-sha256$…`) still
+verifies and is **rewritten as SHA-512 at the user's next successful sign-in** — console operators, a managed
+app's users and a free-mode app's users alike; only the hash changes, so a password change that is due stays due.
+While both kinds exist every verification costs one derivation of each, so the time a sign-in takes says nothing
+about which kind an account holds (or whether the account exists). A free-mode app generated before Tools 2.33.0
+verifies both kinds once it is on Core 2.9.0, but rewrites old hashes only after adding the rehash call and the
+`User_RehashPassword` procedure — `asdamir app doctor` lists it.
+
 The anonymous auth endpoints are rate limited per client IP, each in its own bucket, overridable through `RateLimiting:<Bucket>:PermitLimit` / `RateLimiting:<Bucket>:WindowSeconds`:
 
 | Bucket | Endpoints | Default |

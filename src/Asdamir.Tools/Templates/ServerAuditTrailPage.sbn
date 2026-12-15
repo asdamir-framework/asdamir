@@ -62,9 +62,9 @@
             </HeaderTemplate>
             <RowTemplate Context="row">
                 <td>@row.TimestampUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
-                <td>@row.Actor</td>
+                <td class="audit-wrap">@row.Actor</td>
                 <td>@row.Action</td>
-                <td>@Target(row)</td>
+                <td class="audit-wrap">@Target(row)</td>
                 <td><span class="asd-pill @(IsSuccess(row) ? "ok" : "err")">@(IsSuccess(row) ? L["Audit.Result.Success"].Value : L["Audit.Result.Failure"].Value)</span></td>
                 <td class="audit-reason">@row.Reason</td>
                 <td>@row.IpAddress</td>

@@ -58,7 +58,8 @@ in step with the code):
 |---|---|---|
 | AES-256-GCM | values at rest (`v2:`) | weakened: Grover's search leaves 128-bit security — enough, nothing to change |
 | AES-CBC | **decrypting only** values written before `v2:` existed | weakened; no new value is written this way |
-| PBKDF2-SHA256, HKDF-SHA256 | the AES key from `Security:EncryptionKey`, passwords, the two-factor code key | weakened, enough |
+| PBKDF2-SHA512 | password hashes (Core 2.9.0; older SHA-256 hashes still verify and are rewritten at the next sign-in) | weakened, enough |
+| PBKDF2-SHA256, HKDF-SHA256 | the AES key from `Security:EncryptionKey`, the two-factor code key | weakened, enough (SHA-512 is planned) |
 | SHA-256 / 384 / 512 | token and code digests, the agent-audit hash chain and segment digests | weakened (128-bit preimage resistance for SHA-256), enough |
 | HMAC-SHA256 (HS256) | free-mode tokens, forwarder service tokens, two-factor codes | weakened, enough |
 | ECDSA P-256 (ES256) | commercial-mode tokens and their key set, app service keys, agent-action signatures | **breakable** (Shor's algorithm) |

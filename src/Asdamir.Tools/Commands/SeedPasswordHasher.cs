@@ -19,8 +19,12 @@ namespace Asdamir.Tools.Commands;
 /// </summary>
 public static class SeedPasswordHasher
 {
-    // MUST match Asdamir.Core.Services.CryptographyService (Pbkdf2Iterations / SaltSizeBytes /
-    // Pbkdf2HashSizeBytes) — changing either side locks the seeded admin out.
+    // MUST be a scheme Asdamir.Core.Services.CryptographyService verifies — changing it to one the reading
+    // side does not know locks the seeded admin out. Deliberately the SHA-256 scheme, although Core 2.9.0 writes
+    // SHA-512: a commercial app's admin is verified by the CONTROL PLANE, which may run an older Core than the
+    // tool that generated the app, and every Core reads SHA-256. The hash is a starter password's, and the first
+    // sign-in rewrites it as SHA-512 (both modes; PasswordRehashE2eTests). Move it to SHA-512 when SHA-256
+    // stops being read.
     private const int Iterations = 210_000;
     private const int SaltSizeBytes = 16;
     private const int HashSizeBytes = 32;

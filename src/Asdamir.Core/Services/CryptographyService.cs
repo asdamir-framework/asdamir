@@ -30,13 +30,25 @@ namespace Asdamir.Core.Services;
 /// </summary>
 public class CryptographyService
 {
-    /// <summary>OWASP 2025 minimum PBKDF2-SHA256 iteration count.</summary>
+    /// <summary>
+    /// Iteration count of a new password hash — OWASP's figure for PBKDF2-HMAC-SHA512. (Before Core 2.9.0 new
+    /// hashes used SHA-256 at this count; those still verify and are rewritten at the next successful sign-in.)
+    /// </summary>
     public const int Pbkdf2Iterations = 210_000;
+
+    /// <summary>The scheme a new password hash is written in: <c>$pbkdf2-sha512$…</c> (Core 2.9.0).</summary>
+    public const string PasswordHashScheme = "pbkdf2-sha512";
+
+    /// <summary>The previous scheme, still verified: <c>$pbkdf2-sha256$…</c>.</summary>
+    public const string LegacyPasswordHashScheme = "pbkdf2-sha256";
+
+    /// <summary>Length of a new (SHA-512) password hash in bytes.</summary>
+    public const int Pbkdf2Sha512HashSizeBytes = 64;
 
     /// <summary>Per-record salt length in bytes.</summary>
     public const int SaltSizeBytes = 16;
 
-    /// <summary>Derived password hash length in bytes (256-bit).</summary>
+    /// <summary>Derived password hash length in bytes of the legacy SHA-256 scheme (256-bit).</summary>
     public const int Pbkdf2HashSizeBytes = 32;
 
     /// <summary>AES block size in bytes.</summary>
@@ -117,8 +129,8 @@ public class CryptographyService
     #region Password Hash (PBKDF2-SHA256)
 
     /// <summary>
-    /// Hashes a password using PBKDF2-HMAC-SHA256 (210k iterations) with a fresh 16-byte random salt.
-    /// Returns a self-describing string: $pbkdf2-sha256$&lt;iter&gt;$&lt;salt-b64&gt;$&lt;hash-b64&gt;.
+    /// Hashes a password using PBKDF2-HMAC-SHA512 (210k iterations) with a fresh 16-byte random salt.
+    /// Returns a self-describing string: $pbkdf2-sha512$&lt;iter&gt;$&lt;salt-b64&gt;$&lt;hash-b64&gt;.
     /// Store only this string; never persist or log the plaintext password.
     /// </summary>
     /// <param name="password">Plaintext password to hash.</param>
@@ -134,18 +146,26 @@ public class CryptographyService
             password: Encoding.UTF8.GetBytes(password),
             salt: salt,
             iterations: Pbkdf2Iterations,
-            hashAlgorithm: HashAlgorithmName.SHA256,
-            outputLength: Pbkdf2HashSizeBytes);
+            hashAlgorithm: HashAlgorithmName.SHA512,
+            outputLength: Pbkdf2Sha512HashSizeBytes);
 
-        return $"$pbkdf2-sha256${Pbkdf2Iterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
+        return $"${PasswordHashScheme}${Pbkdf2Iterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
     }
 
     /// <summary>
     /// Verifies a password against a hash produced by <see cref="HashPassword"/>, re-deriving with
     /// the salt/iterations embedded in the stored hash and comparing in constant time
     /// (<c>CryptographicOperations.FixedTimeEquals</c>) to avoid timing leaks.
-    /// Returns false (never throws) for a malformed or unrecognised hash.
+    /// Returns false (never throws) for a malformed or unrecognised hash. Reads both schemes
+    /// (<see cref="PasswordHashScheme"/>, <see cref="LegacyPasswordHashScheme"/>).
     /// </summary>
+    /// <remarks>
+    /// While both schemes exist, every call pays for one derivation of EACH: the stored scheme's, and a decoy of
+    /// the other at the current iteration count. Without it the time a sign-in takes would say which scheme an
+    /// account is on, and a caller's "no such user" path (verifying against a fixed dummy hash) could be told
+    /// apart from a real account still on the old scheme — an account-enumeration signal. The decoy goes when
+    /// SHA-256 hashes stop being read.
+    /// </remarks>
     /// <param name="password">Candidate plaintext password.</param>
     /// <param name="storedHash">The stored PBKDF2 hash string to verify against.</param>
     /// <returns><c>true</c> if the password matches; otherwise <c>false</c>.</returns>
@@ -155,8 +175,11 @@ public class CryptographyService
             return false;
 
         var parts = storedHash.Split('$', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length != 4 || parts[0] != "pbkdf2-sha256")
-            return false;
+        if (parts.Length != 4) return false;
+        HashAlgorithmName algorithm, decoy;
+        if (parts[0] == PasswordHashScheme) (algorithm, decoy) = (HashAlgorithmName.SHA512, HashAlgorithmName.SHA256);
+        else if (parts[0] == LegacyPasswordHashScheme) (algorithm, decoy) = (HashAlgorithmName.SHA256, HashAlgorithmName.SHA512);
+        else return false;
 
         if (!int.TryParse(parts[1], out var iterations) || iterations < 1000)
             return false;
@@ -173,19 +196,17 @@ public class CryptographyService
             return false;
         }
 
-        var actual = Rfc2898DeriveBytes.Pbkdf2(
-            password: Encoding.UTF8.GetBytes(password),
-            salt: salt,
-            iterations: iterations,
-            hashAlgorithm: HashAlgorithmName.SHA256,
-            outputLength: expected.Length);
+        var passwordBytes = Encoding.UTF8.GetBytes(password);
+        var actual = Rfc2898DeriveBytes.Pbkdf2(passwordBytes, salt, iterations, algorithm, expected.Length);
+        _ = Rfc2898DeriveBytes.Pbkdf2(passwordBytes, salt, Pbkdf2Iterations, decoy, 32); // see remarks
 
         return CryptographicOperations.FixedTimeEquals(actual, expected);
     }
 
     /// <summary>
     /// Returns true if the stored hash uses fewer than the current recommended iteration count,
-    /// or is in an unknown/legacy format, and should be rehashed on the next successful login.
+    /// is in the legacy SHA-256 scheme, or is in an unknown format, and should be rehashed on the next
+    /// successful login.
     /// </summary>
     /// <param name="storedHash">The stored PBKDF2 hash string to inspect.</param>
     /// <returns><c>true</c> if the hash should be upgraded; otherwise <c>false</c>.</returns>
@@ -195,8 +216,8 @@ public class CryptographyService
             return true;
 
         var parts = storedHash.Split('$', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length != 4 || parts[0] != "pbkdf2-sha256")
-            return true; // unknown / legacy format → rehash
+        if (parts.Length != 4 || parts[0] != PasswordHashScheme)
+            return true; // the SHA-256 scheme, or unknown → rehash
 
         if (!int.TryParse(parts[1], out var iter))
             return true;
