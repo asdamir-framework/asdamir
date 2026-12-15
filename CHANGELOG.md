@@ -40,6 +40,9 @@ commercial customers.
   key is tried). Both keys are derived on first use, not at construction.
 - **Tools 2.34.0:** the `secrets` commands read either; `--kdf sha256|sha512` chooses what they write (default
   `sha256`). `upgrade-legacy --kdf sha512` lists and rewrites the values still under the SHA-256 key.
+- **Tools 2.34.0 — free-mode two-factor code digests on SHA-512:** HMAC-SHA512 (first 32 bytes) under an
+  HKDF-SHA512 key, instead of HMAC/HKDF-SHA256. Same length, no schema change. A code issued in the minutes
+  before the upgrade no longer verifies — the user asks for a new one.
 
 ### Upgrading
 - **Order matters:** a reader older than Core 2.10.0 cannot open a value 2.10.0 writes — it fails (it does not

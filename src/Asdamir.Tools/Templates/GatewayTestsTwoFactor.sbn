@@ -105,6 +105,10 @@ public sealed class TwoFactorSignInTests
         digest.Should().NotBe(TwoFactorCode.Digest(Key, "token-a", "123457"));
         digest.Should().NotBe(TwoFactorCode.Digest(Key + "x", "token-a", "123456"));
 
+        // An independent literal (HKDF-SHA512 → HMAC-SHA512, first 32 bytes; computed with Python, not with this
+        // code): a change of derivation would end every open challenge, and this is what makes it visible.
+        digest.Should().Be("e621ecc6226da3ff1d304b01297cb67a5d83bd80d6c3cc1a6ba1ae4025ae2000");
+
         var noKey = () => TwoFactorCode.Digest("short", "token-a", "123456");
         noKey.Should().Throw<InvalidOperationException>("without a server-side key the digest protects nothing");
     }

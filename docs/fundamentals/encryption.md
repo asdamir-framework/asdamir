@@ -60,9 +60,9 @@ in step with the code):
 | AES-CBC | **decrypting only** values written before `v2:` existed | weakened; no new value is written this way |
 | PBKDF2-SHA512 | password hashes (Core 2.9.0; older SHA-256 hashes still verify and are rewritten at the next sign-in) | weakened, enough |
 | PBKDF2-SHA512 | the AES key from `Security:EncryptionKey` for new values (Core 2.10.0; the SHA-256 key still read) | weakened, enough |
-| HKDF-SHA256 | the two-factor code key | weakened, enough (SHA-512 is planned) |
+| HKDF-SHA512, HMAC-SHA512 | the two-factor code key and the stored code digest (since 2026-12-15) | weakened, enough |
 | SHA-256 / 384 / 512 | token and code digests, the agent-audit hash chain and segment digests | weakened (128-bit preimage resistance for SHA-256), enough |
-| HMAC-SHA256 (HS256) | free-mode tokens, forwarder service tokens, two-factor codes | weakened, enough |
+| HMAC-SHA256 (HS256) | free-mode tokens, forwarder service tokens | weakened, enough (SHA-512 is planned) |
 | ECDSA P-256 (ES256) | commercial-mode tokens and their key set, app service keys, agent-action signatures | **breakable** (Shor's algorithm) |
 | ML-DSA-65 | agent-action signatures, when the agent's key is one (Core 2.7.0), alone or beside ECDSA in a hybrid key (Core 2.8.0) | not affected (post-quantum) |
 | Random numbers | keys, nonces, salts, tokens, codes | not affected |

@@ -41,7 +41,7 @@ public sealed class UnconfiguredTwoFactorCodeSender : ITwoFactorCodeSender
 public static class TwoFactorCode
 {
     /// <summary>
-    /// What is stored (and compared) in place of a one-time code: HMAC-SHA256 over the challenge token and
+    /// What is stored (and compared) in place of a one-time code: HMAC-SHA512 (truncated to 32 bytes) over the challenge token and
     /// the code, as 64 lowercase hex characters. The key is derived from <c>Security:EncryptionKey</c> and
     /// never reaches the database. Binding the token in means the same code issued for two challenges has
     /// two different digests. Changing <c>Security:EncryptionKey</c> invalidates the challenges open at that
@@ -54,11 +54,14 @@ public static class TwoFactorCode
                 "Security:EncryptionKey (at least 32 characters) is required to store two-factor codes safely.");
 
         Span<byte> key = stackalloc byte[32];
-        HKDF.DeriveKey(HashAlgorithmName.SHA256, Encoding.UTF8.GetBytes(secret), key,
-            salt: ReadOnlySpan<byte>.Empty, info: "asdamir:two-factor-code:v1"u8);
+        // SHA-512 since 2026-12-15 (v2 info label; was HKDF/HMAC-SHA256, "v1"). A code issued before the switch
+        // no longer verifies — codes live minutes; the user asks for a new one. Truncated to 32 bytes so the
+        // stored value keeps its 64-character length (NIST SP 800-107 allows HMAC truncation to >= 128 bits).
+        HKDF.DeriveKey(HashAlgorithmName.SHA512, Encoding.UTF8.GetBytes(secret), key,
+            salt: ReadOnlySpan<byte>.Empty, info: "asdamir:two-factor-code:v2"u8);
 
         // Length-prefix the token so (token, code) pairs cannot collide by moving characters between them.
         var message = Encoding.UTF8.GetBytes($"{token.Length}:{token}:{code}");
-        return Convert.ToHexStringLower(HMACSHA256.HashData(key, message));
+        return Convert.ToHexStringLower(HMACSHA512.HashData(key, message).AsSpan(0, 32));
     }
 }
