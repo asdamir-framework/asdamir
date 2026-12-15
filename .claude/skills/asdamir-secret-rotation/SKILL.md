@@ -22,6 +22,7 @@ export ASDAMIR_VAULT_CONNECTION='<vault connection string>'   # by environment: 
 export ASDAMIR_ENCRYPTION_KEY='<CURRENT key>'
 asdamir secrets encrypt-plaintext          # dry-run (names only)
 asdamir secrets encrypt-plaintext --apply
+asdamir secrets upgrade-legacy             # exit 1 = legacy v1 (AES-CBC) values remain; --apply rewrites them as v2
 ```
 Then rotate:
 ```bash

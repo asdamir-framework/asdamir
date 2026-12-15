@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.8.0` | — |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.30.0` | — |
+| `Asdamir.Tools` | `2.30.0` | `2.31.0` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,23 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.31.0] — 2026-12-15 — find and retire legacy (AES-CBC) secrets; two fixes in the secrets commands
+
+### Added
+- **`asdamir secrets upgrade-legacy`** — lists the at-rest secrets in AsdamirVault still in the legacy v1 form
+  (AES-CBC, no integrity check) by name, never by value, and exits `1` while any remain; `--apply` rewrites them
+  as `v2:` (AES-256-GCM) in one transaction. The legacy read path is to be removed in a future major version;
+  this is how an installation learns it no longer needs it.
+
+### Fixed
+- **`secrets rotate-key` failed on every real vault.** The console's own registration row stores the marker
+  `(self-managed)` instead of a client secret (every vault has it); the command read it as ciphertext no key
+  could open and rolled the whole rotation back. The marker is now skipped. A setting in the legacy v1 form is
+  carried to the new key instead of being reported as plaintext.
+- **`secrets encrypt-plaintext` encrypted a legacy v1 value a second time**, as if it were plaintext — the
+  reader then received the old ciphertext as its secret. It now names such a setting, leaves it alone and
+  exits `1`, pointing to `upgrade-legacy`.
 
 ## [Core 2.8.0 · Tools 2.30.0] — 2026-12-15 — hybrid agent signatures (ECDSA P-256 + ML-DSA-65)
 

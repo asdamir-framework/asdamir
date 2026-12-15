@@ -124,6 +124,48 @@ public sealed class SecretCrypto
         return Encoding.UTF8.GetString(plainBytes);
     }
 
+    /// <summary>
+    /// Reads a value written in the legacy v1 form (AES-CBC, no MAC) — and only one that is unambiguously
+    /// that: strict base64, an IV plus whole blocks, valid padding under THIS key, and text that is valid
+    /// UTF-8 with no control characters other than tab and line breaks.
+    /// </summary>
+    /// <param name="value">A stored value that does not start with <c>v2:</c>.</param>
+    /// <param name="plainText">The decrypted text, when the result is true.</param>
+    /// <returns>False for plaintext, a v2 value, or ciphertext under another key.</returns>
+    /// <remarks>
+    /// The strictness is the point. Without a MAC, a wrong key or a plaintext secret that happens to be
+    /// base64 still "decrypts" with valid padding about once in 256 tries; the UTF-8 and control-character
+    /// checks turn that garbage away, so a plaintext secret is not mistaken for ciphertext and replaced.
+    /// </remarks>
+    public bool TryDecryptLegacy(string value, out string plainText)
+    {
+        plainText = "";
+        if (string.IsNullOrEmpty(value) || value.StartsWith(V2Prefix, StringComparison.Ordinal)) return false;
+        byte[] combined;
+        try { combined = Convert.FromBase64String(value); }
+        catch (FormatException) { return false; }
+        if (combined.Length <= LegacyIvSizeBytes || (combined.Length - LegacyIvSizeBytes) % 16 != 0) return false;
+
+        byte[] plainBytes;
+        try
+        {
+            using var aes = Aes.Create();
+            aes.Key = _key;
+            plainBytes = aes.DecryptCbc(combined.AsSpan(LegacyIvSizeBytes), combined.AsSpan(0, LegacyIvSizeBytes), PaddingMode.PKCS7);
+        }
+        catch (CryptographicException) { return false; }
+
+        string text;
+        try { text = new UTF8Encoding(false, true).GetString(plainBytes); }
+        catch (DecoderFallbackException) { return false; }
+        if (text.Length == 0) return false;
+        foreach (var c in text)
+            if (char.IsControl(c) && c is not ('\t' or '\r' or '\n')) return false;
+
+        plainText = text;
+        return true;
+    }
+
     private string DecryptLegacyCbc(string cipherText)
     {
         var combined = Convert.FromBase64String(cipherText);

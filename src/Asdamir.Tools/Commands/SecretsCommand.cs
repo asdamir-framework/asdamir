@@ -40,10 +40,11 @@ public static class SecretsCommand
     public static Command Build()
     {
         var cmd = new Command("secrets",
-            "Secret tooling: re-encrypt stored secrets on Security:EncryptionKey rotation, encrypt secret settings still stored as plaintext, produce an encrypted value, generate a JWT signing key pair, or check that every Gateway trusts a new signing key.");
+            "Secret tooling: re-encrypt stored secrets on Security:EncryptionKey rotation, encrypt secret settings still stored as plaintext, rewrite values still in the legacy v1 (AES-CBC) form, produce an encrypted value, generate a JWT signing key pair, or check that every Gateway trusts a new signing key.");
         cmd.AddCommand(BuildRotateKey());
         cmd.AddCommand(BuildEncrypt());
         cmd.AddCommand(BuildEncryptPlaintext());
+        cmd.AddCommand(BuildUpgradeLegacy());
         cmd.AddCommand(BuildNewSigningKey());
         cmd.AddCommand(GatewayKeyCheckCommand.Build());
         return cmd;
@@ -184,13 +185,18 @@ public static class SecretsCommand
             }
         }
 
-        int rotated = 0, alreadyNew = 0;
+        int rotated = 0, alreadyNew = 0, notSecret = 0;
         foreach (var (key, cipher) in rows)
         {
+            // The console's own registration (_002/_033) holds this marker, not a secret: every vault has it,
+            // and treating it as ciphertext made every rotation of a real vault fail.
+            if (cipher == SelfManagedMarker) { notSecret++; continue; }
+
             // A settings row can be flagged encrypted while holding plaintext (flagged by hand, or seeded
             // "encrypted, empty until configured" and then filled in directly). It is not ciphertext under
-            // either key, so say what it is instead of blaming the old key.
-            if (plaintextIsAnError && !cipher.StartsWith(CipherPrefix, StringComparison.Ordinal))
+            // either key, so say what it is instead of blaming the old key. A legacy v1 value IS ciphertext.
+            if (plaintextIsAnError && !cipher.StartsWith(CipherPrefix, StringComparison.Ordinal)
+                && !oldSvc.TryDecryptLegacy(cipher, out _))
                 throw new RotationException(
                     $"{table}.{valueCol} for {keyCol}={key} is flagged as encrypted but holds a PLAINTEXT value, so there is nothing to re-encrypt. " +
                     "Encrypt it under the OLD key first: `asdamir secrets encrypt-plaintext --key <old key> --apply`, then run rotate-key again.");
@@ -229,10 +235,13 @@ public static class SecretsCommand
             }
             rotated++;
         }
-        return new TableResult(rows.Count, rotated, alreadyNew);
+        return new TableResult(rows.Count - notSecret, rotated, alreadyNew);
     }
 
     private const string CipherPrefix = "v2:";
+
+    /// <summary>The value AsdamirVault_002/_033 store as the console's own client secret: a marker, not a secret.</summary>
+    private const string SelfManagedMarker = "(self-managed)";
 
     /// <summary>Secret settings (not flagged encrypted) whose value is not ciphertext.</summary>
     private static async Task<int> CountPlaintextSecretsAsync(SqlConnection conn, SqlTransaction tx)
@@ -324,15 +333,19 @@ public static class SecretsCommand
 
             int encrypted = 0, already = 0;
             var foreign = new List<string>();
+            var legacy = new List<string>();
             foreach (var (id, name, value) in rows)
             {
-                // Only the v2: form is ciphertext. Anything else is the secret itself.
                 if (value.StartsWith(CipherPrefix, StringComparison.Ordinal))
                 {
                     try { svc.Decrypt(value); already++; }
                     catch (InvalidOperationException) { foreign.Add(name); }
                     continue;
                 }
+
+                // A legacy v1 (AES-CBC) value is ciphertext too. Encrypting it as if it were the secret would
+                // leave the reader with the old ciphertext as its "secret" — silently.
+                if (svc.TryDecryptLegacy(value, out _)) { legacy.Add(name); continue; }
 
                 var cipher = svc.Encrypt(value);
                 if (svc.Decrypt(cipher) != value)
@@ -355,13 +368,19 @@ public static class SecretsCommand
 
             Console.WriteLine();
             Console.WriteLine($"Secret settings: {(apply ? "encrypted" : "to encrypt")} {encrypted}, already encrypted {already}, total {rows.Count}.");
+            if (legacy.Count > 0)
+            {
+                Console.Error.WriteLine($"\n❌ {legacy.Count} setting(s) are in the legacy v1 (AES-CBC) form — encrypted, not plaintext; they were not changed:");
+                foreach (var name in legacy) Console.Error.WriteLine($"  {name}");
+                Console.Error.WriteLine("Rewrite them in the current form with `asdamir secrets upgrade-legacy --apply`.");
+            }
             if (foreign.Count > 0)
             {
                 Console.Error.WriteLine($"\n❌ {foreign.Count} setting(s) are encrypted under a DIFFERENT key and cannot be read with this one — they were not changed:");
                 foreach (var name in foreign) Console.Error.WriteLine($"  {name}");
                 Console.Error.WriteLine("Check --key/--salt against the deployment's Security:EncryptionKey, or re-enter those settings in the console.");
-                return 1;
             }
+            if (legacy.Count > 0 || foreign.Count > 0) return 1;
             Console.WriteLine(apply
                 ? "\n✅ Committed. Restart AppManagement so it reloads its settings."
                 : "\n(DRY-RUN ok — re-run with --apply to commit. Back up the database first.)");
@@ -377,6 +396,145 @@ public static class SecretsCommand
         {
             Console.Error.WriteLine($"SQL error: {ex.Message}");
             return 1;
+        }
+    }
+
+    // ───────────────────────────── upgrade-legacy ─────────────────────────────
+
+    private static Command BuildUpgradeLegacy()
+    {
+        var connOpt = new Option<string>(new[] { "--connection", "-c" },
+            () => "", "Full ADO.NET connection string to AsdamirVault. Wins over --server/--database/--user/--password. " + VaultConnection.OptionHint);
+        var serverOpt = new Option<string>(new[] { "--server", "-S" }, () => "localhost", "SQL Server instance (when --connection is omitted).");
+        var databaseOpt = new Option<string>(new[] { "--database", "-d" }, () => "", "Database name. Default: the one named in --connection, or AsdamirVault with --server.");
+        var userOpt = new Option<string>(new[] { "--user", "-U" }, () => "", "SQL login (SQL auth). Omit for Windows integrated auth.");
+        var passwordOpt = new Option<string>(new[] { "--password", "-P" }, () => "", "Password for --user.");
+        var keyOpt = new Option<string>("--key", () => "", $"The deployment's Security:EncryptionKey (≥32 chars). Default: ${EnvKey}.");
+        var saltOpt = new Option<string>("--salt", () => "", $"Encryption salt (if you use Security:EncryptionSalt). Default: ${EnvSalt}.");
+        var applyOpt = new Option<bool>("--apply", () => false, "Rewrite the legacy values. Without it, lists them and exits 1 if any remain.");
+
+        var cmd = new Command("upgrade-legacy",
+            "List the at-rest secrets in AsdamirVault still in the legacy v1 form (AES-CBC, no integrity check) — Apps.EncryptedClientSecret and AppConfigurations secrets — and, with --apply, rewrite them in the current v2 form (AES-256-GCM). Exit 0 = none remain. Values are never printed.")
+        {
+            connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, keyOpt, saltOpt, applyOpt,
+        };
+
+        cmd.SetHandler(async ctx =>
+        {
+            var p = ctx.ParseResult;
+            ctx.ExitCode = await UpgradeLegacyAsync(
+                VaultConnection.Resolve(p.GetValueForOption(connOpt)), p.GetValueForOption(serverOpt) ?? "localhost",
+                p.GetValueForOption(databaseOpt) ?? "", p.GetValueForOption(userOpt) ?? "",
+                p.GetValueForOption(passwordOpt) ?? "",
+                Resolve(p.GetValueForOption(keyOpt), EnvKey), Resolve(p.GetValueForOption(saltOpt), EnvSalt),
+                p.GetValueForOption(applyOpt));
+        });
+        return cmd;
+    }
+
+    /// <summary>
+    /// Finds values still in the legacy v1 form and, with <paramref name="apply"/>, rewrites them as v2 in one
+    /// transaction. Exit 0: none remain (none found, or all rewritten). Exit 1: a dry-run found some — the
+    /// answer to "may the legacy read path be removed from this installation?" is no.
+    /// </summary>
+    /// <remarks>
+    /// The legacy read path in Core and in this tool accepts ciphertext with no integrity check. It can be
+    /// removed only once no installation holds such a value; this command is how an installation finds out.
+    /// A value that is neither v2 nor legacy under this key (plaintext, the console's own marker, ciphertext
+    /// under another key) is not touched here — <c>encrypt-plaintext</c> and <c>rotate-key</c> own those.
+    /// </remarks>
+    private static async Task<int> UpgradeLegacyAsync(
+        string connection, string server, string database, string user, string password,
+        string key, string salt, bool apply)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            Console.Error.WriteLine($"The encryption key is required. Set --key or the {EnvKey} env var (the deployment's Security:EncryptionKey).");
+            return ExitCodes.Usage;
+        }
+
+        SecretCrypto svc;
+        try { svc = MakeService(key, salt); }
+        catch (Exception ex) { Console.Error.WriteLine($"Invalid key/salt: {ex.Message}"); return ExitCodes.Usage; }
+
+        string connStr;
+        try { connStr = BuildConnString(connection, server, database, user, password); }
+        catch (Exception ex) { Console.Error.WriteLine($"Invalid connection settings: {ex.Message}"); return ExitCodes.Usage; }
+
+        Console.WriteLine(apply
+            ? "Rewriting legacy v1 secrets as v2 (APPLY — single transaction)."
+            : "Listing legacy v1 secrets (DRY-RUN — no writes; pass --apply to rewrite them).");
+
+        try
+        {
+            // One-shot maintenance tool; IDbConnectionFactory is a runtime multi-tenant abstraction.
+            await using var conn = new SqlConnection(connStr); // audit-lint:ignore AUD002
+            await conn.OpenAsync();
+            await using var tx = (SqlTransaction)await conn.BeginTransactionAsync();
+
+            var found = new List<(string Table, string Column, string KeyColumn, object Key, string Name, string Plain)>();
+            await CollectLegacyAsync(conn, tx, svc, found, "dbo.Apps", "EncryptedClientSecret", "AppId", "Code", null);
+            await CollectLegacyAsync(conn, tx, svc, found, "dbo.AppConfigurations", "Value", "Id", "[Key]", "(IsSecret = 1 OR IsEncrypted = 1)");
+
+            foreach (var row in found)
+            {
+                Console.WriteLine($"  {(apply ? "rewritten" : "legacy")}: {row.Table}.{row.Column} — {row.Name}");
+                if (!apply) continue;
+                var cipher = svc.Encrypt(row.Plain);
+                if (svc.Decrypt(cipher) != row.Plain)
+                    throw new RotationException($"{row.Table} '{row.Name}': the rewritten value failed verification.");
+                await using var upd = conn.CreateCommand();
+                upd.Transaction = tx;
+                upd.CommandText = $"UPDATE {row.Table} SET {row.Column} = @v WHERE {row.KeyColumn} = @k;";
+                upd.Parameters.AddWithValue("@v", cipher);
+                upd.Parameters.AddWithValue("@k", row.Key);
+                await upd.ExecuteNonQueryAsync();
+            }
+
+            if (apply) await tx.CommitAsync(); else await tx.RollbackAsync();
+
+            Console.WriteLine();
+            if (found.Count == 0)
+            {
+                Console.WriteLine("No legacy v1 values — nothing on this installation needs the legacy read path.");
+                return 0;
+            }
+            if (apply)
+            {
+                Console.WriteLine($"✅ {found.Count} value(s) rewritten as v2. Restart AppManagement so it reloads its settings.");
+                return 0;
+            }
+            Console.WriteLine($"{found.Count} legacy v1 value(s) remain. Re-run with --apply to rewrite them (back up the database first).");
+            return 1;
+        }
+        catch (RotationException ex)
+        {
+            Console.Error.WriteLine($"\n❌ {ex.Message}");
+            Console.Error.WriteLine("No changes were committed (transaction rolled back).");
+            return 1;
+        }
+        catch (SqlException ex)
+        {
+            Console.Error.WriteLine($"SQL error: {ex.Message}");
+            return 1;
+        }
+    }
+
+    private static async Task CollectLegacyAsync(
+        SqlConnection conn, SqlTransaction tx, SecretCrypto svc,
+        List<(string Table, string Column, string KeyColumn, object Key, string Name, string Plain)> found,
+        string table, string column, string keyColumn, string nameColumn, string? filter)
+    {
+        await using var read = conn.CreateCommand();
+        read.Transaction = tx;
+        read.CommandText = $"SELECT {keyColumn}, {nameColumn}, {column} FROM {table} WHERE {column} IS NOT NULL" +
+                           (filter is null ? "" : $" AND {filter}") + $" ORDER BY {nameColumn};";
+        await using var r = await read.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+        {
+            var value = r.GetString(2);
+            if (svc.TryDecryptLegacy(value, out var plain))
+                found.Add((table, column, keyColumn, r.GetValue(0), r.GetString(1), plain));
         }
     }
 

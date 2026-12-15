@@ -82,6 +82,10 @@ Run it under the **current** key, then rotate. `rotate-key` stops with a message
 one that is flagged encrypted but holds plaintext, and prints the number of plaintext secrets it left alone.
 
 ### Not covered by the tool (do these manually)
+Values still in the **legacy v1 form** (AES-CBC, written before `v2:` existed) are ciphertext: `rotate-key`
+carries them to the new key, and `asdamir secrets upgrade-legacy --apply` rewrites them as `v2:` under the
+current key at any time. Its dry-run exits `1` while any remain — run it until it exits `0`.
+
 - **Companies connection strings in `appsettings.json`** (multi-company catalog, `v2:`-prefixed): produce
   new ciphertext under the new key with `asdamir secrets encrypt` and paste it in.
 - **Managed apps' own encrypted config** in their own databases: run `rotate-key` against each app's DB

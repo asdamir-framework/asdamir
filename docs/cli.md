@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.8.0` | — |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.30.0` | — |
+| `Asdamir.Tools` | `2.30.0` | `2.31.0` built, pending publish |
 | `Asdamir.Web` | `2.19.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -101,7 +101,7 @@ escape as `70`, "please report it"). **`secrets check-gateways`** follows the sa
 read: `64`, so its `1` keeps meaning "a Gateway does not trust the key yet".
 
 **The vault connection can come from the environment.** Commands that work on AsdamirVault — `secrets
-rotate-key`, `secrets encrypt-plaintext`, `secrets check-gateways`, `localization verify`, `audit
+rotate-key`, `secrets encrypt-plaintext`, `secrets upgrade-legacy`, `secrets check-gateways`, `localization verify`, `audit
 verify-signatures` — read **`ASDAMIR_VAULT_CONNECTION`** when `--connection` is not given (Tools 2.3.0+). A
 connection string carries a password; as an argument it is visible in the process list and kept in shell
 history, as an environment variable it is neither.
@@ -1762,6 +1762,9 @@ for interactive use.
 
 ### `secrets rotate-key`
 
+- **A value in the legacy v1 form is carried to the new key** (and written as v2), and the console's own
+  registration row — `(self-managed)`, which every vault has — is left alone. (Before Tools 2.31.0 that row
+  stopped every rotation of a real vault: it was read as ciphertext no key could open.)
 Re-encrypts every at-rest secret in AsdamirVault from an OLD key to a NEW key — `Apps.EncryptedClientSecret`
 and `AppConfigurations` rows with `IsEncrypted=1` — so you can rotate `Security:EncryptionKey` without
 losing data. **Dry-run by default** (decrypt + re-encrypt + verify, no writes); `--apply` commits in a
@@ -1805,7 +1808,7 @@ asdamir secrets encrypt-plaintext --connection "<vault connection string>" --app
 | Exit | Meaning |
 |---|---|
 | `0` | every secret setting is ciphertext this key can read (after this run, or already) |
-| `1` | at least one setting is encrypted under a **different** key. It is named and left untouched; the plaintext ones were still encrypted. Check the key, or re-enter that setting in the console. |
+| `1` | at least one setting is encrypted under a **different** key, or is in the legacy v1 form. It is named and left untouched; the plaintext ones were still encrypted. Check the key, or re-enter that setting in the console; a legacy one is rewritten by `secrets upgrade-legacy`. (Before Tools 2.31.0 a legacy value was taken for plaintext and encrypted a second time — the reader then got the old ciphertext as its secret.) |
 | `64` | missing key or connection |
 
 Use the key the deployment runs with (`--key` or `ASDAMIR_ENCRYPTION_KEY`; `--salt` if you set
@@ -1814,6 +1817,32 @@ a second run changes nothing. A non-secret setting is never touched.
 
 
 ### `secrets encrypt`
+
+### `secrets upgrade-legacy`
+
+Finds the at-rest secrets still in the **legacy v1 form** — AES-CBC with no integrity check, written before the
+`v2:` (AES-256-GCM) form existed — in `Apps.EncryptedClientSecret` and the secret `AppConfigurations` rows, and
+with `--apply` rewrites them as `v2:` in one transaction. **Dry-run by default**: it names the rows (an app's
+code, a setting's key), never a value.
+
+```bash
+export ASDAMIR_VAULT_CONNECTION='<vault connection string>'
+export ASDAMIR_ENCRYPTION_KEY='<the deployment's Security:EncryptionKey>'
+asdamir secrets upgrade-legacy            # dry-run: names only
+asdamir secrets upgrade-legacy --apply    # rewrite as v2
+```
+
+| Exit | Meaning |
+|---|---|
+| `0` | no legacy value remains (none found, or all rewritten) |
+| `1` | a dry-run found legacy values (listed) — or a rewritten value failed verification and nothing was committed |
+| `64` | missing key or connection |
+
+Why it exists: the framework still READS the legacy form, and that read path accepts ciphertext nobody can
+check for tampering. It is removed in a future major version; an installation runs this until it exits `0`
+first. A value is taken for legacy only when it decrypts under this key to valid text — plaintext, the
+console's `(self-managed)` marker and ciphertext under another key are left to `encrypt-plaintext` and
+`rotate-key`. Restart AppManagement after `--apply`.
 
 Encrypts a value with `Security:EncryptionKey` and prints the `v2:` ciphertext — to seed an encrypted
 `AppConfigurations` value or a `v2:` Companies connection string. (There is no `decrypt` — it never prints
