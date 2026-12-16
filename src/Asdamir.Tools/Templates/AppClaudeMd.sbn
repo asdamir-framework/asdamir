@@ -73,6 +73,9 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
   `asd-field-control`, `asd-form-actions`. Every input carries an explicit `autocomplete`
   (`off` for data fields, `username` / `current-password` on sign-in).
 - **A `<td>` is never a flex box** — wrap row buttons in `<div class="asd-rowactions">`.
+- **A cell that can hold one long word with no space in it** (an e-mail, a reference, a key) carries
+  `class="cell-long"` on the `<td>`, or one such value pushes the table past the window. With a `RowTemplate`
+  the class goes on the `<td>` itself — a column's `CssClass` reaches only the header there.
 - **Never put `z-index` on a wrapper that contains a select**; the dropdown would open behind the next panel.
 - **A page that changes what a person sees is checked in a real browser** before it is called done — as a
   signed-in user, reading the values on the screen, not only "the page opened".

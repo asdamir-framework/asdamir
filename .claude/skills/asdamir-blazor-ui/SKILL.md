@@ -97,6 +97,15 @@ Notify.ShowLoading("Importing…"); /* … */ Notify.HideLoading();
 rendered, `ConfirmAsync`/`ConfirmDangerAsync` return `false`** (deny) — a destructive action never
 proceeds un-confirmed.
 
+## A table cell that can hold one long word
+- Mark it `cell-long` (theme, Web 2.20.0+): `.asd-table td.cell-long` breaks a value with no space in it (an
+  e-mail, a key, a URL, a reference) anywhere instead of widening the table past the window; inside `<code>`
+  it breaks too. Leave numbers, dates, flags and the action cell alone.
+- With `Columns`: `new AsdamirGridColumn<T> { …, CssClass = "cell-long" }`. With a `RowTemplate` the column's
+  `CssClass` reaches only the `<th>`, so write `<td class="cell-long">` in the template. A generated CRUD page
+  (Tools 2.35.1+) already does this for its text and guid fields.
+- Do not add `max-width` to such a cell: a table cell ignores it when the table hands out spare width.
+
 ## Downloading a file from a page
 - **Use `IFileDownloadService` (Web 2.10.0+, registered by `AddUIServices()`)** — fetch from the Gateway with
   `HttpCompletionOption.ResponseHeadersRead` and call `Downloads.DownloadAsync(response, "fallback.csv")`

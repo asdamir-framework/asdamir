@@ -67,8 +67,10 @@
 {{ else ~}}
                 <td>@row.{{ f.Name }}.ToString("dd.MM.yyyy HH:mm")</td>
 {{ end ~}}
-{{ else ~}}
+{{ else if f.InputKind == "number" ~}}
                 <td>@row.{{ f.Name }}</td>
+{{ else ~}}
+                <td class="cell-long">@row.{{ f.Name }}</td>
 {{ end ~}}
 {{ end ~}}
                 <td class="num">
