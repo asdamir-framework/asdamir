@@ -596,6 +596,7 @@ public static class SecretsCommand
                 Console.WriteLine(MakeService(key, salt, kdf).Encrypt(value));
                 ctx.ExitCode = 0;
             }
+            catch (ArgumentException ex) { Console.Error.WriteLine($"Invalid key/salt: {ex.Message}"); ctx.ExitCode = ExitCodes.Usage; }
             catch (Exception ex) { Console.Error.WriteLine($"Encrypt failed: {ex.Message}"); ctx.ExitCode = 1; }
         });
         return cmd;

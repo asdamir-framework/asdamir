@@ -60,10 +60,15 @@ public sealed class SecretCrypto
         if (encryptionKey.Length < 32)
             throw new ArgumentException("Encryption key must be at least 32 characters to derive a strong 256-bit key.", nameof(encryptionKey));
 
+        // The same rule as Core 2.12.0's EncryptionService: a short salt used to be ignored silently, so a key
+        // derived here could differ from what the operator meant. Refuse it, exactly as the application does.
+        if (!string.IsNullOrWhiteSpace(encryptionSalt) && encryptionSalt.Length < 16)
+            throw new ArgumentException(
+                "The encryption salt is shorter than 16 characters. An application on Core 2.12.0+ refuses such a salt; "
+                + "before that it ignored it — leave --salt empty to use the key those versions derived.", nameof(encryptionSalt));
+
         _write = write;
-        var explicitSalt = !string.IsNullOrWhiteSpace(encryptionSalt) && encryptionSalt.Length >= 16
-            ? Encoding.UTF8.GetBytes(encryptionSalt)
-            : null;
+        var explicitSalt = string.IsNullOrWhiteSpace(encryptionSalt) ? null : Encoding.UTF8.GetBytes(encryptionSalt);
         var salt = explicitSalt ?? SHA256.HashData(Encoding.UTF8.GetBytes("Asdamir:salt:" + encryptionKey));
         _keySha512 = Rfc2898DeriveBytes.Pbkdf2(
             Encoding.UTF8.GetBytes(encryptionKey),

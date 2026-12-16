@@ -15,7 +15,7 @@ they're stored, and how to rotate them **without losing data or locking users ou
 | **`App:ServiceKeyPem`** | A managed app's own private key: its Gateway signs the tokens it presents to AppManagement (central log, agent audit). | That app's Gateway only — env var `App__ServiceKeyPem` / user-secrets. | None when rotated with the procedure below (two keys can be registered at once). |
 | **`Jwt:Key`** | A symmetric signing key (HMAC-SHA256). Correct for a **self-contained (free-mode) app**, which issues and validates its own tokens. In a deployment not yet moved to asymmetric signing it is still **shared** by AppManagement and every Gateway — see [the migration](#moving-from-the-shared-jwtkey-to-asymmetric-signing). | env var `Jwt__Key` / user-secrets. ≥64 bytes. | All **access** tokens signed with the old key are rejected. Clients silently refresh (refresh tokens are stored as SHA-256 **hashes**, not signed, so they survive). |
 | **`Security:EncryptionKey`** | Derives the AES-256-GCM key (PBKDF2) that encrypts at-rest values: `Apps.EncryptedClientSecret`, `AppConfigurations` rows with `IsEncrypted=1`, and any `v2:`-prefixed Companies connection string. | env var `Security__EncryptionKey` / user-secrets. ≥32 chars. | **Destructive** — every value encrypted under the old key becomes unreadable the moment the key changes. **Re-encrypt first** with `asdamir secrets rotate-key` (below). |
-| **`Security:EncryptionSalt`** | Optional explicit PBKDF2 salt. When unset, a deterministic salt is derived from the key. | env / user-secrets. ≥16 chars. | Changing it changes the derived key → same impact as rotating `EncryptionKey`. Rotate the two **together**. |
+| **`Security:EncryptionSalt`** | Optional explicit PBKDF2 salt. When unset, a deterministic salt is derived from the key. | env / user-secrets. ≥16 chars — a shorter one stops the application at startup (Core 2.12.0; before, it was ignored, so remove it to keep that key). | Changing it changes the derived key → same impact as rotating `EncryptionKey`. Rotate the two **together**. |
 | **`ConnectionStrings:*`** | DB credentials (AsdamirVault; each app's own business DB on its API tier). | env / user-secrets only — **never** `appsettings.json`. | Restart the affected tier. No re-encryption. |
 | **Per-app `ClientSecret`** | The `client_credentials` secret a managed app validates on `gateway/auth/client-token`; AppManagement stores it as `Apps.EncryptedClientSecret`. | AsdamirVault (encrypted at rest). The app keeps its copy in its own secret store. | Rotate via the AdminConsole / API (below); update the app's configured copy. Not tied to `EncryptionKey` rotation. Used only for the pre-2.0 token exchange: a control plane that signs with `Jwt:SigningKeyPem` does not send it to a generated app. |
 
@@ -84,7 +84,9 @@ one that is flagged encrypted but holds plaintext, and prints the number of plai
 ### Not covered by the tool (do these manually)
 Values still in the **legacy v1 form** (AES-CBC, written before `v2:` existed) are ciphertext: `rotate-key`
 carries them to the new key, and `asdamir secrets upgrade-legacy --apply` rewrites them as `v2:` under the
-current key at any time. Its dry-run exits `1` while any remain — run it until it exits `0`.
+current key at any time. Its dry-run exits `1` while any remain — run it until it exits `0`. Since Core 2.12.0
+the application refuses such a value unless `Security:AllowLegacyCiphertext=true`: set it for the migration, then
+remove it.
 
 Since Core 2.10.0 a new value is encrypted under a key derived with PBKDF2-**SHA512** (the older PBKDF2-SHA256
 key is still read). The CLI writes under the SHA-256 key by default — `--kdf sha512` once every reader runs Core

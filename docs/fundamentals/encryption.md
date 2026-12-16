@@ -4,7 +4,7 @@
 
 ## Introduction
 
-Asdamir provides authenticated symmetric encryption for protecting sensitive values at rest (configuration secrets, stored tokens, PII columns). It uses modern **AES-GCM** with a key derived from your master key via **PBKDF2**, and keeps a read-only legacy path so existing data can be migrated transparently.
+Asdamir provides authenticated symmetric encryption for protecting sensitive values at rest (configuration secrets, stored tokens, PII columns). It uses modern **AES-GCM** with a key derived from your master key via **PBKDF2**, and refuses the older unauthenticated form (AES-CBC) unless you switch its read path on to migrate.
 
 ## `IEncryptionService`
 
@@ -29,10 +29,11 @@ public sealed class SecretStore(IEncryptionService crypto)
 ## How it works
 
 - **v2 (default):** `AES-GCM` — authenticated encryption with a random per-message nonce and an auth tag, so tampering is detected on decrypt.
-- **Legacy (read path):** `AES-CBC` values written by older versions still decrypt, so you can re-encrypt on next write during a migration.
+- **Legacy (refused since Core 2.12.0):** an `AES-CBC` value written by an older version carries no integrity check, so it is refused with an error that names the way out. To migrate such values set `Security:AllowLegacyCiphertext=true`, run `asdamir secrets upgrade-legacy --apply` until it exits `0`, then remove the setting. (Before 2.12.0 they were read silently.) `CryptographyService` follows the same rule; its two-argument constructor (`allowLegacyCiphertext: true`) is the switch there.
+- **Salt:** `Security:EncryptionSalt` is optional; when set it must be at least 16 characters. A shorter one stops the service at startup since Core 2.12.0 — before, it was ignored and the key derived as if none were set, so **removing** it keeps exactly the key such a deployment has been using.
 - **Key derivation:** the symmetric key is derived from `Security:EncryptionKey` with `PBKDF2` (`Rfc2898DeriveBytes.Pbkdf2`) — the configured key is a passphrase, not the raw AES key. Since Core 2.10.0 a new value is encrypted under a **PBKDF2-SHA512** key (210 000 iterations); a value written earlier under the PBKDF2-SHA256 key still decrypts — the SHA-512 key is tried first, and when the GCM tag refuses it the SHA-256 key is tried (the tag makes that safe: a wrong key fails, it never yields other text). The format and the `v2:` prefix are unchanged. A reader older than Core 2.10.0 cannot open a new value and **fails** on it — it never takes it for plaintext. To move stored values onto the SHA-512 key once every reader runs 2.10.0+: `asdamir secrets upgrade-legacy --kdf sha512 --apply`.
 
-`IsEncrypted` lets call sites detect already-protected values (idempotent encrypt-on-save).
+`IsEncrypted` lets call sites detect already-protected values (idempotent encrypt-on-save). It answers yes for the `v2:` prefix only (since Core 2.12.0; before, any base64 text longer than one block — an API key, a token — counted as encrypted). With `Security:AllowLegacyCiphertext=true` the old guess applies again.
 
 ## Configuration
 
@@ -57,7 +58,7 @@ in step with the code):
 | Primitive | Used for | Against a quantum computer |
 |---|---|---|
 | AES-256-GCM | values at rest (`v2:`) | weakened: Grover's search leaves 128-bit security — enough, nothing to change |
-| AES-CBC | **decrypting only** values written before `v2:` existed | weakened; no new value is written this way |
+| AES-CBC | **decrypting only** values written before `v2:` existed, and only with `Security:AllowLegacyCiphertext=true` (Core 2.12.0) | weakened; no new value is written this way |
 | PBKDF2-SHA512 | password hashes (Core 2.9.0; older SHA-256 hashes still verify and are rewritten at the next sign-in) | weakened, enough |
 | PBKDF2-SHA512 | the AES key from `Security:EncryptionKey` for new values (Core 2.10.0; the SHA-256 key still read) | weakened, enough |
 | HKDF-SHA512, HMAC-SHA512 | the two-factor code key and the stored code digest (since 2026-12-15) | weakened, enough |

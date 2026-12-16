@@ -23,10 +23,10 @@ namespace Asdamir.Core.Services;
 ///   - Per-record 16 byte rastgele salt
 ///   - SHA1 desteklenmez (audit fix: zayıf algoritma kaldırıldı)
 ///
-/// SİMETRİK ŞİFRELEME (Encrypt/Decrypt):
-///   AES-256-CBC, **per-call rastgele IV** (ciphertext'in başına eklenir).
-///   Önceki sürümde IV PBKDF2'den deterministik türeyiyordu — bu, aynı plaintext
-///   her zaman aynı ciphertext üretmesine neden oluyordu (semantik güvenlik ihlali).
+/// SYMMETRIC ENCRYPTION (Encrypt/Decrypt):
+///   AES-256-GCM, "v2:" prefix, a fresh nonce per call. A value in the earlier AES-CBC form (no integrity check)
+///   is REFUSED since Core 2.12.0 unless the service was created with <c>allowLegacyCiphertext: true</c> — the
+///   same rule as <see cref="Contracts.EncryptionService"/> and its <c>Security:AllowLegacyCiphertext</c>.
 /// </summary>
 public class CryptographyService
 {
@@ -58,6 +58,7 @@ public class CryptographyService
     private const int AesKeySizeBytes = 32;
 
     private readonly string _encryptionKey;
+    private readonly bool _allowLegacyCiphertext;
 
     /// <summary>
     /// Creates the service with the symmetric passphrase used to derive the AES-256 key for
@@ -66,7 +67,19 @@ public class CryptographyService
     /// <param name="encryptionKey">Master passphrase; must be at least 32 characters.</param>
     /// <exception cref="ArgumentNullException">The key is null, empty, or whitespace.</exception>
     /// <exception cref="ArgumentException">The key is shorter than 32 characters.</exception>
-    public CryptographyService(string encryptionKey)
+    public CryptographyService(string encryptionKey) : this(encryptionKey, allowLegacyCiphertext: false)
+    {
+    }
+
+    /// <summary>
+    /// Creates the service and says whether <see cref="Decrypt"/> may still read the legacy AES-CBC form. Pass
+    /// <c>true</c> only while migrating such values to v2; the one-argument constructor refuses them.
+    /// </summary>
+    /// <param name="encryptionKey">Master passphrase; must be at least 32 characters.</param>
+    /// <param name="allowLegacyCiphertext">True to decrypt values without the "v2:" prefix as AES-CBC (no integrity check).</param>
+    /// <exception cref="ArgumentNullException">The key is null, empty, or whitespace.</exception>
+    /// <exception cref="ArgumentException">The key is shorter than 32 characters.</exception>
+    public CryptographyService(string encryptionKey, bool allowLegacyCiphertext)
     {
         if (string.IsNullOrWhiteSpace(encryptionKey))
             throw new ArgumentNullException(nameof(encryptionKey), "Encryption key cannot be null or empty.");
@@ -77,6 +90,7 @@ public class CryptographyService
                 nameof(encryptionKey));
 
         _encryptionKey = encryptionKey;
+        _allowLegacyCiphertext = allowLegacyCiphertext;
     }
 
     #region Hash Methods
@@ -268,8 +282,9 @@ public class CryptographyService
 
     /// <summary>
     /// Decrypts a value produced by <see cref="Encrypt"/>. The GCM auth tag detects tampering.
-    /// Legacy CBC ciphertexts (no v2 prefix) are decrypted via the migration path so existing
-    /// stored values keep working; callers should re-encrypt on next save.
+    /// A value without the "v2:" prefix is refused unless the service was created with
+    /// <c>allowLegacyCiphertext: true</c>; then it is read as legacy AES-CBC (and a text that is not base64 is
+    /// returned unchanged, as before Core 2.12.0).
     /// </summary>
     /// <param name="encryptedText">Ciphertext to decrypt; null/empty is returned unchanged.</param>
     /// <returns>The recovered plaintext.</returns>
@@ -283,6 +298,9 @@ public class CryptographyService
         {
             return DecryptV2(encryptedText.AsSpan(EncryptedV2Prefix.Length));
         }
+
+        if (!_allowLegacyCiphertext)
+            throw new InvalidOperationException(Contracts.EncryptionService.LegacyRefusedMessage);
 
         // Legacy CBC migration path.
         byte[] combined;

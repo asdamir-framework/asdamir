@@ -19,10 +19,10 @@ dotnet tool install -g Asdamir.Tools
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.11.0` | — |
+| `Asdamir.Core` | `2.11.0` | `2.12.0` built, pending publish |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.35.1` | — |
+| `Asdamir.Tools` | `2.35.1` | `2.36.0` built, pending publish |
 | `Asdamir.Web` | `2.20.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -1788,7 +1788,9 @@ asdamir secrets rotate-key --server <sql> --database AsdamirVault --user <login>
 
 Connection flags match `db apply` (`--connection` / `--server`+`--database`+`--user`+`--password`; omit
 `--user` for Windows integrated auth). Keys/salts: `--old-key`/`--new-key` (+ `--old-salt`/`--new-salt`)
-or the `ASDAMIR_OLD_ENCRYPTION_KEY` / `ASDAMIR_NEW_ENCRYPTION_KEY` (+ `…_SALT`) env vars.
+or the `ASDAMIR_OLD_ENCRYPTION_KEY` / `ASDAMIR_NEW_ENCRYPTION_KEY` (+ `…_SALT`) env vars. A salt shorter than
+16 characters is a usage error (exit `64`) in every `secrets` command since Tools 2.36.0 — the application refuses
+it too since Core 2.12.0; before, both ignored it, so leave the salt empty to use the key such a deployment derived.
 
 - **`--connection` decides the database.** With a full connection string the command works on the database
   that string names; `--database` overrides it only when you pass it. (Before Tools 2.2.0 it always used a
@@ -1846,9 +1848,9 @@ asdamir secrets upgrade-legacy --apply    # rewrite as v2
 | `1` | a dry-run found legacy values (listed) — or a rewritten value failed verification and nothing was committed |
 | `64` | missing key or connection |
 
-Why it exists: the framework still READS the legacy form, and that read path accepts ciphertext nobody can
-check for tampering. It is removed in a future major version; an installation runs this until it exits `0`
-first. With `--kdf sha512` the `v2:` values still under the PBKDF2-SHA256 key count as legacy too, and are
+Why it exists: the legacy form carries no integrity check. Since Core 2.12.0 the framework refuses it unless
+`Security:AllowLegacyCiphertext=true`; an installation that still holds such values sets that, runs this until
+it exits `0`, and removes the setting. (This command reads the legacy form itself, so it needs no setting.) With `--kdf sha512` the `v2:` values still under the PBKDF2-SHA256 key count as legacy too, and are
 rewritten under the PBKDF2-SHA512 key (Core 2.10.0+ must be what reads them). A value is taken for legacy only
 when it decrypts under this key to valid text — plaintext, the
 console's `(self-managed)` marker and ciphertext under another key are left to `encrypt-plaintext` and

@@ -35,9 +35,13 @@ namespace Asdamir.Core.Contracts;
 /// Ciphertext format:
 ///   "v2:" + base64( nonce[12] || ciphertext || tag[16] )
 ///
-/// Legacy ciphertexts (raw base64 of iv[16] || ciphertext) are still decryptable
-/// during a migration window so existing stored values keep working. On the next
-/// re-encrypt, the value is rewritten as v2.
+/// Legacy ciphertexts (raw base64 of iv[16] || ciphertext, AES-CBC without integrity) are REFUSED since Core
+/// 2.12.0 unless <c>Security:AllowLegacyCiphertext</c> is <c>true</c>: an unauthenticated ciphertext is
+/// malleable, and no installation measured holds one. A deployment that still does turns the setting on, runs
+/// <c>asdamir secrets upgrade-legacy --apply</c> until it exits 0, and turns it off.
+///
+/// <c>Security:EncryptionSalt</c>, when set, must be at least 16 characters. Before Core 2.12.0 a shorter one was
+/// ignored silently and the key derived as if no salt were set; it now stops the service at construction.
 ///
 /// Key derivation since Core 2.10.0: a new value is encrypted under a key from PBKDF2-SHA512 (210 000
 /// iterations; salt = <c>Security:EncryptionSalt</c>, else SHA-512 of a labelled passphrase). The format and
@@ -55,6 +59,17 @@ public class EncryptionService : IEncryptionService
     private const int LegacyIvSizeBytes = 16;    // AES-CBC IV size (v1)
     private const int Pbkdf2Iterations = 200_000;
     private const int Pbkdf2Sha512Iterations = 210_000;
+    private const int MinimumSaltLength = 16;
+
+    /// <summary>The setting that re-opens the legacy AES-CBC read path (off by default since Core 2.12.0).</summary>
+    public const string AllowLegacyCiphertextSetting = "Security:AllowLegacyCiphertext";
+
+    internal const string LegacyRefusedMessage =
+        "The value is not a v2 (AES-GCM) ciphertext. Values in the legacy AES-CBC form are refused since Core 2.12.0 "
+        + "because they carry no integrity check. To read them once more, set " + AllowLegacyCiphertextSetting
+        + "=true, run `asdamir secrets upgrade-legacy --apply` until it exits 0, then remove the setting.";
+
+    private readonly bool _allowLegacy;
 
     private readonly Lazy<byte[]> _key;       // PBKDF2-SHA256 — reads values written before Core 2.10.0, and v1
     private readonly Lazy<byte[]> _keySha512; // PBKDF2-SHA512 — writes every new value
@@ -65,7 +80,8 @@ public class EncryptionService : IEncryptionService
     /// is derived on first use. The keys live in memory only; never log them.
     /// </summary>
     /// <param name="configuration">Application configuration supplying the <c>Security:*</c> section.</param>
-    /// <exception cref="InvalidOperationException"><c>Security:EncryptionKey</c> is missing or shorter than 32 characters.</exception>
+    /// <exception cref="InvalidOperationException"><c>Security:EncryptionKey</c> is missing or shorter than 32
+    /// characters, or <c>Security:EncryptionSalt</c> is set and shorter than 16 characters.</exception>
     public EncryptionService(IConfiguration configuration)
     {
         var encryptionKey = configuration["Security:EncryptionKey"]
@@ -77,12 +93,19 @@ public class EncryptionService : IEncryptionService
                 "Security:EncryptionKey must be at least 32 characters to derive a strong 256-bit key.");
         }
 
-        // Salt: prefer an explicit value, fall back to a deterministic SHA-256 of the
+        // Salt: prefer an explicit value, fall back to a deterministic hash of the
         // passphrase so existing deployments continue to function without new config.
         var saltSource = configuration["Security:EncryptionSalt"];
-        var explicitSalt = !string.IsNullOrWhiteSpace(saltSource) && saltSource.Length >= 16
-            ? Encoding.UTF8.GetBytes(saltSource)
-            : null;
+        if (!string.IsNullOrWhiteSpace(saltSource) && saltSource.Length < MinimumSaltLength)
+        {
+            throw new InvalidOperationException(
+                $"Security:EncryptionSalt is set but shorter than {MinimumSaltLength} characters. Before Core 2.12.0 such a "
+                + "salt was ignored and the key derived as if none were set: remove the setting to keep exactly that key, "
+                + $"or set a salt of at least {MinimumSaltLength} characters — which changes the key, so rotate the stored "
+                + "values with `asdamir secrets rotate-key`.");
+        }
+        var explicitSalt = string.IsNullOrWhiteSpace(saltSource) ? null : Encoding.UTF8.GetBytes(saltSource);
+        _allowLegacy = bool.TryParse(configuration[AllowLegacyCiphertextSetting], out var allow) && allow;
         var password = Encoding.UTF8.GetBytes(encryptionKey);
 
         _key = new Lazy<byte[]>(() => Rfc2898DeriveBytes.Pbkdf2(
@@ -125,9 +148,11 @@ public class EncryptionService : IEncryptionService
 
         try
         {
-            return cipherText.StartsWith(V2Prefix, StringComparison.Ordinal)
-                ? DecryptV2(cipherText.AsSpan(V2Prefix.Length))
-                : DecryptLegacyCbc(cipherText);
+            if (cipherText.StartsWith(V2Prefix, StringComparison.Ordinal))
+                return DecryptV2(cipherText.AsSpan(V2Prefix.Length));
+            if (!_allowLegacy)
+                throw new InvalidOperationException(LegacyRefusedMessage);
+            return DecryptLegacyCbc(cipherText);
         }
         catch (CryptographicException ex)
         {
@@ -205,6 +230,11 @@ public class EncryptionService : IEncryptionService
 
         if (text.StartsWith(V2Prefix, StringComparison.Ordinal))
             return true;
+
+        // Only the v2 prefix marks a ciphertext: any base64 text — a token, an API key — would otherwise be
+        // taken for one. The legacy guess below applies only while the legacy read path is switched on.
+        if (!_allowLegacy)
+            return false;
 
         // Legacy CBC: looks-like-base64 + at least one block of payload.
         try

@@ -15,10 +15,10 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.11.0` | — |
+| `Asdamir.Core` | `2.11.0` | `2.12.0` built, pending publish |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.35.1` | — |
+| `Asdamir.Tools` | `2.35.1` | `2.36.0` built, pending publish |
 | `Asdamir.Web` | `2.20.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,24 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Core 2.12.0 · Tools 2.36.0] — 2026-12-17 — unauthenticated legacy ciphertext refused; a short salt is an error
+
+### Changed (upgrade notes)
+- **Core 2.12.0 — the legacy AES-CBC read path is closed by default.** `EncryptionService.Decrypt` refuses a value
+  without the `v2:` prefix (it carries no integrity check) with an error naming the way out; set
+  **`Security:AllowLegacyCiphertext=true`** to read such values again, run `asdamir secrets upgrade-legacy --apply`
+  until it exits 0, then remove the setting. `CryptographyService` follows the same rule (new constructor
+  `CryptographyService(key, allowLegacyCiphertext)`; the one-argument constructor refuses), and no longer returns a
+  non-ciphertext input unchanged. **Who is affected:** only a deployment still holding values written before `v2:`
+  existed — `asdamir secrets upgrade-legacy` (dry-run) says whether yours does.
+- **Core 2.12.0 — `IsEncrypted` answers yes for the `v2:` prefix only** (while the legacy path is closed). Before,
+  any base64 text longer than one block — an API key, a token — was called encrypted.
+- **Core 2.12.0 — a `Security:EncryptionSalt` shorter than 16 characters stops the service at startup.** Before, it
+  was ignored and the key derived as if no salt were set: **remove the setting to keep exactly that key**, or set
+  one of at least 16 characters and rotate (`asdamir secrets rotate-key`).
+- **Tools 2.36.0:** every `secrets` command refuses such a salt as a usage error (exit 64), before any connection is
+  opened — the tool no longer accepts what the application stops on.
 
 ## [Tools 2.35.1] — 2026-12-16 — a generated CRUD page keeps a long value inside the window
 
