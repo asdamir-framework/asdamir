@@ -2919,7 +2919,13 @@ more than text sets the column's <code>Template</code>; the data stays <code>Val
   — also when <code>ShowExport</code> or an <code>ExportProvider</code> is set. It logs one warning saying so (category
   <code>Asdamir.Web.UI.Components.AsdamirGrid</code>). Move the cells into <code>Columns</code> with a <code>Template</code> each.</li>
 <li><code>Columns</code> together with <code>RowTemplate</code> also works: the header, sort and export come from the columns and every
-  cell from the row template, which must then keep the columns' order. Prefer <code>Template</code>, which cannot drift.</li>
+  cell from the row template, which must then keep the columns' order. Prefer <code>Template</code>, which cannot drift.
+  A column's <code>CssClass</code> then reaches <strong>only the header</strong> — the row template draws its own <code>&lt;td&gt;</code>, so put the
+  class there.</li>
+<li><strong>A long value with no space in it</strong> (an e-mail, a key, a URL, a JSON preview) widens its column until the
+  table runs past the window. Give such a column <code>CssClass = "cell-long"</code> (Web 2.20.0): it breaks anywhere, also
+  inside <code>&lt;code&gt;</code>. <code>wrap</code> breaks only at spaces. Keep numbers, dates and status
+  words unwrapped.</li>
 </ul>
 <h3 id="a-grid-over-an-api-result-asdamirgrid-server-mode-web-2140-copy-and-print-web-2150">A grid over an API result (<code>AsdamirGrid</code> server mode, Web 2.14.0; copy and print, Web 2.15.0)<a class="headerlink" href="#a-grid-over-an-api-result-asdamirgrid-server-mode-web-2140-copy-and-print-web-2150" title="Permanent link">&para;</a></h3>
 <p><code>Items</code> holds every row in memory. For a list read from an API page by page, give the grid an
