@@ -374,12 +374,12 @@ draft is still changing, and .NET's implementation of it is marked for evaluatio
 ### Hash version: SHA-256 or SHA-512
 
 The chain is written in one of two canonicalization versions, chosen by the console setting
-**`AgentAudit:LedgerHashVersion`** (Core 2.11.0, `AsdamirVault_224`/`_225`):
+**`AgentAudit:LedgerHashVersion`** (Core 2.11.0, `AsdamirVault_224`/`_225`; **2 is the default** since `AsdamirVault_226`):
 
 | Version | Row hash and segment digest | Specification |
 |---|---|---|
-| 1 (the seeded default) | SHA-256, 32 bytes | [Canonicalization v1](agent-audit-canonicalization-v1.md), [Archive Format v1](agent-audit-archive-format-v1.md) |
-| 2 | SHA-512, **64 bytes** | [Canonicalization v2](agent-audit-canonicalization-v2.md), [Archive Format v2](agent-audit-archive-format-v2.md) |
+| 1 | SHA-256, 32 bytes | [Canonicalization v1](agent-audit-canonicalization-v1.md), [Archive Format v1](agent-audit-archive-format-v1.md) |
+| 2 (the default) | SHA-512, **64 bytes** | [Canonicalization v2](agent-audit-canonicalization-v2.md), [Archive Format v2](agent-audit-archive-format-v2.md) |
 
 Why 2: a quantum computer weakens collision resistance by the hash's output length — about 2^85 for 32 bytes —
 and the chain is what an archive kept for years is proven by. Setting 2 switches each chain at its next row (it
@@ -388,6 +388,8 @@ setting returned to 1, a chain that already holds v2 rows keeps writing v2. Veri
 every row is checked under the version it carries — and old rows are never re-hashed. Agents need no change: the
 console builds the canonical body, and an agent's signature covers its own v1 body whatever the ledger's version.
 An archive holds one version; export or fold each side of the switch separately.
+
+A new installation writes its first chain in v2. `AsdamirVault_226` sets the setting to 2 only where it is still the seeded 1, no operator has saved it, and the ledger holds no row — an installation that cannot be told from a fresh one. An installation that already has a chain, or whose operator chose a value, keeps it: there the switch date stays the operator's decision, because archives exported after it need a v2-capable verifier (Core 2.11.0 / Tools 2.35.0). A missing or unreadable setting selects 2; only an explicit 1 selects SHA-256.
 
 ### Key handling is the operator's responsibility
 
