@@ -1799,7 +1799,7 @@
 <h1 id="encryption">Encryption<a class="headerlink" href="#encryption" title="Permanent link">&para;</a></h1>
 <p><strong>Package:</strong> <code>Asdamir.Core</code> · <strong>Namespace:</strong> <code>Asdamir.Core.Services</code>, <code>Asdamir.Core.Contracts</code></p>
 <h2 id="introduction">Introduction<a class="headerlink" href="#introduction" title="Permanent link">&para;</a></h2>
-<p>Asdamir provides authenticated symmetric encryption for protecting sensitive values at rest (configuration secrets, stored tokens, PII columns). It uses modern <strong>AES-GCM</strong> with a key derived from your master key via <strong>PBKDF2</strong>, and keeps a read-only legacy path so existing data can be migrated transparently.</p>
+<p>Asdamir provides authenticated symmetric encryption for protecting sensitive values at rest (configuration secrets, stored tokens, PII columns). It uses modern <strong>AES-GCM</strong> with a key derived from your master key via <strong>PBKDF2</strong>, and refuses the older unauthenticated form (AES-CBC) unless you switch its read path on to migrate.</p>
 <h2 id="iencryptionservice"><code>IEncryptionService</code><a class="headerlink" href="#iencryptionservice" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">public</span><span class="w"> </span><span class="k">interface</span><span class="w"> </span><span class="n">IEncryptionService</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="p">{</span>
@@ -1818,10 +1818,11 @@
 <h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>v2 (default):</strong> <code>AES-GCM</code> — authenticated encryption with a random per-message nonce and an auth tag, so tampering is detected on decrypt.</li>
-<li><strong>Legacy (read path):</strong> <code>AES-CBC</code> values written by older versions still decrypt, so you can re-encrypt on next write during a migration.</li>
+<li><strong>Legacy (refused since Core 2.12.0):</strong> an <code>AES-CBC</code> value written by an older version carries no integrity check, so it is refused with an error that names the way out. To migrate such values set <code>Security:AllowLegacyCiphertext=true</code>, run <code>asdamir secrets upgrade-legacy --apply</code> until it exits <code>0</code>, then remove the setting. (Before 2.12.0 they were read silently.) <code>CryptographyService</code> follows the same rule; its two-argument constructor (<code>allowLegacyCiphertext: true</code>) is the switch there.</li>
+<li><strong>Salt:</strong> <code>Security:EncryptionSalt</code> is optional; when set it must be at least 16 characters. A shorter one stops the service at startup since Core 2.12.0 — before, it was ignored and the key derived as if none were set, so <strong>removing</strong> it keeps exactly the key such a deployment has been using.</li>
 <li><strong>Key derivation:</strong> the symmetric key is derived from <code>Security:EncryptionKey</code> with <code>PBKDF2</code> (<code>Rfc2898DeriveBytes.Pbkdf2</code>) — the configured key is a passphrase, not the raw AES key. Since Core 2.10.0 a new value is encrypted under a <strong>PBKDF2-SHA512</strong> key (210 000 iterations); a value written earlier under the PBKDF2-SHA256 key still decrypts — the SHA-512 key is tried first, and when the GCM tag refuses it the SHA-256 key is tried (the tag makes that safe: a wrong key fails, it never yields other text). The format and the <code>v2:</code> prefix are unchanged. A reader older than Core 2.10.0 cannot open a new value and <strong>fails</strong> on it — it never takes it for plaintext. To move stored values onto the SHA-512 key once every reader runs 2.10.0+: <code>asdamir secrets upgrade-legacy --kdf sha512 --apply</code>.</li>
 </ul>
-<p><code>IsEncrypted</code> lets call sites detect already-protected values (idempotent encrypt-on-save).</p>
+<p><code>IsEncrypted</code> lets call sites detect already-protected values (idempotent encrypt-on-save). It answers yes for the <code>v2:</code> prefix only (since Core 2.12.0; before, any base64 text longer than one block — an API key, a token — counted as encrypted). With <code>Security:AllowLegacyCiphertext=true</code> the old guess applies again.</p>
 <h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>// appsettings.json holds NO secret. Supply the key out-of-band:
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>//   dev : dotnet user-secrets set &quot;Security:EncryptionKey&quot; &quot;&lt;32+ char&gt;&quot;
@@ -1850,7 +1851,7 @@ in step with the code):</p>
 </tr>
 <tr>
 <td>AES-CBC</td>
-<td><strong>decrypting only</strong> values written before <code>v2:</code> existed</td>
+<td><strong>decrypting only</strong> values written before <code>v2:</code> existed, and only with <code>Security:AllowLegacyCiphertext=true</code> (Core 2.12.0)</td>
 <td>weakened; no new value is written this way</td>
 </tr>
 <tr>

@@ -2103,7 +2103,7 @@ they're stored, and how to rotate them <strong>without losing data or locking us
 <tr>
 <td><strong><code>Security:EncryptionSalt</code></strong></td>
 <td>Optional explicit PBKDF2 salt. When unset, a deterministic salt is derived from the key.</td>
-<td>env / user-secrets. ≥16 chars.</td>
+<td>env / user-secrets. ≥16 chars — a shorter one stops the application at startup (Core 2.12.0; before, it was ignored, so remove it to keep that key).</td>
 <td>Changing it changes the derived key → same impact as rotating <code>EncryptionKey</code>. Rotate the two <strong>together</strong>.</td>
 </tr>
 <tr>
@@ -2171,7 +2171,9 @@ one that is flagged encrypted but holds plaintext, and prints the number of plai
 <h3 id="not-covered-by-the-tool-do-these-manually">Not covered by the tool (do these manually)<a class="headerlink" href="#not-covered-by-the-tool-do-these-manually" title="Permanent link">&para;</a></h3>
 <p>Values still in the <strong>legacy v1 form</strong> (AES-CBC, written before <code>v2:</code> existed) are ciphertext: <code>rotate-key</code>
 carries them to the new key, and <code>asdamir secrets upgrade-legacy --apply</code> rewrites them as <code>v2:</code> under the
-current key at any time. Its dry-run exits <code>1</code> while any remain — run it until it exits <code>0</code>.</p>
+current key at any time. Its dry-run exits <code>1</code> while any remain — run it until it exits <code>0</code>. Since Core 2.12.0
+the application refuses such a value unless <code>Security:AllowLegacyCiphertext=true</code>: set it for the migration, then
+remove it.</p>
 <p>Since Core 2.10.0 a new value is encrypted under a key derived with PBKDF2-<strong>SHA512</strong> (the older PBKDF2-SHA256
 key is still read). The CLI writes under the SHA-256 key by default — <code>--kdf sha512</code> once every reader runs Core
 2.10.0+ — and <code>asdamir secrets upgrade-legacy --kdf sha512 --apply</code> moves the stored values over.</p>

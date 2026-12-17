@@ -2752,7 +2752,7 @@
 <tbody>
 <tr>
 <td><code>Asdamir.Core</code></td>
-<td><code>2.11.0</code></td>
+<td><code>2.12.0</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -2767,7 +2767,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.35.1</code></td>
+<td><code>2.36.0</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -4791,7 +4791,9 @@ again.</li>
 </code></pre></div>
 <p>Connection flags match <code>db apply</code> (<code>--connection</code> / <code>--server</code>+<code>--database</code>+<code>--user</code>+<code>--password</code>; omit
 <code>--user</code> for Windows integrated auth). Keys/salts: <code>--old-key</code>/<code>--new-key</code> (+ <code>--old-salt</code>/<code>--new-salt</code>)
-or the <code>ASDAMIR_OLD_ENCRYPTION_KEY</code> / <code>ASDAMIR_NEW_ENCRYPTION_KEY</code> (+ <code>…_SALT</code>) env vars.</p>
+or the <code>ASDAMIR_OLD_ENCRYPTION_KEY</code> / <code>ASDAMIR_NEW_ENCRYPTION_KEY</code> (+ <code>…_SALT</code>) env vars. A salt shorter than
+16 characters is a usage error (exit <code>64</code>) in every <code>secrets</code> command since Tools 2.36.0 — the application refuses
+it too since Core 2.12.0; before, both ignored it, so leave the salt empty to use the key such a deployment derived.</p>
 <ul>
 <li><strong><code>--connection</code> decides the database.</strong> With a full connection string the command works on the database
   that string names; <code>--database</code> overrides it only when you pass it. (Before Tools 2.2.0 it always used a
@@ -4870,9 +4872,9 @@ code, a setting's key), never a value.</p>
 </tr>
 </tbody>
 </table>
-<p>Why it exists: the framework still READS the legacy form, and that read path accepts ciphertext nobody can
-check for tampering. It is removed in a future major version; an installation runs this until it exits <code>0</code>
-first. With <code>--kdf sha512</code> the <code>v2:</code> values still under the PBKDF2-SHA256 key count as legacy too, and are
+<p>Why it exists: the legacy form carries no integrity check. Since Core 2.12.0 the framework refuses it unless
+<code>Security:AllowLegacyCiphertext=true</code>; an installation that still holds such values sets that, runs this until
+it exits <code>0</code>, and removes the setting. (This command reads the legacy form itself, so it needs no setting.) With <code>--kdf sha512</code> the <code>v2:</code> values still under the PBKDF2-SHA256 key count as legacy too, and are
 rewritten under the PBKDF2-SHA512 key (Core 2.10.0+ must be what reads them). A value is taken for legacy only
 when it decrypts under this key to valid text — plaintext, the
 console's <code>(self-managed)</code> marker and ciphertext under another key are left to <code>encrypt-plaintext</code> and
