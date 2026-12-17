@@ -10,8 +10,10 @@
     Form integration: it derives from Blazor's InputBase<string?>, so Value / ValueChanged /
     ValueExpression are emitted and DataAnnotations validation flows through the ambient EditContext with
     zero extra wiring (the caller can put a <DataAnnotationsValidator/> in the form and get field-level
-    validation for free). Used stand-alone (no EditContext) it still works — InputBase tolerates a null
-    cascade and the two-way Value/ValueChanged binding is enough.
+    validation for free). Used stand-alone (no EditContext) it still works, also with Value/ValueChanged
+    and no @bind: InputBase itself refuses to render without a ValueExpression ("requires a value for the
+    'ValueExpression' parameter"), so SetParametersAsync supplies one when the caller did not (Web 2.20.2 —
+    before that a page writing Value + ValueChanged, or a read-only Value, broke its whole circuit).
 
     Filtering runs on @oninput ALONE, which is deliberate and sufficient: the DOM fires `input` for
     typing, for a PASTE and for an IME/CJK composition commit alike, so one handler covers all three.
@@ -130,6 +132,19 @@
         EditContext is not null && FieldIdentifier.FieldName is not null
             ? EditContext.GetValidationMessages(FieldIdentifier).FirstOrDefault()
             : null;
+
+    /// <summary>
+    /// Lets the field be used without <c>@bind-Value</c> (<c>Value</c> + <c>ValueChanged</c>, or a read-only
+    /// <c>Value</c>): <see cref="InputBase{TValue}"/> refuses to render without a <c>ValueExpression</c>, so one
+    /// naming this field's own value is supplied when the caller gave none. A caller that binds keeps its own
+    /// (validation messages follow the model's field).
+    /// </summary>
+    public override Task SetParametersAsync(ParameterView parameters)
+    {
+        parameters.SetParameterProperties(this);
+        ValueExpression ??= () => Value;
+        return base.SetParametersAsync(ParameterView.Empty);
+    }
 
     /// <inheritdoc />
     protected override void OnParametersSet()

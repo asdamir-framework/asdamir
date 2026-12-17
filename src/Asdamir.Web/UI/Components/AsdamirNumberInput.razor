@@ -133,7 +133,10 @@
         typeof(long), typeof(long?),
     };
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Refuses an unsupported number type first, then lets the field be used without <c>@bind-Value</c>: a
+    /// <c>ValueExpression</c> naming this field's own value is supplied when the caller gave none.
+    /// </summary>
     public override Task SetParametersAsync(ParameterView parameters)
     {
         // Gate the type BEFORE InputBase runs — so an unsupported TValue (double/float) fails with our clear
@@ -146,7 +149,11 @@
                 "allowed). double/float are rejected because binary floating point cannot represent decimal " +
                 "values exactly — use decimal for money and other exact-decimal entry.");
         }
-        return base.SetParametersAsync(parameters);
+        // Usable without @bind-Value (Value + ValueChanged, or a read-only Value): InputBase refuses to render
+        // without a ValueExpression, so one naming this field's own value is supplied when none was (Web 2.20.2).
+        parameters.SetParameterProperties(this);
+        ValueExpression ??= () => Value!;   // the expression only names the member; null is a legal value
+        return base.SetParametersAsync(ParameterView.Empty);
     }
 
     /// <inheritdoc />

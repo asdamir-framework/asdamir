@@ -35,6 +35,18 @@
 @code {
     private readonly string _id = $"asd-ta-{Guid.NewGuid():N}";
 
+    /// <summary>
+    /// Lets the field be used without <c>@bind-Value</c> (<c>Value</c> + <c>ValueChanged</c>, or a read-only
+    /// <c>Value</c>): <see cref="InputBase{TValue}"/> refuses to render without a <c>ValueExpression</c>, so one
+    /// naming this field's own value is supplied when the caller gave none (Web 2.20.2).
+    /// </summary>
+    public override Task SetParametersAsync(ParameterView parameters)
+    {
+        parameters.SetParameterProperties(this);
+        ValueExpression ??= () => Value;
+        return base.SetParametersAsync(ParameterView.Empty);
+    }
+
     /// <summary>Number of visible text rows (the native <c>rows</c> attribute). Defaults to <c>3</c>.</summary>
     [Parameter] public int Rows { get; set; } = 3;
 

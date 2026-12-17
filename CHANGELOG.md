@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.36.1` | — |
-| `Asdamir.Web` | `2.20.1` | — |
+| `Asdamir.Web` | `2.20.1` | `2.20.2` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,17 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.20.2] — 2026-12-17 — a text, number or multi-line field used without `@bind-Value` no longer breaks the page
+
+### Fixed
+- **`AsdamirTextInput`, `AsdamirNumberInput` and `AsdamirTextArea` render without `@bind-Value`** — with `Value` and
+  `ValueChanged`, or with a read-only `Value` alone. Blazor's `InputBase` refuses to render without a
+  `ValueExpression` and the whole page stopped with "An error occurred, reload", although the components' own
+  description said stand-alone use works. The edit dialog that `asdamir new page` generates for an entity with
+  a Guid field shows it read-only in this way. The field now supplies an expression naming its own value when the
+  caller gave none; a caller that binds keeps its own, so validation still names the model's field.
+- **Upgrade:** raise `Asdamir.Web` to 2.20.2. Nothing else to change.
 
 ## [Web 2.20.1] — 2026-12-17 — a text field in a filter bar lines up with the selects beside it
 
