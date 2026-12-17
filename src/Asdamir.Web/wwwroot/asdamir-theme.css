@@ -407,6 +407,12 @@ fluent-search::part(control) { color: var(--asd-ink); }
 .asd-toolbar fluent-text-field,
 .asd-toolbar fluent-search { min-width: 150px; }
 .asd-toolbar-actions { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+/* An AsdamirTextInput among the filters is the size of the AsdamirSelect / AsdamirDatePicker beside it:
+   its own form size (a larger label, gap and padding) made it taller than its row, so its label stood
+   higher than every other label in the bar. Three classes deep, so it outranks the component's scoped rule. */
+.asd-toolbar .asd-textinput { gap: 4px; }
+.asd-toolbar .asd-textinput .asd-ti-label { font-size: .72rem; }
+.asd-toolbar .asd-textinput .asd-ti-input { padding: 5px 8px; font-size: .82rem; }
 
 /* Read-only "active app" context shown in place of a redundant per-page app filter
    (the app is chosen in the top bar). */

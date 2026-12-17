@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.36.1` | — |
-| `Asdamir.Web` | `2.20.0` | — |
+| `Asdamir.Web` | `2.20.0` | `2.20.1` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,13 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.20.1] — 2026-12-17 — a text field in a filter bar lines up with the selects beside it
+
+### Fixed
+- **An `AsdamirTextInput` in a filter toolbar (`.asd-toolbar`) is the size of the `AsdamirSelect` /
+  `AsdamirDatePicker` beside it.** It kept its form size (a larger label, gap and padding), so its label stood
+  higher than every other label in the bar. CSS only; no markup or API change.
 
 ## [Tools 2.36.1] — 2026-12-17 — a generated app's run-tests.sh runs the four audits; every audit takes a repeated --path
 
