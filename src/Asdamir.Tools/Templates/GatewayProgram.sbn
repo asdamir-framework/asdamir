@@ -401,6 +401,11 @@ builder.Services.AddSingleton(PartitionedRateLimiter.Create<HttpContext, string>
 if (string.IsNullOrWhiteSpace(builder.Configuration["Security:EncryptionKey"]))
     throw new InvalidOperationException("Security:EncryptionKey is required in free mode (set via env SECURITY__ENCRYPTIONKEY).");
 builder.Services.AddSingleton<Asdamir.Core.Contracts.IJwtService, Asdamir.Core.Services.JwtService>();
+// Single sign-on (Authentication:Mode / Authentication:Sso:* in this app's own settings): one client per process —
+// it caches the identity provider's discovery document and keys.
+builder.Services.AddHttpClient("sso", c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddSingleton(sp => new Asdamir.Core.Authentication.Sso.OidcSignIn( // asdamir:doctor require "Asdamir.Core.Authentication.Sso.OidcSignIn("
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient("sso")));
 {{ else ~}}
 // Central identity: the login UI is local but credentials are validated by AppManagement's
 // auth API (it owns users/roles/permissions in AsdamirVault). The Gateway's AuthController

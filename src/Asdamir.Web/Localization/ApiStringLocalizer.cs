@@ -53,6 +53,16 @@ public sealed class ApiStringLocalizer : IStringLocalizer
     private static readonly ConcurrentDictionary<string, Dictionary<string, string>> WarmedMaps =
         new(StringComparer.Ordinal);
 
+    // The newest map warmed for each culture (and tenant), whatever its generation. A generation bump (the texts
+    // changed) makes the current key miss until something warms it again; until then the last map read is served
+    // instead of the bare key — a stale text for a few seconds, never every text of every page replaced by its
+    // key (Web 2.21.1: a generated app showed raw keys from the first text edit until it was restarted).
+    private static readonly ConcurrentDictionary<string, Dictionary<string, string>> LatestMaps =
+        new(StringComparer.Ordinal);
+
+    private string LatestKey(string culture)
+        => $"{culture}:{(_tenantContext is { IsMultiTenant: true, IsResolved: true } t ? t.TenantId : "global")}";
+
     // Missing-key warnings are deduped per (cache-generation, culture, key). A page that renders a
     // missing key on every frame would otherwise flood the log (the raw key silently falls through to
     // the UI — the "raw key on screen" bug class); this warns ONCE so the gap surfaces in Serilog's DB
@@ -99,11 +109,21 @@ public sealed class ApiStringLocalizer : IStringLocalizer
         var result = await _localizationService.GetResourcesAsync(culture, ct).ConfigureAwait(false);
         var map = result as Dictionary<string, string> ?? new Dictionary<string, string>(result);
         WarmedMaps[key] = map;
+        LatestMaps[LatestKey(culture)] = map;
         _logger?.LogDebug("Localizer warmed: {Key} ({Count} keys)", key, map.Count);
     }
 
     private Dictionary<string, string>? TryGetWarmedMap(CultureInfo culture)
-        => WarmedMaps.TryGetValue(CacheKey(culture.Name), out var map) ? map : null;
+        => WarmedMaps.TryGetValue(CacheKey(culture.Name), out var map) ? map
+         : LatestMaps.TryGetValue(LatestKey(culture.Name), out var latest) ? latest
+         : null;
+
+    /// <summary>
+    /// True when <paramref name="culture"/> has a map for the CURRENT generation — false after the texts changed
+    /// and before <see cref="WarmAsync"/> ran again (the localizer then serves the last map it had). A warm-up
+    /// service asks this to know when to warm again.
+    /// </summary>
+    public bool IsWarm(string culture) => WarmedMaps.ContainsKey(CacheKey(culture));
 
     /// <inheritdoc/>
     public LocalizedString this[string name] => Resolve(name, Array.Empty<object>());

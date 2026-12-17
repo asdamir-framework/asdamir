@@ -22,8 +22,8 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.13.0` | — |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.36.1` | — |
-| `Asdamir.Web` | `2.21.0` | — |
+| `Asdamir.Tools` | `2.36.1` | `2.37.0` built, pending publish |
+| `Asdamir.Web` | `2.21.0` | `2.21.1` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -712,6 +712,37 @@ string; it can wrap an existing engine without changing its signature), register
 `IBackgroundRunService.EnqueueAsync(...)` and poll the status endpoint. Single-node today (see the
 [background-run fundamentals page](fundamentals/background-runs.md) for the HA caveat). Generated apps
 therefore pin **Asdamir.Core `1.4.0` / Data `1.3.0`** (the primitive's home).
+
+### `asdamir new app`: single sign-on (Entra ID, ADFS / Active Directory)
+
+From Tools 2.37.0 a generated app can sign its users in through the organization's identity provider — Microsoft
+Entra ID, ADFS in front of an on-premises Active Directory, or any OpenID Connect provider — in **both modes**. It
+is **off** (`Authentication:Mode = Forms`) until the app's settings switch it on:
+
+| Setting | Value |
+|---|---|
+| `Authentication:Mode` | `Forms` · `Sso` (only the provider) · `Both` |
+| `Authentication:Sso:Authority` | `https://login.microsoftonline.com/<tenant-id>/v2.0` (Entra ID) · `https://adfs.example.com/adfs` |
+| `Authentication:Sso:ClientId` / `ClientSecret` | The app's registration at the provider (the secret kept encrypted) |
+| `Authentication:Sso:RedirectUri` | `https://<server-address>/signin-sso` — register exactly this at the provider |
+| `Authentication:Sso:DisplayName` | The button's text ("Sign in with Contoso") |
+| `Authentication:Sso:Scopes` / `UserClaim` | `openid profile email` · `preferred_username` (or `upn`, `email`) |
+
+- **Commercial:** the settings are the app's rows in AsdamirVault, edited on the console's App Config screen;
+  AppManagement reads them at each sign-in. The Gateway relays `gateway/auth/methods`, `gateway/auth/sso/start` and
+  `gateway/auth/sso/complete`; the provider's secret never leaves AppManagement. The user must hold a role on the
+  app, as with a password.
+- **Free:** the settings are rows of the app's own `AppConfigurations` (the migration
+  `V…__freemode_single_sign_on.sql` adds them), read by the Gateway at start and every five minutes. The Gateway
+  talks to the provider itself and links the person to a local user in `dbo.UserExternalLogins`.
+- **Who gets in:** an existing user only — the first sign-in matches the provider's `UserClaim` to the user's e-mail,
+  later ones use the provider's own id. Nobody is created. The provider is trusted for the second factor.
+- **`Sso` mode** hides the password form. A password is refused for everyone in a commercial app (the console stays
+  the way in) and for everyone but a user with the **Admin** role in a free app (its way back in when the provider
+  is down).
+- The Server keeps the sign-in's challenge in a protected cookie (`SsoBrowserState`) and answers the provider's
+  return with a short page that navigates on — the session cookie is `SameSite=Strict`, and a plain redirect from
+  the provider's site arrived without it (measured: the browser landed on `/login` again).
 
 ### `asdamir new app`: billing
 

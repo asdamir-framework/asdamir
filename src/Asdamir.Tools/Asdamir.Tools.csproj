@@ -57,7 +57,7 @@
          (Microsoft.* 10.0.15, OpenTelemetry 1.21.0, SqlClient 6.1.8, Microsoft.OpenApi 2.13.1). -->
     <!-- 2.35.1 (PATCH): a generated CRUD page marks its text and guid cells cell-long (the theme rule from
          Asdamir.Web 2.20.0, which new apps now pin), so one long value no longer widens the table past the window. -->
-    <Version>2.36.1</Version>
+    <Version>2.37.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Code generator and scaffolding tool for the Asdamir stack. Generates entity/DTO/repository/service/controller/test/migration sets that follow the framework's audited conventions out of the box.</Description>
     <PackageTags>cli;scaffolding;codegen;dotnet-tool;framework</PackageTags>

@@ -327,8 +327,8 @@ values above), after the current password was verified; a refusal is a `422` who
 
 Core 2.13.0 and Web 2.21.0 ship the building blocks for signing in through a company's identity provider —
 **Microsoft Entra ID** (Azure AD), **ADFS** in front of an on-premises **Active Directory**, Keycloak, Okta — with
-the OpenID Connect authorization code flow and PKCE. The console and generated apps wire them in later releases;
-this section describes the blocks.
+the OpenID Connect authorization code flow and PKCE. The console uses them (AppManagement), and a generated app in
+either mode from Tools 2.37.0 (see `docs/cli.md` → *single sign-on*); this section describes the blocks.
 
 **How an app decides.** Two settings an application reads per request, so a change needs no restart:
 

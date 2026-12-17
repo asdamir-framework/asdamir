@@ -25,6 +25,8 @@ public sealed record LoginRequest([Required, EmailAddress] string Email, [Requir
 public sealed record TwoFactorVerifyRequest([Required] string TwoFactorToken, [Required] string Code);
 public sealed record ForgotPasswordRequest([Required, EmailAddress] string Email);
 public sealed record RefreshRequest([Required] string RefreshToken);
+public sealed record SsoStartRequest([Required] string State, [Required] string Nonce, [Required] string CodeChallenge);
+public sealed record SsoCompleteRequest([Required] string Code, [Required] string CodeVerifier, [Required] string State, [Required] string Nonce);
 // No length attribute on NewPassword: the app's password policy (Password:* settings) decides, AFTER the
 // current password verified — an attribute would answer first, with a fixed 8 and an English 400.
 public sealed record ChangePasswordRequest([Required] string CurrentPassword, [Required] string NewPassword); // asdamir:doctor require "[Required] string NewPassword"
@@ -86,6 +88,17 @@ public sealed class AuthController : ControllerBase
     {
         AuditRequest.NameSubmittedUser(HttpContext, req.Email);
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
+
+        // Single sign-on only (Authentication:Mode = Sso): a password opens this app for a user with the Admin
+        // role alone — the way back in when the provider cannot be reached. Every other attempt gets the same
+        // keyed answer, whatever the account or the password.
+        if (Asdamir.Core.Authentication.Sso.SignInModes.Read(_config) == Asdamir.Core.Authentication.Sso.SignInMode.Sso) // asdamir:doctor require "SignInModes.Read(_config) == Asdamir.Core.Authentication.Sso.SignInMode.Sso"
+        {
+            var candidate = await _identity.FindByEmailAsync(req.Email, ct);
+            var verified = _crypto.VerifyPassword(req.Password, candidate?.PasswordHash ?? DummyHash) && candidate is not null;
+            if (!verified || !(await _identity.GetPermissionsAsync(candidate!.Id, ct)).Contains("Admin"))
+                return await KeyedRefusalAsync(StatusCodes.Status409Conflict, "auth.forms_disabled", "Signing in with a password is turned off here.", ct);
+        }
 
         var user = await _identity.FindByEmailAsync(req.Email, ct);
         if (user is null)
@@ -191,6 +204,132 @@ public sealed class AuthController : ControllerBase
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
         await _identity.ValidateAndRotateRefreshAsync(HashToken(req.RefreshToken), ct);
         return NoContent();
+    }
+
+    // ---- Single sign-on with the organization's identity provider (Entra ID, ADFS / Active Directory) -----------
+    // This app's own settings decide (Authentication:Mode, Authentication:Sso:*; the secret kept encrypted there).
+    // The Server keeps the sign-in's challenge; this tier builds the provider's address from the PKCE challenge,
+    // completes the sign-in and links the person to a local user by (issuer, subject) — the first time by the
+    // configured claim matched to the user's e-mail. Nobody is created here.
+
+    [HttpGet("methods")]
+    [AllowAnonymous]
+    [SkipAudit]
+    // Not under the "auth" limit: the sign-in page asks this on every view, server-side (one address for all
+    // users), and counting it used up the password attempts of everyone — measured: the E2E suite turned 429.
+    [DisableRateLimiting] // asdamir:doctor require "[DisableRateLimiting]"
+    public IActionResult Methods() // asdamir:doctor require "public IActionResult Methods()"
+    {
+        var mode = Asdamir.Core.Authentication.Sso.SignInModes.Read(_config);
+        var name = _config["Authentication:Sso:DisplayName"];
+        return Ok(new { mode = mode.ToString(), forms = mode != Asdamir.Core.Authentication.Sso.SignInMode.Sso,
+            sso = mode != Asdamir.Core.Authentication.Sso.SignInMode.Forms,
+            displayName = mode != Asdamir.Core.Authentication.Sso.SignInMode.Forms && !string.IsNullOrWhiteSpace(name) ? name.Trim() : null });
+    }
+
+    [HttpPost("sso/start")]
+    [AllowAnonymous]
+    [SkipAudit]
+    public async Task<IActionResult> SsoStart([FromBody] SsoStartRequest req, [FromServices] Asdamir.Core.Authentication.Sso.OidcSignIn oidc,
+        [FromServices] IHostEnvironment env, CancellationToken ct)
+    {
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        if (Provider(env) is not { } settings)
+            return await KeyedRefusalAsync(StatusCodes.Status409Conflict, "sso.not_configured", "Single sign-on is not set up.", ct);
+        try
+        {
+            var url = await oidc.AuthorizeUrlAsync(settings, new Asdamir.Core.Authentication.Sso.SsoAuthorizeRequest(req.State, req.Nonce, req.CodeChallenge), ct);
+            return Ok(new { url = url.AbsoluteUri });
+        }
+        catch (Asdamir.Core.Authentication.Sso.SsoException ex)
+        {
+            _logger.LogWarning(ex, "Single sign-on could not start: {Code}", ex.Code);
+            return await SsoRefusalAsync(ex, ct);
+        }
+    }
+
+    [HttpPost("sso/complete")]
+    [AllowAnonymous]
+    [AuditAction("auth.sso", "User")]
+    public async Task<IActionResult> SsoComplete([FromBody] SsoCompleteRequest req, [FromServices] Asdamir.Core.Authentication.Sso.OidcSignIn oidc,
+        [FromServices] IHostEnvironment env, CancellationToken ct)
+    {
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        if (Provider(env) is not { } settings)
+            return await KeyedRefusalAsync(StatusCodes.Status409Conflict, "sso.not_configured", "Single sign-on is not set up.", ct);
+
+        Asdamir.Core.Authentication.Sso.SsoIdentity identity;
+        try
+        {
+            identity = await oidc.CompleteAsync(settings, req.Code, new Asdamir.Core.Authentication.Sso.SsoChallenge(req.State, req.Nonce, req.CodeVerifier), ct);
+        }
+        catch (Asdamir.Core.Authentication.Sso.SsoException ex)
+        {
+            _logger.LogInformation("Single sign-on refused ({Code})", ex.Code);
+            return await SsoRefusalAsync(ex, ct);
+        }
+
+        UserAuth? user;
+        if (await _identity.FindExternalLoginAsync(identity.Issuer, identity.Subject, ct) is { } linked)
+        {
+            user = await _identity.FindByIdAsync(linked, ct);
+        }
+        else
+        {
+            var who = identity.UserName ?? identity.Email;
+            user = string.IsNullOrWhiteSpace(who) ? null : await _identity.FindByEmailAsync(who, ct);
+            if (user is not null)
+            {
+                try { user = await _identity.FindByIdAsync(await _identity.LinkExternalLoginAsync(user.Id, identity.Issuer, identity.Subject, ct), ct); }
+                catch (NotSupportedException) { user = null; }   // a store without links (see IFreeIdentityRepository): refuse
+            }
+        }
+        AuditRequest.NameSubmittedUser(HttpContext, user?.Email ?? identity.UserName ?? identity.Email);
+
+        // Checked on every sign-in: an account switched off since the link was made does not get in.
+        if (user is null || !user.IsActive)
+            return await KeyedRefusalAsync(StatusCodes.Status422UnprocessableEntity, "sso.account_not_linked", "This organization account matches no user of this app.", ct);
+        var lockedUntil = await _identity.GetLockedUntilUtcAsync(user.Id, ct);
+        if (lockedUntil is not null && lockedUntil > DateTime.UtcNow)
+            return await KeyedRefusalAsync(StatusCodes.Status422UnprocessableEntity, "sso.account_locked", "This account is temporarily locked.", ct);
+
+        // The provider is trusted for the second factor: no local code is asked here.
+        return Ok(await IssueAsync(user, ct));
+    }
+
+    // Plain http only for a provider on this machine in Development (a local Keycloak); never elsewhere.
+    private Asdamir.Core.Authentication.Sso.SsoSettings? Provider(IHostEnvironment env)
+    {
+        if (Asdamir.Core.Authentication.Sso.SignInModes.Read(_config) == Asdamir.Core.Authentication.Sso.SignInMode.Forms
+            || Asdamir.Core.Authentication.Sso.SsoSettings.FromConfiguration(_config) is not { } s) return null;
+        return env.IsDevelopment() && Uri.TryCreate(s.Authority, UriKind.Absolute, out var u) && u.IsLoopback ? s with { RequireHttps = false } : s;
+    }
+
+    private Task<IActionResult> SsoRefusalAsync(Asdamir.Core.Authentication.Sso.SsoException ex, CancellationToken ct) => ex.Code switch
+    {
+        "sso.not_configured" => KeyedRefusalAsync(StatusCodes.Status409Conflict, "sso.not_configured", ex.Message, ct),
+        "sso.provider_unreachable" => KeyedRefusalAsync(StatusCodes.Status422UnprocessableEntity, "sso.provider_unreachable", ex.Message, ct),
+        "sso.token_exchange_failed" => KeyedRefusalAsync(StatusCodes.Status422UnprocessableEntity, "sso.token_exchange_failed", ex.Message, ct),
+        "sso.nonce_mismatch" => KeyedRefusalAsync(StatusCodes.Status422UnprocessableEntity, "sso.nonce_mismatch", ex.Message, ct),
+        "sso.request_invalid" => KeyedRefusalAsync(StatusCodes.Status400BadRequest, "sso.request_invalid", ex.Message, ct),
+        _ => KeyedRefusalAsync(StatusCodes.Status422UnprocessableEntity, "sso.id_token_invalid", ex.Message, ct),
+    };
+
+    // An ordinary refusal with a stable errorKey and this app's error.<key> text in the caller's language.
+    private async Task<IActionResult> KeyedRefusalAsync(int status, string key, string english, CancellationToken ct)
+    {
+        string? text = null;
+        if (HttpContext.RequestServices.GetService(typeof(ILocalizationService)) is ILocalizationService texts)
+        {
+            try { text = await texts.GetAsync(RequestCulture(), "error." + key, ct); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "Could not read the text for error.{Key}; answering in English", key);
+            }
+        }
+        var problem = new ProblemDetails { Status = status, Title = string.IsNullOrWhiteSpace(text) ? english : text, Detail = english };
+        problem.Extensions["errorKey"] = key;
+        return new ObjectResult(problem) { StatusCode = status };
     }
 
     // Identity is local; answer generically so callers can't probe which emails exist. Wiring the actual

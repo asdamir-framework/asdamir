@@ -77,6 +77,9 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
   `class="cell-long"` on the `<td>`, or one such value pushes the table past the window. With a `RowTemplate`
   the class goes on the `<td>` itself — a column's `CssClass` reaches only the header there.
 - **Never put `z-index` on a wrapper that contains a select**; the dropdown would open behind the next panel.
+- **A link to a server endpoint that redirects to another site carries `data-enhance-nav="false" target="_top"`**
+  (or the page navigates with `forceLoad: true`). Otherwise Blazor takes the click as its own navigation and follows
+  the redirect with a fetch: the address changes, the page stays. The sign-in page's single sign-on button does this.
 - **A page that changes what a person sees is checked in a real browser** before it is called done — as a
   signed-in user, reading the values on the screen, not only "the page opened".
 

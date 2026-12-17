@@ -201,7 +201,18 @@ INSERT INTO @Cfg VALUES
     -- shares one count.
     (N'RateLimiting:Global:Enabled', N'false', N'RateLimiting', N'2'),
     (N'RateLimiting:Global:PermitLimit', N'600', N'RateLimiting', N'1'),
-    (N'RateLimiting:Global:WindowSeconds', N'60', N'RateLimiting', N'1');
+    (N'RateLimiting:Global:WindowSeconds', N'60', N'RateLimiting', N'1'),
+    -- Single sign-on with the organization's identity provider (Entra ID, ADFS / Active Directory) — OFF
+    -- (Forms) until set. AppManagement reads these at every sign-in to this app. RedirectUri is THIS app's
+    -- https://<server-address>/signin-sso, registered at the provider; the client secret is kept encrypted.
+    (N'Authentication:Mode', N'Forms', N'Authentication', N'0'),
+    (N'Authentication:Sso:DisplayName', N'', N'Authentication', N'0'),
+    (N'Authentication:Sso:Authority', N'', N'Authentication', N'0'),
+    (N'Authentication:Sso:ClientId', N'', N'Authentication', N'0'),
+    (N'Authentication:Sso:ClientSecret', N'', N'Authentication', N'0'),
+    (N'Authentication:Sso:RedirectUri', N'', N'Authentication', N'0'),
+    (N'Authentication:Sso:Scopes', N'openid profile email', N'Authentication', N'0'),
+    (N'Authentication:Sso:UserClaim', N'preferred_username', N'Authentication', N'0');
 DECLARE @ck NVARCHAR(200), @cv NVARCHAR(MAX), @cc NVARCHAR(100), @ct NVARCHAR(50);
 DECLARE cfg_cur CURSOR LOCAL FAST_FORWARD FOR SELECT K, V, Cat, T FROM @Cfg;
 OPEN cfg_cur; FETCH NEXT FROM cfg_cur INTO @ck, @cv, @cc, @ct;
@@ -210,7 +221,10 @@ BEGIN
     -- Only a row the app does not have yet: re-running this script must not put back a default over a
     -- value an operator set (it did until Tools 2.12.4).
     IF NOT EXISTS (SELECT 1 FROM dbo.AppConfigurations WHERE AppId = @AppId AND [Key] = @ck)
-        EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=@ck, @category=@cc, @value=@cv, @valueType=@ct, @isSecret=0, @description=NULL, @updatedBy=N'seed';
+    BEGIN
+        DECLARE @cs BIT = CASE WHEN @ck = N'Authentication:Sso:ClientSecret' THEN 1 ELSE 0 END;
+        EXEC dbo.AppConfiguration_UpsertForApp @appId=@AppId, @key=@ck, @category=@cc, @value=@cv, @valueType=@ct, @isSecret=@cs, @description=NULL, @updatedBy=N'seed';
+    END
     FETCH NEXT FROM cfg_cur INTO @ck, @cv, @cc, @ct;
 END
 CLOSE cfg_cur; DEALLOCATE cfg_cur;
@@ -267,6 +281,27 @@ INSERT INTO @Seed ([Key],[Culture],[Value]) VALUES
     (N'App.Session.Stay',             N'tr-TR', N'Oturumu sürdür'),
     (N'App.Session.Stay',             N'en-US', N'Stay signed in'),
     (N'App.Session.Stay',             N'ru-RU', N'Остаться в системе'),
+    (N'App.Login.Sso.Button', N'tr-TR', N'{0} ile giriş yap'),
+    (N'App.Login.Sso.Button', N'en-US', N'Sign in with {0}'),
+    (N'App.Login.Sso.Button', N'ru-RU', N'Войти через {0}'),
+    (N'App.Login.Sso.ButtonPlain', N'tr-TR', N'Kurumsal hesapla giriş yap'),
+    (N'App.Login.Sso.ButtonPlain', N'en-US', N'Sign in with your organization account'),
+    (N'App.Login.Sso.ButtonPlain', N'ru-RU', N'Войти с корпоративной учётной записью'),
+    (N'App.Login.Sso.Or', N'tr-TR', N'ya da'),
+    (N'App.Login.Sso.Or', N'en-US', N'or'),
+    (N'App.Login.Sso.Or', N'ru-RU', N'или'),
+    (N'App.Login.Sso.Failed', N'tr-TR', N'Kurumsal hesapla giriş tamamlanamadı. Tekrar deneyin.'),
+    (N'App.Login.Sso.Failed', N'en-US', N'Signing in with your organization account did not complete. Try again.'),
+    (N'App.Login.Sso.Failed', N'ru-RU', N'Вход с корпоративной учётной записью не завершён. Попробуйте ещё раз.'),
+    (N'App.Login.Sso.NotLinked', N'tr-TR', N'Bu kurumsal hesap bu uygulamanın bir kullanıcısıyla eşleşmedi. Yöneticinize başvurun.'),
+    (N'App.Login.Sso.NotLinked', N'en-US', N'This organization account matches no user of this app. Ask your administrator.'),
+    (N'App.Login.Sso.NotLinked', N'ru-RU', N'Эта корпоративная учётная запись не соответствует ни одному пользователю приложения. Обратитесь к администратору.'),
+    (N'App.Login.Sso.Locked', N'tr-TR', N'Bu hesap geçici olarak kilitli.'),
+    (N'App.Login.Sso.Locked', N'en-US', N'This account is temporarily locked.'),
+    (N'App.Login.Sso.Locked', N'ru-RU', N'Эта учётная запись временно заблокирована.'),
+    (N'App.Login.Sso.FormsOff', N'tr-TR', N'Bu uygulamada parolayla giriş kapalı. Kurumsal hesabınızla giriş yapın.'),
+    (N'App.Login.Sso.FormsOff', N'en-US', N'Signing in with a password is turned off here. Sign in with your organization account.'),
+    (N'App.Login.Sso.FormsOff', N'ru-RU', N'Вход по паролю здесь отключён. Войдите с корпоративной учётной записью.'),
     (N'App.Login.Forgot',             N'tr-TR', N'Şifremi unuttum'),
     (N'App.Login.Forgot',             N'en-US', N'Forgot password?'),
     (N'App.Login.Forgot',             N'ru-RU', N'Забыли пароль?'),

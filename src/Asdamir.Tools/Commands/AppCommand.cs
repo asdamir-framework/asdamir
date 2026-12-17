@@ -363,6 +363,8 @@ public static class AppCommand
             FreeModeSchemaStamp = now.AddSeconds(-5).ToString("yyyyMMddHHmmss"),
             FreeModeProcsStamp = now.AddSeconds(-4).ToString("yyyyMMddHHmmss"),
             FreeModeSeedStamp = now.AddSeconds(-3).ToString("yyyyMMddHHmmss"),
+            // Single sign-on (Tools 2.37.0): after the management seed (its tables and the localization proc exist).
+            FreeModeSsoStamp = now.AddSeconds(-2).ToString("yyyyMMddHHmmss"),
             // Free-mode (Model B) billing migrations — self-contained billing tables/procs/seed in THIS app's
             // OWN DB. Placed AFTER the business schema (+3/+4/+5): billing is independent of the demo/business
             // tables, and the free-management schema/procs it depends on (dbo.Menus/Permissions +
@@ -537,6 +539,8 @@ public static class AppCommand
             // Management seed (admin user + Admin role + grants + Dashboard menu + config + localization)
             // into THIS app's OWN DB — rendered (placeholders), so it goes through Render, not WriteAsset.
             written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeSeedStamp}__freemode_management_seed.sql", "FreeModeManagementSeed", model);
+            // Single sign-on: the link table, its procedures, the Authentication:* settings and the sign-in texts.
+            written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeSsoStamp}__freemode_single_sign_on.sql", "FreeModeSingleSignOn.sql");
             // Local identity data access (login/RBAC procs) — auto-registered by the Gateway's
             // DI-by-convention scan (IFreeIdentityRepository -> FreeIdentityRepository).
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/FreeIdentityRepository.cs", "FreeGatewayIdentityRepository", model);

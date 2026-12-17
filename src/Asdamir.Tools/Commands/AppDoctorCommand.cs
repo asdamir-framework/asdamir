@@ -153,6 +153,13 @@ public static class AppDoctorCommand
     /// <summary>A finding as one line — what the report prints and what the accepted list must repeat.</summary>
     internal static string Line(Finding f) => $"{f.Where} :: {f.What}";
 
+    // V20261217120000__freemode_single_sign_on.sql → freemode_single_sign_on; anything else → null.
+    private static string? MigrationName(string file)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(file, @"^V\d+__(.+)\.sql$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return m.Success ? m.Groups[1].Value : null;
+    }
+
     /// <summary>
     /// Reads <see cref="AcceptedPath"/>: one finding per line, exactly as <see cref="Line"/> prints it, followed
     /// by <c>#</c> and the REASON. A line without a reason is ignored — an exemption nobody can explain is not
@@ -219,6 +226,21 @@ public static class AppDoctorCommand
         if (File.Exists(Path.Combine(reference, RulesFile)) && !File.Exists(Path.Combine(app, RulesFile)))
             findings.Add(new("rules", true, RulesFile,
                 "the app has no project rules file — `asdamir new app` writes one (and .claude/memory/); generate an app with this tool and copy both, then add the app's own rules"));
+
+        // 0b) Migrations the current template ships (db/migrations/V<stamp>__<name>.sql), compared by NAME — the stamp
+        //     is the generation time and differs in every app. A missing one is a table, a procedure or a setting the
+        //     new code reads and a clean database never gets (Tools 2.37.0: the free app's single sign-on migration
+        //     was absent from an upgraded app and nothing said so).
+        var mineMigrations = Path.Combine(app, "db", "migrations");
+        var haveMigrations = Directory.Exists(mineMigrations)
+            ? Directory.EnumerateFiles(mineMigrations, "*.sql").Select(f => MigrationName(Path.GetFileName(f))).Where(n => n is not null).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : [];
+        var theirMigrations = Path.Combine(reference, "db", "migrations");
+        if (Directory.Exists(theirMigrations))
+            foreach (var file in Directory.EnumerateFiles(theirMigrations, "*.sql").Order(StringComparer.Ordinal))
+                if (MigrationName(Path.GetFileName(file)) is { } name && !haveMigrations.Contains(name))
+                    findings.Add(new("migration", true, "db/migrations/V…__" + name + ".sql",
+                        "the current tool ships this migration; the app's db/migrations has none by that name"));
 
         // 1) Framework-owned files — the reference's own manifest says which they are.
         foreach (var rel in OwnedFiles(reference))
@@ -456,6 +478,8 @@ public static class AppDoctorCommand
             "the file is the app's own from then on; doctor never compares its content. An app that already keeps its rules elsewhere accepts this line with the reason.");
         Section("MISSING FILES", findings.Where(f => f.Kind == "file" && f.Missing),
             "generate a scratch app with the same name (asdamir new app <Name> --no-db --no-secrets --output <tmp>) and copy the file; then look for the wiring it needs below.");
+        Section("MISSING MIGRATIONS", findings.Where(f => f.Kind == "migration"),
+            "copy the file from a freshly generated app (asdamir new app <Name> --no-db --no-secrets --output <tmp>) into db/migrations, keeping its name, and run `asdamir db apply`.");
         Section("MISSING SECURITY VALUES", findings.Where(f => f.Kind == "value"),
             "the current template marks this value as required (a line with `// asdamir:doctor require` in a freshly generated file). A call can be present with the wrong value; read the comment beside the line before changing it.");
         Section("MISSING WIRING", findings.Where(f => f.Kind == "wiring"),

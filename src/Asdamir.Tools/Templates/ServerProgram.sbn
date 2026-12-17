@@ -198,6 +198,9 @@ builder.Services
 // Server-side session registry (in-memory singleton) — a restart clears it, ending every cookie session.
 // It also holds each session's Gateway tokens and renews the access token before it expires.
 builder.Services.AddSingleton<{{ ServerNamespace }}.Auth.AppUserSessionStore>();
+// Single sign-on: the sign-in's challenge, in a protected cookie between /sso/start and /signin-sso.
+builder.Services.AddSingleton(sp => new Asdamir.Web.Security.Sso.SsoBrowserState( // asdamir:doctor require "Asdamir.Web.Security.Sso.SsoBrowserState("
+    sp.GetRequiredService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(), "{{ AppName }}"));
 // The authentication state every page reads: the framework's server provider + a CURRENT Gateway access
 // token in the `access_token` claim (renewed via gateway/auth/refresh). Registered AFTER
 // AddRazorComponents so it replaces the default ServerAuthenticationStateProvider.

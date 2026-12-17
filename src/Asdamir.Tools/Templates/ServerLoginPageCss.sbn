@@ -67,3 +67,8 @@
     font-size: .82rem; color: var(--asd-accent, #8e7fe0); text-decoration: none;
 }
 .login-forgot:hover { text-decoration: underline; }
+
+/* Single sign-on: the provider's button above the password form, a divider between them. */
+.login-sso { display: flex; justify-content: center; text-decoration: none; }
+.login-or { display: flex; align-items: center; gap: 10px; margin: 14px 0; color: var(--asd-ink-soft); font-size: .82rem; }
+.login-or::before, .login-or::after { content: ""; flex: 1; height: 1px; background: var(--asd-border); }

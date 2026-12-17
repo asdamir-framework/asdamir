@@ -13,9 +13,10 @@
 
 <PageTitle>Sign in — {{ AppName }}</PageTitle>
 
-@* Static SSR (no rendermode): the form posts to the server; the handler asks this app's
-   OWN Gateway (gateway/auth/login), which proxies to AppManagement for central identity,
-   then signs the cookie in here. Own login UI, no SSO redirect, no local user store. *@
+@* Static SSR (no rendermode): the form posts to the server; the handler asks this app's OWN Gateway
+   (gateway/auth/login) and signs the cookie in here. When this app's settings switch single sign-on on
+   (Authentication:Mode = Sso or Both), a button sends the browser to the organization's identity provider
+   through /sso/start; the password form is hidden in Sso mode. *@
 <div class="login-wrap">
     <div class="login-card">
         <div class="login-brand">
@@ -35,7 +36,17 @@
             <div class="login-error" role="alert">@_error</div>
         }
 
-        @if (!_awaitingTwoFactor)
+        @if (_methods.Sso && !_awaitingTwoFactor)
+        {
+            @* A full page load (data-enhance-nav="false", target="_top"): /sso/start redirects to ANOTHER site. *@
+            <a class="asd-btn asd-btn-primary login-submit login-sso" data-testid="sso-start" href="/sso/start" data-enhance-nav="false" target="_top">@(string.IsNullOrWhiteSpace(_methods.DisplayName) ? L["App.Login.Sso.ButtonPlain"] : string.Format(L["App.Login.Sso.Button"], _methods.DisplayName))</a>
+            @if (_methods.Forms)
+            {
+                <div class="login-or">@L["App.Login.Sso.Or"]</div>
+            }
+        }
+
+        @if (!_awaitingTwoFactor && _methods.Forms)
         {
             <EditForm Model="Credentials" FormName="login" OnValidSubmit="HandleLoginAsync">
                 <DataAnnotationsValidator />
@@ -87,13 +98,34 @@
     [SupplyParameterFromQuery(Name = "changed")]
     public string? PasswordChanged { get; set; }
 
+    /// <summary>Set by /signin-sso when single sign-on did not complete: a key this page maps to its text.</summary>
+    [SupplyParameterFromQuery(Name = "sso_error")]
+    public string? SsoError { get; set; }
+
     private string? _error;
     private bool _awaitingTwoFactor;
+    private SignInMethods _methods = new(true, false, null);
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         Credentials ??= new LoginModel();
         TwoFactor ??= new TwoFactorModel();
+        try
+        {
+            // What this app offers (its Authentication:Mode). The Gateway answers the password form when it cannot tell.
+            _methods = await HttpFactory.CreateClient("gatewayNoAuth").GetFromJsonAsync<SignInMethods>("gateway/auth/methods") ?? _methods;
+        }
+        catch (Exception)
+        {
+            _methods = new(true, false, null);
+        }
+        if (!string.IsNullOrEmpty(SsoError) && _error is null)
+            _error = SsoError switch
+            {
+                "sso.account_not_linked" => L["App.Login.Sso.NotLinked"],
+                "sso.account_locked" => L["App.Login.Sso.Locked"],
+                _ => L["App.Login.Sso.Failed"],
+            };
     }
 
     private async Task HandleLoginAsync()
@@ -103,6 +135,7 @@
         var resp = await gateway.PostAsJsonAsync("gateway/auth/login",
             new { email = Credentials!.Email, password = Credentials!.Password });
 
+        if (resp.StatusCode == System.Net.HttpStatusCode.Conflict) { _error = L["App.Login.Sso.FormsOff"]; return; }
         if (!resp.IsSuccessStatusCode) { _error = L["App.Login.InvalidCredentials"]; return; }
 
         var body = await resp.Content.ReadFromJsonAsync<LoginResponse>();
@@ -131,37 +164,12 @@
         await EstablishSessionAsync(body);
     }
 
-    /// <summary>Mints the cookie session from the issued JWT (sub/name/email + one perm claim each).</summary>
+    /// <summary>Signs the session in (<see cref="{{ ServerNamespace }}.Auth.AuthEndpoints.EstablishAsync"/>, shared with single sign-on).</summary>
     private async Task EstablishSessionAsync(LoginResponse body)
     {
         if (HttpContext is null || body.Tokens is null) { _error = L["App.Login.Failed"]; return; }
-
-        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(body.Tokens.AccessToken);
-        var claims = new List<Claim>();
-        foreach (var c in jwt.Claims)
-            if (c.Type is "sub" or "email" or "name" or "perm")
-                claims.Add(new Claim(c.Type, c.Value));
-        var sub = jwt.Claims.FirstOrDefault(c => c.Type == "sub")?.Value ?? "";
-        claims.Add(new Claim(ClaimTypes.NameIdentifier, sub));
-        claims.Add(new Claim(ClaimTypes.Name, jwt.Claims.FirstOrDefault(c => c.Type == "name")?.Value ?? sub));
-
-        // Register the server-side session and bind the cookie to it by a random session id. The Gateway
-        // tokens are kept in the store — NOT in the cookie — so they can be renewed: the access token expires
-        // long before this cookie does, and GatewayTokenAuthenticationStateProvider swaps in a current one
-        // (as the `access_token` claim) every time a page asks for the authentication state.
-        var sid = Sessions.Register(sub, new {{ ServerNamespace }}.Auth.AppUserSessionStore.Tokens(
-            body.Tokens.AccessToken, body.Tokens.RefreshToken, body.Tokens.ExpiresAtUtc));
-        claims.Add(new Claim({{ ServerNamespace }}.Auth.AuthEndpoints.SessionIdClaim, sid));
-
-        // The cookie outlives one access token: it lasts as long as the session CAN be renewed (the refresh
-        // token's lifetime), capped at 8 hours (the cookie options' ExpireTimeSpan; sliding). It used to be
-        // tied to the ACCESS token's expiry. Inactivity is ended separately by the SessionTimeout component.
-        var cookieExpires = DateTime.UtcNow.AddHours(8);
-        if (body.Tokens.RefreshExpiresAtUtc < cookieExpires) cookieExpires = body.Tokens.RefreshExpiresAtUtc;
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
-        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal,
-            new AuthenticationProperties { ExpiresUtc = cookieExpires, IsPersistent = false, AllowRefresh = true });
-
+        await {{ ServerNamespace }}.Auth.AuthEndpoints.EstablishAsync(HttpContext, new {{ ServerNamespace }}.Auth.AuthEndpoints.SignInTokens(
+            body.Tokens.AccessToken, body.Tokens.RefreshToken, body.Tokens.ExpiresAtUtc, body.Tokens.RefreshExpiresAtUtc), Sessions);
         Nav.NavigateTo("/", forceLoad: true);
     }
 
@@ -179,4 +187,5 @@
 
     public sealed record TokenPair(string AccessToken, string RefreshToken, DateTime ExpiresAtUtc, DateTime RefreshExpiresAtUtc);
     public sealed record LoginResponse(bool RequiresTwoFactor, string? TwoFactorToken, TokenPair? Tokens);
+    public sealed record SignInMethods(bool Forms, bool Sso, string? DisplayName);
 }

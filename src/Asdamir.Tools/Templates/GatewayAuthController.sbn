@@ -11,6 +11,8 @@ public sealed record LoginRequest([Required, EmailAddress] string Email, [Requir
 public sealed record TwoFactorVerifyRequest([Required] string TwoFactorToken, [Required] string Code);
 public sealed record ForgotPasswordRequest([Required, EmailAddress] string Email);
 public sealed record RefreshRequest([Required] string RefreshToken);
+public sealed record SsoStartRequest([Required] string State, [Required] string Nonce, [Required] string CodeChallenge);
+public sealed record SsoCompleteRequest([Required] string Code, [Required] string CodeVerifier, [Required] string State, [Required] string Nonce);
 // No length attribute on NewPassword: AppManagement applies the app's password policy and answers in the
 // caller's language — an attribute here would answer first, with a fixed 8 and an English 400.
 public sealed record ChangePasswordRequest(
@@ -97,6 +99,43 @@ public sealed class AuthController : ControllerBase
 
     // Identity (and thus password reset) is central — forward to AppManagement, which always answers
     // generically so callers can't probe which emails exist.
+    // Single sign-on with the organization's identity provider (Entra ID, ADFS / Active Directory). The app's
+    // own settings in AppManagement decide whether it is on (Authentication:Mode, Authentication:Sso:*); the
+    // provider's secret stays there. The Server keeps the sign-in's challenge and sends only what each step needs.
+    [HttpGet("methods")]
+    [SkipAudit]
+    // Not under the "auth" limit: the sign-in page asks this on every view, server-side (one address for all
+    // users), and counting it used up the password attempts of everyone — measured: the E2E suite turned 429.
+    [DisableRateLimiting] // asdamir:doctor require "[DisableRateLimiting]"
+    public async Task<IActionResult> Methods(CancellationToken ct) // asdamir:doctor require "Task<IActionResult> Methods("
+    {
+        try
+        {
+            using var resp = await _httpFactory.CreateClient("appmgmt")
+                .GetAsync($"api/admin/auth/app-auth-methods?appCode={Uri.EscapeDataString(AppCode)}", ct);
+            if (resp.IsSuccessStatusCode)
+                return Content(await resp.Content.ReadAsStringAsync(ct), "application/json");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Sign-in methods could not be read from AppManagement; offering the password form");
+        }
+        // The password form stays when the answer cannot be read: a sign-in page never loses its way in.
+        return Ok(new { mode = "Forms", forms = true, sso = false, displayName = (string?)null });
+    }
+
+    [HttpPost("sso/start")]
+    [SkipAudit]
+    public Task<IActionResult> SsoStart([FromBody] SsoStartRequest req, CancellationToken ct)
+        => ProxyAsync(null, "api/admin/auth/app-sso-start",
+            new { appCode = AppCode, state = req.State, nonce = req.Nonce, codeChallenge = req.CodeChallenge }, ct);
+
+    [HttpPost("sso/complete")]
+    [AuditAction("auth.sso", "User")]
+    public Task<IActionResult> SsoComplete([FromBody] SsoCompleteRequest req, CancellationToken ct)
+        => ProxyAsync(null, "api/admin/auth/app-sso-complete",
+            new { appCode = AppCode, code = req.Code, codeVerifier = req.CodeVerifier, state = req.State, nonce = req.Nonce }, ct);
+
     [HttpPost("forgot-password")]
     [AuditAction("auth.forgot-password", "User")]
     public Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest req, CancellationToken ct)

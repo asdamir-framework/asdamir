@@ -4,14 +4,17 @@ using Asdamir.Web.Localization;
 namespace {{ ServerNamespace }}.Services;
 
 /// <summary>
-/// Pre-loads each supported culture's localization map (from AppManagement, via the Gateway) at
-/// startup so <see cref="ApiStringLocalizer"/>'s sync indexer (L["Key"]) reads a warmed map — the
-/// framework rule: no HTTP on the sync path. Retries so the app still boots if the Gateway/
-/// AppManagement come up a moment later.
+/// Pre-loads each supported culture's localization map (from AppManagement, via the Gateway) at startup so
+/// <see cref="ApiStringLocalizer"/>'s sync indexer (L["Key"]) reads a warmed map — the framework rule: no HTTP on the
+/// sync path — and warms them AGAIN whenever the texts change (the framework's refresher bumps the cache generation
+/// when the Gateway reports a new version). Before Tools 2.37.0 it warmed once: from the first text edit on, every
+/// page showed its keys until the app was restarted. Retries so the app still boots if the Gateway/AppManagement
+/// come up a moment later.
 /// </summary>
 public sealed class LocalizationWarmupService : BackgroundService
 {
     private static readonly string[] Cultures = ["tr-TR", "en-US", "ru-RU"];
+    private static readonly TimeSpan Check = TimeSpan.FromSeconds(5);
 
     private readonly ApiStringLocalizer _localizer;
     private readonly ILogger<LocalizationWarmupService> _logger;
@@ -24,20 +27,29 @@ public sealed class LocalizationWarmupService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        for (var attempt = 1; attempt <= 5 && !stoppingToken.IsCancellationRequested; attempt++)
+        var failures = 0;
+        while (!stoppingToken.IsCancellationRequested)
         {
-            try
+            if (Cultures.Any(c => !_localizer.IsWarm(c))) // asdamir:doctor require "Cultures.Any(c => !_localizer.IsWarm(c))"
             {
-                foreach (var culture in Cultures)
-                    await _localizer.WarmAsync(culture, stoppingToken);
-                _logger.LogInformation("Localization warmed for {Count} cultures", Cultures.Length);
-                return;
+                try
+                {
+                    foreach (var culture in Cultures)
+                        await _localizer.WarmAsync(culture, stoppingToken);
+                    _logger.LogInformation("Localization warmed for {Count} cultures", Cultures.Length);
+                    failures = 0;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    failures++;
+                    _logger.LogWarning(ex, "Localization warm-up attempt {Attempt} failed; retrying", failures);
+                    try { await Task.Delay(TimeSpan.FromSeconds(Math.Min(30, failures * 2)), stoppingToken); }
+                    catch (OperationCanceledException) { return; }
+                    continue;
+                }
             }
-            catch (Exception ex) when (attempt < 5)
-            {
-                _logger.LogWarning(ex, "Localization warm-up attempt {Attempt} failed; retrying", attempt);
-                await Task.Delay(TimeSpan.FromSeconds(attempt * 2), stoppingToken);
-            }
+            try { await Task.Delay(Check, stoppingToken); }
+            catch (OperationCanceledException) { return; }
         }
     }
 }

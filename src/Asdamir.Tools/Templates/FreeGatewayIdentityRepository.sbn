@@ -37,6 +37,15 @@ public interface IFreeIdentityRepository
     /// returns its user; anything else spends one of its attempts and returns <see langword="null"/>.
     /// </summary>
     Task<int?> RedeemTwoFactorAsync(string token, string codeDigest, CancellationToken ct);
+    // Single sign-on (Tools 2.37.0). Default bodies on purpose: an implementation written before these existed —
+    // the test doubles of an app generated earlier — keeps compiling, and answers "no link / cannot link", which
+    // makes a single sign-on refuse rather than let anyone in.
+
+    /// <summary>The user an identity provider's (issuer, subject) is linked to, or null (single sign-on).</summary>
+    Task<int?> FindExternalLoginAsync(string issuer, string subject, CancellationToken ct) => Task.FromResult<int?>(null);
+    /// <summary>Links a user to an identity provider's (issuer, subject); an existing link is never moved — the answer is the linked user.</summary>
+    Task<int> LinkExternalLoginAsync(int userId, string issuer, string subject, CancellationToken ct)
+        => throw new NotSupportedException("This identity store keeps no single sign-on links.");
 }
 
 /// <summary>
@@ -162,5 +171,19 @@ public sealed class FreeIdentityRepository : IFreeIdentityRepository
         public int Outcome { get; set; }
         public int? UserId { get; set; }
         public DateTime? SessionStartedAtUtc { get; set; }
+    }
+
+    public async Task<int?> FindExternalLoginAsync(string issuer, string subject, CancellationToken ct)
+    {
+        using var conn = await _factory.CreateAsync(ct);
+        return await conn.QueryFirstOrDefaultAsync<int?>("dbo.ExternalLogin_Find",
+            new { issuer, subject }, commandType: CommandType.StoredProcedure);
+    }
+
+    public async Task<int> LinkExternalLoginAsync(int userId, string issuer, string subject, CancellationToken ct)
+    {
+        using var conn = await _factory.CreateAsync(ct);
+        return await conn.QuerySingleAsync<int>("dbo.ExternalLogin_Link",
+            new { userId, issuer, subject }, commandType: CommandType.StoredProcedure);
     }
 }
