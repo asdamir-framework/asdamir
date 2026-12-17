@@ -15,11 +15,11 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.12.0` | — |
+| `Asdamir.Core` | `2.12.0` | `2.13.0` built, pending publish |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.36.1` | — |
-| `Asdamir.Web` | `2.20.2` | — |
+| `Asdamir.Web` | `2.20.2` | `2.21.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -30,6 +30,22 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Core 2.13.0 · Web 2.21.0] — 2026-12-17 — building blocks for single sign-on with OpenID Connect (Entra ID, ADFS / Active Directory)
+
+### Added
+- **Core 2.13.0 — `Asdamir.Core.Authentication.Sso`:** `OidcSignIn` (authorization code flow with PKCE: the
+  provider's address for a sign-in, then the code exchanged and the id_token validated — signature, issuer,
+  audience, lifetime, nonce), `SsoChallenge`, `SsoAuthorizeRequest`, `SsoIdentity`, `SsoException` with stable
+  keys, `SsoSettings` (`Authentication:Sso:*`) and `SignInMode` / `SignInModes` (`Authentication:Mode` = `Forms`,
+  `Sso` or `Both`; unknown or half-configured means `Forms`). A provider that rotated its keys is read again before
+  the token is judged, at most every 30 seconds; when it cannot be read, its last keys stay in use. New dependency:
+  `Microsoft.IdentityModel.Protocols.OpenIdConnect` (same version as the other IdentityModel packages).
+- **Web 2.21.0 — `Asdamir.Web.Security.Sso.SsoBrowserState`:** keeps a sign-in's challenge in a protected,
+  `HttpOnly`, `Secure`, `SameSite=Lax` cookie named after the application for ten minutes, and gives it back once,
+  only for its own state; a return address outside the site is dropped.
+- Nothing uses them yet: generated apps (both modes) wire them in the next releases. See
+  `docs/fundamentals/authentication.md` → *Single sign-on*.
 
 ## [Web 2.20.2] — 2026-12-17 — a text, number or multi-line field used without `@bind-Value` no longer breaks the page
 

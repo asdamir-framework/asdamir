@@ -323,6 +323,55 @@ Tools 2.13.3 or later applies it on change-password from its own `AppConfigurati
 values above), after the current password was verified; a refusal is a `422` whose title is the app's
 `error.password.<rule>` text in the caller's language (`Accept-Language`).
 
+## Single sign-on (OpenID Connect)
+
+Core 2.13.0 and Web 2.21.0 ship the building blocks for signing in through a company's identity provider —
+**Microsoft Entra ID** (Azure AD), **ADFS** in front of an on-premises **Active Directory**, Keycloak, Okta — with
+the OpenID Connect authorization code flow and PKCE. The console and generated apps wire them in later releases;
+this section describes the blocks.
+
+**How an app decides.** Two settings an application reads per request, so a change needs no restart:
+
+| Setting | Meaning |
+|---|---|
+| `Authentication:Mode` | `Forms` (e-mail + password; the default, and what any unknown value means) · `Sso` (only the provider; the password paths refuse) · `Both` |
+| `Authentication:Sso:Authority` | The provider's issuer address — `https://login.microsoftonline.com/<tenant-id>/v2.0` (one tenant: the `common` address has no fixed issuer to check), or `https://adfs.example.com/adfs` |
+| `Authentication:Sso:ClientId` | The application's id at the provider; also the audience the id_token must carry |
+| `Authentication:Sso:ClientSecret` | Its secret there (keep it encrypted); empty for a public client |
+| `Authentication:Sso:RedirectUri` | The return address registered at the provider, exactly |
+| `Authentication:Sso:Scopes` | Default `openid profile email` |
+| `Authentication:Sso:UserClaim` | The claim matched to an account on first sign-in — default `preferred_username`; `upn` or `email` |
+
+`SignInModes.Read(configuration)` answers the mode. A mode that asks for single sign-on while the provider is not
+fully configured is answered as `Forms`, so a half-filled setting cannot lock everyone out.
+
+**The flow, across the tiers of a layered app.**
+
+1. The browser-facing tier starts the sign-in: `SsoBrowserState.Begin(context)` (Asdamir.Web) creates a
+   `SsoChallenge` (state, nonce, PKCE verifier — 256 random bits each) and keeps it in an `HttpOnly`, `Secure`,
+   `SameSite=Lax` cookie protected by Data Protection, for ten minutes, named after the application.
+2. The tier that holds the provider's settings builds the address the browser is sent to:
+   `OidcSignIn.AuthorizeUrlAsync(settings, new SsoAuthorizeRequest(state, nonce, codeChallenge))`. It receives the
+   PKCE **challenge** only — the verifier never leaves the browser-facing tier until the code comes back.
+3. The provider returns the browser with `code` and `state`. `SsoBrowserState.End(context, state)` gives the
+   challenge back once, only when that state is this sign-in's and it has not expired, and removes the cookie.
+   A local return address given at the start comes back with it; any other address is dropped.
+4. The settings-holding tier completes it: `OidcSignIn.CompleteAsync(settings, code, challenge)` exchanges the code
+   (with the verifier and, for a confidential client, the secret) and validates the id_token — the provider's
+   signature (ES256 or RS256, keys from its discovery document), issuer, audience, lifetime (two minutes of clock
+   skew) and nonce. It answers an `SsoIdentity`: issuer, subject, the user claim, e-mail, name. Link an account by
+   **issuer + subject**: a user name or an e-mail can change hands.
+
+**Failures carry a stable key** (`SsoException.Code`) for a localized message: `sso.not_configured`,
+`sso.provider_unreachable`, `sso.token_exchange_failed` (the provider's error code is kept, its description is
+not), `sso.id_token_invalid`, `sso.nonce_mismatch`, `sso.request_invalid`.
+
+**Provider keys.** The discovery document and keys are cached for 12 hours per authority. A token that names a
+key the client does not have (the provider rotated its keys) makes it read them again **before** judging that
+token — at most once every 30 seconds, so a stream of forged tokens cannot make it call the provider for each. If
+the provider cannot be read, the last keys read stay in use. The authority must be `https`; only a test or a local
+provider may set `SsoSettings.RequireHttps = false`.
+
 ## Upgrade notes
 
 - **Operators sign in once more after upgrading the AdminConsole.** A console cookie issued before sessions carried a `sid` claim is rejected; the next request lands on the login page.

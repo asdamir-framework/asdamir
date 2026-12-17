@@ -64,7 +64,7 @@
     <!-- MINOR 2.10.0 -> 2.11.0: agent-audit HashVersion 2 (SHA-512, 64-byte hashes): AgentActionCanonicalizerV2,
          AgentLedgerArchiveManifest.FormatVersion2, IAgentActionCanonicalizer.RowHashLength / ComputeSegmentDigest
          (default members — v1 unchanged), AgentLedgerArchiveVerifier.Default reads v1 and v2. Additive. -->
-    <Version>2.12.0</Version>
+    <Version>2.13.0</Version>
     <Description>Core foundation for Asdamir: shared models, abstractions, modules, error handling, and Serilog/Polly wiring.</Description>
     <PackageTags>blazor;fluentui;shared;models;dtos;constants;utilities;abstractions;error-handling;modules</PackageTags>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
@@ -114,6 +114,8 @@
     <PackageReference Include="FluentValidation" />
     <PackageReference Include="Microsoft.IdentityModel.Tokens" />
     <PackageReference Include="Microsoft.IdentityModel.Protocols" />
+    <!-- Single sign-on (Authentication/Sso): the provider's discovery document and id_token validation. -->
+    <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" />
     <!-- Configuration + Options + DI primitives (from merged Modules/Abstractions/ErrorHandling) -->
     <!-- ErrorHandling: Polly retry/circuit policies + Serilog structured logging -->
