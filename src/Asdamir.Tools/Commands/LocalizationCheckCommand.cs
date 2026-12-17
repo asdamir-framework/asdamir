@@ -68,10 +68,15 @@ public static class LocalizationCheckCommand
     /// <summary>Builds the <c>audit localization</c> subcommand.</summary>
     public static Command Build()
     {
-        var pathOpt = new Option<DirectoryInfo>(
+        // Repeatable, like `audit permissions` / `audit seeds` — the four audit commands take one shape.
+        var pathOpt = new Option<List<DirectoryInfo>>(
             new[] { "--path", "-p" },
-            description: "Directory to scan recursively. Defaults to the current working directory.",
-            getDefaultValue: () => new DirectoryInfo(Directory.GetCurrentDirectory()));
+            description: "Directory to scan recursively. Repeatable — pass once per tree (e.g. src and db). " +
+                         "Defaults to the current working directory.",
+            getDefaultValue: () => new List<DirectoryInfo> { new(Directory.GetCurrentDirectory()) })
+        {
+            AllowMultipleArgumentsPerToken = true,
+        };
 
         var severityOpt = new Option<string>(
             new[] { "--min-severity", "-s" },
@@ -110,24 +115,31 @@ public static class LocalizationCheckCommand
     /// Output goes to <paramref name="outWriter"/> (default <see cref="Console.Out"/>) and errors to
     /// <paramref name="errWriter"/> (default <see cref="Console.Error"/>).
     /// </summary>
-    /// <param name="path">The directory whose CODE is scanned for used keys (the usage scope).</param>
+    /// <param name="paths">The directories whose CODE is scanned for used keys (the usage scope). Seeds are
+    /// read from under each of them and from each one's repository root.</param>
     /// <param name="severityRaw">Minimum severity for surfacing + the exit code (info|warning|error).</param>
     /// <param name="formatRaw">Output format (text|json).</param>
     /// <param name="includeTests">When true, also scans <c>tests/</c>/<c>test/</c> directories.</param>
     /// <param name="outWriter">Where normal output is written; defaults to <see cref="Console.Out"/>.</param>
     /// <param name="errWriter">Where argument errors are written; defaults to <see cref="Console.Error"/>.</param>
-    /// <returns>0 no findings, 1 findings at/above the threshold, 2 invalid arguments.</returns>
+    /// <returns>0 no findings, 1 findings at/above the threshold, 64 invalid arguments.</returns>
     internal static int Execute(
-        DirectoryInfo path, string severityRaw, string formatRaw, bool includeTests,
+        IReadOnlyList<DirectoryInfo> paths, string severityRaw, string formatRaw, bool includeTests,
         TextWriter? outWriter = null, TextWriter? errWriter = null)
     {
         var @out = outWriter ?? Console.Out;
         var err = errWriter ?? Console.Error;
 
-        if (!path.Exists)
+        var roots = (paths is { Count: > 0 } ? paths : new List<DirectoryInfo> { new(Directory.GetCurrentDirectory()) })
+            .Select(p => Path.GetFullPath(p.FullName)).Distinct(StringComparer.Ordinal).ToList();
+
+        foreach (var root in roots)
         {
-            err.WriteLine($"Path '{path.FullName}' does not exist.");
-            return ExitCodes.Usage;
+            if (!Directory.Exists(root))
+            {
+                err.WriteLine($"Path '{root}' does not exist.");
+                return ExitCodes.Usage;
+            }
         }
 
         // AUD015 emits Info and Error, AUD019 Error only — neither emits Warning. `warning` (the default)
@@ -154,9 +166,10 @@ public static class LocalizationCheckCommand
         var seenSeedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase); // absolute paths already merged
         var seedSources = 0;
 
-        foreach (var file in EnumerateFiles(path.FullName, includeTests, "*.sql", "*.sbn", "*.cs", "*.razor"))
-            if (TryMergeSeedFile(file, sqlSeeded, inMemorySeeded, seenSeedFiles))
-                seedSources++;
+        foreach (var root in roots)
+            foreach (var file in EnumerateFiles(root, includeTests, "*.sql", "*.sbn", "*.cs", "*.razor"))
+                if (TryMergeSeedFile(file, sqlSeeded, inMemorySeeded, seenSeedFiles))
+                    seedSources++;
 
         // Pass 1b: SEED AUTO-DISCOVERY from the repo root. A Model-A app's central seeds live at the repo
         // root's db/admin-onboarding (outside a `--path src`), so scanning only --path false-positives every
@@ -164,9 +177,10 @@ public static class LocalizationCheckCommand
         // an unrelated parent), then scan it for seed sources not already counted under --path. The USAGE
         // scan below stays --path-scoped — only SEED discovery widens.
         var autoDiscovered = 0;
-        var repoRoot = FindRepoRoot(path.FullName);
-        if (repoRoot is not null && !PathsEqual(repoRoot, path.FullName))
+        var repoRoots = roots.Select(FindRepoRoot).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+        foreach (var repoRoot in repoRoots)
         {
+            if (roots.Any(r => PathsEqual(repoRoot, r))) continue;
             foreach (var file in EnumerateFiles(repoRoot, includeTests, "*.sql", "*.sbn", "*.cs", "*.razor"))
                 if (TryMergeSeedFile(file, sqlSeeded, inMemorySeeded, seenSeedFiles))
                     autoDiscovered++;
@@ -176,7 +190,7 @@ public static class LocalizationCheckCommand
         // the repo would otherwise report every used key as unseeded — a false alarm. Say so and exit clean.
         if (seedSources + autoDiscovered == 0)
         {
-            @out.WriteLine($"audit localization: no localization seed files found under '{path.FullName}' " +
+            @out.WriteLine($"audit localization: no localization seed files found under '{string.Join("', '", roots)}' " +
                            "(nor auto-discovered from the repo root) — nothing to cross-check; " +
                            "seeds may live elsewhere (point --path at the tree that holds them).");
             return 0;
@@ -191,8 +205,11 @@ public static class LocalizationCheckCommand
         // AUD015 against the union, AUD019 against the SQL corpus alone.
         var findings = new List<LocalizationScan.LocalizationFinding>();
         var filesScanned = 0;
-        foreach (var file in EnumerateFiles(path.FullName, includeTests, "*.cs", "*.razor"))
+        // A code file reachable from two roots is read once, or its findings would be reported twice.
+        var seenCodeFiles = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var file in roots.SelectMany(r => EnumerateFiles(r, includeTests, "*.cs", "*.razor")))
         {
+            if (!seenCodeFiles.Add(Path.GetFullPath(file))) continue;
             filesScanned++;
             var text = TryRead(file);
             if (text is null) continue;
@@ -209,7 +226,7 @@ public static class LocalizationCheckCommand
         findings.RemoveAll(f => f.Severity < threshold);
 
         if (format == "json") EmitJson(@out, findings, filesScanned, seedSources, autoDiscovered, minSeverity);
-        else EmitText(@out, findings, filesScanned, seedSources, autoDiscovered, minSeverity, path.FullName);
+        else EmitText(@out, findings, filesScanned, seedSources, autoDiscovered, minSeverity, roots);
 
         return findings.Count == 0 ? 0 : 1;
     }
@@ -295,6 +312,31 @@ public static class LocalizationCheckCommand
         catch { return null; }
     }
 
+    /// <summary>Single-tree form of <see cref="Execute(IReadOnlyList{DirectoryInfo}, string, string, bool, TextWriter?, TextWriter?)"/>.</summary>
+    /// <param name="path">The directory whose code is scanned for used keys.</param>
+    /// <param name="severityRaw">Minimum severity for surfacing + the exit code (info|warning|error).</param>
+    /// <param name="formatRaw">Output format (text|json).</param>
+    /// <param name="includeTests">When true, also scans <c>tests/</c>/<c>test/</c> directories.</param>
+    /// <param name="outWriter">Where normal output is written; defaults to <see cref="Console.Out"/>.</param>
+    /// <param name="errWriter">Where argument errors are written; defaults to <see cref="Console.Error"/>.</param>
+    /// <returns>0 no findings, 1 findings at/above the threshold, 64 invalid arguments.</returns>
+    internal static int Execute(
+        DirectoryInfo path, string severityRaw, string formatRaw, bool includeTests,
+        TextWriter? outWriter = null, TextWriter? errWriter = null)
+        => Execute(new[] { path }, severityRaw, formatRaw, includeTests, outWriter, errWriter);
+
+    // The directory a finding's path is shown relative to: the one root as before, or — with several — the
+    // parent of the root that holds the file, so the root's own name stays visible in the path.
+    private static string DisplayRoot(IReadOnlyList<string> roots, string file)
+    {
+        var full = Path.GetFullPath(file);
+        var root = roots
+            .Where(r => full.StartsWith(r.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            .OrderByDescending(r => r.Length)
+            .FirstOrDefault() ?? roots[0];
+        return roots.Count == 1 ? root : Path.GetDirectoryName(root.TrimEnd(Path.DirectorySeparatorChar)) ?? root;
+    }
+
     // Renders "N seed source(s)" plus the "(+M auto-discovered outside --path)" suffix when M > 0 — so a
     // reader always sees exactly which seed corpus was cross-checked (visible widening, never silent).
     private static string SeedCorpus(int seedSources, int autoDiscovered)
@@ -304,7 +346,7 @@ public static class LocalizationCheckCommand
 
     private static void EmitText(
         TextWriter @out, List<LocalizationScan.LocalizationFinding> findings, int filesScanned,
-        int seedSources, int autoDiscovered, AuditSeverity minSeverity, string rootPath)
+        int seedSources, int autoDiscovered, AuditSeverity minSeverity, IReadOnlyList<string> roots)
     {
         var corpus = SeedCorpus(seedSources, autoDiscovered);
         if (findings.Count == 0)
@@ -331,7 +373,7 @@ public static class LocalizationCheckCommand
                 @out.WriteLine($"[{group.ToString().ToUpperInvariant()}] {rule}: {RuleTitle(rule)}");
                 foreach (var f in inGroup)
                 {
-                    var rel = TryRelativize(rootPath, f.File);
+                    var rel = TryRelativize(DisplayRoot(roots, f.File), f.File);
                     @out.WriteLine($"    {rel}:{f.Line}");
                     @out.WriteLine($"      {f.Message}");
                 }

@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.12.0` | — |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.36.0` | — |
+| `Asdamir.Tools` | `2.36.0` | `2.36.1` built, pending publish |
 | `Asdamir.Web` | `2.20.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,27 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.36.1] — 2026-12-17 — a generated app's run-tests.sh runs the four audits; every audit takes a repeated --path
+
+### Changed
+- **A generated app's `run-tests.sh` runs `asdamir audit lint`, `localization`, `permissions` and `seeds`** from the
+  app's root before the tests, and exits 1 when one of them fails — under a green test summary too. Until now it ran
+  none, so a gate ran only when someone remembered: an app carried a pattern-based permission grant (AUD017) for
+  months with every test run green. A machine without the tool, or a tool too old to know a gate (exit 64), is a
+  loud **GATE SKIPPED** line, not a pass; `ASDAMIR_REQUIRE_AUDIT=1` makes it red (CI, before a release).
+  `ASDAMIR=<path>` picks the tool. A freshly generated app passes all four, in both modes (a test runs them).
+- **`audit lint` and `audit localization` take `--path` more than once**, like `audit permissions` and `audit seeds`.
+  Before, a second `--path` printed usage (exit 64), so the four commands needed two different command lines. A file
+  reachable from two paths is read once; with several paths, a finding's path keeps its root's name.
+
+### Upgrade note
+- `run-tests.sh` is a framework-owned file: `asdamir app doctor` lists it as different. Replace it with the
+  generated one; if your copy runs extra steps, carry them over (the audit block sits right after the Python probe).
+- **Correction to the Tools 2.23.1 note's reading:** the note asks for the two target tests, `TargetlessWrites` and
+  `AuditUntargetedProbeController` — not the whole `AuditTrailTests.cs`. Those use only `new SmokeFactory()` and the
+  endpoint table, so they fit an app whose test host is not the generated one (measured on two such apps); the
+  rest of the file needs the generated `SmokeFactory`'s `AuditEntries`.
 
 ## [Core 2.12.0 · Tools 2.36.0] — 2026-12-17 — unauthenticated legacy ciphertext refused; a short salt is an error
 

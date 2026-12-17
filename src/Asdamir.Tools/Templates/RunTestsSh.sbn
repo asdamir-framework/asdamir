@@ -24,6 +24,37 @@ if [ -z "$PY" ]; then
   exit 1
 fi
 
+# --- STATİK KAPILAR: asdamir audit lint / localization / permissions / seeds -------------------------------
+# Çerçevenin dört kapısı bu uygulamanın kodunu ve tohumlarını okur (Docker gerekmez, birkaç saniye). Eskiden bu
+# betik hiçbirini koşmuyordu: kapı ancak biri elle koşunca çalışıyordu ve bir uygulamada yasak bir yetki verme
+# biçimi (AUD017) aylarca fark edilmeden durdu. Atlama bir GEÇİŞ değildir: araç yoksa ya da kapıyı tanımıyorsa
+# bu yüksek sesle yazılır; ASDAMIR_REQUIRE_AUDIT=1 ile atlama da kırmızıdır (CI / yayın öncesi).
+# Aracı seçmek için: ASDAMIR=/path/to/asdamir ./run-tests.sh
+ASD="${ASDAMIR:-asdamir}"
+AUDIT_FAILED=0
+AUDIT_SKIPPED=0
+if command -v "$ASD" >/dev/null 2>&1; then
+  for gate in lint localization permissions seeds; do
+    OUT=$("$ASD" audit "$gate" 2>&1); CODE=$?
+    if [ $CODE -eq 0 ]; then
+      echo -e "\033[32mAUDIT PASS\033[0m  asdamir audit $gate — $(echo "$OUT" | tail -1)"
+    elif [ $CODE -eq 64 ]; then
+      echo -e "\033[33mGATE SKIPPED\033[0m  asdamir audit $gate — this tool version does not run it (exit 64). NOT CHECKED."
+      AUDIT_SKIPPED=1
+    else
+      echo -e "\033[31mAUDIT FAIL\033[0m  asdamir audit $gate (exit $CODE)"
+      echo "$OUT" | tail -25
+      AUDIT_FAILED=1
+    fi
+  done
+else
+  echo -e "\033[33mGATE SKIPPED — '$ASD' not found: audit lint/localization/permissions/seeds did NOT run.\033[0m"
+  echo -e "\033[33m  Install: dotnet tool install -g Asdamir.Tools   ·   Require: ASDAMIR_REQUIRE_AUDIT=1\033[0m"
+  AUDIT_SKIPPED=1
+fi
+[ "$AUDIT_SKIPPED" = "1" ] && [ "${ASDAMIR_REQUIRE_AUDIT:-0}" = "1" ] && AUDIT_FAILED=1
+echo
+
 # Bayat-TRX temizliği: TRX her test projesinin kendi TestResults/ klasörüne yazılır (kök ./TestResults'a
 # değil). Yalnız kökü silmek, derlemesi kırılan bir projenin ESKİ results.trx'ini bırakır → parser onu
 # yanlışlıkla "yeşil" sayar. Bu yüzden koşumdan önce TÜM per-project results.trx'leri sil (bin/ hariç).
@@ -142,3 +173,15 @@ if dotnet_rc != 0 and failed == 0 and not missing:
 print(f"\n{B}{c}{passed} passed, {failed} failed{tail} — {total} total{infra}{Z}")
 sys.exit(0 if ok else 1)
 PYEOF
+TESTS_RC=$?
+
+# Sonuç = testler VE kapılar. Kapı çıktısı testlerin üstünde kalır; bu satır olmadan kırmızı bir kapı, yeşil bir
+# test özetinin altında exit 0 olarak okunurdu.
+if [ "$AUDIT_FAILED" != "0" ]; then
+  echo -e "\033[1m\033[31mstatic gates RED — see the AUDIT FAIL / GATE SKIPPED lines above\033[0m"
+  exit 1
+fi
+if [ "$AUDIT_SKIPPED" = "1" ]; then
+  echo -e "\033[33m(static gates NOT all checked — see GATE SKIPPED above; a skip is not a pass)\033[0m"
+fi
+exit $TESTS_RC

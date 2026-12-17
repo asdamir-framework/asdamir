@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.12.0` | — |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.36.0` | — |
+| `Asdamir.Tools` | `2.36.0` | `2.36.1` built, pending publish |
 | `Asdamir.Web` | `2.20.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -693,6 +693,11 @@ when a test project produced no results at all, lists every skipped test **with 
 `⚠️ N TEST(S) SKIPPED — NOT VERIFIED` block, probes for a Python that actually runs, and works from a path
 containing spaces.
 
+**`run-tests.sh` runs the four audits (Tools 2.36.1+).** Before the tests it runs `asdamir audit lint`,
+`localization`, `permissions` and `seeds` from the app's root, and the run is red when one of them fails. With no
+`asdamir` on the machine, or a version that does not know a gate (exit `64`), it prints **GATE SKIPPED** — not a
+pass — and `ASDAMIR_REQUIRE_AUDIT=1` turns that into a failure. `ASDAMIR=<path>` picks the tool.
+
 **Background-run infrastructure (BOTH modes, default-on, since 1.4.0).** Every generated app scaffolds the
 API-tier [background-run primitive](fundamentals/background-runs.md) — the reusable way to run a heavy
 operation off the request thread (**trigger → run in the background → poll status/progress**), so a long op
@@ -936,7 +941,12 @@ Exit codes: `0`, `1` (free mode: the seed apply was attempted and **failed**), `
 ```bash
 dotnet run --project src/Asdamir.Tools -- audit lint --path src --min-severity warning
 dotnet run --project src/Asdamir.Tools -- audit lint --path AppManagement/src --min-severity warning
+# or both trees in one run (Tools 2.36.1+; a file reachable from both is read once):
+dotnet run --project src/Asdamir.Tools -- audit lint --path src --path AppManagement/src
 ```
+
+`--path/-p` is **repeatable** (Tools 2.36.1+), like `audit permissions` and `audit seeds` — before, a second
+`--path` was a usage error, so the four audit commands needed two different command lines.
 
 Exit codes: `0` (clean — no finding at or above `--min-severity`), `1` (findings — **fails the build**),
 `64` (usage — see [Exit codes — NORMATIVE](#exit-codes-normative-and-the-same-model-for-every-command)).
@@ -1101,7 +1111,8 @@ cover this: **AUD018 constrains the seed's *form*, AUD019 asserts the seed's *ex
 repo root** (e.g. you point it at a code-only folder outside any git repo — seeds live elsewhere), it prints
 a notice and exits `0` rather than reporting every used key as unseeded (that would be a false alarm).
 
-Options mirror `audit lint`: `--path/-p` (default cwd), `--min-severity/-s` (`info`|`warning`|`error`,
+Options mirror `audit lint`: `--path/-p` (repeatable since Tools 2.36.1 — used keys are read under every path,
+seeds under every path and each one's repo root; default cwd), `--min-severity/-s` (`info`|`warning`|`error`,
 default `warning` — AUD015 emits Info and Error, AUD019 Error only, so `warning` gates exactly on the
 errors), `--format/-f` (`text`|`json`), `--include-tests`. Suppress an AUD015 usage line with
 `// audit-lint:ignore AUD015` (leave a comment why); skip a file with `audit-lint:skip-file`. JSON findings

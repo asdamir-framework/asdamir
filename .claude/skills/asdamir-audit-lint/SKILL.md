@@ -120,4 +120,5 @@ Expect `… files scanned, 0 findings at or above warning.`
 - **Don't edit an applied migration to satisfy a gate** — it is immutable; grandfather it in
   `packaging/seed-form-allowlist.txt`, and if the defect is in the scanner, fix the SCANNER.
 - **Don't disable a rule globally** to dodge one site — fix the site or `// audit-lint:ignore` it locally.
-- **Don't skip running both `--path` scopes** (`src` *and* `AppManagement/src`).
+- **Don't skip running both `--path` scopes** (`src` *and* `AppManagement/src`) — one run takes both since
+  Tools 2.36.1 (`--path src --path AppManagement/src`), as `audit localization` does too.

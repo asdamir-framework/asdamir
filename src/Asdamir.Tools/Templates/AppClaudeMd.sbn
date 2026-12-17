@@ -25,7 +25,7 @@ scoped to this app, and are managed from AppManagement. This app's own database 
 
 ```bash
 dotnet build {{ AppName }}.sln      # must be 0 warnings — warnings are errors
-./run-tests.sh                      # one PASS/FAIL line per test; a SKIP is listed loudly and is not a pass
+./run-tests.sh                      # the four audits, then one PASS/FAIL line per test; a SKIP is not a pass
 ./restart-{{ AppNameLower }}.sh     # stop + start both tiers; needed after a migration, seed, setting or secret change
 asdamir audit lint --path src       # the four static gates — run all four before every push
 asdamir audit localization --path .

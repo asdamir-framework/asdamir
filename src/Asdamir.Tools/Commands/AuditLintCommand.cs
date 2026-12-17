@@ -63,10 +63,16 @@ public static class AuditLintCommand
 
     public static Command Build()
     {
-        var pathOpt = new Option<DirectoryInfo>(
+        // Repeatable, like `audit permissions` / `audit seeds`: the four audit commands take one shape, so a
+        // script runs them over the same scopes (`--path src --path AppManagement`) with the same flags.
+        var pathOpt = new Option<List<DirectoryInfo>>(
             new[] { "--path", "-p" },
-            description: "Directory to scan recursively. Defaults to the current working directory.",
-            getDefaultValue: () => new DirectoryInfo(Directory.GetCurrentDirectory()));
+            description: "Directory to scan recursively. Repeatable — pass once per tree (e.g. src and tests). " +
+                         "Defaults to the current working directory.",
+            getDefaultValue: () => new List<DirectoryInfo> { new(Directory.GetCurrentDirectory()) })
+        {
+            AllowMultipleArgumentsPerToken = true,
+        };
 
         var severityOpt = new Option<string>(
             new[] { "--min-severity", "-s" },
@@ -102,12 +108,18 @@ public static class AuditLintCommand
         return lintCmd;
     }
 
-    private static int Run(DirectoryInfo path, string severityRaw, string formatRaw, bool includeTests)
+    private static int Run(List<DirectoryInfo> paths, string severityRaw, string formatRaw, bool includeTests)
     {
-        if (!path.Exists)
+        var roots = (paths is { Count: > 0 } ? paths : new List<DirectoryInfo> { new(Directory.GetCurrentDirectory()) })
+            .Select(p => Path.GetFullPath(p.FullName)).Distinct(StringComparer.Ordinal).ToList();
+
+        foreach (var root in roots)
         {
-            Console.Error.WriteLine($"Path '{path.FullName}' does not exist.");
-            return ExitCodes.Usage;
+            if (!Directory.Exists(root))
+            {
+                Console.Error.WriteLine($"Path '{root}' does not exist.");
+                return ExitCodes.Usage;
+            }
         }
 
         if (!Enum.TryParse<AuditSeverity>(severityRaw, ignoreCase: true, out var minSeverity))
@@ -127,17 +139,24 @@ public static class AuditLintCommand
         var findings = new List<Finding>();
         var filesScanned = 0;
 
-        foreach (var file in EnumerateFiles(path.FullName, includeTests))
+        // A file reachable from two roots (`--path . --path src`) is scanned once — counted twice, its
+        // findings would be reported twice.
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var root in roots)
         {
-            filesScanned++;
-            ScanFile(file, rules, findings);
+            foreach (var file in EnumerateFiles(root, includeTests))
+            {
+                if (!seen.Add(Path.GetFullPath(file))) continue;
+                filesScanned++;
+                ScanFile(file, rules, findings);
+            }
         }
 
         // Filter by min severity threshold *after* scanning so JSON output is also filtered.
         findings.RemoveAll(f => f.Severity < minSeverity);
 
         if (format == "json") EmitJson(findings, filesScanned, minSeverity);
-        else EmitText(findings, filesScanned, minSeverity, path.FullName);
+        else EmitText(findings, filesScanned, minSeverity, roots);
 
         // ExitCodes.Findings only if findings at or above the threshold remain.
         return findings.Count == 0 ? ExitCodes.Success : ExitCodes.Findings;
@@ -340,7 +359,7 @@ public static class AuditLintCommand
         return result;
     }
 
-    private static void EmitText(List<Finding> findings, int filesScanned, AuditSeverity minSeverity, string rootPath)
+    private static void EmitText(List<Finding> findings, int filesScanned, AuditSeverity minSeverity, IReadOnlyList<string> roots)
     {
         if (findings.Count == 0)
         {
@@ -363,7 +382,7 @@ public static class AuditLintCommand
             Console.WriteLine($"  Fix: {rule.Fix}");
             foreach (var finding in group.OrderBy(f => f.FilePath).ThenBy(f => f.Line))
             {
-                var rel = TryRelativize(rootPath, finding.FilePath);
+                var rel = TryRelativize(RootOf(roots, finding.FilePath), finding.FilePath);
                 Console.WriteLine($"    {rel}:{finding.Line}:{finding.Column}");
                 Console.WriteLine($"      {finding.LineText.Trim()}");
             }
@@ -422,6 +441,19 @@ public static class AuditLintCommand
             }
         }
         return sb.ToString();
+    }
+
+    // The directory a finding's path is shown relative to. One root: that root, as always. Several: the
+    // PARENT of the root that holds the file, so the root's own name stays in the path — two roots can hold
+    // files with the same relative path (`src/X.cs` and `AppManagement/X.cs`).
+    private static string RootOf(IReadOnlyList<string> roots, string file)
+    {
+        var full = Path.GetFullPath(file);
+        var root = roots
+            .Where(r => full.StartsWith(r.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            .OrderByDescending(r => r.Length)
+            .FirstOrDefault() ?? roots[0];
+        return roots.Count == 1 ? root : Path.GetDirectoryName(root.TrimEnd(Path.DirectorySeparatorChar)) ?? root;
     }
 
     private static string TryRelativize(string root, string file)
