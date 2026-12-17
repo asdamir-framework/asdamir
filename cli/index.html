@@ -2768,7 +2768,7 @@
 <tr>
 <td><code>Asdamir.Tools</code></td>
 <td><code>2.36.0</code></td>
-<td>—</td>
+<td><code>2.36.1</code> built, pending publish</td>
 </tr>
 <tr>
 <td><code>Asdamir.Web</code></td>
@@ -3612,6 +3612,10 @@ with no failed test in the results (a compile, restore or testhost failure — t
 when a test project produced no results at all, lists every skipped test <strong>with its reason</strong> under a
 <code>⚠️ N TEST(S) SKIPPED — NOT VERIFIED</code> block, probes for a Python that actually runs, and works from a path
 containing spaces.</p>
+<p><strong><code>run-tests.sh</code> runs the four audits (Tools 2.36.1+).</strong> Before the tests it runs <code>asdamir audit lint</code>,
+<code>localization</code>, <code>permissions</code> and <code>seeds</code> from the app's root, and the run is red when one of them fails. With no
+<code>asdamir</code> on the machine, or a version that does not know a gate (exit <code>64</code>), it prints <strong>GATE SKIPPED</strong> — not a
+pass — and <code>ASDAMIR_REQUIRE_AUDIT=1</code> turns that into a failure. <code>ASDAMIR=&lt;path&gt;</code> picks the tool.</p>
 <p><strong>Background-run infrastructure (BOTH modes, default-on, since 1.4.0).</strong> Every generated app scaffolds the
 API-tier <a href="../fundamentals/background-runs/">background-run primitive</a> — the reusable way to run a heavy
 operation off the request thread (<strong>trigger → run in the background → poll status/progress</strong>), so a long op
@@ -3925,7 +3929,11 @@ state — which the generated Server keeps renewed (see
 <p><code>audit-lint</code> scans source for the framework's anti-pattern rule set (sync-over-async, silent failures, leaked API surface, unsafe defaults, …) and <strong>fails on any error/warning</strong>. Run it locally before pushing (CI runs it too when enabled).</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>lint<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--min-severity<span class="w"> </span>warning
 <a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>lint<span class="w"> </span>--path<span class="w"> </span>AppManagement/src<span class="w"> </span>--min-severity<span class="w"> </span>warning
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="c1"># or both trees in one run (Tools 2.36.1+; a file reachable from both is read once):</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>lint<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--path<span class="w"> </span>AppManagement/src
 </code></pre></div>
+<p><code>--path/-p</code> is <strong>repeatable</strong> (Tools 2.36.1+), like <code>audit permissions</code> and <code>audit seeds</code> — before, a second
+<code>--path</code> was a usage error, so the four audit commands needed two different command lines.</p>
 <p>Exit codes: <code>0</code> (clean — no finding at or above <code>--min-severity</code>), <code>1</code> (findings — <strong>fails the build</strong>),
 <code>64</code> (usage — see <a href="#exit-codes-normative-and-the-same-model-for-every-command">Exit codes — NORMATIVE</a>).</p>
 <blockquote>
@@ -4100,7 +4108,8 @@ cover this: <strong>AUD018 constrains the seed's <em>form</em>, AUD019 asserts t
 <p><strong>Zero-seed guard.</strong> If the scan finds <strong>no</strong> seed sources under <code>--path</code> <strong>nor auto-discovered from the
 repo root</strong> (e.g. you point it at a code-only folder outside any git repo — seeds live elsewhere), it prints
 a notice and exits <code>0</code> rather than reporting every used key as unseeded (that would be a false alarm).</p>
-<p>Options mirror <code>audit lint</code>: <code>--path/-p</code> (default cwd), <code>--min-severity/-s</code> (<code>info</code>|<code>warning</code>|<code>error</code>,
+<p>Options mirror <code>audit lint</code>: <code>--path/-p</code> (repeatable since Tools 2.36.1 — used keys are read under every path,
+seeds under every path and each one's repo root; default cwd), <code>--min-severity/-s</code> (<code>info</code>|<code>warning</code>|<code>error</code>,
 default <code>warning</code> — AUD015 emits Info and Error, AUD019 Error only, so <code>warning</code> gates exactly on the
 errors), <code>--format/-f</code> (<code>text</code>|<code>json</code>), <code>--include-tests</code>. Suppress an AUD015 usage line with
 <code>// audit-lint:ignore AUD015</code> (leave a comment why); skip a file with <code>audit-lint:skip-file</code>. JSON findings
