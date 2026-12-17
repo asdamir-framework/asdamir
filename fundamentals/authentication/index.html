@@ -871,6 +871,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#single-sign-on-openid-connect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Single sign-on (OpenID Connect)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#upgrade-notes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2001,6 +2012,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#single-sign-on-openid-connect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Single sign-on (OpenID Connect)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#upgrade-notes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2508,6 +2530,77 @@ characters. The AdminConsole applies it per managed app from the app's own setti
 Tools 2.13.3 or later applies it on change-password from its own <code>AppConfigurations</code> rows (seeded with the
 values above), after the current password was verified; a refusal is a <code>422</code> whose title is the app's
 <code>error.password.&lt;rule&gt;</code> text in the caller's language (<code>Accept-Language</code>).</p>
+<h2 id="single-sign-on-openid-connect">Single sign-on (OpenID Connect)<a class="headerlink" href="#single-sign-on-openid-connect" title="Permanent link">&para;</a></h2>
+<p>Core 2.13.0 and Web 2.21.0 ship the building blocks for signing in through a company's identity provider —
+<strong>Microsoft Entra ID</strong> (Azure AD), <strong>ADFS</strong> in front of an on-premises <strong>Active Directory</strong>, Keycloak, Okta — with
+the OpenID Connect authorization code flow and PKCE. The console and generated apps wire them in later releases;
+this section describes the blocks.</p>
+<p><strong>How an app decides.</strong> Two settings an application reads per request, so a change needs no restart:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Authentication:Mode</code></td>
+<td><code>Forms</code> (e-mail + password; the default, and what any unknown value means) · <code>Sso</code> (only the provider; the password paths refuse) · <code>Both</code></td>
+</tr>
+<tr>
+<td><code>Authentication:Sso:Authority</code></td>
+<td>The provider's issuer address — <code>https://login.microsoftonline.com/&lt;tenant-id&gt;/v2.0</code> (one tenant: the <code>common</code> address has no fixed issuer to check), or <code>https://adfs.example.com/adfs</code></td>
+</tr>
+<tr>
+<td><code>Authentication:Sso:ClientId</code></td>
+<td>The application's id at the provider; also the audience the id_token must carry</td>
+</tr>
+<tr>
+<td><code>Authentication:Sso:ClientSecret</code></td>
+<td>Its secret there (keep it encrypted); empty for a public client</td>
+</tr>
+<tr>
+<td><code>Authentication:Sso:RedirectUri</code></td>
+<td>The return address registered at the provider, exactly</td>
+</tr>
+<tr>
+<td><code>Authentication:Sso:Scopes</code></td>
+<td>Default <code>openid profile email</code></td>
+</tr>
+<tr>
+<td><code>Authentication:Sso:UserClaim</code></td>
+<td>The claim matched to an account on first sign-in — default <code>preferred_username</code>; <code>upn</code> or <code>email</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>SignInModes.Read(configuration)</code> answers the mode. A mode that asks for single sign-on while the provider is not
+fully configured is answered as <code>Forms</code>, so a half-filled setting cannot lock everyone out.</p>
+<p><strong>The flow, across the tiers of a layered app.</strong></p>
+<ol>
+<li>The browser-facing tier starts the sign-in: <code>SsoBrowserState.Begin(context)</code> (Asdamir.Web) creates a
+   <code>SsoChallenge</code> (state, nonce, PKCE verifier — 256 random bits each) and keeps it in an <code>HttpOnly</code>, <code>Secure</code>,
+   <code>SameSite=Lax</code> cookie protected by Data Protection, for ten minutes, named after the application.</li>
+<li>The tier that holds the provider's settings builds the address the browser is sent to:
+   <code>OidcSignIn.AuthorizeUrlAsync(settings, new SsoAuthorizeRequest(state, nonce, codeChallenge))</code>. It receives the
+   PKCE <strong>challenge</strong> only — the verifier never leaves the browser-facing tier until the code comes back.</li>
+<li>The provider returns the browser with <code>code</code> and <code>state</code>. <code>SsoBrowserState.End(context, state)</code> gives the
+   challenge back once, only when that state is this sign-in's and it has not expired, and removes the cookie.
+   A local return address given at the start comes back with it; any other address is dropped.</li>
+<li>The settings-holding tier completes it: <code>OidcSignIn.CompleteAsync(settings, code, challenge)</code> exchanges the code
+   (with the verifier and, for a confidential client, the secret) and validates the id_token — the provider's
+   signature (ES256 or RS256, keys from its discovery document), issuer, audience, lifetime (two minutes of clock
+   skew) and nonce. It answers an <code>SsoIdentity</code>: issuer, subject, the user claim, e-mail, name. Link an account by
+   <strong>issuer + subject</strong>: a user name or an e-mail can change hands.</li>
+</ol>
+<p><strong>Failures carry a stable key</strong> (<code>SsoException.Code</code>) for a localized message: <code>sso.not_configured</code>,
+<code>sso.provider_unreachable</code>, <code>sso.token_exchange_failed</code> (the provider's error code is kept, its description is
+not), <code>sso.id_token_invalid</code>, <code>sso.nonce_mismatch</code>, <code>sso.request_invalid</code>.</p>
+<p><strong>Provider keys.</strong> The discovery document and keys are cached for 12 hours per authority. A token that names a
+key the client does not have (the provider rotated its keys) makes it read them again <strong>before</strong> judging that
+token — at most once every 30 seconds, so a stream of forged tokens cannot make it call the provider for each. If
+the provider cannot be read, the last keys read stay in use. The authority must be <code>https</code>; only a test or a local
+provider may set <code>SsoSettings.RequireHttps = false</code>.</p>
 <h2 id="upgrade-notes">Upgrade notes<a class="headerlink" href="#upgrade-notes" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Operators sign in once more after upgrading the AdminConsole.</strong> A console cookie issued before sessions carried a <code>sid</code> claim is rejected; the next request lands on the login page.</li>
