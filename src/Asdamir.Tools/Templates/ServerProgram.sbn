@@ -43,10 +43,13 @@ builder.Services
     .AddInteractiveServerComponents()
     .AddAsdamirConnectionSettings(builder.Configuration);
 
-// Health probes for the UI host. Liveness only — this tier holds no DB/startup dependency (it reaches
-// its data through the Gateway over HTTP), so it should stay up to render an error even if the backend
-// is down. Mapped below.
-builder.Services.AddHealthChecks();
+// Health probes for the UI host. This tier holds no database (it reaches its data through the Gateway), so
+// liveness asks nothing. Readiness asks one thing: have the texts been read once? Until then every page shows
+// its keys. It stops waiting after a minute (ready, degraded), so the Server can still show its own error page
+// when the Gateway is down. Mapped below.
+builder.Services.AddSingleton<{{ ServerNamespace }}.Services.LocalizationWarmupState>();
+builder.Services.AddHealthChecks()
+    .AddCheck<{{ ServerNamespace }}.Services.TextsLoadedHealthCheck>("texts", tags: ["ready"]);
 
 // OpenTelemetry traces + metrics → OTLP (opt-in via OpenTelemetry:Otlp:Endpoint or the standard
 // OTEL_EXPORTER_OTLP_ENDPOINT env var). On this UI tier the value is HttpClient instrumentation: calls to
@@ -280,16 +283,17 @@ app.MapStaticAssets();
 app.MapRazorComponents<{{ ServerNamespace }}.Components.App>()
     .AddInteractiveServerRenderMode(o => o.ContentSecurityFrameAncestorsPolicy = null); // asdamir:doctor require "ContentSecurityFrameAncestorsPolicy = null"
 
-// Liveness probes (anonymous) for container orchestration. The UI host has no readiness gate of its own;
-// /health/ready carries no checks (ready as soon as the process is up).
-app.MapHealthChecks("/health").AllowAnonymous();
+// Probes (anonymous) for container orchestration and start scripts. /health and /health/live answer as soon as
+// the process is up; /health/ready answers 200 once the texts were read (see the registration above).
+var healthAsksNothing = new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = _ => false };
+app.MapHealthChecks("/health", healthAsksNothing).AllowAnonymous(); // asdamir:doctor require "healthAsksNothing).AllowAnonymous()"
 app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
 {
     Predicate = _ => false,
 }).AllowAnonymous();
 app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
 {
-    Predicate = _ => false,
+    Predicate = check => check.Tags.Contains("ready"), // asdamir:doctor require "Predicate = check => check.Tags.Contains("
 }).AllowAnonymous();
 
 app.Run();

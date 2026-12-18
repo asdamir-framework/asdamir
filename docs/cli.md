@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.13.0` | — |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.37.0` | — |
+| `Asdamir.Tools` | `2.37.0` | `2.38.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -712,6 +712,18 @@ string; it can wrap an existing engine without changing its signature), register
 `IBackgroundRunService.EnqueueAsync(...)` and poll the status endpoint. Single-node today (see the
 [background-run fundamentals page](fundamentals/background-runs.md) for the HA caveat). Generated apps
 therefore pin **Asdamir.Core `1.4.0` / Data `1.3.0`** (the primitive's home).
+
+### `asdamir new app`: the Server's health probes
+
+The generated Server answers three anonymous probes. `/health` and `/health/live` answer 200 as soon as the
+process is up. `/health/ready` answers 200 once the Server has read its texts from the Gateway (Tools 2.38.0);
+until then it answers 503, because every page would show its text keys. If the Gateway cannot be reached for a
+minute, `/health/ready` answers 200 with the status *Degraded*: the Server then serves its own error page rather
+than being kept out of service. A read that brings no text counts as failed (the Gateway was not reachable):
+the Server asks again every few seconds, so one that started before its Gateway gets its texts as soon as the
+Gateway answers. Point a load balancer's readiness probe and a start script's wait at
+`/health/ready`, and its liveness probe at `/health/live`. (The Gateway's probes are `/gateway/health/live` and
+`/gateway/health/ready`.)
 
 ### `asdamir new app`: single sign-on (Entra ID, ADFS / Active Directory)
 

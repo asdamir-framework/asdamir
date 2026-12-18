@@ -486,6 +486,7 @@ public static class AppCommand
             ($"tests/{serverProject}.Tests/{serverProject}.Tests.csproj", "ServerTestsCsproj"),
             ($"tests/{serverProject}.Tests/HomePageRenderTests.cs",       "ServerTestsHome"),
             ($"tests/{serverProject}.Tests/Usings.cs",                    "ServerTestsUsings"),
+            ($"tests/{serverProject}.Tests/ReadinessTests.cs",            "ServerTestsReadiness"),
             ($"tests/{gatewayProject}.Tests/{gatewayProject}.Tests.csproj","GatewayTestsCsproj"),
             ($"tests/{gatewayProject}.Tests/SmokeFactory.cs",             "GatewayTestsSmokeFactory"),
             ($"tests/{gatewayProject}.Tests/HealthEndpointTests.cs",      "GatewayTestsHealth"),
