@@ -2533,8 +2533,8 @@ values above), after the current password was verified; a refusal is a <code>422
 <h2 id="single-sign-on-openid-connect">Single sign-on (OpenID Connect)<a class="headerlink" href="#single-sign-on-openid-connect" title="Permanent link">&para;</a></h2>
 <p>Core 2.13.0 and Web 2.21.0 ship the building blocks for signing in through a company's identity provider —
 <strong>Microsoft Entra ID</strong> (Azure AD), <strong>ADFS</strong> in front of an on-premises <strong>Active Directory</strong>, Keycloak, Okta — with
-the OpenID Connect authorization code flow and PKCE. The console and generated apps wire them in later releases;
-this section describes the blocks.</p>
+the OpenID Connect authorization code flow and PKCE. The console uses them (AppManagement), and a generated app in
+either mode from Tools 2.37.0 (see <code>docs/cli.md</code> → <em>single sign-on</em>); this section describes the blocks.</p>
 <p><strong>How an app decides.</strong> Two settings an application reads per request, so a change needs no restart:</p>
 <table>
 <thead>
