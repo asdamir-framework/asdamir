@@ -2845,7 +2845,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.39.0</code></td>
+<td><code>2.39.1</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -4310,6 +4310,9 @@ localization seed may be written in exactly ONE approved way — and <strong>AUD
 the same principle applied to permission grants. Anything else fails the build.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>seeds<span class="w"> </span>--path<span class="w"> </span>AppManagement/db<span class="w"> </span>--path<span class="w"> </span>src
 </code></pre></div>
+<p>A write inside a routine's body is the writer's own implementation and is not a seed. In a SQL Server script
+the routine is its batch (<code>GO</code>); in an Oracle script (Tools 2.39.1+) it is the PL/SQL unit, which ends at a
+line holding only <code>/</code> — so <code>CREATE OR REPLACE PROCEDURE … /</code> is exempt and a raw write after that line is not.</p>
 <p><strong>The canonical form</strong> — a <code>@Seed</code> table variable of <code>(N'Key', N'&lt;culture&gt;', N'Value')</code> tuples, fed through
 <code>dbo.LocalizationResource_UpsertValue</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="k">DECLARE</span><span class="w"> </span><span class="o">@</span><span class="n">Seed</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="p">([</span><span class="k">Key</span><span class="p">]</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="n">Culture</span><span class="p">]</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="n">Value</span><span class="p">]</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="k">MAX</span><span class="p">));</span>
