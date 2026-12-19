@@ -4,7 +4,7 @@
 
 ## Introduction
 
-Asdamir uses **Dapper** for data access — fast, explicit SQL with no change-tracking surprises — over a provider-agnostic connection abstraction so the same repository code runs against **SQL Server, Oracle or PostgreSQL**.
+Asdamir uses **Dapper** for data access — fast, explicit SQL with no change-tracking surprises — over a connection abstraction, so the same repository code runs against **SQL Server** and — with the `Asdamir.Data.Oracle` package — **Oracle Database** (23ai and later).
 
 ## Connection abstraction
 
@@ -23,6 +23,32 @@ public sealed class OrderRepository(IDbConnectionFactory factory)
 ```
 
 > The management app uses an async factory variant (`CreateAsync(ct)`) for its stores; pick the shape that matches your hosting.
+
+## Oracle (`Asdamir.Data.Oracle`, 0.9)
+
+A separate package, so an app on SQL Server does not carry the Oracle driver:
+
+```csharp
+builder.Services.AddOracleDataAccess(builder.Configuration);   // ConnectionStrings:Default
+```
+
+Its connections carry out the calls a repository already makes for SQL Server: `dbo.Order_Get` is called as
+`Order_Get`, a parameter `id` is bound to the procedure's `p_id`, each result set is an `OUT SYS_REFCURSOR`
+of the Oracle procedure (in the same order), a `Guid` is `RAW(16)`, a `bool` is `NUMBER(1)`, and text compares
+without regard to case. So the repository above runs unchanged; what is written for Oracle is the procedure:
+
+```sql
+CREATE OR REPLACE PROCEDURE Order_Get (p_id IN RAW, p_result OUT SYS_REFCURSOR) AS
+BEGIN
+  OPEN p_result FOR SELECT * FROM Orders WHERE Id = p_id;
+END;
+/
+```
+
+A parameter the procedure does not declare is refused by name. Scripts are applied with
+`asdamir db apply --provider oracle` (see the [CLI](../cli.md)). Three text comparisons differ from SQL Server's
+default collation: Oracle treats dotted `İ` as `i`, does not treat `ß` as `ss`, and does not ignore a trailing
+space. Before 1.0 the package's API may change; the generated-app templates do not use it yet.
 
 ## Conventions
 

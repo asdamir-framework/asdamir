@@ -18,7 +18,7 @@ asdamir new feature Product --fields "Name:string,Price:decimal,Stock:int"
 
 Asdamir gives you two things at once:
 
-1. **A framework** (five NuGet packages) so a new line-of-business app starts with auth, RBAC, validation, error handling, localization, configuration, observability, background jobs, a transactional outbox, opt-in billing and a FluentUI component library already wired and hardened — not as a to-do list.
+1. **A framework** (six NuGet packages) so a new line-of-business app starts with auth, RBAC, validation, error handling, localization, configuration, observability, background jobs, a transactional outbox, opt-in billing and a FluentUI component library already wired and hardened — not as a to-do list.
 2. **AppManagement** — a real control plane (Blazor admin console + REST API) that manages *all* your apps from one place: central identity, permissions, menus, localization, configuration and logs, scoped per app.
 
 ![.NET](https://img.shields.io/badge/.NET-10.0-512BD4)
@@ -31,7 +31,7 @@ Asdamir gives you two things at once:
 
 <!-- published-versions:begin — GENERATED from src/Asdamir.Tools/published-versions.json by
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
-> Status: stable. Open-core packages on nuget.org — `Asdamir.Core` `2.13.0`, `Asdamir.Data` `2.10.0`, `Asdamir.Payments` `1.3.2`, `Asdamir.Tools` `2.42.0`, `Asdamir.Web` `2.21.1`. Production-ready; semantic versioning —
+> Status: stable. Open-core packages on nuget.org — `Asdamir.Core` `2.13.0`, `Asdamir.Data` `2.10.0`, `Asdamir.Data.Oracle` `0.9.0`, `Asdamir.Payments` `1.3.2`, `Asdamir.Tools` `2.42.0`, `Asdamir.Web` `2.21.1`. Production-ready; semantic versioning —
 > breaking changes bump the major. The production-readiness features below are in place.
 <!-- published-versions:end -->
 
@@ -94,7 +94,7 @@ flowchart TB
 
 | Layer | What it is |
 |---|---|
-| **Framework** (`src/`) | Five NuGet packages — `Asdamir.Core`, `Asdamir.Data`, `Asdamir.Web`, `Asdamir.Payments`, `Asdamir.Tools` — referenced from any .NET 10 app. |
+| **Framework** (`src/`) | Six NuGet packages — `Asdamir.Core`, `Asdamir.Data`, `Asdamir.Data.Oracle`, `Asdamir.Web`, `Asdamir.Payments`, `Asdamir.Tools` — referenced from any .NET 10 app. |
 | **AppManagement** (`AppManagement/`) | `Asdamir.AdminConsole` (Blazor Web App) + `Asdamir.AdminConsole.Api` (REST backend). The control plane: app registry, identity/RBAC, localization, configuration, outbox, jobs and monitoring across managed apps. |
 
 ### Framework packages
@@ -103,6 +103,7 @@ flowchart TB
 |---|---|---|
 | **Asdamir.Core** | `Asdamir.Core.*` | Models, DTOs, contracts, modules, multi-tenancy, error handling, validation, JWT, AES-GCM encryption, authorization |
 | **Asdamir.Data** | `Asdamir.Data.*` | Dapper multi-DB repositories, DB-backed configuration, Hangfire jobs, transactional outbox + dispatchers |
+| **Asdamir.Data.Oracle** | `Asdamir.Data.Oracle` | Oracle Database (23ai+) behind `IDbConnectionFactory` — a separate package (0.9; the API may still change) |
 | **Asdamir.Web** | `Asdamir.Web.*` | Blazor + FluentUI components, API-backed localization, web security (JWT / Data Protection / CSP / rate limiting) |
 | **Asdamir.Payments** | `Asdamir.Payments.*` | Payment rails: Paddle (Merchant-of-Record) + crypto, webhook signature verification, subscription lifecycle |
 | **Asdamir.Tools** | `Asdamir.Tools.*` | The `asdamir` CLI: scaffolding, `audit lint`, `db apply`, `rollback`, `secrets`, `app register` |
@@ -273,7 +274,7 @@ deliberately absent; their absence is not an incomplete upload:
 For the same reason `--path AppManagement/src` is not runnable here (that tree is the commercial component
 and is not distributed); lint the open core with `--path src`, as above.
 
-Everything needed to **use** the framework is present — the five package sources, the docs and the LICENSE.
+Everything needed to **use** the framework is present — the six package sources, the docs and the LICENSE.
 What is missing is only what **produces** the distribution. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The repo name is `entframework` (kept on purpose); the product/brand is **Asdamir**.

@@ -17,6 +17,7 @@ sentence that was, when this was written, three releases stale.
 | --- | --- | --- |
 | `Asdamir.Core` | `2.13.0` | — |
 | `Asdamir.Data` | `2.10.0` | — |
+| `Asdamir.Data.Oracle` | `0.9.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.42.0` | — |
 | `Asdamir.Web` | `2.21.1` | — |
@@ -30,6 +31,17 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Data.Oracle 0.9.0] — 2026-12-20 — first publication of `Asdamir.Data.Oracle`
+
+### Added
+- **`Asdamir.Data.Oracle`** — Oracle Database (23ai and later) behind `IDbConnectionFactory`, as a sixth,
+  separate package so that an app on SQL Server does not carry the Oracle driver. `OracleConnectionFactory`'s
+  connections carry out the stored-procedure calls a repository makes for SQL Server unchanged: `dbo.X` is
+  called as `X`, a parameter `name` is bound to `p_name`, each result set is an `OUT SYS_REFCURSOR`, a `Guid`
+  is `RAW(16)` (`OracleGuid`), a `bool` is `NUMBER(1)`, text compares without regard to case.
+  `AddOracleDataAccess` registers it. See `docs/fundamentals/data-access.md` → Oracle.
+- **0.9, not 1.0:** the API may still change. The generated-app templates do not use it yet.
 
 ## [Tools 2.42.0] — 2026-12-20 — an Oracle vault: `rollback`, `rollback app` and `localization verify`
 

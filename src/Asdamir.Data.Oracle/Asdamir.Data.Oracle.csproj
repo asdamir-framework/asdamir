@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>true</IsPackable>
+    <!-- 0.9.0: first publication. Before 1.0 the API may change — it becomes 1.0 when the generated-app
+         templates run on it. -->
+    <Version>0.9.0</Version>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageReleaseNotes>0.9.0 — first publication. OracleConnectionFactory (IDbConnectionFactory for Oracle Database 23ai and later): the stored-procedure calls written for SQL Server run unchanged (dbo.X → X, parameter name → p_name, result sets as OUT SYS_REFCURSOR, Guid as RAW(16), bool as NUMBER(1), case-insensitive text comparison). AddOracleDataAccess registers it. Before 1.0 the API may change.</PackageReleaseNotes>
+    <AssemblyName>Asdamir.Data.Oracle</AssemblyName>
+    <RootNamespace>Asdamir.Data.Oracle</RootNamespace>
+    <PackageId>Asdamir.Data.Oracle</PackageId>
+    <Description>Oracle Database for Asdamir: a connection factory behind Asdamir.Core's IDbConnectionFactory whose connections run the framework's stored-procedure calls unchanged (result sets as REF CURSORs, Guid as RAW(16)). A separate package so that an app on SQL Server does not carry the Oracle driver.</Description>
+    <PackageTags>oracle;dapper;data-access;stored-procedures</PackageTags>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Asdamir.Core/Asdamir.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Oracle.ManagedDataAccess.Core" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>

@@ -40,6 +40,9 @@ internal static class PublishedVersions
     /// <summary>The published <c>Asdamir.Data</c> version a fresh generated app pins.</summary>
     internal static string Data => Of("Asdamir.Data");
 
+    /// <summary>Published version of <c>Asdamir.Data.Oracle</c> (the Oracle connection factory; a separate package).</summary>
+    internal static string DataOracle => Of("Asdamir.Data.Oracle");
+
     /// <summary>The published <c>Asdamir.Web</c> version a fresh generated app pins.</summary>
     internal static string Web => Of("Asdamir.Web");
 
