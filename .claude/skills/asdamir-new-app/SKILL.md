@@ -60,6 +60,12 @@ Notes:
   `asdamir new feature <Name> --fields "…"` — entity + page + menu, migration applied automatically; or
   `asdamir-new-entity` for the API-only slice). Undo the whole app with `asdamir rollback app MyPortal` (see Teardown).
 
+## AppManagement's vault on Oracle (`--vault-provider oracle`, Tools 2.40.0)
+- Commercial mode only. `register_<app>.sql` is then written as PL/SQL for an AsdamirVault on Oracle; apply it
+  with `asdamir db apply --provider oracle --migrations db/admin-onboarding` (connection in
+  `ConnectionStrings__Default`). The app's own database is SQL Server either way.
+- Refused: together with `--mode free` or `--billing`.
+
 ## Billing (opt-in `--billing`)
 - **Off by default.** `asdamir new app MyPortal --billing` adds an **end-user payment page** (`/billing`):
   plans + current subscription + checkout that **redirects to the tenant's Paddle hosted page** (pass-through

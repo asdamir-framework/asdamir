@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.13.0` | — |
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.39.1` | — |
+| `Asdamir.Tools` | `2.39.1` | `2.40.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -712,6 +712,33 @@ string; it can wrap an existing engine without changing its signature), register
 `IBackgroundRunService.EnqueueAsync(...)` and poll the status endpoint. Single-node today (see the
 [background-run fundamentals page](fundamentals/background-runs.md) for the HA caveat). Generated apps
 therefore pin **Asdamir.Core `1.4.0` / Data `1.3.0`** (the primitive's home).
+
+### `asdamir new app`: an AsdamirVault on Oracle (`--vault-provider`)
+
+A commercial app is registered by running `db/admin-onboarding/register_<app>.sql` against the AsdamirVault of
+your AppManagement. That script is written for the database product the vault runs on (Tools 2.40.0):
+
+```bash
+asdamir new app Shop --vault-provider oracle     # sqlserver is the default
+```
+
+- **`sqlserver`** (default): the T-SQL script, as before.
+- **`oracle`**: the same registration as one PL/SQL script — the app row, its permissions, the Admin role and
+  its grants, the starter admin, the Dashboard menu, the app's settings and its texts in three languages. It
+  writes the same rows as the SQL Server script. Apply it with the Oracle runner, the connection in the
+  environment:
+
+  ```bash
+  export ConnectionStrings__Default="User Id=…;Password=…;Data Source=//host:1521/SERVICE"
+  asdamir db apply --provider oracle --migrations db/admin-onboarding
+  ```
+
+  As on SQL Server it stops while the `<REPLACE_ME …>` client secret is still in it (here the variable is
+  `v_secret`), changes nothing that is already there when it runs again, and prints what it did (which of the
+  three starter-admin cases applied, whether the service key was registered).
+- The option says nothing about the app's **own** database, which is SQL Server.
+- Refused before anything is written (exit `64`): `--vault-provider oracle` with `--mode free` (a free-mode app
+  has no vault) and with `--billing` (the billing seed has no Oracle form yet); any other value.
 
 ### `asdamir new app`: the Server's health probes
 
@@ -1570,8 +1597,9 @@ Options: `--connection/-c` (full string, wins over the parts), `--server/-S`, `-
 
 ### Oracle (`--provider oracle`)
 
-The same runner for an Oracle schema (Oracle Database 23ai and later; Tools 2.39.0). **This is the runner only:**
-the framework's own schema and the generated apps' scripts are SQL Server scripts today — an Oracle schema is
+The same runner for an Oracle schema (Oracle Database 23ai and later; Tools 2.39.0). **It is the runner:** apart from a
+commercial app's registration script ([`--vault-provider oracle`](#asdamir-new-app-an-asdamirvault-on-oracle---vault-provider),
+Tools 2.40.0), the scripts of generated apps are SQL Server scripts today — an Oracle schema of your own is
 built from scripts you write.
 
 ```bash

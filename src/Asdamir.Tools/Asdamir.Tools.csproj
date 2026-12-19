@@ -57,7 +57,7 @@
          (Microsoft.* 10.0.15, OpenTelemetry 1.21.0, SqlClient 6.1.8, Microsoft.OpenApi 2.13.1). -->
     <!-- 2.35.1 (PATCH): a generated CRUD page marks its text and guid cells cell-long (the theme rule from
          Asdamir.Web 2.20.0, which new apps now pin), so one long value no longer widens the table past the window. -->
-    <Version>2.39.1</Version>
+    <Version>2.40.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Code generator and scaffolding tool for the Asdamir stack. Generates entity/DTO/repository/service/controller/test/migration sets that follow the framework's audited conventions out of the box.</Description>
     <PackageTags>cli;scaffolding;codegen;dotnet-tool;framework</PackageTags>
@@ -66,7 +66,8 @@
          until now, so a consumer reading the listing could not learn that the version they are pinned to has
          a known defect. It exists from 1.5.1 on; keep it to the CORRECTION a consumer must act on, not a
          feature list — the full entry lives in CHANGELOG.md. -->
-    <PackageReleaseNotes>2.39.1 — `asdamir audit seeds` reads an Oracle script the way it is written: a PL/SQL unit (CREATE OR REPLACE PROCEDURE up to the line holding only "/") is a routine body, so the text writer's own MERGE is no longer reported as an ad-hoc seed (AUD018); a raw write after that line still is.
+    <PackageReleaseNotes>2.40.0 — `asdamir new app --vault-provider sqlserver|oracle` (default sqlserver): with oracle, a commercial app's db/admin-onboarding/register_&lt;app&gt;.sql is a PL/SQL script for an AsdamirVault on Oracle that writes the same rows as the SQL Server script (apply with `asdamir db apply --provider oracle`). Refused with --mode free and with --billing. Nothing changes without the option.
+2.39.1 — `asdamir audit seeds` reads an Oracle script the way it is written: a PL/SQL unit (CREATE OR REPLACE PROCEDURE up to the line holding only "/") is a routine body, so the text writer's own MERGE is no longer reported as an ad-hoc seed (AUD018); a raw write after that line still is.
 2.39.0 — `asdamir db apply --provider oracle`: the journaled migration runner for an Oracle schema (23ai and later) — SQL*Plus-style scripts, a script and its journal row committed together, a procedure that does not compile fails its script, one apply at a time, DBMS_OUTPUT printed. The runner only: the framework's own schema is still SQL Server. The tool now carries the Oracle driver. 2.38.1 — `app doctor` reads every db/migrations folder of the app (root and the Gateway project): 2.37.0–2.38.0 looked only at the root and reported a migration an older app keeps under its Gateway project as missing.
 2.38.0 — a generated Server answers /health/ready only once it has read its texts (before: ready at once, first pages showed keys); after a minute without a reachable Gateway it answers ready but degraded. /health and /health/live are unchanged. An existing app: run `asdamir app doctor` (three Program.cs lines and the framework-owned LocalizationWarmupService.cs).
 2.36.1 — `audit lint` and `audit localization` take a repeated --path like `audit permissions` and `audit seeds`; a generated app's run-tests.sh runs the four audits and is red when one fails (a missing tool or an unknown gate is a loud skip; ASDAMIR_REQUIRE_AUDIT=1 makes it red).

@@ -82,6 +82,9 @@ public static class AppCommand
         var noSecretsOpt = new Option<bool>(new[] { "--no-secrets" },
             description: "Skip auto-configuring the Gateway's dev user-secrets (CSPRNG Jwt:Key [free mode] / the app's service key App:ServiceKeyPem [commercial] + Security:EncryptionKey + ConnectionStrings:Default). By default `new app` writes them so the app is run-ready; pass this to manage secrets yourself.",
             getDefaultValue: () => false);
+        var vaultProviderOpt = new Option<string>(new[] { "--vault-provider" },
+            description: "Commercial mode: the database product the AsdamirVault of your AppManagement runs on — 'sqlserver' (default) or 'oracle'. It decides the form of db/admin-onboarding/register_<app>.sql, which is run against that vault (for Oracle: asdamir db apply --provider oracle). The app's own database is not affected.",
+            getDefaultValue: () => "sqlserver");
         var noDbOpt = new Option<bool>(new[] { "--no-db" },
             description: "Skip creating the database + applying migrations. By default (when a SQL password was supplied) `new app` runs `db apply --create-database` so the app is ready to run; pass this to scaffold files only (offline / CI / review-first).",
             getDefaultValue: () => false);
@@ -90,7 +93,7 @@ public static class AppCommand
         {
             nameArg, outputOpt, namespaceOpt, localFeedOpt, frameworkVersionOpt,
             serverNameOpt, apiNameOpt, databaseOpt, dbServerOpt, connStringOpt, gatewayUrlOpt,
-            adminEmailOpt, adminPasswordOpt, yesOpt, modeOpt, billingOpt, noSecretsOpt, noDbOpt,
+            adminEmailOpt, adminPasswordOpt, yesOpt, modeOpt, billingOpt, noSecretsOpt, noDbOpt, vaultProviderOpt,
         };
 
         // ctx.ExitCode, never Environment.Exit — see ExitCodes. Environment.Exit kills the process from
@@ -118,7 +121,8 @@ public static class AppCommand
                 Mode: r.GetValueForOption(modeOpt) ?? "commercial",
                 Billing: r.GetValueForOption(billingOpt),
                 NoSecrets: r.GetValueForOption(noSecretsOpt),
-                NoDb: r.GetValueForOption(noDbOpt)));
+                NoDb: r.GetValueForOption(noDbOpt),
+                VaultProvider: r.GetValueForOption(vaultProviderOpt) ?? "sqlserver"));
         });
         return appCmd;
     }
@@ -160,7 +164,7 @@ public static class AppCommand
         string Name, DirectoryInfo Output, string NsOverride, string LocalFeed, string FrameworkVersion,
         string ServerName, string ApiName, string Database, string DbServer,
         string ConnString, string GatewayUrl, string AdminEmail, string AdminPassword, bool Yes,
-        string Mode, bool Billing, bool NoSecrets, bool NoDb);
+        string Mode, bool Billing, bool NoSecrets, bool NoDb, string VaultProvider = "sqlserver");
 
     // Published Asdamir.* pins the generated app gets by default (restored from nuget.org).
     //
@@ -188,6 +192,25 @@ public static class AppCommand
         if (!isFreeMode && !string.Equals(raw.Mode, "commercial", StringComparison.OrdinalIgnoreCase))
         {
             Console.Error.WriteLine("--mode must be 'free' or 'commercial'.");
+            return ExitCodes.Usage;
+        }
+
+        // The product of the control plane's vault decides the dialect of what is run AGAINST that vault.
+        var vaultIsOracle = string.Equals(raw.VaultProvider, "oracle", StringComparison.OrdinalIgnoreCase);
+        if (!vaultIsOracle && !string.Equals(raw.VaultProvider, "sqlserver", StringComparison.OrdinalIgnoreCase))
+        {
+            Console.Error.WriteLine("--vault-provider must be 'sqlserver' or 'oracle'.");
+            return ExitCodes.Usage;
+        }
+        if (vaultIsOracle && isFreeMode)
+        {
+            Console.Error.WriteLine("--vault-provider applies to commercial mode only: a free-mode app has no AsdamirVault. Nothing was written.");
+            return ExitCodes.Usage;
+        }
+        if (vaultIsOracle && raw.Billing)
+        {
+            // Never a SQL Server seed handed to an Oracle vault: say what is missing instead.
+            Console.Error.WriteLine("--billing with --vault-provider oracle is not available yet: the billing seed has no Oracle form. Generate the app without --billing. Nothing was written.");
             return ExitCodes.Usage;
         }
 
@@ -569,7 +592,7 @@ public static class AppCommand
             // Commercial ONLY: the AppManagement onboarding script (run against the AsdamirVault DB, not
             // this app's) — registers the app + seeds its central AppId-scoped management data. A free app
             // has no control plane, so this is not emitted there.
-            written += WriteRendered(appRoot, $"db/admin-onboarding/register_{model.AppNameLower}.sql", "AppAdminOnboarding", model);
+            written += WriteRendered(appRoot, $"db/admin-onboarding/register_{model.AppNameLower}.sql", vaultIsOracle ? "AppAdminOnboardingOracle" : "AppAdminOnboarding", model);
             // Passes the caller's language on to AppManagement (sign-in, password change, billing refusals).
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Http/ForwardCultureHandler.cs", "GatewayForwardCultureHandler", model);
             written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/CultureForwardingTests.cs", "GatewayTestsCultureForwarding", model);
@@ -755,10 +778,12 @@ public static class AppCommand
         // The registration script ships with a placeholder client secret and REFUSES to run (THROW) until it
         // is replaced — so the step that replaces it has to be here, before the step that runs the script.
         Console.WriteLine($"  {step++}. Put the app's ENCRYPTED client secret into db/admin-onboarding/register_{model.AppNameLower}.sql");
-        Console.WriteLine($"     (replace the <REPLACE_ME …> value of @ClientSecretEnc — the script aborts while the placeholder is there):");
+        Console.WriteLine($"     (replace the <REPLACE_ME …> value of {(vaultIsOracle ? "v_secret" : "@ClientSecretEnc")} — the script aborts while the placeholder is there):");
         Console.WriteLine($"       asdamir secrets encrypt --value \"<a raw client secret, 20+ chars>\" --key \"<AppManagement's Security:EncryptionKey>\"");
         Console.WriteLine($"  {step++}. Register + seed in AppManagement: run db/admin-onboarding/register_{model.AppNameLower}.sql");
         Console.WriteLine($"     against AsdamirVault — registers the app + seeds its users/roles/permissions/menus/config/localization (AppId-scoped).");
+        if (vaultIsOracle)
+            Console.WriteLine($"     The vault is Oracle: asdamir db apply --provider oracle --migrations db/admin-onboarding   (connection in ConnectionStrings__Default)");
         Console.WriteLine($"  {step++}. AppManagement must sign with an asymmetric key (Jwt:SigningKeyPem — `asdamir secrets new-signing-key`): this Gateway");
         Console.WriteLine($"     trusts only the keys it publishes. If AppManagement still signs with a shared Jwt:Key, every call after login is a 401.");
         Console.WriteLine($"  {step++}. ./restart-{model.AppNameLower}.sh              # starts both tiers → open {model.ServerUrl}/ (the UI)");

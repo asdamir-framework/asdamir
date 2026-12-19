@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.13.0` | — |
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.39.1` | — |
+| `Asdamir.Tools` | `2.39.1` | `2.40.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,20 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.40.0] — 2026-12-19 — `new app --vault-provider oracle`: a commercial app's registration script for an Oracle vault
+
+### Added
+- **`asdamir new app <Name> --vault-provider sqlserver|oracle`** (default `sqlserver`). With `oracle`,
+  `db/admin-onboarding/register_<app>.sql` is one PL/SQL script for an AsdamirVault that runs on Oracle: it
+  registers the app and seeds its permissions, Admin role and grants, starter admin, Dashboard menu, settings
+  and texts (tr-TR / en-US / ru-RU) — the same rows the SQL Server script writes. Apply it with
+  `asdamir db apply --provider oracle --migrations db/admin-onboarding`. It refuses to run with the placeholder
+  client secret, and a second run changes nothing that is already there.
+- Refused before anything is written (exit 64): `--vault-provider oracle` together with `--mode free` or
+  `--billing` (the billing seed has no Oracle form yet), and any other value.
+- Nothing changes without the option. The app's own database is SQL Server in both cases. See `docs/cli.md` →
+  `asdamir new app`: an AsdamirVault on Oracle.
 
 ## [Data 2.10.0] — 2026-12-19 — the database settings source can read an Oracle table
 
