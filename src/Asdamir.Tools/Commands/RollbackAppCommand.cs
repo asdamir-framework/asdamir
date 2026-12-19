@@ -99,6 +99,15 @@ public static class RollbackAppCommand
         var dbName = !string.IsNullOrWhiteSpace(database) ? database.Trim()
                    : (TryGetCatalog(effectiveConn) ?? name);
 
+        // An app whose own database is Oracle: its "database" is a schema this command did not create and does
+        // not drop (DROP DATABASE is SQL Server's). The step is left out and said so below.
+        var appDbIsOracle = AppCommand.DatabaseIsOracle(appRoot);
+        if (appDbIsOracle)
+        {
+            effectiveConn = "";
+            Console.WriteLine("App DB (Oracle): the app's schema is NOT dropped by this command — drop its objects, or the user, by hand.");
+        }
+
         // 2) Fail-closed: never drop the control plane or a system database.
         if (ProtectedDatabases.Contains(dbName))
         {
@@ -121,10 +130,10 @@ public static class RollbackAppCommand
 
         // The DB step runs whenever we resolved a connection (flags OR the Gateway user-secret) — otherwise it's
         // skipped + reported (never attempted with integrated security, which fails on Linux/macOS).
-        var hasDbTarget = !string.IsNullOrWhiteSpace(effectiveConn)
+        var hasDbTarget = !appDbIsOracle && (!string.IsNullOrWhiteSpace(effectiveConn)
                        || !string.IsNullOrWhiteSpace(user)
                        || !string.IsNullOrWhiteSpace(database)
-                       || !string.Equals(server, "localhost", StringComparison.OrdinalIgnoreCase);
+                       || !string.Equals(server, "localhost", StringComparison.OrdinalIgnoreCase));
         var masterConn = hasDbTarget ? BuildMasterConnection(effectiveConn, server, dbName, user, password) : null;
 
         // 4) Probe for the confirmation screen (best-effort — a probe failure never blocks the report).

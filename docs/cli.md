@@ -23,7 +23,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `0.9.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.42.0` | — |
+| `Asdamir.Tools` | `2.42.0` | `2.43.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -714,6 +714,36 @@ string; it can wrap an existing engine without changing its signature), register
 [background-run fundamentals page](fundamentals/background-runs.md) for the HA caveat). Generated apps
 therefore pin **Asdamir.Core `1.4.0` / Data `1.3.0`** (the primitive's home).
 
+### `asdamir new app`: the app's own database on Oracle (`--db oracle`)
+
+A commercial app's **own** database can be Oracle Database (23ai and later; Tools 2.43.0):
+
+```bash
+asdamir new app Shop --db oracle --connection-string "User Id=shop;Password=…;Data Source=//host:1521/SERVICE"
+```
+
+- **What is written for Oracle:** `db/migrations` (the demo table and its procedures, the demo rows, the
+  background-run store) as PL/SQL; the Gateway references `Asdamir.Data.Oracle` and registers its connection
+  factory (`AddOracleDataAccess`); its readiness check opens an Oracle connection.
+- **The generated C# is the same.** A repository still calls `dbo.Orders_Insert` with `@`-less parameter
+  names; the Oracle connection carries the call out (`Orders_Insert`, `p_Number`, a result set as a cursor).
+  See [Data Access → Oracle](fundamentals/data-access.md).
+- **`new entity` / `new feature`** read the product from the app (`.asdamir/template.json`, `"database"`) and
+  write the entity's migration as PL/SQL: `NVARCHAR2`, `NUMBER(10)` / `NUMBER(19)` / `NUMBER(18, 4)`,
+  `NUMBER(1)` for a bool, `TIMESTAMP(7)`, `RAW(16)` for a Guid. A table or column whose name Oracle reserves
+  (`Order`, `Number`, `Size`, `Rows`, …) is written quoted. Apply with
+  `asdamir db apply --provider oracle --migrations src/<App>.Gateway/db/migrations`.
+- **The database is a schema that already exists** (a user): there is no `--create-database`, and `new app`
+  asks for no SQL login. With `--connection-string` the migrations are applied; without it the files are
+  written and the command to run is printed.
+- **The vault follows:** `--vault-provider` defaults to `oracle` when `--db` is `oracle`. Say
+  `--vault-provider sqlserver` for an Oracle app that registers with a SQL Server vault.
+- **An empty text is NULL on Oracle:** a required text column refuses `''`, which SQL Server accepts.
+- **Not available yet on an Oracle app** (each says so and writes nothing, or leaves the step out):
+  `--mode free` (refused), `add field` (refused), the table step of `rollback <Name>` and the database step
+  of `rollback app` (left out, with what to drop by hand).
+- `app doctor` compares an Oracle app with a reference generated for Oracle.
+
 ### `asdamir new app`: an AsdamirVault on Oracle (`--vault-provider`)
 
 A commercial app is registered by running `db/admin-onboarding/register_<app>.sql` against the AsdamirVault of
@@ -755,7 +785,7 @@ asdamir new app Shop --vault-provider oracle     # sqlserver is the default
   (`rollback app` after the folder is gone, `localization verify --path` outside an app). For
   `localization verify` an Oracle vault is named by a full connection string (`--connection`, or
   `$ASDAMIR_VAULT_CONNECTION`); `--server` / `--database` / `--user` describe a SQL Server and are refused.
-- The option says nothing about the app's **own** database, which is SQL Server.
+- The app's **own** database is chosen separately, with [`--db`](#asdamir-new-app-the-apps-own-database-on-oracle---db-oracle).
 - Refused before anything is written (exit `64`): `--vault-provider oracle` with `--mode free` (a free-mode app
   has no vault); any other value.
 

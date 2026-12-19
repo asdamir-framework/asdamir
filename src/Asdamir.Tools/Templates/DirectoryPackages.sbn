@@ -57,6 +57,10 @@
          inside Asdamir.Core, not separate packages. -->
     <PackageVersion Include="Asdamir.Core" Version="{{ CoreVersion }}" />
     <PackageVersion Include="Asdamir.Data" Version="{{ DataVersion }}" />
+{{ if IsOracle ~}}
+    <!-- The app's own database is Oracle: the connection factory (and the Oracle driver it brings). -->
+    <PackageVersion Include="Asdamir.Data.Oracle" Version="{{ DataOracleVersion }}" />
+{{ end ~}}
     <PackageVersion Include="Asdamir.Web" Version="{{ WebVersion }}" />
 {{ if HasLocalBilling ~}}
     <!-- Free-mode (Model B) billing only: the app-local billing store + payment rails.

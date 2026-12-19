@@ -124,7 +124,9 @@ public static class RollbackCommand
         var addFieldMigs = GlobMigrations(gatewayDir, $"_to_{pluralLower}.sql").ToList(); // *__add_<field>_to_<plural>.sql
 
         // 2) DB inventory (only when the matching connection is given).
-        var appConn = BuildAppConnection(connection, server, database, user, password);
+        // An app whose own database is Oracle: the table step below is SQL Server code, so it is not tried.
+        var appDbIsOracle = AppCommand.DatabaseIsOracle(appRoot);
+        var appConn = appDbIsOracle ? null : BuildAppConnection(connection, server, database, user, password);
         var appCode = Path.GetFileNameWithoutExtension(Directory.GetFiles(appRoot, "*.sln").FirstOrDefault() ?? "");
         bool tableExists, appRegistered, permExists;
         int journalRows, menuCount, grantCount;
@@ -159,7 +161,9 @@ public static class RollbackCommand
         foreach (var f in codeFiles) Console.WriteLine($"    {Path.GetRelativePath(appRoot, f)}");
         if (codeFiles.Count == 0) Console.WriteLine("    (none found)");
         Console.WriteLine(appConn is null
-            ? "  App DB: SKIP — no --connection (table/journal not removed)"
+            ? appDbIsOracle
+                ? $"  App DB (Oracle): NOT removed by this command — drop it by hand: DROP TABLE {OracleNames.Identifier(plural)}; delete its rows from SchemaMigrations; drop the {plural}_* procedures"
+                : "  App DB: SKIP — no --connection (table/journal not removed)"
             : tableExists || journalRows > 0
                 ? tableDrop.Drop
                     ? $"  App DB: DROP TABLE dbo.{plural}{(tableExists ? "" : " (absent — skip)")} + its 5 CRUD procedures + {journalRows} journal row(s)"

@@ -60,6 +60,14 @@ Notes:
   `asdamir new feature <Name> --fields "…"` — entity + page + menu, migration applied automatically; or
   `asdamir-new-entity` for the API-only slice). Undo the whole app with `asdamir rollback app MyPortal` (see Teardown).
 
+## The app's own database on Oracle (`--db oracle`, Tools 2.43.0)
+- Commercial mode only. The app's schema and every `new entity` migration are PL/SQL; the Gateway uses
+  `Asdamir.Data.Oracle`; the generated C# is unchanged. The schema (a user) must exist; pass
+  `--connection-string` to have the migrations applied, or run
+  `asdamir db apply --provider oracle --migrations db/migrations`.
+- `--vault-provider` then defaults to `oracle`.
+- Not available yet: `--mode free`, `add field`, the database steps of `rollback`.
+
 ## AppManagement's vault on Oracle (`--vault-provider oracle`, Tools 2.40.0)
 - Commercial mode only. `register_<app>.sql` is then written as PL/SQL for an AsdamirVault on Oracle; apply it
   with `asdamir db apply --provider oracle --migrations db/admin-onboarding` (connection in

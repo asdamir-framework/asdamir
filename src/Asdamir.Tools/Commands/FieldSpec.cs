@@ -29,6 +29,67 @@ public sealed record FieldSpec(
             1 => Name.ToLowerInvariant(),
             _ => char.ToLowerInvariant(Name[0]) + Name[1..],
         };
+
+    /// <summary>The column's type on Oracle — the type <c>Asdamir.Data.Oracle</c> reads back as <see cref="CSharpType"/>.</summary>
+    public string OracleType => OracleNames.ColumnType(SqlType);
+
+    /// <summary>The type of a PL/SQL parameter that carries this column (a parameter declares no size or precision).</summary>
+    public string OracleParameterType => OracleNames.ParameterType(SqlType);
+
+    /// <summary>The column's name as an Oracle script writes it: quoted when Oracle reserves the word, plain otherwise.</summary>
+    public string OracleName => OracleNames.Identifier(Name);
+}
+
+/// <summary>What the generated Oracle scripts need to know about names and types.</summary>
+public static class OracleNames
+{
+    // Oracle's reserved words (V$RESERVED_WORDS, RESERVED = 'Y'): a table or column cannot carry one of these
+    // names unless it is quoted. A quoted name is case-sensitive, so only these are quoted — every other
+    // identifier stays plain (and case-insensitive).
+    private static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ACCESS", "ADD", "ALL", "ALTER", "AND", "ANY", "AS", "ASC", "AUDIT", "BETWEEN", "BY", "CHAR", "CHECK",
+        "CLUSTER", "COLUMN", "COLUMN_VALUE", "COMMENT", "COMPRESS", "CONNECT", "CREATE", "CURRENT", "DATE",
+        "DECIMAL", "DEFAULT", "DELETE", "DESC", "DISTINCT", "DROP", "ELSE", "EXCLUSIVE", "EXISTS", "FILE",
+        "FLOAT", "FOR", "FROM", "GRANT", "GROUP", "HAVING", "IDENTIFIED", "IMMEDIATE", "IN", "INCREMENT",
+        "INDEX", "INITIAL", "INSERT", "INTEGER", "INTERSECT", "INTO", "IS", "LEVEL", "LIKE", "LOCK", "LONG",
+        "MAXEXTENTS", "MINUS", "MLSLABEL", "MODE", "MODIFY", "NESTED_TABLE_ID", "NOAUDIT", "NOCOMPRESS", "NOT",
+        "NOWAIT", "NULL", "NUMBER", "OF", "OFFLINE", "ON", "ONLINE", "OPTION", "OR", "ORDER", "PCTFREE",
+        "PRIOR", "PUBLIC", "RAW", "RENAME", "RESOURCE", "REVOKE", "ROW", "ROWID", "ROWNUM", "ROWS", "SELECT",
+        "SESSION", "SET", "SHARE", "SIZE", "SMALLINT", "START", "SUCCESSFUL", "SYNONYM", "SYSDATE", "TABLE",
+        "THEN", "TO", "TRIGGER", "UID", "UNION", "UNIQUE", "UPDATE", "USER", "VALIDATE", "VALUES", "VARCHAR",
+        "VARCHAR2", "VIEW", "WHENEVER", "WHERE", "WITH",
+    };
+
+    /// <summary>The identifier as an Oracle script writes it.</summary>
+    /// <param name="name">A table or column name (already validated as an identifier).</param>
+    public static string Identifier(string name) => Reserved.Contains(name) ? $"\"{name}\"" : name;
+
+    /// <summary>The Oracle column type for a generated SQL Server column type.</summary>
+    /// <param name="sqlServerType">One of the types <see cref="FieldSpecParser"/> produces.</param>
+    public static string ColumnType(string sqlServerType) => sqlServerType switch
+    {
+        "NVARCHAR(500)" => "NVARCHAR2(500)",
+        "INT" => "NUMBER(10)",
+        "BIGINT" => "NUMBER(19)",
+        "BIT" => "NUMBER(1)",
+        "DECIMAL(18, 4)" => "NUMBER(18, 4)",
+        "DATETIME2" => "TIMESTAMP(7)",
+        "UNIQUEIDENTIFIER" => "RAW(16)",
+        _ => throw new ArgumentException($"No Oracle type is known for the column type '{sqlServerType}'."),
+    };
+
+    /// <summary>The PL/SQL parameter type for a generated SQL Server column type.</summary>
+    /// <param name="sqlServerType">One of the types <see cref="FieldSpecParser"/> produces.</param>
+    public static string ParameterType(string sqlServerType) => sqlServerType switch
+    {
+        "NVARCHAR(500)" => "NVARCHAR2",
+        "INT" or "BIGINT" or "BIT" or "DECIMAL(18, 4)" => "NUMBER",
+        // Not TIMESTAMP: a parameter declared TIMESTAMP rounds what it is given to microseconds.
+        "DATETIME2" => "TIMESTAMP_UNCONSTRAINED",
+        "UNIQUEIDENTIFIER" => "RAW",
+        _ => throw new ArgumentException($"No Oracle type is known for the column type '{sqlServerType}'."),
+    };
 }
 
 /// <summary>

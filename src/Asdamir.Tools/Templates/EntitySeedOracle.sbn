@@ -1,0 +1,22 @@
+-- V{{ MigrationStamp }} — sample seed for {{ TableName }} (ORACLE)
+-- Generated on {{ GeneratedAtUtc }} by `asdamir new entity {{ EntityName }}`.
+--
+-- Seeds 3 sample rows so the {{ EntityName }} grid is not empty on first run. Adds them only while the default
+-- tenant has no {{ TableName }} yet, so running it again never duplicates. TenantId 'default' matches the `tid`
+-- the app's tokens carry, so the rows show in the UI. NOTE: any *Id field gets a placeholder number — point it
+-- at a real parent row if {{ EntityName }} references another entity.
+SET DEFINE OFF
+
+DECLARE
+  v_n NUMBER;
+BEGIN
+  SELECT COUNT(*) INTO v_n FROM {{ OracleTable }} WHERE TenantId = N'default';
+  IF v_n = 0 THEN
+{{ for r in SeedRows ~}}
+    INSERT INTO {{ OracleTable }} (TenantId, {{ for f in Fields }}{{ f.OracleName }}, {{ end }}CreatedAtUtc)
+    VALUES (N'default', {{ for f in Fields ~}}{{ if f.CSharpType == "string" || f.CSharpType == "string?" }}N'Sample {{ f.Name }} {{ r.Index }}'{{ else if f.CSharpType == "int" || f.CSharpType == "long" || f.CSharpType == "int?" || f.CSharpType == "long?" }}{{ r.IntVal }}{{ else if f.CSharpType == "decimal" || f.CSharpType == "decimal?" }}{{ r.DecVal }}{{ else if f.CSharpType == "bool" || f.CSharpType == "bool?" }}1{{ else if f.CSharpType == "DateTime" || f.CSharpType == "DateTime?" }}SYS_EXTRACT_UTC(SYSTIMESTAMP){{ else if f.CSharpType == "Guid" || f.CSharpType == "Guid?" }}SYS_GUID(){{ else }}NULL{{ end }}, {{ end ~}}SYS_EXTRACT_UTC(SYSTIMESTAMP));
+{{ end ~}}
+  END IF;
+  DBMS_OUTPUT.PUT_LINE('{{ TableName }}: sample data seeded.');
+END;
+/

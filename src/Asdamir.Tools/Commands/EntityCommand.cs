@@ -208,6 +208,9 @@ public static class EntityCommand
                : name;
         var pluralLower = NameHelper.Pluralize(name).ToLowerInvariant();
 
+        // The product of the app's own database (recorded by `new app --db`): it decides the migration's dialect.
+        var appDbIsOracle = AppCommand.DatabaseIsOracle(FeatureCommand.FindAppRoot(output));
+
         var model = new
         {
             EntityName = name,                // "Customer"
@@ -215,6 +218,7 @@ public static class EntityCommand
             EntityPlural = NameHelper.Pluralize(name),   // "Customers"
             EntityPluralLower = pluralLower,             // "customers"
             TableName = NameHelper.Pluralize(name),      // "Customers"
+            OracleTable = OracleNames.Identifier(NameHelper.Pluralize(name)),   // quoted only when Oracle reserves the word
             Namespace = ns,                   // root namespace
             Fields = fields,
             GeneratedAtUtc = DateTime.UtcNow.ToString("u"),
@@ -243,10 +247,10 @@ public static class EntityCommand
             ($"Controllers/{NameHelper.Pluralize(name)}Controller.cs",          "Controller"),
             ($"Validators/{name}DtoValidator.cs",                    "Validator"),
             ($"Tests/{name}Tests.cs",                                "Tests"),
-            ($"db/migrations/V{model.MigrationStamp}__create_{pluralLower}.sql", "Migration"),
+            ($"db/migrations/V{model.MigrationStamp}__create_{pluralLower}.sql", appDbIsOracle ? "MigrationOracle" : "Migration"),
             // Idempotent sample-seed so the new entity's grid isn't empty on first run. Same stamp as
             // the create migration; "create" sorts before "seed" so the table exists when it runs.
-            ($"db/migrations/V{model.MigrationStamp}__seed_{pluralLower}.sql", "EntitySeed"),
+            ($"db/migrations/V{model.MigrationStamp}__seed_{pluralLower}.sql", appDbIsOracle ? "EntitySeedOracle" : "EntitySeed"),
         };
 
         // The entity is scaffolded from its project dir (e.g. <app>/src/<App>.Gateway). xUnit test
@@ -296,7 +300,7 @@ public static class EntityCommand
         // user would pass to a manual `db apply` (shown in the skip / failure notes so they're never stuck).
         var appRoot = FeatureCommand.FindAppRoot(output);
         var migRel = appRoot is not null ? Path.GetRelativePath(appRoot, migDir.FullName).Replace('\\', '/') : "db/migrations";
-        var applyCmd = $"asdamir db apply --migrations {migRel}";
+        var applyCmd = appDbIsOracle ? $"asdamir db apply --provider oracle --migrations {migRel}" : $"asdamir db apply --migrations {migRel}";
 
         if (noDb)
         {
@@ -316,7 +320,9 @@ public static class EntityCommand
 
         if (testNote.Length > 0) Console.WriteLine($"  {testNote} · applying migration via db apply…");
         Console.WriteLine();
-        var dbExit = await DbApplyCommand.RunAsync(effectiveConn, server, database, user, password, migDir, createDatabase: false);
+        var dbExit = appDbIsOracle
+            ? await DbApplyCommand.RunAsync(effectiveConn, server, "", "", "", migDir, createDatabase: false, "oracle")
+            : await DbApplyCommand.RunAsync(effectiveConn, server, database, user, password, migDir, createDatabase: false);
         if (dbExit != 0)
         {
             Console.Error.WriteLine();
@@ -339,7 +345,7 @@ public static class EntityCommand
         "Controller" => "Controller",
         "Validator" => "Validator",
         "Tests" => "Tests",
-        "Migration" or "EntitySeed" => "Migration",
+        "Migration" or "EntitySeed" or "MigrationOracle" or "EntitySeedOracle" => "Migration",
         _ => template,
     };
 

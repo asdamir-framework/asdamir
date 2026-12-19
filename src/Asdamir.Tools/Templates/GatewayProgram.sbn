@@ -162,11 +162,19 @@ if (!string.IsNullOrWhiteSpace(dbConnString))
     {
         try
         {
+{{ if IsOracle ~}}
+            // Readiness probe of the app's OWN (Oracle) database: opens a connection the way the app does.
+            using var conn = await new Asdamir.Data.Oracle.OracleConnectionFactory(dbConnString).CreateAsync(ct);
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT 1 FROM dual";
+            cmd.ExecuteScalar();
+{{ else ~}}
             await using var conn = new SqlConnection(dbConnString); // audit-lint:ignore AUD002 readiness probe: a SELECT 1 ping of the app's OWN DB, not business data access (no tenant factory needed here)
             await conn.OpenAsync(ct);
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = "SELECT 1";
             await cmd.ExecuteScalarAsync(ct);
+{{ end ~}}
             return Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy("Database reachable.");
         }
         catch (Exception ex)
@@ -448,7 +456,13 @@ builder.Services.AddHttpClient(AppLogForwardSink.HttpClientName, c =>
 // Data access goes through the canonical IDbConnectionFactory (Asdamir.Core.Contracts), registered
 // here by AddDataAccess. Controllers/repositories inject IDbConnectionFactory and call CreateAsync(ct)
 // — never `new SqlConnection` (audit-lint AUD002). Set ConnectionStrings:Default via user-secrets / env.
+{{ if IsOracle ~}}
+// The app's own database is Oracle: Asdamir.Data.Oracle's factory carries out the same stored-procedure calls
+// the repositories make (dbo.X → X, @name → p_name, result sets as REF CURSORs).
+Asdamir.Data.Oracle.OracleDataAccessServiceCollectionExtensions.AddOracleDataAccess(builder.Services, dbConnString ?? string.Empty);
+{{ else ~}}
 builder.Services.AddDataAccess(dbConnString ?? string.Empty);
+{{ end ~}}
 
 // Multi-tenancy: the generated repositories inject ITenantContext to scope every query by TenantId.
 //

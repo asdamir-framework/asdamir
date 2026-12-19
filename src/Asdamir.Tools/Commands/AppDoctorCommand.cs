@@ -111,7 +111,8 @@ public static class AppDoctorCommand
         var reference = Path.Combine(Path.GetTempPath(), "asdamir-doctor-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var generated = await GenerateReferenceAsync(reference, name, mode, billing, server, gateway).ConfigureAwait(false);
+            var generated = await GenerateReferenceAsync(reference, name, mode, billing, server, gateway,
+                AppCommand.DatabaseIsOracle(root), AppCommand.VaultIsOracle(root)).ConfigureAwait(false);
             if (generated is null) return ExitCodes.Internal;
 
             var all = Compare(root, generated, gateway, server);
@@ -183,7 +184,8 @@ public static class AppDoctorCommand
     }
 
     // Generates the reference with the real `new app` path — quietly: its own progress is not this command's output.
-    private static async Task<string?> GenerateReferenceAsync(string into, string name, string mode, bool billing, string server, string gateway)
+    private static async Task<string?> GenerateReferenceAsync(string into, string name, string mode, bool billing, string server, string gateway,
+        bool databaseIsOracle = false, bool vaultIsOracle = false)
     {
         Directory.CreateDirectory(into);
         var args = new List<string>
@@ -192,6 +194,10 @@ public static class AppDoctorCommand
             "--no-secrets", "--no-db", "--yes",
         };
         if (billing) args.Add("--billing");
+        // The reference is generated for the same database products the app records — an Oracle app compared
+        // with a SQL Server reference would be told it lacks every SQL Server script.
+        if (databaseIsOracle) { args.Add("--db"); args.Add("oracle"); }
+        if (!string.Equals(mode, "free", StringComparison.OrdinalIgnoreCase)) { args.Add("--vault-provider"); args.Add(vaultIsOracle ? "oracle" : "sqlserver"); }
 
         var (stdout, stderr) = (Console.Out, Console.Error);
         var captured = new StringWriter();

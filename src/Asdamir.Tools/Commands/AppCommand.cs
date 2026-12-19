@@ -82,9 +82,12 @@ public static class AppCommand
         var noSecretsOpt = new Option<bool>(new[] { "--no-secrets" },
             description: "Skip auto-configuring the Gateway's dev user-secrets (CSPRNG Jwt:Key [free mode] / the app's service key App:ServiceKeyPem [commercial] + Security:EncryptionKey + ConnectionStrings:Default). By default `new app` writes them so the app is run-ready; pass this to manage secrets yourself.",
             getDefaultValue: () => false);
-        var vaultProviderOpt = new Option<string>(new[] { "--vault-provider" },
-            description: "Commercial mode: the database product the AsdamirVault of your AppManagement runs on — 'sqlserver' (default) or 'oracle'. It decides the form of db/admin-onboarding/register_<app>.sql, which is run against that vault (for Oracle: asdamir db apply --provider oracle). The app's own database is not affected.",
+        var dbOpt = new Option<string>(new[] { "--db" },
+            description: "The database product of the app's OWN database: 'sqlserver' (default) or 'oracle' (Oracle Database 23ai and later; commercial mode). With oracle the app's schema, the background-run store and every `new entity` migration are written as PL/SQL, the Gateway uses Asdamir.Data.Oracle, and --vault-provider defaults to oracle too. An Oracle database is a schema that already exists: pass --connection-string \"User Id=…;Password=…;Data Source=//host:1521/service\" to have the migrations applied.",
             getDefaultValue: () => "sqlserver");
+        var vaultProviderOpt = new Option<string>(new[] { "--vault-provider" },
+            description: "Commercial mode: the database product the AsdamirVault of your AppManagement runs on — 'sqlserver' (default) or 'oracle'. It decides the form of db/admin-onboarding/register_<app>.sql, which is run against that vault (for Oracle: asdamir db apply --provider oracle). The app's own database is chosen with --db. Default: sqlserver, or oracle when --db is oracle.",
+            getDefaultValue: () => "");
         var noDbOpt = new Option<bool>(new[] { "--no-db" },
             description: "Skip creating the database + applying migrations. By default (when a SQL password was supplied) `new app` runs `db apply --create-database` so the app is ready to run; pass this to scaffold files only (offline / CI / review-first).",
             getDefaultValue: () => false);
@@ -93,7 +96,7 @@ public static class AppCommand
         {
             nameArg, outputOpt, namespaceOpt, localFeedOpt, frameworkVersionOpt,
             serverNameOpt, apiNameOpt, databaseOpt, dbServerOpt, connStringOpt, gatewayUrlOpt,
-            adminEmailOpt, adminPasswordOpt, yesOpt, modeOpt, billingOpt, noSecretsOpt, noDbOpt, vaultProviderOpt,
+            adminEmailOpt, adminPasswordOpt, yesOpt, modeOpt, billingOpt, noSecretsOpt, noDbOpt, vaultProviderOpt, dbOpt,
         };
 
         // ctx.ExitCode, never Environment.Exit — see ExitCodes. Environment.Exit kills the process from
@@ -122,7 +125,8 @@ public static class AppCommand
                 Billing: r.GetValueForOption(billingOpt),
                 NoSecrets: r.GetValueForOption(noSecretsOpt),
                 NoDb: r.GetValueForOption(noDbOpt),
-                VaultProvider: r.GetValueForOption(vaultProviderOpt) ?? "sqlserver"));
+                VaultProvider: r.GetValueForOption(vaultProviderOpt) ?? "",
+                Db: r.GetValueForOption(dbOpt) ?? "sqlserver"));
         });
         return appCmd;
     }
@@ -147,13 +151,19 @@ public static class AppCommand
     /// <summary>Where a generated app records how it was generated (read by <c>asdamir app doctor</c>).</summary>
     internal const string ManifestPath = ".asdamir/template.json";
 
+    /// <summary>True when the app's OWN database is Oracle — what <c>new app --db oracle</c> recorded in the manifest.</summary>
+    /// <param name="appRoot">The app's root folder, or null when none was found.</param>
+    internal static bool DatabaseIsOracle(string? appRoot) => ManifestSays(appRoot, "database", "oracle");
+
     /// <summary>
     /// True when the app at <paramref name="appRoot"/> registers with an AsdamirVault that runs on Oracle — what
     /// <c>new app --vault-provider oracle</c> recorded in the app's manifest. An app without the record (free
     /// mode, generated before Tools 2.41.0, no manifest) answers false: SQL Server, as before the option existed.
     /// </summary>
     /// <param name="appRoot">The app's root folder, or null when none was found.</param>
-    internal static bool VaultIsOracle(string? appRoot)
+    internal static bool VaultIsOracle(string? appRoot) => ManifestSays(appRoot, "vaultProvider", "oracle");
+
+    private static bool ManifestSays(string? appRoot, string property, string value)
     {
         if (appRoot is null) return false;
         var manifest = Path.Combine(appRoot, ManifestPath);
@@ -161,9 +171,9 @@ public static class AppCommand
         try
         {
             using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(manifest));
-            return json.RootElement.TryGetProperty("vaultProvider", out var provider)
-                && provider.ValueKind == System.Text.Json.JsonValueKind.String
-                && string.Equals(provider.GetString(), "oracle", StringComparison.OrdinalIgnoreCase);
+            return json.RootElement.TryGetProperty(property, out var recorded)
+                && recorded.ValueKind == System.Text.Json.JsonValueKind.String
+                && string.Equals(recorded.GetString(), value, StringComparison.OrdinalIgnoreCase);
         }
         catch (System.Text.Json.JsonException)
         {
@@ -188,7 +198,7 @@ public static class AppCommand
         string Name, DirectoryInfo Output, string NsOverride, string LocalFeed, string FrameworkVersion,
         string ServerName, string ApiName, string Database, string DbServer,
         string ConnString, string GatewayUrl, string AdminEmail, string AdminPassword, bool Yes,
-        string Mode, bool Billing, bool NoSecrets, bool NoDb, string VaultProvider = "sqlserver");
+        string Mode, bool Billing, bool NoSecrets, bool NoDb, string VaultProvider = "", string Db = "sqlserver");
 
     // Published Asdamir.* pins the generated app gets by default (restored from nuget.org).
     //
@@ -219,9 +229,25 @@ public static class AppCommand
             return ExitCodes.Usage;
         }
 
+        // The product of the app's OWN database.
+        var dbIsOracle = string.Equals(raw.Db, "oracle", StringComparison.OrdinalIgnoreCase);
+        if (!dbIsOracle && !string.Equals(raw.Db, "sqlserver", StringComparison.OrdinalIgnoreCase))
+        {
+            Console.Error.WriteLine("--db must be 'sqlserver' or 'oracle'.");
+            return ExitCodes.Usage;
+        }
+        if (dbIsOracle && isFreeMode)
+        {
+            // Never a SQL Server management schema handed to an Oracle database: say what is missing instead.
+            Console.Error.WriteLine("--db oracle with --mode free is not available yet: the free-mode management schema has no Oracle form. Nothing was written.");
+            return ExitCodes.Usage;
+        }
+
         // The product of the control plane's vault decides the dialect of what is run AGAINST that vault.
-        var vaultIsOracle = string.Equals(raw.VaultProvider, "oracle", StringComparison.OrdinalIgnoreCase);
-        if (!vaultIsOracle && !string.Equals(raw.VaultProvider, "sqlserver", StringComparison.OrdinalIgnoreCase))
+        // Not given: the same product as the app's own database (one installation, one product).
+        var vaultProvider = string.IsNullOrWhiteSpace(raw.VaultProvider) ? (dbIsOracle ? "oracle" : "sqlserver") : raw.VaultProvider;
+        var vaultIsOracle = string.Equals(vaultProvider, "oracle", StringComparison.OrdinalIgnoreCase);
+        if (!vaultIsOracle && !string.Equals(vaultProvider, "sqlserver", StringComparison.OrdinalIgnoreCase))
         {
             Console.Error.WriteLine("--vault-provider must be 'sqlserver' or 'oracle'.");
             return ExitCodes.Usage;
@@ -278,15 +304,18 @@ public static class AppCommand
 
         var serverProject = FirstNonEmpty(raw.ServerName, () => Ask(interactive, "UI (Server) proje adı / project name", $"{name}.Server"));
         var gatewayProject = FirstNonEmpty(raw.ApiName, () => Ask(interactive, "REST API (Gateway) proje adı / project name", $"{name}.Gateway"));
-        var database = FirstNonEmpty(raw.Database, () => Ask(interactive, "Veritabanı adı / Database name", name));
-        var dbServer = FirstNonEmpty(raw.DbServer, () => Ask(interactive, "SQL Server", "localhost"));
+        // On Oracle the database is a schema named by the connection string's user: nothing to ask for here.
+        var database = dbIsOracle ? FirstNonEmpty(raw.Database, () => name)
+            : FirstNonEmpty(raw.Database, () => Ask(interactive, "Veritabanı adı / Database name", name));
+        var dbServer = dbIsOracle ? FirstNonEmpty(raw.DbServer, () => "localhost")
+            : FirstNonEmpty(raw.DbServer, () => Ask(interactive, "SQL Server", "localhost"));
 
         // If a full connection string was passed via --connection-string, honor it verbatim. Otherwise gather
         // SQL-auth credentials (portable, unlike Windows Trusted_Connection) — the user + a MASKED password.
         var connString = raw.ConnString;
         var dbUser = "sa";
         var dbPassword = "";
-        if (string.IsNullOrWhiteSpace(connString))
+        if (string.IsNullOrWhiteSpace(connString) && !dbIsOracle)
         {
             dbUser = interactive ? Ask(true, "SQL kullanıcı / SQL user", "sa") : "sa";
             dbPassword = interactive
@@ -314,7 +343,9 @@ public static class AppCommand
         // placeholder (User Id from the prompt) so the MASKED password is never echoed back to the terminal.
         var connSecretExample = (connHasSecret && !string.IsNullOrWhiteSpace(raw.ConnString))
             ? connString
-            : $"Server={dbServer},1433;Database={database};User Id={dbUser};Password=<your-password>;TrustServerCertificate=True;";
+            : dbIsOracle
+                ? "User Id=<schema user>;Password=<your-password>;Data Source=//<host>:1521/<service>"
+                : $"Server={dbServer},1433;Database={database};User Id={dbUser};Password=<your-password>;TrustServerCertificate=True;";
 
         var gatewayUrl = FirstNonEmpty(raw.GatewayUrl, () => Ask(interactive, "Gateway BaseUrl", "https://localhost:7001/"));
         if (!gatewayUrl.EndsWith('/')) gatewayUrl += "/";
@@ -386,6 +417,9 @@ public static class AppCommand
             // Free mode → the Gateway issues JWTs + reads identity/menu/localization from its OWN DB
             // (local controllers); commercial → proxies to AppManagement. Templates branch on this.
             IsFreeMode = isFreeMode,
+            // The app's own database is Oracle: the Gateway registers Asdamir.Data.Oracle's connection factory.
+            IsOracle = dbIsOracle,
+            DataOracleVersion = string.IsNullOrWhiteSpace(raw.FrameworkVersion) ? PublishedVersions.DataOracle : raw.FrameworkVersion,
             // Opt-in end-user billing. Templates + the conditional emit below branch on these; both false
             // leaves the app byte-identical to a non-billing scaffold.
             //   HasBilling      — any billing (Model A proxy OR Model B local): emits the Payment page.
@@ -537,11 +571,14 @@ public static class AppCommand
             ($"tests/{gatewayProject}.Tests/ApiSecurityHeadersTests.cs",  "GatewayTestsSecurityHeaders"),
             ($"tests/{gatewayProject}.Tests/Usings.cs",                   "GatewayTestsUsings"),
 
-            // Migrations (rendered placeholder; schema/seed are static assets below)
-            ($"db/migrations/V{model.MigrationStamp}__bootstrap.sql",     "AppMigrationBootstrap"),
             // NOTE: the AppManagement onboarding script (register_<app>.sql) is emitted below, COMMERCIAL
             // ONLY — a free app is self-contained and has no control plane to register against.
         };
+
+        // Migrations: a rendered placeholder that only prints a note (schema / seed are static assets below).
+        // It is T-SQL and does nothing, so an app whose own database is Oracle does not get it.
+        if (!dbIsOracle)
+            outputs = [.. outputs, ($"db/migrations/V{model.MigrationStamp}__bootstrap.sql", "AppMigrationBootstrap")];
 
         // Free mode keeps its audit trail locally, so it also gets the endpoint that reads it.
         if (isFreeMode)
@@ -655,14 +692,14 @@ public static class AppCommand
         }
 
         // Demo-only schema + seed (this app's OWN business DB — no management tables/data).
-        written += WriteAsset(appRoot, $"db/migrations/V{model.SchemaStamp}__schema.sql", "DbSchema.sql");
-        written += WriteAsset(appRoot, $"db/migrations/V{model.SeedStamp}__seed.sql", "DbSeed.sql");
+        written += WriteAsset(appRoot, $"db/migrations/V{model.SchemaStamp}__schema.sql", dbIsOracle ? "DbSchemaOracle.sql" : "DbSchema.sql");
+        written += WriteAsset(appRoot, $"db/migrations/V{model.SeedStamp}__seed.sql", dbIsOracle ? "DbSeedOracle.sql" : "DbSeed.sql");
 
         // Background-run store — BOTH modes. dbo.BackgroundRuns + its guarded state-transition procs live in
         // THIS app's OWN business DB (app-operational state, per the CENTRAL rule). The Gateway registers the
         // primitive (AddBackgroundRuns) unconditionally; this migration gives it its table. Static DDL, no
         // per-app token → a verbatim asset. (The C# side is Asdamir.Data.BackgroundRuns — pulled in via the pin.)
-        written += WriteAsset(appRoot, $"db/migrations/V{model.BackgroundRunsStamp}__background_runs.sql", "BackgroundRuns.sql");
+        written += WriteAsset(appRoot, $"db/migrations/V{model.BackgroundRunsStamp}__background_runs.sql", dbIsOracle ? "BackgroundRunsOracle.sql" : "BackgroundRuns.sql");
 
         Console.WriteLine();
         // How this app was generated — the tool version, the mode, and which files are the framework's own.
@@ -679,6 +716,8 @@ public static class AppCommand
                 // The product of the AsdamirVault this app registers with: `new page` / `new feature` read it
                 // to write their vault seeds in the same dialect as the registration script.
                 vaultProvider = isFreeMode ? null : (vaultIsOracle ? "oracle" : "sqlserver"),
+                // The product of the app's own database: `new entity` / `new feature` read it.
+                database = dbIsOracle ? "oracle" : "sqlserver",
                 billing = hasBilling,
                 gateway = gatewayProject,
                 server = serverProject,
@@ -715,14 +754,21 @@ public static class AppCommand
             Console.WriteLine();
             var appMigrations = new DirectoryInfo(Path.Combine(appRoot, "db", "migrations"));
             int dbExit;
-            try { dbExit = await DbApplyCommand.RunAsync(connString, "localhost", "", "", "", appMigrations, createDatabase: true); }
+            try
+            {
+                dbExit = dbIsOracle
+                    ? await DbApplyCommand.RunAsync(connString, "localhost", "", "", "", appMigrations, createDatabase: false, "oracle")
+                    : await DbApplyCommand.RunAsync(connString, "localhost", "", "", "", appMigrations, createDatabase: true);
+            }
             catch (Exception ex) { dbExit = 1; Console.Error.WriteLine($"Database setup error: {ex.Message}"); }
             dbProvisioned = dbExit == 0;
             Console.WriteLine();
             if (!dbProvisioned)
             {
                 Console.Error.WriteLine($"⚠️  Database setup did not complete (exit {dbExit}). The files ARE generated — finish it by hand:");
-                Console.Error.WriteLine($"      cd {name} && asdamir db apply --create-database --migrations db/migrations");
+                Console.Error.WriteLine(dbIsOracle
+                    ? $"      cd {name} && asdamir db apply --provider oracle --migrations db/migrations"
+                    : $"      cd {name} && asdamir db apply --create-database --migrations db/migrations");
                 Console.Error.WriteLine();
             }
         }
@@ -794,7 +840,8 @@ public static class AppCommand
         }
         if (!dbProvisioned)
         {
-            Console.WriteLine($"  {step++}. asdamir db apply --create-database --migrations db/migrations   # creates the app's own (business) DB (reads ConnectionStrings:Default from the secret, or pass -S -d -U -P)");
+            if (dbIsOracle) Console.WriteLine($"  {step++}. asdamir db apply --provider oracle --migrations db/migrations   # applies the app's own schema to its Oracle schema (reads ConnectionStrings:Default from the secret, or ConnectionStrings__Default from the environment)");
+            else Console.WriteLine($"  {step++}. asdamir db apply --create-database --migrations db/migrations   # creates the app's own (business) DB (reads ConnectionStrings:Default from the secret, or pass -S -d -U -P)");
         }
         // The registration script ships with a placeholder client secret and REFUSES to run (THROW) until it
         // is replaced — so the step that replaces it has to be here, before the step that runs the script.

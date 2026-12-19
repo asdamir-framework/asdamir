@@ -78,6 +78,12 @@ public static class AddFieldCommand
             Console.Error.WriteLine(NameArgument.Explain(entityName, "entity name", "asdamir add field <Entity> --field <Name:type>"));
             return ExitCodes.Usage;
         }
+        if (AppCommand.DatabaseIsOracle(FeatureCommand.FindAppRoot(output)))
+        {
+            // Never a T-SQL ALTER written into an Oracle app: say what is missing instead.
+            Console.Error.WriteLine("add field is not available yet for an app whose own database is Oracle: its ALTER migration has no Oracle form. Add the column, the property and the procedure parameters by hand. Nothing was written.");
+            return ExitCodes.Usage;
+        }
 
         IReadOnlyList<FieldSpec> fields;
         try

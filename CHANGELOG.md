@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `0.9.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.42.0` | — |
+| `Asdamir.Tools` | `2.42.0` | `2.43.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,6 +31,27 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.43.0] — 2026-12-20 — `new app --db oracle`: a commercial app whose own database is Oracle
+
+### Added
+- **`asdamir new app <Name> --db sqlserver|oracle`** (default `sqlserver`; Oracle Database 23ai and later,
+  commercial mode). With `oracle` the app's own schema — the demo table, the demo rows and the background-run
+  store — is written as PL/SQL, the Gateway references `Asdamir.Data.Oracle` (0.9.0) and registers its
+  connection factory, and `--vault-provider` defaults to `oracle`. The generated C# does not change: a
+  repository's stored-procedure calls are carried out by the Oracle connection.
+- **`new entity` / `new feature`** write an Oracle migration for such an app (read from the app's manifest,
+  `"database"`): Oracle column types, reserved table and column names quoted, the CRUD procedures in PL/SQL;
+  `--apply` runs the Oracle runner.
+- `app doctor` generates its reference for the database products the app records.
+
+### Not available yet on an Oracle app
+- `--db oracle --mode free` and `add field` are refused (exit 64, nothing written); `rollback <Name>` leaves
+  out the table step and `rollback app` the database step, each saying what to drop by hand.
+
+### Changed
+- `--vault-provider` has no fixed default any more: `sqlserver`, or `oracle` when `--db` is `oracle`.
+- `.asdamir/template.json` records `"database"`. An app without it is a SQL Server app.
 
 ## [Data.Oracle 0.9.0] — 2026-12-20 — first publication of `Asdamir.Data.Oracle`
 
