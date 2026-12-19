@@ -143,7 +143,9 @@ public static class FeatureCommand
             var locSeed = Path.Combine(seedDir, $"localize_{pluralLower}.sql");
             if (!noDb && !string.IsNullOrWhiteSpace(vaultConnection))
             {
-                var vaultExit = await ApplyVaultSeedsAsync(vaultConnection, new[] { menuSeed, locSeed });
+                var vaultExit = AppCommand.VaultIsOracle(appRoot)
+                    ? await DbApplyOracle.RunUnjournaledAsync(vaultConnection, new[] { menuSeed, locSeed }, "AsdamirVault")
+                    : await ApplyVaultSeedsAsync(vaultConnection, new[] { menuSeed, locSeed });
                 if (vaultExit != 0) return vaultExit;
             }
             else if (!noDb)

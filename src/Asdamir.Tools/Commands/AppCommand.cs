@@ -147,6 +147,30 @@ public static class AppCommand
     /// <summary>Where a generated app records how it was generated (read by <c>asdamir app doctor</c>).</summary>
     internal const string ManifestPath = ".asdamir/template.json";
 
+    /// <summary>
+    /// True when the app at <paramref name="appRoot"/> registers with an AsdamirVault that runs on Oracle — what
+    /// <c>new app --vault-provider oracle</c> recorded in the app's manifest. An app without the record (free
+    /// mode, generated before Tools 2.41.0, no manifest) answers false: SQL Server, as before the option existed.
+    /// </summary>
+    /// <param name="appRoot">The app's root folder, or null when none was found.</param>
+    internal static bool VaultIsOracle(string? appRoot)
+    {
+        if (appRoot is null) return false;
+        var manifest = Path.Combine(appRoot, ManifestPath);
+        if (!File.Exists(manifest)) return false;
+        try
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(manifest));
+            return json.RootElement.TryGetProperty("vaultProvider", out var provider)
+                && provider.ValueKind == System.Text.Json.JsonValueKind.String
+                && string.Equals(provider.GetString(), "oracle", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return false; // a manifest that cannot be read says nothing; doctor reports it
+        }
+    }
+
     /// <summary>This tool's own version, as <c>asdamir --version</c> prints it.</summary>
     internal static string ToolVersion =>
         (System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(
@@ -205,12 +229,6 @@ public static class AppCommand
         if (vaultIsOracle && isFreeMode)
         {
             Console.Error.WriteLine("--vault-provider applies to commercial mode only: a free-mode app has no AsdamirVault. Nothing was written.");
-            return ExitCodes.Usage;
-        }
-        if (vaultIsOracle && raw.Billing)
-        {
-            // Never a SQL Server seed handed to an Oracle vault: say what is missing instead.
-            Console.Error.WriteLine("--billing with --vault-provider oracle is not available yet: the billing seed has no Oracle form. Generate the app without --billing. Nothing was written.");
             return ExitCodes.Usage;
         }
 
@@ -632,7 +650,7 @@ public static class AppCommand
                 // no Paddle secret here); the seed adds the billing menu/permission + localization + Paddle
                 // config templates into AsdamirVault (AppId-scoped). BYTE-IDENTICAL to the R3 output.
                 written += WriteRendered(appRoot, $"src/{gatewayProject}/Controllers/BillingController.cs", "GatewayBillingController", model);
-                written += WriteRendered(appRoot, $"db/admin-onboarding/seed_billing.sql", "BillingSeed", model);
+                written += WriteRendered(appRoot, $"db/admin-onboarding/seed_billing.sql", vaultIsOracle ? "BillingSeedOracle" : "BillingSeed", model);
             }
         }
 
@@ -658,6 +676,9 @@ public static class AppCommand
                 tool = ToolVersion,
                 app = name,
                 mode = isFreeMode ? "free" : "commercial",
+                // The product of the AsdamirVault this app registers with: `new page` / `new feature` read it
+                // to write their vault seeds in the same dialect as the registration script.
+                vaultProvider = isFreeMode ? null : (vaultIsOracle ? "oracle" : "sqlserver"),
                 billing = hasBilling,
                 gateway = gatewayProject,
                 server = serverProject,

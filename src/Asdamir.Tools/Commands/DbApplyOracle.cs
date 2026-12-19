@@ -194,6 +194,52 @@ internal static class DbApplyOracle
         }
     }
 
+    /// <summary>
+    /// Runs scripts that guard themselves (a generated app's vault seeds) without the journal: each file in
+    /// one transaction, its DBMS_OUTPUT lines printed. A file that does not exist is skipped.
+    /// </summary>
+    /// <param name="connection">The Oracle connection string.</param>
+    /// <param name="files">The scripts, in the order to run them.</param>
+    /// <param name="targetName">What the scripts are applied to, for the messages.</param>
+    /// <returns>0 when every script ran; 1 on the first failure (that script's changes are rolled back).</returns>
+    internal static async Task<int> RunUnjournaledAsync(string connection, IEnumerable<string> files, string targetName)
+    {
+        try
+        {
+            await using var conn = new OracleConnection(connection);
+            await conn.OpenAsync();
+            await ExecuteAsync(conn, "BEGIN DBMS_OUTPUT.ENABLE(NULL); END;");
+            foreach (var file in files)
+            {
+                if (!File.Exists(file)) continue;
+                var statements = SplitStatements(await File.ReadAllTextAsync(file));
+                await using var tx = conn.BeginTransaction();
+                try
+                {
+                    foreach (var statement in statements.Where(s => s.Kind != OracleStatementKind.Prompt))
+                    {
+                        await ExecuteAsync(conn, statement.Text, tx);
+                        await PrintOutputAsync(conn);
+                    }
+                    await tx.CommitAsync();
+                }
+                catch (OracleException)
+                {
+                    await PrintOutputAsync(conn);
+                    await tx.RollbackAsync();
+                    throw;
+                }
+                Console.WriteLine($"  applied {Path.GetFileName(file)} → {targetName}");
+            }
+            return 0;
+        }
+        catch (Exception ex) when (ex is OracleException or FormatException or ArgumentException)
+        {
+            Console.Error.WriteLine($"✗ {targetName} seed apply failed: {ex.Message}");
+            return 1;
+        }
+    }
+
     private static async Task ExecuteAsync(OracleConnection conn, string sql, OracleTransaction? tx = null)
     {
         await using var cmd = conn.CreateCommand();

@@ -74,6 +74,13 @@ public static class RollbackCommand
         var appRoot = FeatureCommand.FindAppRoot(output);
         if (appRoot is null) { Console.Error.WriteLine("Could not find an app root (no .sln above the output dir). Pass --output."); return ExitCodes.Usage; }
 
+        if (!string.IsNullOrWhiteSpace(vaultConnection) && AppCommand.VaultIsOracle(appRoot))
+        {
+            // Never the SQL Server cleanup pointed at an Oracle vault: say what is missing instead.
+            Console.Error.WriteLine("--vault-connection: this app registers with an AsdamirVault on Oracle, and removing a feature's menu and permission from an Oracle vault is not available yet. Run without --vault-connection (the code and the app's own table are removed) and remove the menu and permission in AppManagement. Nothing was removed.");
+            return ExitCodes.Usage;
+        }
+
         var gatewayDir = !string.IsNullOrWhiteSpace(gatewayOverride) ? gatewayOverride : FeatureCommand.FindProject(appRoot, isGateway: true);
         var serverDir = !string.IsNullOrWhiteSpace(serverOverride) ? serverOverride : FeatureCommand.FindProject(appRoot, isGateway: false);
 

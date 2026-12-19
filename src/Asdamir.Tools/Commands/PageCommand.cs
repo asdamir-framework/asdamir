@@ -221,8 +221,10 @@ public static class PageCommand
             var locDir = appRoot is not null ? Path.Combine(appRoot, "db", "admin-onboarding") : output.FullName;
             var locTarget = Path.Combine(locDir, $"localize_{pluralLower}.sql");
             var menuTarget = Path.Combine(locDir, $"seed_menu_{pluralLower}.sql");
-            Emit("PageLocalization", locTarget, Path.GetRelativePath(output.FullName, locTarget));
-            Emit("PageMenuSeed", menuTarget, Path.GetRelativePath(output.FullName, menuTarget));
+            // In the dialect of the vault the app registers with (recorded by `new app --vault-provider`).
+            var oracle = AppCommand.VaultIsOracle(appRoot);
+            Emit(oracle ? "PageLocalizationOracle" : "PageLocalization", locTarget, Path.GetRelativePath(output.FullName, locTarget));
+            Emit(oracle ? "PageMenuSeedOracle" : "PageMenuSeed", menuTarget, Path.GetRelativePath(output.FullName, menuTarget));
         }
 
         Console.WriteLine();
@@ -271,8 +273,8 @@ public static class PageCommand
     {
         "Dto" => "DTO",
         "Page" or "PageDialog" => "Page",
-        "PageLocalization" or "FreeModePageLocalization" => "Localization",
-        "PageMenuSeed" or "FreeModePageMenuSeed" => "Menu+Perms",
+        "PageLocalization" or "PageLocalizationOracle" or "FreeModePageLocalization" => "Localization",
+        "PageMenuSeed" or "PageMenuSeedOracle" or "FreeModePageMenuSeed" => "Menu+Perms",
         _ => template,
     };
 
