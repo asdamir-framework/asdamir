@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.13.0` | — |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.38.1` | — |
+| `Asdamir.Tools` | `2.38.1` | `2.39.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,21 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.39.0] — 2026-12-19 — `db apply` runs Oracle scripts (`--provider oracle`)
+
+### Added
+- **`asdamir db apply --provider oracle`** — the journaled, once-each migration runner for an Oracle schema
+  (Oracle Database 23ai and later). Scripts are written the way SQL\*Plus reads them (`;` ends a statement, a
+  line holding only `/` ends a PL/SQL unit). A script's row changes are committed together with its journal row;
+  a procedure that does not compile fails its script (Oracle itself answers "created"); one apply at a time per
+  schema; `DBMS_OUTPUT` lines are printed. See `docs/cli.md` → `db apply` → Oracle.
+- This is the runner only. The framework's own schema and the scripts of generated apps are still SQL Server
+  scripts; Oracle versions of them are in progress.
+
+### Changed
+- The tool now carries the Oracle driver (Oracle.ManagedDataAccess.Core 23.26), so the package is larger.
+  Nothing changes for SQL Server: without `--provider`, `db apply` behaves as before.
 
 ## [Tools 2.38.1] — 2026-12-19 — `app doctor` no longer calls a migration missing that the app keeps under its Gateway project
 

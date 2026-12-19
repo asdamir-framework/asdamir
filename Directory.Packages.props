@@ -70,6 +70,8 @@
 
   <ItemGroup Label="Data / Persistence">
     <PackageVersion Include="Dapper" Version="2.1.100" />
+    <!-- The Oracle driver, for the Oracle mode of `asdamir db apply`. -->
+    <PackageVersion Include="Oracle.ManagedDataAccess.Core" Version="23.26.401" />
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="6.1.8" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>

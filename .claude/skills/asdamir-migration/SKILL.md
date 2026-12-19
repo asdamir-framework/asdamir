@@ -7,6 +7,9 @@ description: Use when writing or applying a SQL schema/seed migration for Asdami
 
 Migrations are plain `*.sql` applied **in filename order, exactly once each**, by the journaled runner
 `asdamir db apply` (records applied files in `dbo.__SchemaMigrations`; re-runs skip what's done). Deep
+**Oracle** (Tools 2.39.0): `asdamir db apply --provider oracle --migrations <dir>` — journal table
+`SchemaMigrations`; a statement ends with `;`, a PL/SQL unit with a line holding only `/`; a procedure that
+does not compile fails its script. See `docs/cli.md` → `db apply` → Oracle. Deep
 reference: `AppManagement/db/README.md`, `docs/cli.md` → `db apply`, memory `2026-06-14-journaled-migration-runner`.
 
 ## Where a migration goes (the placement RULE — highest priority)

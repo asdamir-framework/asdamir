@@ -73,9 +73,14 @@ public static class DbApplyCommand
             description: "Create the target database (CREATE DATABASE) if it does not already exist, before applying migrations.",
             getDefaultValue: () => false);
 
-        var cmd = new Command("apply", "Create the database (optional) and apply *.sql migrations once each (journaled) against SQL Server.")
+        var providerOpt = new Option<string>(
+            "--provider",
+            description: "The database the migrations are for: sqlserver (default) or oracle. Oracle takes a full --connection (User Id=…;Password=…;Data Source=//host:1521/service) or the ConnectionStrings__Default environment variable; --server/--database/--user/--password and --create-database are SQL Server's.",
+            getDefaultValue: () => "sqlserver");
+
+        var cmd = new Command("apply", "Create the database (optional, SQL Server) and apply *.sql migrations once each (journaled) against SQL Server or Oracle (--provider oracle).")
         {
-            connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, migrationsOpt, createDbOpt,
+            connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, migrationsOpt, createDbOpt, providerOpt,
         };
 
         cmd.SetHandler(async ctx =>
@@ -87,7 +92,8 @@ public static class DbApplyCommand
                 ctx.ParseResult.GetValueForOption(userOpt) ?? "",
                 ctx.ParseResult.GetValueForOption(passwordOpt) ?? "",
                 ctx.ParseResult.GetValueForOption(migrationsOpt)!,
-                ctx.ParseResult.GetValueForOption(createDbOpt));
+                ctx.ParseResult.GetValueForOption(createDbOpt),
+                ctx.ParseResult.GetValueForOption(providerOpt) ?? "sqlserver");
         });
         return cmd;
     }
@@ -96,8 +102,15 @@ public static class DbApplyCommand
     /// <c>new entity --apply</c> — can reuse the exact same apply path instead of re-implementing it.</summary>
     internal static async Task<int> RunAsync(
         string connection, string server, string database, string user, string password,
-        DirectoryInfo migrations, bool createDatabase)
+        DirectoryInfo migrations, bool createDatabase, string provider = "sqlserver")
     {
+        var oracle = string.Equals(provider, "oracle", StringComparison.OrdinalIgnoreCase);
+        if (!oracle && !string.Equals(provider, "sqlserver", StringComparison.OrdinalIgnoreCase))
+        {
+            Console.Error.WriteLine($"Unknown --provider '{provider}'. Use sqlserver or oracle.");
+            return ExitCodes.Usage;
+        }
+
         // Passwordless fallback: when NO connection details are on the command line, resolve
         // ConnectionStrings:Default from the app's Gateway user-secret (the value `asdamir new app`
         // tells you to set) or the ConnectionStrings__Default environment variable. This keeps the SQL
@@ -127,6 +140,31 @@ public static class DbApplyCommand
                 connectionSource = source;
                 Console.WriteLine($"Using ConnectionStrings:Default from {source} (no credentials on the command line).");
             }
+        }
+
+        if (oracle)
+        {
+            // An Oracle "database" is a schema that exists once its user does; there is nothing to create here, and
+            // the SQL Server flags name things Oracle does not have. Said before anything is connected to.
+            if (createDatabase || !string.IsNullOrWhiteSpace(database) || !string.IsNullOrWhiteSpace(user) || !string.IsNullOrWhiteSpace(password))
+            {
+                Console.Error.WriteLine(
+                    "--provider oracle takes a full --connection (User Id=…;Password=…;Data Source=//host:1521/service). "
+                    + "--database, --user, --password and --create-database are for SQL Server: an Oracle schema is created with its user, by a DBA.");
+                return ExitCodes.Usage;
+            }
+            if (string.IsNullOrWhiteSpace(connection))
+            {
+                Console.Error.WriteLine("Provide --connection for Oracle, or set the ConnectionStrings__Default environment variable to keep the password off the command line.");
+                return ExitCodes.Usage;
+            }
+            var oracleFiles = migrations.GetFiles("*.sql").OrderBy(f => f.Name, StringComparer.Ordinal).ToList();
+            if (oracleFiles.Count == 0)
+            {
+                Console.Error.WriteLine(DescribeEmptyMigrationsDirectory(migrations));
+                return ExitCodes.Usage;
+            }
+            return await DbApplyOracle.RunAsync(connection, connectionSource, migrations, oracleFiles);
         }
 
         SqlConnectionStringBuilder builder;
@@ -509,7 +547,7 @@ public static class DbApplyCommand
         await cmd.ExecuteNonQueryAsync();
     }
 
-    private static string Sha256(string text)
+    internal static string Sha256(string text)
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.Replace("\r\n", "\n"))));
 
     private const string ApplyLockResource = "asdamir:db-apply";

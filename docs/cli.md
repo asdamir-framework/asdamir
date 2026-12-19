@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.13.0` | — |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.38.1` | — |
+| `Asdamir.Tools` | `2.38.1` | `2.39.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -1561,8 +1561,41 @@ asdamir db apply --connection "<connstr>" --migrations db/migrations
 
 Options: `--connection/-c` (full string, wins over the parts), `--server/-S`, `--database/-d`,
 `--user/-U` + `--password/-P` (SQL auth — omit for Windows integrated), `--migrations/-m`,
-`--create-database`. If an already-applied migration's file content later changes, the runner warns and
+`--create-database`, `--provider` (`sqlserver`, the default, or `oracle` — see below). If an already-applied migration's file content later changes, the runner warns and
 **does not** re-run it — add a new migration instead.
+
+### Oracle (`--provider oracle`)
+
+The same runner for an Oracle schema (Oracle Database 23ai and later; Tools 2.39.0). **This is the runner only:**
+the framework's own schema and the generated apps' scripts are SQL Server scripts today — an Oracle schema is
+built from scripts you write.
+
+```bash
+export ConnectionStrings__Default='User Id=<user>;Password=<pwd>;Data Source=//<host>:1521/<service>'
+asdamir db apply --provider oracle --migrations db/migrations/Oracle
+```
+
+- **Connection:** a full `--connection`, or the fallbacks described below. `--server`, `--database`, `--user`,
+  `--password` and `--create-database` are refused (exit `64`): an Oracle "database" is a schema, and it exists
+  once a DBA has created its user. The account needs `CREATE SESSION`, `CREATE TABLE` and whatever the scripts
+  create (`CREATE PROCEDURE`, `CREATE TRIGGER`, `CREATE SEQUENCE`), and a quota on its tablespace.
+- **A script is written the way SQL\*Plus reads it**, so it can also be run by hand: a plain statement ends
+  with `;`; a PL/SQL unit — a procedure, function, trigger, package, type, or a `BEGIN`/`DECLARE` block — ends
+  with a line that holds only `/`. A `;` or `/` inside a string literal (also `q'[…]'`), a comment or a quoted
+  name ends nothing. `SET …` lines (`SET DEFINE OFF`) are skipped, a `PROMPT` line is printed. A PL/SQL unit
+  with no `/` line fails the script before any of it runs.
+- **Journal:** `SchemaMigrations` (file name, SHA-256, time). A script's own row changes and its journal row
+  are committed together; a failing statement rolls the script's uncommitted rows back and the run exits `1`
+  naming the file, the statement and its line. Oracle commits a statement that changes the schema at once, so
+  such a statement before the failure stays — write scripts so they can be run again (`CREATE TABLE IF NOT
+  EXISTS`, `CREATE OR REPLACE`, `MERGE`).
+- **A procedure that does not compile fails its script.** Oracle answers "created" for it. After each script
+  the runner recompiles what is invalid and reads the schema's compile errors; any error — named with its
+  object and line — fails the script and it is not journaled. (An object may be created before something it
+  calls in the same script.)
+- **One apply at a time per schema:** a second connection holds a lock on `SchemaMigrationLock` for the whole
+  run; a second `db apply` waits up to 60 s. No grant is needed for it.
+- **What a script writes with `DBMS_OUTPUT.PUT_LINE` is printed**, like `PRINT` on SQL Server.
 
 **Connection resolution (passwordless-friendly).** When you pass **no** connection details at all (no
 `--connection` / `--server` / `--database` / `--user` / `--password`), `db apply` falls back — in this order
