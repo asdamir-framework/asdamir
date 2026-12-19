@@ -16,7 +16,7 @@ sentence that was, when this was written, three releases stale.
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
 | `Asdamir.Core` | `2.13.0` | — |
-| `Asdamir.Data` | `2.9.2` | `2.10.0` built, pending publish |
+| `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.39.1` | — |
 | `Asdamir.Web` | `2.21.1` | — |
