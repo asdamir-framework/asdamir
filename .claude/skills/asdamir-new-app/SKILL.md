@@ -66,7 +66,9 @@ Notes:
   `ConnectionStrings__Default`). The app's own database is SQL Server either way.
 - The billing seed and the seeds of `new page` / `new feature` follow (Tools 2.41.0): the product is recorded
   in `.asdamir/template.json` (`"vaultProvider"`). The same `db apply` applies whatever is new in the folder.
-- Refused: together with `--mode free`. `rollback --vault-connection` is refused for such an app (not built).
+- Refused: together with `--mode free`.
+- `rollback`, `rollback app` and `localization verify` work on an Oracle vault too (Tools 2.42.0); they read the
+  product from the app, or from `--vault-provider` when there is no app folder.
 
 ## Billing (opt-in `--billing`)
 - **Off by default.** `asdamir new app MyPortal --billing` adds an **end-user payment page** (`/billing`):

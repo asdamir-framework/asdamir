@@ -33,11 +33,12 @@ public static class RollbackCommand
         var userOpt = new Option<string>(new[] { "--user", "-U" }, description: "App-DB SQL login.", getDefaultValue: () => "");
         var passwordOpt = new Option<string>(new[] { "--password", "-P" }, description: "Password for --user.", getDefaultValue: () => "");
         var vaultConnOpt = new Option<string>("--vault-connection", description: "AsdamirVault connection (to remove the menu/permission/grants).", getDefaultValue: () => "");
+        var vaultProviderOpt = new Option<string>(OracleVault.OptionName, description: OracleVault.OptionHelp, getDefaultValue: () => "");
         var yesOpt = new Option<bool>(new[] { "--yes", "-y" }, description: "Skip the interactive confirmation (for scripts). Default is to ask.", getDefaultValue: () => false);
 
         var cmd = new Command("rollback", "Remove a generated feature (entity + page + menu/permission). DESTRUCTIVE — asks before deleting.")
         {
-            nameArg, outputOpt, gatewayDirOpt, serverDirOpt, connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, vaultConnOpt, yesOpt,
+            nameArg, outputOpt, gatewayDirOpt, serverDirOpt, connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, vaultConnOpt, yesOpt, vaultProviderOpt,
         };
 
         // `asdamir rollback app <Name>` — the symmetric inverse of `new app` (whole-app teardown). A subcommand,
@@ -57,13 +58,14 @@ public static class RollbackCommand
                 ctx.ParseResult.GetValueForOption(userOpt) ?? "",
                 ctx.ParseResult.GetValueForOption(passwordOpt) ?? "",
                 ctx.ParseResult.GetValueForOption(vaultConnOpt) ?? "",
-                ctx.ParseResult.GetValueForOption(yesOpt));
+                ctx.ParseResult.GetValueForOption(yesOpt),
+                ctx.ParseResult.GetValueForOption(vaultProviderOpt) ?? "");
         });
         return cmd;
     }
 
     private static async Task<int> RunAsync(string name, DirectoryInfo output, string gatewayOverride, string serverOverride,
-        string connection, string server, string database, string user, string password, string vaultConnection, bool yes)
+        string connection, string server, string database, string user, string password, string vaultConnection, bool yes, string vaultProvider = "")
     {
         if (!NameArgument.IsValid(name))
         {
@@ -74,12 +76,8 @@ public static class RollbackCommand
         var appRoot = FeatureCommand.FindAppRoot(output);
         if (appRoot is null) { Console.Error.WriteLine("Could not find an app root (no .sln above the output dir). Pass --output."); return ExitCodes.Usage; }
 
-        if (!string.IsNullOrWhiteSpace(vaultConnection) && AppCommand.VaultIsOracle(appRoot))
-        {
-            // Never the SQL Server cleanup pointed at an Oracle vault: say what is missing instead.
-            Console.Error.WriteLine("--vault-connection: this app registers with an AsdamirVault on Oracle, and removing a feature's menu and permission from an Oracle vault is not available yet. Run without --vault-connection (the code and the app's own table are removed) and remove the menu and permission in AppManagement. Nothing was removed.");
-            return ExitCodes.Usage;
-        }
+        // The vault's product decides which form of the vault steps runs (the option, else the app's own record).
+        if (!OracleVault.TryResolve(vaultProvider, appRoot, out var vaultIsOracle)) return ExitCodes.Usage;
 
         var gatewayDir = !string.IsNullOrWhiteSpace(gatewayOverride) ? gatewayOverride : FeatureCommand.FindProject(appRoot, isGateway: true);
         var serverDir = !string.IsNullOrWhiteSpace(serverOverride) ? serverOverride : FeatureCommand.FindProject(appRoot, isGateway: false);
@@ -135,9 +133,11 @@ public static class RollbackCommand
             (tableExists, journalRows) = appConn is null ? (false, 0) : await ProbeAppDbAsync(appConn, plural, pluralLower);
             (appRegistered, permExists, menuCount, grantCount) = string.IsNullOrWhiteSpace(vaultConnection)
                 ? (false, false, 0, 0)
-                : await ProbeVaultAsync(vaultConnection, appCode, permName);
+                : vaultIsOracle
+                    ? await OracleVault.ProbeFeatureAsync(vaultConnection, appCode, permName)
+                    : await ProbeVaultAsync(vaultConnection, appCode, permName);
         }
-        catch (SqlException ex)
+        catch (Exception ex) when (ex is SqlException or Oracle.ManagedDataAccess.Client.OracleException)
         {
             // A connection was GIVEN and cannot be used. Going on would delete the code files while leaving
             // the table/menu behind — exactly the half-rollback the ordering below exists to prevent.
@@ -244,12 +244,14 @@ public static class RollbackCommand
             {
                 try
                 {
-                    var n = await RemoveFromVaultAsync(vaultConnection, appCode, permName);
+                    var n = vaultIsOracle
+                        ? await OracleVault.RemoveFeatureAsync(vaultConnection, appCode, permName)
+                        : await RemoveFromVaultAsync(vaultConnection, appCode, permName);
                     Console.WriteLine(n < 0
                         ? $"AsdamirVault: app '{appCode}' is not registered in this vault — nothing removed."
                         : $"AsdamirVault: removed menu/permission/grants of app '{appCode}' ({n} row(s)).");
                 }
-                catch (SqlException ex)
+                catch (Exception ex) when (ex is SqlException or Oracle.ManagedDataAccess.Client.OracleException)
                 {
                     Console.Error.WriteLine($"AsdamirVault cleanup failed (rolled back): {ex.Message}");
                     Console.Error.WriteLine("The code files were NOT deleted — fix the cause and re-run.");

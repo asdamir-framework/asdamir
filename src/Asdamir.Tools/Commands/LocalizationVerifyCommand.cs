@@ -79,9 +79,10 @@ public static class LocalizationVerifyCommand
             description: "Output format. One of: text (default), json.",
             getDefaultValue: () => "text");
 
+        var vaultProviderOpt = new Option<string>(OracleVault.OptionName, description: OracleVault.OptionHelp, getDefaultValue: () => "");
         var cmd = new Command("verify", "Diff the tree's seeded localization keys against the live vault (apply-drift).")
         {
-            pathOpt, connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, appCodeOpt, appIdOpt, formatOpt,
+            pathOpt, connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, appCodeOpt, appIdOpt, formatOpt, vaultProviderOpt,
         };
 
         cmd.SetHandler(async ctx =>
@@ -95,14 +96,15 @@ public static class LocalizationVerifyCommand
                 ctx.ParseResult.GetValueForOption(passwordOpt) ?? "",
                 ctx.ParseResult.GetValueForOption(appCodeOpt) ?? "",
                 ctx.ParseResult.GetValueForOption(appIdOpt) ?? "",
-                ctx.ParseResult.GetValueForOption(formatOpt) ?? "text");
+                ctx.ParseResult.GetValueForOption(formatOpt) ?? "text",
+                ctx.ParseResult.GetValueForOption(vaultProviderOpt) ?? "");
         });
         return cmd;
     }
 
     private static async Task<int> RunAsync(
         DirectoryInfo path, string connection, string server, string database, string user, string password,
-        string appCode, string appId, string format)
+        string appCode, string appId, string format, string vaultProvider = "")
     {
         if (!path.Exists)
         {
@@ -117,8 +119,17 @@ public static class LocalizationVerifyCommand
             return ExitCodes.Usage;
         }
 
+        // The vault's product: the option, else what the app under --path recorded.
+        if (!OracleVault.TryResolve(vaultProvider, FeatureCommand.FindAppRoot(path), out var vaultIsOracle)) return ExitCodes.Usage;
+        if (vaultIsOracle && string.IsNullOrWhiteSpace(connection))
+        {
+            Console.Error.WriteLine($"An Oracle vault is named by a full connection string: pass --connection or set ${VaultConnection.EnvironmentVariable} (\"User Id=…;Password=…;Data Source=//host:1521/service\"). The --server/--database/--user flags describe a SQL Server.");
+            return ExitCodes.Usage;
+        }
+
         // A live connection is REQUIRED — never silently skip (same policy as `db apply`).
-        var connString = BuildConnectionString(connection, server, database, user, password, out var connError);
+        var connError = "";
+        var connString = vaultIsOracle ? connection : BuildConnectionString(connection, server, database, user, password, out connError);
         if (connString is null)
         {
             Console.Error.WriteLine(connError);
@@ -148,6 +159,8 @@ public static class LocalizationVerifyCommand
             Console.WriteLine($"localization verify: no localization seed files found under '{path.FullName}' — nothing to verify.");
             return 0;
         }
+
+        if (vaultIsOracle) return await VerifyOnOracleAsync(connString, appCode, appId, seeded, seedSources, format);
 
         try
         {
@@ -189,6 +202,47 @@ public static class LocalizationVerifyCommand
         catch (SqlException ex)
         {
             Console.Error.WriteLine($"SQL error: {ex.Message}");
+            return 1;
+        }
+    }
+
+    /// <summary>The same comparison against a vault on Oracle.</summary>
+    private static async Task<int> VerifyOnOracleAsync(string connection, string appCode, string appId,
+        Dictionary<string, HashSet<string>> seeded, int seedSources, string format)
+    {
+        try
+        {
+            var read = await OracleVault.LoadTextsAsync(connection, appCode, appId);
+            if (read is not { } vault)
+            {
+                Console.Error.WriteLine($"No app found in Apps with Code = '{appCode}'.");
+                return ExitCodes.Usage;
+            }
+
+            var unapplied = new List<(string Key, string Culture)>();
+            foreach (var (key, cultures) in seeded)
+                foreach (var culture in cultures)
+                    if (!vault.Texts.TryGetValue(key, out var liveCultures) || !liveCultures.Contains(culture))
+                        unapplied.Add((key, culture));
+
+            var reverse = new List<(string Key, string Culture)>();
+            foreach (var (key, cultures) in vault.Texts)
+                foreach (var culture in cultures)
+                    if (!seeded.TryGetValue(key, out var seedCultures) || !seedCultures.Contains(culture))
+                        reverse.Add((key, culture));
+
+            if (format == "json") EmitJson(vault.AppId, seedSources, unapplied, reverse);
+            else EmitText(vault.AppId, seedSources, unapplied, reverse);
+            return unapplied.Count == 0 ? 0 : 1;
+        }
+        catch (FormatException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return ExitCodes.Usage;
+        }
+        catch (Exception ex) when (ex is Oracle.ManagedDataAccess.Client.OracleException or ArgumentException)
+        {
+            Console.Error.WriteLine($"Oracle error: {ex.Message}");
             return 1;
         }
     }

@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.13.0` | — |
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.41.0` | — |
+| `Asdamir.Tools` | `2.41.0` | `2.42.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,21 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.42.0] — 2026-12-20 — an Oracle vault: `rollback`, `rollback app` and `localization verify`
+
+### Added
+- **The three commands that work on an AsdamirVault do so on Oracle:** `rollback <Name> --vault-connection`
+  removes the feature's menu, permission and grants (the app's own only, one transaction);
+  `rollback app <Name> --vault-connection` removes the app's registration and every row scoped to it through
+  the vault's own procedure; `localization verify` compares the tree's seed files with the vault's texts.
+- **`--vault-provider sqlserver|oracle`** on those three commands. Default: what `new app` recorded in the app
+  (`.asdamir/template.json`), else `sqlserver`. Any other value is refused (exit 64).
+
+### Changed
+- `rollback <Name> --vault-connection` for an app on an Oracle vault is no longer refused (2.41.0 refused it).
+- `localization verify` against an Oracle vault needs a full connection string; the SQL Server flags
+  (`--server`, `--database`, `--user`) are refused there (exit 64).
 
 ## [Tools 2.41.0] — 2026-12-19 — an Oracle vault: the billing seed and the page / feature seeds
 

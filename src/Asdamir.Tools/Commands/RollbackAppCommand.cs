@@ -42,9 +42,10 @@ public static class RollbackAppCommand
         var vaultConnOpt = new Option<string>("--vault-connection", description: "AsdamirVault connection (commercial mode: purge the app registration + AppId-scoped data).", getDefaultValue: () => "");
         var yesOpt = new Option<bool>(new[] { "--yes", "-y" }, description: "Skip the interactive confirmation (for scripts). Default is to ask.", getDefaultValue: () => false);
 
+        var vaultProviderOpt = new Option<string>(OracleVault.OptionName, description: OracleVault.OptionHelp, getDefaultValue: () => "");
         var cmd = new Command("app", "Tear down a generated app — its directory + database + (commercial) AsdamirVault registration. DESTRUCTIVE — asks before deleting.")
         {
-            nameArg, outputOpt, connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, vaultConnOpt, yesOpt,
+            nameArg, outputOpt, connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, vaultConnOpt, yesOpt, vaultProviderOpt,
         };
 
         cmd.SetHandler(async ctx =>
@@ -58,13 +59,14 @@ public static class RollbackAppCommand
                 ctx.ParseResult.GetValueForOption(userOpt) ?? "",
                 ctx.ParseResult.GetValueForOption(passwordOpt) ?? "",
                 ctx.ParseResult.GetValueForOption(vaultConnOpt) ?? "",
-                ctx.ParseResult.GetValueForOption(yesOpt));
+                ctx.ParseResult.GetValueForOption(yesOpt),
+                ctx.ParseResult.GetValueForOption(vaultProviderOpt) ?? "");
         });
         return cmd;
     }
 
     private static async Task<int> RunAsync(string name, DirectoryInfo output, string connection, string server,
-        string database, string user, string password, string vaultConnection, bool yes)
+        string database, string user, string password, string vaultConnection, bool yes, string vaultProvider = "")
     {
         if (!NameArgument.IsValid(name))
         {
@@ -106,6 +108,8 @@ public static class RollbackAppCommand
 
         // 3) Mode + code. Free apps have no control plane, so the vault step is skipped for them.
         var isFree = appRoot is not null && PageCommand.IsFreeModeApp(appRoot);
+        // The vault's product: the option, else the app's own record (gone with the folder — then say it).
+        if (!OracleVault.TryResolve(vaultProvider, appRoot, out var vaultIsOracle)) return ExitCodes.Usage;
         var appCode = name; // == the .sln basename == dbo.Apps.Code that `new app` wrote
 
         // The AsdamirVault registration line is shown ONLY when we KNOW it's a commercial app (its directory is
@@ -128,7 +132,7 @@ public static class RollbackAppCommand
         var dbExists = masterConn is not null && await DatabaseExistsAsync(masterConn, dbName);
         (bool exists, bool isSelf, Guid appId) vault = (false, false, Guid.Empty);
         if (!string.IsNullOrWhiteSpace(vaultConnection))   // an explicit vault connection is honoured in any mode
-            vault = await ProbeVaultAppAsync(vaultConnection, appCode);
+            vault = vaultIsOracle ? await ProbeOracleVaultAppAsync(vaultConnection, appCode) : await ProbeVaultAppAsync(vaultConnection, appCode);
 
         // 5) Refuse the self-app on the vault side too (App_Purge is the DB-level backstop; this is the friendly stop).
         if (vault.exists && vault.isSelf)
@@ -197,8 +201,8 @@ public static class RollbackAppCommand
         {
             if (!string.IsNullOrWhiteSpace(vaultConnection))
             {
-                try { var n = await PurgeVaultAsync(vaultConnection, appCode); Console.WriteLine(n > 0 ? $"App registration (AsdamirVault): purged '{appCode}'." : $"App registration (AsdamirVault): '{appCode}' was not registered."); }
-                catch (SqlException ex)
+                try { var n = vaultIsOracle ? await OracleVault.PurgeAppAsync(vaultConnection, appCode) : await PurgeVaultAsync(vaultConnection, appCode); Console.WriteLine(n > 0 ? $"App registration (AsdamirVault): purged '{appCode}'." : $"App registration (AsdamirVault): '{appCode}' was not registered."); }
+                catch (Exception ex) when (ex is SqlException or Oracle.ManagedDataAccess.Client.OracleException)
                 {
                     Console.Error.WriteLine($"App registration purge failed: {ex.Message}");
                     Console.Error.WriteLine("The app directory was NOT deleted — fix the cause and re-run.");
@@ -301,6 +305,13 @@ public static class RollbackAppCommand
             return (true, r.GetInt32(1) == 1, r.GetGuid(0));
         }
         catch (SqlException) { return (false, false, Guid.Empty); }
+    }
+
+    /// <summary>The Oracle probe; like the SQL Server one, a vault that cannot be reached reads as "not registered" here and is reported by the purge step.</summary>
+    private static async Task<(bool exists, bool isSelf, Guid appId)> ProbeOracleVaultAppAsync(string vaultConn, string appCode)
+    {
+        try { return await OracleVault.ProbeAppAsync(vaultConn, appCode); }
+        catch (Oracle.ManagedDataAccess.Client.OracleException) { return (false, false, Guid.Empty); }
     }
 
     /// <summary>Purges the app registration + all AppId-scoped rows via the existing <c>dbo.App_Purge</c>
