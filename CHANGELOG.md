@@ -18,7 +18,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Core` | `2.13.0` | — |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.39.0` | — |
+| `Asdamir.Tools` | `2.39.0` | `2.39.1` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -30,6 +30,14 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.39.1] — 2026-12-19 — `audit seeds` reads an Oracle script's procedures as procedures
+
+### Fixed
+- **`asdamir audit seeds` reported the text writer's own `MERGE` in an Oracle script as an ad-hoc seed (AUD018).**
+  The gate exempts a write inside a routine body and found the body by its SQL Server batch (`GO`) and by
+  `CREATE [OR ALTER]`; an Oracle script has neither. A PL/SQL unit — `CREATE OR REPLACE PROCEDURE …` up to the
+  line holding only `/` — is now read as one routine, and a raw write AFTER that line is still a finding.
 
 ## [Tools 2.39.0] — 2026-12-19 — `db apply` runs Oracle scripts (`--provider oracle`)
 

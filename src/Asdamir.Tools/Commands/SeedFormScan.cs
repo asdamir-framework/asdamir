@@ -59,8 +59,32 @@ public static class SeedFormScan
     // batch level — no need to find the matching END. A routine body's writes are the WRITER's implementation
     // (dbo.LocalizationResource_UpsertValue itself MERGEs the table); a write outside one is an ad-hoc seed.
     private static readonly Regex RoutineDefinitionRegex = new(
-        @"\bCREATE\s+(?:OR\s+ALTER\s+)?(?:PROC(?:EDURE)?|FUNCTION|TRIGGER|VIEW)\b",
+        @"\bCREATE\s+(?:OR\s+(?:ALTER|REPLACE)\s+)?(?:(?:NON)?EDITIONABLE\s+)?(?:PROC(?:EDURE)?|FUNCTION|TRIGGER|VIEW)\b",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    // An Oracle script has no GO: a PL/SQL unit (CREATE OR REPLACE PROCEDURE …) ends at a line holding only "/".
+    // Without this boundary a whole Oracle file is one batch — and then either every write in it is "outside a
+    // routine" (the writer procedure's own MERGE was reported as an ad-hoc seed), or, once OR REPLACE is
+    // recognised, every write in it is "inside one" (a raw seed after the procedure would pass). So the unit
+    // is the batch, cut again at each such line.
+    private static readonly Regex OracleUnitEndRegex = new(
+        @"^[ \t]*/[ \t]*\r?$", RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Multiline);
+
+    private static IEnumerable<SqlTextScanner.SqlSlice> Units(string code)
+    {
+        foreach (var batch in SqlTextScanner.SplitBatches(code))
+        {
+            var start = 0;
+            foreach (Match end in OracleUnitEndRegex.Matches(batch.Text))
+            {
+                var unit = batch.Text[start..end.Index];
+                if (!string.IsNullOrWhiteSpace(unit)) yield return new SqlTextScanner.SqlSlice(unit, batch.Line + CountNewlines(batch.Text, start));
+                start = end.Index + end.Length;
+            }
+            var rest = batch.Text[start..];
+            if (!string.IsNullOrWhiteSpace(rest)) yield return new SqlTextScanner.SqlSlice(rest, batch.Line + CountNewlines(batch.Text, start));
+        }
+    }
 
     // A direct write to dbo.LocalizationResource — INSERT / MERGE / UPDATE. The negative lookahead keeps
     // `LocalizationResource_UpsertValue` (the proc) from matching the table name it is prefixed with.
@@ -153,7 +177,7 @@ public static class SeedFormScan
         var findings = new List<SeedFormFinding>();
         var code = SqlTextScanner.StripComments(content);
 
-        foreach (var batch in SqlTextScanner.SplitBatches(code))
+        foreach (var batch in Units(code))
         {
             var inRoutine = RoutineDefinitionRegex.IsMatch(batch.Text);
 
@@ -297,7 +321,7 @@ public static class SeedFormScan
         var findings = new List<SeedFormFinding>();
         var code = SqlTextScanner.StripComments(content);
 
-        foreach (var batch in SqlTextScanner.SplitBatches(code))
+        foreach (var batch in Units(code))
         {
             foreach (var statement in SqlTextScanner.SplitStatements(batch.Text))
             {

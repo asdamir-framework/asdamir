@@ -22,7 +22,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Core` | `2.13.0` | — |
 | `Asdamir.Data` | `2.9.2` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.39.0` | — |
+| `Asdamir.Tools` | `2.39.0` | `2.39.1` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -1229,6 +1229,10 @@ the same principle applied to permission grants. Anything else fails the build.
 ```bash
 dotnet run --project src/Asdamir.Tools -- audit seeds --path AppManagement/db --path src
 ```
+
+A write inside a routine's body is the writer's own implementation and is not a seed. In a SQL Server script
+the routine is its batch (`GO`); in an Oracle script (Tools 2.39.1+) it is the PL/SQL unit, which ends at a
+line holding only `/` — so `CREATE OR REPLACE PROCEDURE … /` is exempt and a raw write after that line is not.
 
 **The canonical form** — a `@Seed` table variable of `(N'Key', N'<culture>', N'Value')` tuples, fed through
 `dbo.LocalizationResource_UpsertValue`:
