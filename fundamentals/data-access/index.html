@@ -844,6 +844,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#oracle-asdamirdataoracle-09" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Oracle (Asdamir.Data.Oracle, 0.9)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#conventions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1689,6 +1700,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#oracle-asdamirdataoracle-09" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Oracle (Asdamir.Data.Oracle, 0.9)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#conventions" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1755,7 +1777,7 @@
 <h1 id="data-access">Data Access<a class="headerlink" href="#data-access" title="Permanent link">&para;</a></h1>
 <p><strong>Package:</strong> <code>Asdamir.Data</code> · <strong>Namespace:</strong> <code>Asdamir.Data</code>, <code>Asdamir.Core.Contracts</code></p>
 <h2 id="introduction">Introduction<a class="headerlink" href="#introduction" title="Permanent link">&para;</a></h2>
-<p>Asdamir uses <strong>Dapper</strong> for data access — fast, explicit SQL with no change-tracking surprises — over a provider-agnostic connection abstraction so the same repository code runs against <strong>SQL Server, Oracle or PostgreSQL</strong>.</p>
+<p>Asdamir uses <strong>Dapper</strong> for data access — fast, explicit SQL with no change-tracking surprises — over a connection abstraction, so the same repository code runs against <strong>SQL Server</strong> and — with the <code>Asdamir.Data.Oracle</code> package — <strong>Oracle Database</strong> (23ai and later).</p>
 <h2 id="connection-abstraction">Connection abstraction<a class="headerlink" href="#connection-abstraction" title="Permanent link">&para;</a></h2>
 <p><code>IDbConnectionFactory</code> (<code>Asdamir.Core.Contracts</code>) hands out open <code>IDbConnection</code>s; <code>IDbProvider</code> describes the active database engine (<code>DbProviderType</code>). Repositories depend on the factory, not on a concrete provider:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">public</span><span class="w"> </span><span class="k">sealed</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nf">OrderRepository</span><span class="p">(</span><span class="n">IDbConnectionFactory</span><span class="w"> </span><span class="n">factory</span><span class="p">)</span>
@@ -1771,6 +1793,24 @@
 <blockquote>
 <p>The management app uses an async factory variant (<code>CreateAsync(ct)</code>) for its stores; pick the shape that matches your hosting.</p>
 </blockquote>
+<h2 id="oracle-asdamirdataoracle-09">Oracle (<code>Asdamir.Data.Oracle</code>, 0.9)<a class="headerlink" href="#oracle-asdamirdataoracle-09" title="Permanent link">&para;</a></h2>
+<p>A separate package, so an app on SQL Server does not carry the Oracle driver:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddOracleDataAccess</span><span class="p">(</span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">);</span><span class="w">   </span><span class="c1">// ConnectionStrings:Default</span>
+</code></pre></div>
+<p>Its connections carry out the calls a repository already makes for SQL Server: <code>dbo.Order_Get</code> is called as
+<code>Order_Get</code>, a parameter <code>id</code> is bound to the procedure's <code>p_id</code>, each result set is an <code>OUT SYS_REFCURSOR</code>
+of the Oracle procedure (in the same order), a <code>Guid</code> is <code>RAW(16)</code>, a <code>bool</code> is <code>NUMBER(1)</code>, and text compares
+without regard to case. So the repository above runs unchanged; what is written for Oracle is the procedure:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">CREATE</span><span class="w"> </span><span class="k">OR</span><span class="w"> </span><span class="k">REPLACE</span><span class="w"> </span><span class="k">PROCEDURE</span><span class="w"> </span><span class="n">Order_Get</span><span class="w"> </span><span class="p">(</span><span class="n">p_id</span><span class="w"> </span><span class="k">IN</span><span class="w"> </span><span class="n">RAW</span><span class="p">,</span><span class="w"> </span><span class="n">p_result</span><span class="w"> </span><span class="k">OUT</span><span class="w"> </span><span class="n">SYS_REFCURSOR</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">BEGIN</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="k">OPEN</span><span class="w"> </span><span class="n">p_result</span><span class="w"> </span><span class="k">FOR</span><span class="w"> </span><span class="k">SELECT</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">Orders</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">Id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p_id</span><span class="p">;</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="k">END</span><span class="p">;</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="o">/</span>
+</code></pre></div>
+<p>A parameter the procedure does not declare is refused by name. Scripts are applied with
+<code>asdamir db apply --provider oracle</code> (see the <a href="../../cli/">CLI</a>). Three text comparisons differ from SQL Server's
+default collation: Oracle treats dotted <code>İ</code> as <code>i</code>, does not treat <code>ß</code> as <code>ss</code>, and does not ignore a trailing
+space. Before 1.0 the package's API may change; the generated-app templates do not use it yet.</p>
 <h2 id="conventions">Conventions<a class="headerlink" href="#conventions" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Stored procedures over inline SQL</strong> where practical — the management app routes every operation through canonical <code>dbo.*</code> procs.</li>
@@ -1781,7 +1821,7 @@
 <p>Register Dapper type handlers (e.g. JSON columns ⇄ <code>string[]</code>) once at startup. The management app ships a <code>JsonStringArrayHandler</code> as a reference.</p>
 <h2 id="migrations">Migrations<a class="headerlink" href="#migrations" title="Permanent link">&para;</a></h2>
 <p>Schema is managed with ordered SQL migration scripts. The CLI can scaffold a new migration:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>entity<span class="w"> </span>new<span class="w"> </span>Order<span class="w">   </span><span class="c1"># generates entity + repository + migration</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>entity<span class="w"> </span>new<span class="w"> </span>Order<span class="w">   </span><span class="c1"># generates entity + repository + migration</span>
 </code></pre></div>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
