@@ -16,7 +16,7 @@ sentence that was, when this was written, three releases stale.
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
 | `Asdamir.Core` | `2.13.0` | — |
-| `Asdamir.Data` | `2.9.2` | — |
+| `Asdamir.Data` | `2.9.2` | `2.10.0` built, pending publish |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.39.1` | — |
 | `Asdamir.Web` | `2.21.1` | — |
@@ -30,6 +30,15 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Data 2.10.0] — 2026-12-19 — the database settings source can read an Oracle table
+
+### Added
+- **`DatabaseConfigurationOptions.Provider`** (`SqlServer` by default, or `Oracle`). `AddDatabaseConfiguration`
+  writes its one query for that product: on Oracle without the schema prefix and brackets and with `:appId` as
+  the parameter. Scope, the rows for every app, switched-off rows, protected keys and decryption behave the
+  same on both. On Oracle the connection factory passed in must be the Oracle data package's (not published
+  yet); any other provider value is refused when the source is added. Nothing changes for an existing host.
 
 ## [Tools 2.39.1] — 2026-12-19 — `audit seeds` reads an Oracle script's procedures as procedures
 

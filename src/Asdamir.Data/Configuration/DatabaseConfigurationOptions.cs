@@ -40,6 +40,14 @@ public sealed class DatabaseConfigurationOptions
     public bool IncludeGlobal { get; set; } = true;
 
     /// <summary>
+    /// The database product the settings table lives in: <see cref="Asdamir.Core.Contracts.DbProviderType.SqlServer"/>
+    /// (the default) or <see cref="Asdamir.Core.Contracts.DbProviderType.Oracle"/>. It decides how the one
+    /// query of the source is written (names, parameter marker); any other value is refused when the source
+    /// is added. On Oracle the connection factory must be <c>Asdamir.Data.Oracle</c>'s.
+    /// </summary>
+    public Asdamir.Core.Contracts.DbProviderType Provider { get; set; } = Asdamir.Core.Contracts.DbProviderType.SqlServer;
+
+    /// <summary>
     /// Keys a database row may never supply. The DB source is added after appsettings / user-secrets /
     /// environment variables and therefore outranks them, so without this list anyone who can write a
     /// config row could replace the signing key, the at-rest encryption key, a connection string, or flip

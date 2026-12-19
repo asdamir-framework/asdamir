@@ -101,6 +101,10 @@ public static class ConfigurationBuilderExtensions
     /// </summary>
     internal static string BuildSql(DatabaseConfigurationOptions options)
     {
+        if (options.Provider == DbProviderType.Oracle) return BuildOracleSql(options);
+        if (options.Provider != DbProviderType.SqlServer)
+            throw new NotSupportedException($"The database configuration source reads SQL Server or Oracle; {options.Provider} is not supported.");
+
         // The IsEncrypted column is read only when the host asked for decryption, so a table that predates
         // the column (or a host that never opted in) is queried exactly as before.
         var flag = options.Encryption is null ? "" : ", ISNULL(IsEncrypted, 0) AS IsEncrypted";
@@ -111,6 +115,22 @@ public static class ConfigurationBuilderExtensions
         var scope = options.IncludeGlobal ? "(AppId = @appId OR AppId IS NULL)" : "AppId = @appId";
         return "SELECT AppId, [Key], [Value]" + flag + " FROM dbo.AppConfigurations WHERE IsActive = 1 AND " + scope +
                " ORDER BY CASE WHEN AppId IS NULL THEN 0 ELSE 1 END, [Key]";
+    }
+
+    /// <summary>
+    /// The same SELECT for Oracle: no schema prefix, no brackets (<c>Key</c> and <c>Value</c> are not reserved
+    /// there), <c>:appId</c> for the parameter, and a typed NULL for the unscoped read's missing column.
+    /// </summary>
+    private static string BuildOracleSql(DatabaseConfigurationOptions options)
+    {
+        var flag = options.Encryption is null ? "" : ", IsEncrypted";
+
+        if (options.AppId is null)
+            return "SELECT CAST(NULL AS RAW(16)) AS AppId, Key, Value" + flag + " FROM AppConfigurations WHERE IsActive = 1 ORDER BY Key";
+
+        var scope = options.IncludeGlobal ? "(AppId = :appId OR AppId IS NULL)" : "AppId = :appId";
+        return "SELECT AppId, Key, Value" + flag + " FROM AppConfigurations WHERE IsActive = 1 AND " + scope +
+               " ORDER BY CASE WHEN AppId IS NULL THEN 0 ELSE 1 END, Key";
     }
 
     /// <summary>
