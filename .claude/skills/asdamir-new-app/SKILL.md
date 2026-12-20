@@ -69,7 +69,12 @@ Notes:
 - `add field` and `rollback <Name> --connection "<Oracle connection>"` work there (Tools 2.44.0). A required
   text column cannot be added (an empty text is NULL on Oracle — use `Name:string?`); the rollback's database
   steps are not one transaction, and each is safe to repeat.
-- Not available: `--mode free`. `rollback app` leaves the Oracle schema (a DBA's user) and says so.
+- `--mode free --db oracle` works (Tools 2.45.0): the management schema, procedures, single sign-on and seed
+  are written in their Oracle forms into the app's one schema; apply with
+  `asdamir db apply --provider oracle --migrations db/migrations`. The seed's rows are derived from the SQL
+  Server seed — add a text, permission or setting there and an Oracle app gets it.
+- Not available: `--billing` with `--mode free --db oracle` (refused). `rollback app` leaves the Oracle schema
+  (a DBA's user) and says so.
 
 ## AppManagement's vault on Oracle (`--vault-provider oracle`, Tools 2.40.0)
 - Commercial mode only. `register_<app>.sql` is then written as PL/SQL for an AsdamirVault on Oracle; apply it

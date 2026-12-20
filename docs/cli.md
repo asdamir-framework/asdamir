@@ -23,7 +23,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `0.9.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.44.0` | — |
+| `Asdamir.Tools` | `2.44.0` | `2.45.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -716,7 +716,8 @@ therefore pin **Asdamir.Core `1.4.0` / Data `1.3.0`** (the primitive's home).
 
 ### `asdamir new app`: the app's own database on Oracle (`--db oracle`)
 
-A commercial app's **own** database can be Oracle Database (23ai and later; Tools 2.43.0):
+An app's **own** database can be Oracle Database (23ai and later) — a commercial app since Tools 2.43.0, a
+free-mode app since Tools 2.45.0:
 
 ```bash
 asdamir new app Shop --db oracle --connection-string "User Id=shop;Password=…;Data Source=//host:1521/SERVICE"
@@ -746,9 +747,20 @@ asdamir new app Shop --db oracle --connection-string "User Id=shop;Password=…;
   value — pass `Name:string?`), and the rollback's database steps are **not one transaction** (Oracle commits
   at every `DROP`); each is safe to repeat, so a run that stopped is finished by running it again.
   `-S`/`-d`/`-U`/`-P` are refused there (exit `64`).
-- **Not available on an Oracle app:** `--mode free` (refused). `rollback app` leaves the app's schema where
-  it is and says so — on purpose: the schema is a user a DBA created, not something this tool made, and the
-  tool does not drop it (`DROP USER <schema> CASCADE`, by a DBA, removes it).
+- **A free-mode app can be on Oracle too (Tools 2.45.0):** `asdamir new app <Name> --mode free --db oracle`.
+  The app's one schema then holds everything it has — users, roles, menus, texts, settings, single sign-on
+  links, the audit trail and its business tables — as Oracle tables and PL/SQL procedures the unchanged
+  Gateway code calls. The seed's rows (permissions, settings, about a thousand texts in three languages) are
+  the rows of the SQL Server seed, written as PL/SQL when the app is generated: both databases are seeded
+  from one list. `new page` / `new feature` write the page's menu, permission and texts in the Oracle form,
+  and `rollback <Name> --connection …` removes them with the table. Apply with
+  `asdamir db apply --provider oracle --migrations db/migrations` (there is no `--create-database`: the
+  schema's user is created by a DBA).
+- **Not available on an Oracle app:** `--billing` together with `--mode free` (refused, exit `64`: the
+  free-mode billing tables and procedures have no Oracle form yet; commercial `--billing` works, since the
+  billing data is then in the vault). `rollback app` leaves the app's schema where it is and says so — on
+  purpose: the schema is a user a DBA created, not something this tool made, and the tool does not drop it
+  (`DROP USER <schema> CASCADE`, by a DBA, removes it).
 - `app doctor` compares an Oracle app with a reference generated for Oracle.
 
 ### `asdamir new app`: an AsdamirVault on Oracle (`--vault-provider`)
@@ -797,7 +809,7 @@ asdamir new app Shop --vault-provider oracle     # sqlserver is the default
   `$ASDAMIR_VAULT_CONNECTION`); `--server` / `--database` / `--user` describe a SQL Server and are refused.
 - The app's **own** database is chosen separately, with [`--db`](#asdamir-new-app-the-apps-own-database-on-oracle---db-oracle).
 - Refused before anything is written (exit `64`): `--vault-provider oracle` with `--mode free` (a free-mode app
-  has no vault); any other value.
+  has no vault — its own database is chosen with `--db`); any other value.
 
 ### `asdamir new app`: the Server's health probes
 

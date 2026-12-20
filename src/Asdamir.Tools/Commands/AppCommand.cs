@@ -236,16 +236,17 @@ public static class AppCommand
             Console.Error.WriteLine("--db must be 'sqlserver' or 'oracle'.");
             return ExitCodes.Usage;
         }
-        if (dbIsOracle && isFreeMode)
+        if (dbIsOracle && isFreeMode && raw.Billing)
         {
-            // Never a SQL Server management schema handed to an Oracle database: say what is missing instead.
-            Console.Error.WriteLine("--db oracle with --mode free is not available yet: the free-mode management schema has no Oracle form. Nothing was written.");
+            // Never SQL Server billing scripts handed to an Oracle database: say what is missing instead.
+            Console.Error.WriteLine("--billing with --mode free --db oracle is not available yet: the free-mode billing schema has no Oracle form. Nothing was written.");
             return ExitCodes.Usage;
         }
 
         // The product of the control plane's vault decides the dialect of what is run AGAINST that vault.
         // Not given: the same product as the app's own database (one installation, one product).
-        var vaultProvider = string.IsNullOrWhiteSpace(raw.VaultProvider) ? (dbIsOracle ? "oracle" : "sqlserver") : raw.VaultProvider;
+        // A free-mode app has no vault: the default says nothing there, and naming one is refused below.
+        var vaultProvider = string.IsNullOrWhiteSpace(raw.VaultProvider) ? (dbIsOracle && !isFreeMode ? "oracle" : "sqlserver") : raw.VaultProvider;
         var vaultIsOracle = string.Equals(vaultProvider, "oracle", StringComparison.OrdinalIgnoreCase);
         if (!vaultIsOracle && !string.Equals(vaultProvider, "sqlserver", StringComparison.OrdinalIgnoreCase))
         {
@@ -612,6 +613,29 @@ public static class AppCommand
         // centrally in AsdamirVault, managed from AppManagement).
         if (isFreeMode)
         {
+            if (dbIsOracle)
+            {
+                // The Oracle forms. Schema and procedures are written for Oracle; the seeds' ROWS (permissions,
+                // settings, texts) are read out of the SQL Server seeds, so both databases are seeded from one list.
+                written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeSchemaStamp}__freemode_management_schema.sql", "FreeModeManagementSchemaOracle.sql");
+                written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeProcsStamp}__freemode_management_procs.sql", "FreeModeManagementProcsOracle.sql");
+                var seedRows = OracleSeed.Rows(TemplateRenderer.Render("FreeModeManagementSeed", model));
+                written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeSeedStamp}__freemode_management_seed.sql", "FreeModeManagementSeedOracle", new
+                {
+                    model.AppName, model.AdminEmail, model.AdminPasswordHash,
+                    PermissionCalls = OracleSeed.Calls("perm", seedRows.Where(r => r.Length == 2)),
+                    SettingCalls = OracleSeed.Calls("setting", seedRows.Where(r => r.Length == 4)),
+                    TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(seedRows)),
+                });
+                var ssoRows = OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeSingleSignOn.sql"));
+                written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeSsoStamp}__freemode_single_sign_on.sql", "FreeModeSingleSignOnOracle", new
+                {
+                    SettingCalls = OracleSeed.Calls("setting", ssoRows.Where(r => r.Length == 4)),
+                    TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(ssoRows)),
+                });
+            }
+            else
+            {
             written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeSchemaStamp}__freemode_management_schema.sql", "FreeModeManagementSchema.sql");
             // Companion procs (login / RBAC / menu / localization / config) — AppId-free, single-tenant.
             written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeProcsStamp}__freemode_management_procs.sql", "FreeModeManagementProcs.sql");
@@ -620,6 +644,7 @@ public static class AppCommand
             written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeSeedStamp}__freemode_management_seed.sql", "FreeModeManagementSeed", model);
             // Single sign-on: the link table, its procedures, the Authentication:* settings and the sign-in texts.
             written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeSsoStamp}__freemode_single_sign_on.sql", "FreeModeSingleSignOn.sql");
+            }
             // Local identity data access (login/RBAC procs) — auto-registered by the Gateway's
             // DI-by-convention scan (IFreeIdentityRepository -> FreeIdentityRepository).
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/FreeIdentityRepository.cs", "FreeGatewayIdentityRepository", model);
@@ -797,7 +822,9 @@ public static class AppCommand
             {
                 Console.WriteLine($"  {freeStep++}. cd {name}");
                 PrintManualSecretSteps(secrets, hasRealSecret, isFreeMode, gatewayProject, connSecretExample, ref freeStep);
-                Console.WriteLine($"  {freeStep++}. asdamir db apply --create-database --migrations db/migrations   # creates the DB + applies ALL migrations (reads ConnectionStrings:Default from the secret, or pass -S -d -U -P)");
+                Console.WriteLine(dbIsOracle
+                    ? $"  {freeStep++}. asdamir db apply --provider oracle --migrations db/migrations   # applies ALL migrations to the app's Oracle schema (reads ConnectionStrings:Default from the secret; the schema's user is created by a DBA)"
+                    : $"  {freeStep++}. asdamir db apply --create-database --migrations db/migrations   # creates the DB + applies ALL migrations (reads ConnectionStrings:Default from the secret, or pass -S -d -U -P)");
                 Console.WriteLine($"  {freeStep++}. ./restart-{model.AppNameLower}.sh              # starts both tiers → open {model.ServerUrl}/ (the UI) and sign in with the starter admin above");
             }
             Console.WriteLine();

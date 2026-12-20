@@ -143,11 +143,21 @@ if (!string.IsNullOrWhiteSpace(dbConnString))
     // The at-rest key comes from the configuration built so far (user-secrets / environment); it is one of
     // the protected keys and cannot come from the table being read. Missing key: the check below stops the app.
     var atRestKey = builder.Configuration["Security:EncryptionKey"];
+{{ if IsOracle ~}}
+    // The app's own database is Oracle: the same source, told which product's SELECT to send.
+    builder.Configuration.AddDatabaseConfiguration(new Asdamir.Data.Oracle.OracleConnectionFactory(dbConnString), o =>
+    {
+        o.Provider = Asdamir.Core.Contracts.DbProviderType.Oracle;
+        if (!string.IsNullOrWhiteSpace(atRestKey))
+            o.Encryption = new Asdamir.Core.Contracts.EncryptionService(builder.Configuration);
+    });
+{{ else ~}}
     builder.Configuration.AddDatabaseConfiguration(new SqlServerConnectionFactory(dbConnString), o =>
     {
         if (!string.IsNullOrWhiteSpace(atRestKey))
             o.Encryption = new Asdamir.Core.Contracts.EncryptionService(builder.Configuration);
     });
+{{ end ~}}
 }
 {{ else ~}}
 // This app's own settings live in AppManagement (its rows of AppConfigurations, the app's Settings screen).

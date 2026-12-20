@@ -172,7 +172,9 @@ public static class RollbackCommand
         var hasCreateMigration = GlobMigrations(gatewayDir, $"__create_{pluralLower}.sql").Any();
         var tableDrop = DecideTableDrop(plural, hasCreateMigration, journalRows);
         // Free mode: the management rows live in the app's OWN db, so they come off the app connection.
-        var free = (isFree && appConn is not null) ? await ProbeFreeSeedsAsync(appConn, name, plural, pluralLower) : (perm: 0, menu: 0, loc: 0, journal: 0);
+        var free = (isFree && appConn is not null)
+            ? appDbIsOracle ? await OracleAppDb.ProbeFreeSeedsAsync(appConn, name, plural, pluralLower) : await ProbeFreeSeedsAsync(appConn, name, plural, pluralLower)
+            : (perm: 0, menu: 0, loc: 0, journal: 0);
 
         // 3) Confirmation — show EVERYTHING first.
         Console.WriteLine($"Will remove feature '{name}':");
@@ -241,7 +243,8 @@ public static class RollbackCommand
                 // Free mode: also remove the management rows the free-mode seeds wrote into THIS db.
                 if (isFree)
                 {
-                    await RemoveFreeSeedsFromAppDbAsync(appConn, name, plural, pluralLower);
+                    if (appDbIsOracle) await OracleAppDb.RemoveFreeSeedsAsync(appConn, name, plural, pluralLower);
+                    else await RemoveFreeSeedsFromAppDbAsync(appConn, name, plural, pluralLower);
                     Console.WriteLine("App DB (free-mode mgmt): removed menu/permission/grants + localization + seed-journal rows.");
                 }
             }
@@ -263,7 +266,9 @@ public static class RollbackCommand
         else
         {
             Console.WriteLine(isFree
-                ? "App DB: NOT cleaned (no --connection). Re-run with --connection/-S -d -U -P to DROP the table + remove the free-mode menu/permission/localization + clean the journal."
+                ? appDbIsOracle
+                    ? "App DB: NOT cleaned (no --connection). Re-run with --connection to DROP the table + remove the free-mode menu/permission/localization + clean the journal."
+                    : "App DB: NOT cleaned (no --connection). Re-run with --connection/-S -d -U -P to DROP the table + remove the free-mode menu/permission/localization + clean the journal."
                 : appDbIsOracle
                     ? "App DB: NOT cleaned (no --connection). Re-run with --connection to DROP the table + clean the journal."
                     : "App DB: NOT cleaned (no --connection). Re-run with --connection/-S -d -U -P to DROP the table + clean the journal.");

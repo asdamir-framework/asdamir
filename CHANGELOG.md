@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `0.9.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.44.0` | — |
+| `Asdamir.Tools` | `2.44.0` | `2.45.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,6 +31,33 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.45.0] — 2026-12-20 — a free-mode app on Oracle; the first entity of an app is applied
+
+### Added
+- **`asdamir new app <Name> --mode free --db oracle`.** A free-mode app's one database can be Oracle (23ai and
+  later). Its users, roles, permissions, menus, texts, settings, single sign-on links and audit trail are
+  Oracle tables and PL/SQL procedures in the app's own schema; the Gateway's C# is the same as on SQL Server
+  and reads its settings from Oracle. `new page` / `new feature` write the page's menu, permission and texts
+  in the Oracle form, and `rollback <Name> --connection …` removes them together with the table. The seed's
+  rows — permissions, settings and about a thousand texts in three languages — are the rows of the SQL Server
+  seed, written as PL/SQL when the app is generated, so the two are seeded from one list.
+
+### Fixed
+- **The first `new entity` / `new feature` of an app was generated and then not applied** ("Migrations directory
+  not found", exit `1`) when the connection came from the Gateway's secret or the `ConnectionStrings__Default`
+  environment variable — on SQL Server and Oracle alike. The files were written; running the command again, or
+  `asdamir db apply --migrations src/<App>.Gateway/db/migrations`, applied them. The command now applies them
+  the first time. Naming the connection on the command line was not affected.
+
+### Behaviour to know
+- `--billing` together with `--mode free --db oracle` is refused (exit `64`, nothing written): the free-mode
+  billing tables and procedures have no Oracle form yet. Commercial `--billing` on Oracle is unaffected.
+- A free-mode app on Oracle is applied with `asdamir db apply --provider oracle --migrations db/migrations`;
+  the schema's user is created by a DBA (there is no `--create-database` for Oracle).
+
+### Upgrade
+- Nothing to do in an existing app: no file of a SQL Server app, and no file of a commercial Oracle app, changed.
 
 ## [Tools 2.44.0] — 2026-12-20 — `add field` and `rollback` on an app whose own database is Oracle
 

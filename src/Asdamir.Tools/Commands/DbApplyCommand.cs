@@ -120,6 +120,11 @@ public static class DbApplyCommand
         // run from the wrong folder threw DirectoryNotFoundException out of that walk and printed a stack
         // trace with absolute paths, instead of the one-line "not found" message that was waiting a few lines
         // below. Being in the wrong directory is the single most likely way to invoke this command wrongly.
+        // A DirectoryInfo remembers whether its folder existed when it was first asked. A caller that asked
+        // before writing its first migration there (`new entity` resolves the connection ahead of writing
+        // anything) handed over an object that still said "no such folder": the FIRST entity of an app was
+        // generated and then not applied whenever the connection came from the secret or the environment.
+        migrations.Refresh();
         if (!migrations.Exists)
         {
             Console.Error.WriteLine($"Migrations directory not found: {migrations.FullName}");

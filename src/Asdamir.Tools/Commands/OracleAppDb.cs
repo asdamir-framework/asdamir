@@ -102,6 +102,88 @@ internal static class OracleAppDb
         return statements;
     }
 
+    // ── Free mode: the page's menu, permission and texts live in the app's OWN schema ──────────────────
+    // The texts the free-mode page seed writes: Page.<Name>.Title, Field.<Name>.<field> and the menu label
+    // Menu.<Plural>. '_' is a wildcard in LIKE, so it is escaped: Field.Order_Line.* is not Field.OrderXLine.*.
+    private const string FreeTextFilter = @"(Key = :pageKey OR Key LIKE :fieldPrefix ESCAPE '\' OR Key = :menuKey)";
+    private const string FreeJournalFilter =
+        @"(Id LIKE '%\_\_freemode\_menu\_' || :p || '.sql' ESCAPE '\' OR Id LIKE '%\_\_freemode\_localize\_' || :p || '.sql' ESCAPE '\')";
+
+    private static void AddFreeTextBinds(OracleCommand cmd, string name, string plural)
+    {
+        cmd.Parameters.Add("pageKey", OracleDbType.NVarchar2).Value = $"Page.{name}.Title";
+        cmd.Parameters.Add("fieldPrefix", OracleDbType.NVarchar2).Value = $"Field.{name.Replace("_", "\\_", StringComparison.Ordinal)}.%";
+        cmd.Parameters.Add("menuKey", OracleDbType.NVarchar2).Value = $"Menu.{plural}";
+    }
+
+    private static async Task<int> CountAsync(OracleConnection conn, OracleTransaction? tx, string sql, Action<OracleCommand> bind)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.BindByName = true;
+        cmd.CommandText = sql;
+        bind(cmd);
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>What a free-mode feature has in the app's own schema: its permission, menus, texts and seed-journal rows.</summary>
+    /// <param name="connection">The app database's connection string.</param>
+    /// <param name="name">The entity name.</param>
+    /// <param name="plural">Its plural (the table and the menu label's key).</param>
+    /// <param name="pluralLower">The plural in lower case.</param>
+    public static async Task<(int perm, int menu, int loc, int journal)> ProbeFreeSeedsAsync(string connection, string name, string plural, string pluralLower)
+    {
+        try
+        {
+            await using var conn = new OracleConnection(connection); // audit-lint:ignore AUD002
+            await conn.OpenAsync();
+            var perm = await CountAsync(conn, null, "SELECT COUNT(*) FROM Permissions WHERE Name = :n", c => c.Parameters.Add("n", OracleDbType.NVarchar2).Value = $"{pluralLower}.view");
+            var menu = await CountAsync(conn, null, "SELECT COUNT(*) FROM Menus WHERE PermissionId IN (SELECT Id FROM Permissions WHERE Name = :n)", c => c.Parameters.Add("n", OracleDbType.NVarchar2).Value = $"{pluralLower}.view");
+            var loc = await CountAsync(conn, null, $"SELECT COUNT(*) FROM LocalizationResource WHERE {FreeTextFilter}", c => AddFreeTextBinds(c, name, plural));
+            var journal = await JournalExistsAsync(conn)
+                ? await CountAsync(conn, null, $"SELECT COUNT(*) FROM {DbApplyOracle.JournalTable} WHERE {FreeJournalFilter}", c => c.Parameters.Add("p", pluralLower))
+                : 0;
+            return (perm, menu, loc, journal);
+        }
+        catch (OracleException) { return (0, 0, 0, 0); }   // the free-mode tables are not in this schema — nothing to count
+    }
+
+    /// <summary>
+    /// Removes a free-mode feature's menu, permission, grants, texts and seed-journal rows from the app's own
+    /// schema — rows only, so (unlike the table step) it IS one transaction: all of it or none.
+    /// </summary>
+    /// <param name="connection">The app database's connection string.</param>
+    /// <param name="name">The entity name.</param>
+    /// <param name="plural">Its plural.</param>
+    /// <param name="pluralLower">The plural in lower case.</param>
+    public static async Task RemoveFreeSeedsAsync(string connection, string name, string plural, string pluralLower)
+    {
+        await using var conn = new OracleConnection(connection); // audit-lint:ignore AUD002
+        await conn.OpenAsync();
+        await using var tx = conn.BeginTransaction();
+
+        async Task RunAsync(string sql, Action<OracleCommand> bind)
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.BindByName = true;
+            cmd.CommandText = sql;
+            bind(cmd);
+            await cmd.ExecuteNonQueryAsync();
+        }
+        void Perm(OracleCommand c) => c.Parameters.Add("n", OracleDbType.NVarchar2).Value = $"{pluralLower}.view";
+
+        // Children first: a user's own view of the menu, the role grants, the menu, then the permission.
+        await RunAsync("DELETE FROM UserMenuPermissions WHERE MenuId IN (SELECT m.Id FROM Menus m JOIN Permissions p ON p.Id = m.PermissionId WHERE p.Name = :n)", Perm);
+        await RunAsync("DELETE FROM RolePermissions WHERE PermissionId IN (SELECT Id FROM Permissions WHERE Name = :n)", Perm);
+        await RunAsync("DELETE FROM Menus WHERE PermissionId IN (SELECT Id FROM Permissions WHERE Name = :n)", Perm);
+        await RunAsync("DELETE FROM Permissions WHERE Name = :n", Perm);
+        await RunAsync($"DELETE FROM LocalizationResource WHERE {FreeTextFilter}", c => AddFreeTextBinds(c, name, plural));
+        if (await JournalExistsAsync(conn))
+            await RunAsync($"DELETE FROM {DbApplyOracle.JournalTable} WHERE {FreeJournalFilter}", c => c.Parameters.Add("p", pluralLower));
+        await tx.CommitAsync();
+    }
+
     private static async Task<bool> JournalExistsAsync(OracleConnection conn)
     {
         await using var cmd = conn.CreateCommand();
