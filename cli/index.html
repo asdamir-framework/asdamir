@@ -2894,7 +2894,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.43.0</code></td>
+<td><code>2.43.1</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -3796,9 +3796,11 @@ your AppManagement. That script is written for the database product the vault ru
   writes the same rows as the SQL Server script. Apply it with the Oracle runner, the connection in the
   environment:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ConnectionStrings__Default</span><span class="o">=</span><span class="s2">&quot;User Id=…;Password=…;Data Source=//host:1521/SERVICE&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_VAULT_CONNECTION</span><span class="o">=</span><span class="s2">&quot;User Id=…;Password=…;Data Source=//host:1521/SERVICE&quot;</span>
 <a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--provider<span class="w"> </span>oracle<span class="w"> </span>--migrations<span class="w"> </span>db/admin-onboarding
 </code></pre></div>
+<p>For <code>db/admin-onboarding</code> the tool never uses the app's own connection (see <em>Connection resolution</em> under
+  <code>db apply</code>): that folder is for AsdamirVault, and the vault is named by this variable or by <code>--connection</code>.</p>
 <p>As on SQL Server it stops while the <code>&lt;REPLACE_ME …&gt;</code> client secret is still in it (here the variable is
   <code>v_secret</code>), changes nothing that is already there when it runs again, and prints what it did (which of the
   three starter-admin cases applied, whether the service key was registered).
@@ -4794,6 +4796,13 @@ built from scripts you write.</p>
    <code>&lt;UserSecretsId&gt;</code> store, then</li>
 <li>the <strong><code>ConnectionStrings__Default</code> environment variable</strong>.</li>
 </ol>
+<p><strong>An app's <code>db/admin-onboarding</code> folder is the exception (since Tools 2.43.1).</strong> Its scripts are for
+AsdamirVault, and the Gateway's <code>ConnectionStrings:Default</code> names the app's <strong>own</strong> database — so for that
+folder the user-secret is never read. The vault comes from the <strong><code>ASDAMIR_VAULT_CONNECTION</code></strong> environment
+variable (else <code>ConnectionStrings__Default</code> from the environment), or from <code>--connection</code>; with none of them
+the command stops (exit 64) and says so. Before 2.43.1, on an app whose Gateway secret was set, the documented
+<code>db apply --migrations db/admin-onboarding</code> ran the registration against the app's own database, where it
+failed on the first missing vault table and registered nothing.</p>
 <p><strong>The lookup is bounded by the app root.</strong> It used to walk all the way to the file-system root and adopt the
 first <code>*.Gateway.csproj</code> under any ancestor's <code>src/</code> — so <code>db apply</code> run on a folder with no Gateway of its
 own (the control-plane migrations, a loose folder of scripts) could pick up a <strong>different app's</strong> connection
