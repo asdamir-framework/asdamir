@@ -32,7 +32,7 @@ public static class VerifySignaturesCommand
 {
     /// <summary>Builds the command.</summary>
     /// <returns>The configured <c>verify-signatures</c> command.</returns>
-    public static Command Build() => Build(Run);
+    public static Command Build() => Build((connection, appCode, tenant, oracle) => Run(connection, appCode, tenant, oracle));
 
     /// <summary>
     /// Builds the command around an explicit verification delegate — the seam that lets a test drive the REAL
@@ -48,11 +48,17 @@ public static class VerifySignaturesCommand
     /// </remarks>
     /// <param name="verify">Runs the verification and returns the exit code (connection, app code, tenant).</param>
     /// <returns>The configured <c>verify-signatures</c> command.</returns>
-    internal static Command Build(Func<string, string?, string?, int> verify)
+    internal static Command Build(Func<string, string?, string?, int> verify) => Build((connection, appCode, tenant, _) => verify(connection, appCode, tenant));
+
+    /// <summary>The same, for a delegate that is also told the vault's product (true = Oracle).</summary>
+    /// <param name="verify">Runs the verification and returns the exit code (connection, app code, tenant, Oracle).</param>
+    /// <returns>The configured <c>verify-signatures</c> command.</returns>
+    internal static Command Build(Func<string, string?, string?, bool, int> verify)
     {
         var connection = new Option<string>("--connection", "AsdamirVault connection string. " + VaultConnection.OptionHint);
         var appCode = new Option<string>("--app-code", "Restrict to one registered application code.");
         var tenant = new Option<string>("--tenant", "Restrict to one tenant.");
+        var provider = new Option<string>(OracleVault.OptionName, () => "", "The database product the AsdamirVault runs on: 'sqlserver' (default) or 'oracle'.");
 
         var cmd = new Command(
             "verify-signatures",
@@ -60,6 +66,7 @@ public static class VerifySignaturesCommand
         cmd.AddOption(connection);
         cmd.AddOption(appCode);
         cmd.AddOption(tenant);
+        cmd.AddOption(provider);
 
         cmd.SetHandler(ctx =>
         {
@@ -72,19 +79,24 @@ public static class VerifySignaturesCommand
                 ctx.ExitCode = ExitCodes.Usage;
                 return;
             }
-            ctx.ExitCode = verify(resolved, ctx.ParseResult.GetValueForOption(appCode), ctx.ParseResult.GetValueForOption(tenant));
+            if (!OracleVault.TryResolve(ctx.ParseResult.GetValueForOption(provider), null, out var oracle))
+            {
+                ctx.ExitCode = ExitCodes.Usage;
+                return;
+            }
+            ctx.ExitCode = verify(resolved, ctx.ParseResult.GetValueForOption(appCode), ctx.ParseResult.GetValueForOption(tenant), oracle);
         });
 
         return cmd;
     }
 
-    private static int Run(string connectionString, string? appCode, string? tenantId)
+    private static int Run(string connectionString, string? appCode, string? tenantId, bool oracle)
     {
         try
         {
-            return Verify(connectionString, appCode, tenantId);
+            return Verify(connectionString, appCode, tenantId, oracle);
         }
-        catch (Exception ex) when (ex is SqlException or ArgumentException or FormatException)
+        catch (Exception ex) when (ex is SqlException or Oracle.ManagedDataAccess.Client.OracleException or ArgumentException or FormatException)
         {
             // An unreachable server, a wrong login, a malformed connection string, a database without the
             // ledger: NOTHING was verified. That is not a finding (1 would read as "invalid signatures") and
@@ -96,7 +108,7 @@ public static class VerifySignaturesCommand
         }
     }
 
-    private static int Verify(string connectionString, string? appCode, string? tenantId)
+    private static int Verify(string connectionString, string? appCode, string? tenantId, bool oracle)
     {
         var verifier = new AgentActionSignatureVerifier();
         int unsigned = 0, valid = 0, invalid = 0, unavailable = 0, silentlyUnsigned = 0;
@@ -105,11 +117,18 @@ public static class VerifySignaturesCommand
 
         // CLI setup context; IDbConnectionFactory is a runtime multi-tenant abstraction that does not exist
         // here — the same reason db-apply and localization-verify carry this suppression.
-        using var conn = new SqlConnection(connectionString); // audit-lint:ignore AUD002
+        using System.Data.Common.DbConnection conn = oracle
+            ? new Oracle.ManagedDataAccess.Client.OracleConnection(connectionString) // audit-lint:ignore AUD002
+            : new SqlConnection(connectionString); // audit-lint:ignore AUD002
         conn.Open();
 
+        // One statement, written for each product: the tables without a schema prefix on Oracle, a flag as
+        // NUMBER(1), a parameter as :name. Which records it reads, and in which order, is the same.
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
+        var t = oracle ? "" : "dbo.";
+        var p = oracle ? ":" : "@";
+        var flag = oracle ? "NUMBER(1)" : "BIT";
+        cmd.CommandText = $"""
             SELECT l.AppId, l.TenantId, l.SeqNo, l.AgentId, l.OccurredAtUtc, l.HashVersion,
                    l.RecordKind, l.EventId, l.AgentVersion, l.ModelId, l.AuthorityKind,
                    l.OnBehalfOfUserId, l.SessionId, l.InvocationId, l.CorrelationId, l.ActionType,
@@ -118,23 +137,32 @@ public static class VerifySignaturesCommand
                    l.SignatureAlgo, l.Signature, l.SigningKeyId,
                    k.Algo AS KeyAlgo, k.PublicKey, k.ValidFromUtc, k.ValidToUtc, k.RevokedAtUtc,
                    CAST(CASE WHEN EXISTS (
-                        SELECT 1 FROM dbo.AgentSigningKeys u
+                        SELECT 1 FROM {t}AgentSigningKeys u
                          WHERE u.AppId = l.AppId AND u.AgentId = l.AgentId
                            AND l.OccurredAtUtc >= u.ValidFromUtc
                            AND (u.ValidToUtc   IS NULL OR l.OccurredAtUtc <  u.ValidToUtc)
                            AND (u.RevokedAtUtc IS NULL OR l.OccurredAtUtc <  u.RevokedAtUtc))
-                        THEN 1 ELSE 0 END AS BIT) AS HadUsableKey
-              FROM dbo.AgentActionLedger l
-              LEFT JOIN dbo.Apps a ON a.AppId = l.AppId
-              LEFT JOIN dbo.AgentSigningKeys k
+                        THEN 1 ELSE 0 END AS {flag}) AS HadUsableKey
+              FROM {t}AgentActionLedger l
+              LEFT JOIN {t}Apps a ON a.AppId = l.AppId
+              LEFT JOIN {t}AgentSigningKeys k
                      ON k.AppId = l.AppId AND k.AgentId = l.AgentId AND k.KeyId = l.SigningKeyId
              WHERE l.RecordKind <> 2
-               AND (@appCode IS NULL OR a.Code = @appCode)
-               AND (@tenantId IS NULL OR l.TenantId = @tenantId)
-             ORDER BY l.AppId, l.TenantId, l.SeqNo;
+               AND ({p}appCode IS NULL OR a.Code = {p}appCode)
+               AND ({p}tenantId IS NULL OR l.TenantId = {p}tenantId)
+             ORDER BY l.AppId, l.TenantId, l.SeqNo
             """;
-        cmd.Parameters.AddWithValue("@appCode", (object?)appCode ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("@tenantId", (object?)tenantId ?? DBNull.Value);
+        if (cmd is Oracle.ManagedDataAccess.Client.OracleCommand oracleCmd)
+        {
+            oracleCmd.BindByName = true;
+            oracleCmd.Parameters.Add(new Oracle.ManagedDataAccess.Client.OracleParameter("appCode", Oracle.ManagedDataAccess.Client.OracleDbType.NVarchar2) { Value = (object?)appCode ?? DBNull.Value });
+            oracleCmd.Parameters.Add(new Oracle.ManagedDataAccess.Client.OracleParameter("tenantId", Oracle.ManagedDataAccess.Client.OracleDbType.NVarchar2) { Value = (object?)tenantId ?? DBNull.Value });
+        }
+        else
+        {
+            ((SqlCommand)cmd).Parameters.AddWithValue("@appCode", (object?)appCode ?? DBNull.Value);
+            ((SqlCommand)cmd).Parameters.AddWithValue("@tenantId", (object?)tenantId ?? DBNull.Value);
+        }
 
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
@@ -148,7 +176,7 @@ public static class VerifySignaturesCommand
                     invalid++;
                     offenders.Add(string.Create(
                         CultureInfo.InvariantCulture,
-                        $"  {reader.GetString(reader.GetOrdinal("TenantId"))} #{reader.GetInt64(reader.GetOrdinal("SeqNo"))} — signature does NOT verify"));
+                        $"  {reader.GetString(reader.GetOrdinal("TenantId"))} #{Long(reader, "SeqNo")} — signature does NOT verify"));
                     break;
                 case AgentSignatureState.KeyUnavailable: unavailable++; break;
                 default:
@@ -163,12 +191,12 @@ public static class VerifySignaturesCommand
                     //
                     // It is a FINDING, not a refusal. Rejecting unsigned records would be a policy, and policy
                     // is deliberately out of scope: this reports, it does not enforce.
-                    if (!r.IsDBNull(r.GetOrdinal("HadUsableKey")) && r.GetBoolean(r.GetOrdinal("HadUsableKey")))
+                    if (!r.IsDBNull(r.GetOrdinal("HadUsableKey")) && Long(r, "HadUsableKey") != 0)
                     {
                         silentlyUnsigned++;
                         silent.Add(string.Create(
                             CultureInfo.InvariantCulture,
-                            $"  {r.GetString(r.GetOrdinal("TenantId"))} #{r.GetInt64(r.GetOrdinal("SeqNo"))} — unsigned, but {r.GetString(r.GetOrdinal("AgentId"))} held a usable key"));
+                            $"  {r.GetString(r.GetOrdinal("TenantId"))} #{Long(r, "SeqNo")} — unsigned, but {r.GetString(r.GetOrdinal("AgentId"))} held a usable key"));
                     }
 
                     break;
@@ -205,7 +233,7 @@ public static class VerifySignaturesCommand
         return ExitCodes.Findings;
     }
 
-    private static AgentSignatureState Evaluate(SqlDataReader r, IAgentActionSignatureVerifier verifier)
+    private static AgentSignatureState Evaluate(System.Data.Common.DbDataReader r, IAgentActionSignatureVerifier verifier)
     {
         var algo = Str(r, "SignatureAlgo");
         var sig = Bytes(r, "Signature");
@@ -221,22 +249,22 @@ public static class VerifySignaturesCommand
 
         var record = new AgentActionRecord
         {
-            EventId = r.GetGuid(r.GetOrdinal("EventId")),
+            EventId = Id(r, "EventId"),
             TenantId = r.GetString(r.GetOrdinal("TenantId")),
             OccurredAtUtc = r.GetDateTime(r.GetOrdinal("OccurredAtUtc")),
             AgentId = r.GetString(r.GetOrdinal("AgentId")),
             AgentVersion = Str(r, "AgentVersion"),
             ModelId = Str(r, "ModelId"),
-            AuthorityKind = (AgentAuthorityKind)r.GetByte(r.GetOrdinal("AuthorityKind")),
-            OnBehalfOfUserId = r.IsDBNull(r.GetOrdinal("OnBehalfOfUserId")) ? null : r.GetInt32(r.GetOrdinal("OnBehalfOfUserId")),
+            AuthorityKind = (AgentAuthorityKind)(byte)Long(r, "AuthorityKind"),
+            OnBehalfOfUserId = r.IsDBNull(r.GetOrdinal("OnBehalfOfUserId")) ? null : (int)Long(r, "OnBehalfOfUserId"),
             SessionId = Str(r, "SessionId"),
             InvocationId = Str(r, "InvocationId"),
             CorrelationId = Str(r, "CorrelationId"),
             ActionType = r.GetString(r.GetOrdinal("ActionType")),
             TargetType = Str(r, "TargetType"),
             TargetId = Str(r, "TargetId"),
-            Decision = (AgentActionDecision)r.GetByte(r.GetOrdinal("Decision")),
-            Outcome = (AgentActionOutcome)r.GetByte(r.GetOrdinal("Outcome")),
+            Decision = (AgentActionDecision)(byte)Long(r, "Decision"),
+            Outcome = (AgentActionOutcome)(byte)Long(r, "Outcome"),
             InputDigest = Bytes(r, "InputDigest"),
             OutputDigest = Bytes(r, "OutputDigest"),
             ErrorCode = Str(r, "ErrorCode"),
@@ -245,19 +273,33 @@ public static class VerifySignaturesCommand
 
         // The ZERO AppId is the signing contract, not a placeholder: canonical field 2 is resolved from the
         // ingest token, so an agent cannot know it and does not sign it. Both sides zero it or nothing verifies.
+        //
+        // And the layout is the AGENT's, version 1, whatever version the ledger stored the row in: the agent
+        // signs before the ledger decides how to hash. Rebuilding the body with the row's HashVersion (as this
+        // did until Tools 2.47.0) reported every honest signature on a version-2 row — what a new installation
+        // writes — as INVALID. The console's evaluator had been corrected for exactly this; this command, its
+        // sibling, had not, and no test of it read a ledger.
         var body = AgentActionCanonicalizer.BuildPrefix(
-            Guid.Empty, record, r.GetByte(r.GetOrdinal("RecordKind")), r.GetByte(r.GetOrdinal("HashVersion")));
+            Guid.Empty, record, (byte)Long(r, "RecordKind"), AgentActionCanonicalizer.HashVersion1);
 
         return verifier.Verify(
             body, new AgentActionSignature(algo, keyId, sig), key, record.OccurredAtUtc);
     }
 
-    private static string? Str(SqlDataReader r, string c)
+    // A whole number, whatever the product hands it over as (a tinyint, a bit, an Oracle NUMBER as a decimal).
+    private static long Long(System.Data.Common.DbDataReader r, string c)
+        => Convert.ToInt64(r.GetValue(r.GetOrdinal(c)), CultureInfo.InvariantCulture);
+
+    // A Guid: SQL Server hands one over; Oracle holds it as RAW(16), big-endian (the framework's stored form).
+    private static Guid Id(System.Data.Common.DbDataReader r, string c)
+        => r.GetValue(r.GetOrdinal(c)) is byte[] raw ? new Guid(raw, bigEndian: true) : r.GetGuid(r.GetOrdinal(c));
+
+    private static string? Str(System.Data.Common.DbDataReader r, string c)
         => r.IsDBNull(r.GetOrdinal(c)) ? null : r.GetString(r.GetOrdinal(c));
 
-    private static byte[]? Bytes(SqlDataReader r, string c)
+    private static byte[]? Bytes(System.Data.Common.DbDataReader r, string c)
         => r.IsDBNull(r.GetOrdinal(c)) ? null : (byte[])r[c];
 
-    private static DateTime? Date(SqlDataReader r, string c)
+    private static DateTime? Date(System.Data.Common.DbDataReader r, string c)
         => r.IsDBNull(r.GetOrdinal(c)) ? null : r.GetDateTime(r.GetOrdinal(c));
 }

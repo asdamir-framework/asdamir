@@ -90,3 +90,9 @@ asdamir secrets encrypt --value 'the-plaintext'      # prints v2:…  (no `decry
 - **Don't pass keys as flags / commit them** — use the `ASDAMIR_*` env vars; never write them to a file.
 - **Don't diverge a still-shared `Jwt:Key`** across tiers — roll all of them together.
 - **Don't reuse the old shared key** after the migration, and don't leave `Jwt:AcceptLegacySymmetric` on.
+
+## The vault on Oracle (Tools 2.47.0)
+`rotate-key`, `encrypt-plaintext` and `upgrade-legacy` work on an Oracle AsdamirVault with
+`--vault-provider oracle`. Put the connection string in `ASDAMIR_VAULT_CONNECTION` (never on the command line);
+`--server` / `--database` / `--user` / `--password` are SQL Server's and are refused. The procedure, the dry-run
+and the exit codes are the same.

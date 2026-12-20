@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `0.9.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.46.0` | — |
+| `Asdamir.Tools` | `2.46.0` | `2.47.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,6 +31,27 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.47.0] — 2026-12-20 — `verify-signatures` no longer calls valid signatures invalid; the vault commands on Oracle
+
+### Fixed
+- **`asdamir audit verify-signatures` reported every correctly signed record as INVALID** (and exited `1`) on a
+  ledger that writes hash version 2 — which a new installation does. An agent signs its record in the
+  version-1 layout whatever version the ledger stores the row in; the command rebuilt the signed bytes in the
+  row's version. The console's signature column was correct all along. Nothing in any ledger was wrong and
+  nothing needs repairing: an INVALID reported by an earlier version on a version-2 row should be re-checked
+  with this one. Rows stored in version 1 were always judged correctly.
+
+### Added
+- **`secrets rotate-key`, `secrets encrypt-plaintext` and `secrets upgrade-legacy` on an Oracle vault**
+  (`--vault-provider oracle`). The connection string is the whole target (`--connection`, or
+  `ASDAMIR_VAULT_CONNECTION` to keep the password off the command line); `--server`, `--database`, `--user`
+  and `--password` are refused there. The keys, the dry-run, `--apply`, the single transaction and the exit
+  codes are unchanged.
+- **`audit verify-signatures` on an Oracle vault** (`--vault-provider oracle`).
+
+### Upgrade
+- Nothing to do in any app: no template changed.
 
 ## [Tools 2.46.0] — 2026-12-20 — free-mode billing on Oracle; a free-mode billing app passes its own tests
 

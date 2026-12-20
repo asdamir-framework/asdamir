@@ -23,7 +23,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `0.9.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.46.0` | — |
+| `Asdamir.Tools` | `2.46.0` | `2.47.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -1591,6 +1591,16 @@ pointing it at real data. That it is *optional* is the point.
 asdamir audit verify-signatures --connection "<AsdamirVault connstr>" [--app-code <Code>] [--tenant <id>]
 ```
 
+On an Oracle vault add `--vault-provider oracle` (Tools 2.47.0); the connection string is then an Oracle one,
+from `--connection` or `ASDAMIR_VAULT_CONNECTION`.
+
+**Fixed in Tools 2.47.0 — upgrade before trusting an INVALID from an older version.** An agent signs its
+record in the version-1 layout, whatever version the ledger stores the row in. Until 2.47.0 this command
+rebuilt the signed bytes in the ROW's version, so on a ledger that writes version 2 (what a new installation
+does, and any installation set to it) **every correctly signed record was reported as INVALID** and the
+command exited `1`. The console's own signature column was not affected. Nothing in the ledger was wrong and
+nothing needs repairing: run the command again with 2.47.0.
+
 Verifies the signatures of the agent-action records in the live ledger against the registered public keys,
 and reports four states separately — **valid**, **unsigned**, **not checked** (the signing key is unknown,
 expired or revoked: a skip, not a pass) and **INVALID**. It also lists records that are unsigned although the
@@ -1970,6 +1980,12 @@ Tooling for the at-rest encryption key (`Security:EncryptionKey`) and for JWT si
 pair (`new-signing-key`) and checking that every Gateway trusts a new one (`check-gateways`). Encryption
 keys are read from environment variables by default (so they stay out of shell history); flags override
 for interactive use.
+
+**On an Oracle vault (Tools 2.47.0):** `rotate-key`, `encrypt-plaintext` and `upgrade-legacy` take
+`--vault-provider oracle`. The connection string is then the whole target — give it with `--connection` or,
+better, in `ASDAMIR_VAULT_CONNECTION` (`User Id=…;Password=…;Data Source=//host:1521/service`); `--server`,
+`--database`, `--user` and `--password` describe a SQL Server and are refused (exit `64`). Everything else —
+the keys, the dry-run, `--apply`, the single transaction, the exit codes, what is printed — is the same.
 
 ### `secrets rotate-key`
 

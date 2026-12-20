@@ -67,12 +67,13 @@ public static class SecretsCommand
         var newSaltOpt = new Option<string>("--new-salt", () => "", $"New encryption salt (if you use one). Default: ${EnvNewSalt}.");
         var applyOpt = new Option<bool>("--apply", () => false, "Write the re-encrypted values. Without it, runs a DRY-RUN (decrypt + re-encrypt + verify in memory, no writes).");
         var rotateKdfOpt = KdfOption();
+        var rotateProviderOpt = ProviderOption();
 
         var cmd = new Command("rotate-key",
             "Re-encrypt every at-rest secret in AsdamirVault from the OLD key to the NEW key (Apps.EncryptedClientSecret, AppConfigurations where IsEncrypted=1, and queued secret pushes in FailedSyncOps). Dry-run unless --apply; refuses, naming every row, if any value opens under neither key.")
         {
             connOpt, serverOpt, databaseOpt, userOpt, passwordOpt,
-            oldKeyOpt, oldSaltOpt, newKeyOpt, newSaltOpt, applyOpt, rotateKdfOpt,
+            oldKeyOpt, oldSaltOpt, newKeyOpt, newSaltOpt, applyOpt, rotateKdfOpt, rotateProviderOpt,
         };
 
         cmd.SetHandler(async ctx =>
@@ -84,14 +85,14 @@ public static class SecretsCommand
                 p.GetValueForOption(passwordOpt) ?? "",
                 Resolve(p.GetValueForOption(oldKeyOpt), EnvOldKey), Resolve(p.GetValueForOption(oldSaltOpt), EnvOldSalt),
                 Resolve(p.GetValueForOption(newKeyOpt), EnvNewKey), Resolve(p.GetValueForOption(newSaltOpt), EnvNewSalt),
-                p.GetValueForOption(applyOpt), p.GetValueForOption(rotateKdfOpt));
+                p.GetValueForOption(applyOpt), p.GetValueForOption(rotateKdfOpt), p.GetValueForOption(rotateProviderOpt));
         });
         return cmd;
     }
 
     private static async Task<int> RotateAsync(
         string connection, string server, string database, string user, string password,
-        string oldKey, string oldSalt, string newKey, string newSalt, bool apply, string? kdfName = "sha256")
+        string oldKey, string oldSalt, string newKey, string newSalt, bool apply, string? kdfName = "sha256", string? vaultProvider = "")
     {
         if (ParseKdf(kdfName) is not { } kdf) { Console.Error.WriteLine(KdfUsage); return ExitCodes.Usage; }
         if (string.IsNullOrWhiteSpace(oldKey) || string.IsNullOrWhiteSpace(newKey))
@@ -117,9 +118,7 @@ public static class SecretsCommand
             return ExitCodes.Usage;
         }
 
-        string connStr;
-        try { connStr = BuildConnString(connection, server, database, user, password); }
-        catch (Exception ex) { Console.Error.WriteLine($"Invalid connection settings: {ex.Message}"); return ExitCodes.Usage; }
+        if (!TryVaultTarget(vaultProvider, connection, server, database, user, password, out var oracle, out var connStr)) return ExitCodes.Usage;
 
         Console.WriteLine(apply
             ? "Rotating encryption key (APPLY — writing re-encrypted values, single transaction)."
@@ -127,28 +126,26 @@ public static class SecretsCommand
 
         try
         {
-            // One-shot maintenance tool; IDbConnectionFactory is a runtime multi-tenant abstraction.
-            await using var conn = new SqlConnection(connStr); // audit-lint:ignore AUD002
-            await conn.OpenAsync();
-            await using var tx = (SqlTransaction)await conn.BeginTransactionAsync();
+            await using var db = await VaultDb.OpenAsync(oracle, connStr);
+            var tx = db.Tx;
 
             var unreadable = new List<string>();
-            var apps = await RotateTableAsync(conn, tx, oldSvc, newSvc, apply, unreadable,
-                table: "dbo.Apps", keyCol: "AppId", valueCol: "EncryptedClientSecret", filter: null);
-            var cfgs = await RotateTableAsync(conn, tx, oldSvc, newSvc, apply, unreadable,
-                table: "dbo.AppConfigurations", keyCol: "Id", valueCol: "Value", filter: "IsEncrypted = 1", plaintextIsAnError: true);
+            var apps = await RotateTableAsync(db, oldSvc, newSvc, apply, unreadable,
+                table: "Apps", keyCol: "AppId", valueCol: "EncryptedClientSecret", filter: null);
+            var cfgs = await RotateTableAsync(db, oldSvc, newSvc, apply, unreadable,
+                table: "AppConfigurations", keyCol: "Id", valueCol: "Value", filter: "IsEncrypted = 1", plaintextIsAnError: true);
             // A secret setting's push waiting to be retried carries the value encrypted (AsdamirVault_161);
             // a non-secret one is plain JSON and is not selected. Left out, a queued secret push could not
             // be read once the new key is live.
-            var queued = await RotateTableAsync(conn, tx, oldSvc, newSvc, apply, unreadable,
-                table: "dbo.FailedSyncOps", keyCol: "Id", valueCol: "AppConfigBody", filter: "AppConfigBody LIKE N'v2:%'");
+            var queued = await RotateTableAsync(db, oldSvc, newSvc, apply, unreadable,
+                table: "FailedSyncOps", keyCol: "Id", valueCol: "AppConfigBody", filter: "AppConfigBody LIKE N'v2:%'");
             if (unreadable.Count > 0)
                 throw new RotationException(
                     $"{unreadable.Count} value(s) cannot be decrypted with the OLD key (nor the NEW key):\n  " +
                     string.Join("\n  ", unreadable) +
                     "\nCheck --old-key/--old-salt — they must match the key the data was encrypted with. A value that was " +
                     "written under some other key must be replaced (for an app's client secret: rotate it in the console) before the rotation can run.");
-            var plaintextSecrets = await CountPlaintextSecretsAsync(conn, tx);
+            var plaintextSecrets = await CountPlaintextSecretsAsync(db);
 
             if (apply) await tx.CommitAsync(); else await tx.RollbackAsync();
 
@@ -170,7 +167,7 @@ public static class SecretsCommand
             Console.Error.WriteLine("No changes were committed (transaction rolled back).");
             return 1;
         }
-        catch (SqlException ex)
+        catch (Exception ex) when (ex is SqlException or Oracle.ManagedDataAccess.Client.OracleException)
         {
             Console.Error.WriteLine($"SQL error: {ex.Message}");
             return 1;
@@ -184,21 +181,20 @@ public static class SecretsCommand
     /// neither key opens is added to <paramref name="unreadable"/>; the caller refuses the rotation if any are.
     /// </summary>
     private static async Task<TableResult> RotateTableAsync(
-        SqlConnection conn, SqlTransaction tx, SecretCrypto oldSvc, SecretCrypto newSvc,
+        VaultDb db, SecretCrypto oldSvc, SecretCrypto newSvc,
         bool apply, List<string> unreadable, string table, string keyCol, string valueCol, string? filter, bool plaintextIsAnError = false)
     {
+        // What the operator is told a row is: the table as this product names it, the column, the row's key.
+        var label = db.Label(table, valueCol);
         // Read the (key, cipher) pairs first, then update — so the read cursor isn't open during writes.
         var rows = new List<(object Key, string Cipher)>();
         var where = filter is null ? "" : $" WHERE {filter}";
-        await using (var read = conn.CreateCommand())
+        await using (var read = db.Command($"SELECT {keyCol}, {db.C(valueCol)} FROM {db.T(table)}{where};"))
         {
-            read.Transaction = tx;
-            read.CommandText = $"SELECT {keyCol}, {valueCol} FROM {table}{where};";
             await using var r = await read.ExecuteReaderAsync();
             while (await r.ReadAsync())
             {
-                if (r.IsDBNull(1)) continue;
-                var v = r.GetString(1);
+                var v = VaultDb.Text(r, 1);
                 if (!string.IsNullOrEmpty(v)) rows.Add((r.GetValue(0), v));
             }
         }
@@ -216,7 +212,7 @@ public static class SecretsCommand
             if (plaintextIsAnError && !cipher.StartsWith(CipherPrefix, StringComparison.Ordinal)
                 && !oldSvc.TryDecryptLegacy(cipher, out _))
                 throw new RotationException(
-                    $"{table}.{valueCol} for {keyCol}={key} is flagged as encrypted but holds a PLAINTEXT value, so there is nothing to re-encrypt. " +
+                    $"{label} for {keyCol}={VaultDb.KeyText(key)} is flagged as encrypted but holds a PLAINTEXT value, so there is nothing to re-encrypt. " +
                     "Encrypt it under the OLD key first: `asdamir secrets encrypt-plaintext --key <old key> --apply`, then run rotate-key again.");
 
             string plain;
@@ -232,7 +228,7 @@ public static class SecretsCommand
                 catch
                 {
                     // Collected, not thrown: an operator who must fix such rows needs all of them, not the first.
-                    unreadable.Add($"{table}.{valueCol} for {keyCol}={key}");
+                    unreadable.Add($"{label} for {keyCol}={VaultDb.KeyText(key)}");
                     continue;
                 }
             }
@@ -240,15 +236,11 @@ public static class SecretsCommand
             var reEncrypted = newSvc.Encrypt(plain);
             // Verify the round-trip under the new key BEFORE writing.
             if (newSvc.Decrypt(reEncrypted) != plain)
-                throw new RotationException($"{table}.{valueCol} for {keyCol}={key}: re-encrypted value failed verification under the new key.");
+                throw new RotationException($"{label} for {keyCol}={VaultDb.KeyText(key)}: re-encrypted value failed verification under the new key.");
 
             if (apply)
             {
-                await using var upd = conn.CreateCommand();
-                upd.Transaction = tx;
-                upd.CommandText = $"UPDATE {table} SET {valueCol} = @v WHERE {keyCol} = @k;";
-                upd.Parameters.AddWithValue("@v", reEncrypted);
-                upd.Parameters.AddWithValue("@k", key);
+                await using var upd = db.Command($"UPDATE {db.T(table)} SET {db.C(valueCol)} = {db.P("v")} WHERE {keyCol} = {db.P("k")};", ("v", reEncrypted), ("k", key));
                 await upd.ExecuteNonQueryAsync();
             }
             rotated++;
@@ -262,12 +254,16 @@ public static class SecretsCommand
     private const string SelfManagedMarker = "(self-managed)";
 
     /// <summary>Secret settings (not flagged encrypted) whose value is not ciphertext.</summary>
-    private static async Task<int> CountPlaintextSecretsAsync(SqlConnection conn, SqlTransaction tx)
+    private static async Task<int> CountPlaintextSecretsAsync(VaultDb db)
     {
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = "SELECT COUNT(*) FROM dbo.AppConfigurations WHERE IsSecret = 1 AND ISNULL(IsEncrypted, 0) = 0 " +
-                          "AND [Value] IS NOT NULL AND [Value] <> N'' AND LEFT([Value], 3) COLLATE Latin1_General_BIN2 <> N'v2:';";
+        // The prefix is compared exactly on both products. On Oracle the value is a large text (an empty one
+        // has length 0) and the comparison is a WHERE condition, where the binary sort keys are exact.
+        await using var cmd = db.Command(db.IsOracle
+            ? "SELECT COUNT(*) FROM AppConfigurations WHERE IsSecret = 1 AND NVL(IsEncrypted, 0) = 0 " +
+              "AND DBMS_LOB.GETLENGTH(Value) > 0 " +
+              "AND NLSSORT(DBMS_LOB.SUBSTR(Value, 3, 1), 'NLS_SORT=BINARY') <> NLSSORT(N'v2:', 'NLS_SORT=BINARY')"
+            : "SELECT COUNT(*) FROM dbo.AppConfigurations WHERE IsSecret = 1 AND ISNULL(IsEncrypted, 0) = 0 " +
+              "AND [Value] IS NOT NULL AND [Value] <> N'' AND LEFT([Value], 3) COLLATE Latin1_General_BIN2 <> N'v2:';");
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
     }
 
@@ -285,11 +281,12 @@ public static class SecretsCommand
         var saltOpt = new Option<string>("--salt", () => "", $"Encryption salt (if you use Security:EncryptionSalt). Default: ${EnvSalt}.");
         var applyOpt = new Option<bool>("--apply", () => false, "Write the encrypted values. Without it, runs a DRY-RUN that lists what would change.");
         var kdfOpt = KdfOption();
+        var providerOpt = ProviderOption();
 
         var cmd = new Command("encrypt-plaintext",
             "Encrypt every secret setting in AsdamirVault that is still stored as plaintext (AppConfigurations where IsSecret=1 or IsEncrypted=1 and the value is not ciphertext), and flag it encrypted. Dry-run unless --apply. Values are never printed.")
         {
-            connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, keyOpt, saltOpt, applyOpt, kdfOpt,
+            connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, keyOpt, saltOpt, applyOpt, kdfOpt, providerOpt,
         };
 
         cmd.SetHandler(async ctx =>
@@ -300,7 +297,7 @@ public static class SecretsCommand
                 p.GetValueForOption(databaseOpt) ?? "", p.GetValueForOption(userOpt) ?? "",
                 p.GetValueForOption(passwordOpt) ?? "",
                 Resolve(p.GetValueForOption(keyOpt), EnvKey), Resolve(p.GetValueForOption(saltOpt), EnvSalt),
-                p.GetValueForOption(applyOpt), p.GetValueForOption(kdfOpt));
+                p.GetValueForOption(applyOpt), p.GetValueForOption(kdfOpt), p.GetValueForOption(providerOpt));
         });
         return cmd;
     }
@@ -312,7 +309,7 @@ public static class SecretsCommand
     /// </summary>
     private static async Task<int> EncryptPlaintextAsync(
         string connection, string server, string database, string user, string password,
-        string key, string salt, bool apply, string? kdfName = "sha256")
+        string key, string salt, bool apply, string? kdfName = "sha256", string? vaultProvider = "")
     {
         if (string.IsNullOrWhiteSpace(key))
         {
@@ -325,9 +322,7 @@ public static class SecretsCommand
         try { svc = MakeService(key, salt, kdf); }
         catch (Exception ex) { Console.Error.WriteLine($"Invalid key/salt: {ex.Message}"); return ExitCodes.Usage; }
 
-        string connStr;
-        try { connStr = BuildConnString(connection, server, database, user, password); }
-        catch (Exception ex) { Console.Error.WriteLine($"Invalid connection settings: {ex.Message}"); return ExitCodes.Usage; }
+        if (!TryVaultTarget(vaultProvider, connection, server, database, user, password, out var oracle, out var connStr)) return ExitCodes.Usage;
 
         Console.WriteLine(apply
             ? "Encrypting plaintext secret settings (APPLY — single transaction)."
@@ -335,20 +330,23 @@ public static class SecretsCommand
 
         try
         {
-            // One-shot maintenance tool; IDbConnectionFactory is a runtime multi-tenant abstraction.
-            await using var conn = new SqlConnection(connStr); // audit-lint:ignore AUD002
-            await conn.OpenAsync();
-            await using var tx = (SqlTransaction)await conn.BeginTransactionAsync();
+            await using var db = await VaultDb.OpenAsync(oracle, connStr);
+            var tx = db.Tx;
 
+            var settings = db.T("AppConfigurations");
             var rows = new List<(int Id, string Name, string Value)>();
-            await using (var read = conn.CreateCommand())
+            // An empty value is not a secret to encrypt (on Oracle it is an empty large text, read as "").
+            await using (var read = db.Command(
+                $"SELECT Id, {db.C("Key")}, {db.C("Value")} FROM {settings} " +
+                $"WHERE (IsSecret = 1 OR IsEncrypted = 1) AND {db.C("Value")} IS NOT NULL ORDER BY {db.C("Key")};"))
             {
-                read.Transaction = tx;
-                read.CommandText = "SELECT Id, [Key], [Value] FROM dbo.AppConfigurations " +
-                                   "WHERE (IsSecret = 1 OR IsEncrypted = 1) AND [Value] IS NOT NULL AND [Value] <> N'' ORDER BY [Key];";
                 await using var r = await read.ExecuteReaderAsync();
                 while (await r.ReadAsync())
-                    rows.Add((Convert.ToInt32(r.GetValue(0), System.Globalization.CultureInfo.InvariantCulture), r.GetString(1), r.GetString(2)));
+                {
+                    var value = VaultDb.Text(r, 2);
+                    if (!string.IsNullOrEmpty(value))
+                        rows.Add((Convert.ToInt32(r.GetValue(0), System.Globalization.CultureInfo.InvariantCulture), r.GetString(1), value));
+                }
             }
 
             int encrypted = 0, already = 0;
@@ -369,16 +367,13 @@ public static class SecretsCommand
 
                 var cipher = svc.Encrypt(value);
                 if (svc.Decrypt(cipher) != value)
-                    throw new RotationException($"dbo.AppConfigurations '{name}': the encrypted value failed verification.");
+                    throw new RotationException($"{settings} '{name}': the encrypted value failed verification.");
 
                 Console.WriteLine($"  {(apply ? "encrypted" : "would encrypt")}: {name}");
                 if (apply)
                 {
-                    await using var upd = conn.CreateCommand();
-                    upd.Transaction = tx;
-                    upd.CommandText = "UPDATE dbo.AppConfigurations SET [Value] = @v, IsEncrypted = 1 WHERE Id = @k;";
-                    upd.Parameters.AddWithValue("@v", cipher);
-                    upd.Parameters.AddWithValue("@k", id);
+                    await using var upd = db.Command(
+                        $"UPDATE {settings} SET {db.C("Value")} = {db.P("v")}, IsEncrypted = 1 WHERE Id = {db.P("k")};", ("v", cipher), ("k", id));
                     await upd.ExecuteNonQueryAsync();
                 }
                 encrypted++;
@@ -412,7 +407,7 @@ public static class SecretsCommand
             Console.Error.WriteLine("No changes were committed (transaction rolled back).");
             return 1;
         }
-        catch (SqlException ex)
+        catch (Exception ex) when (ex is SqlException or Oracle.ManagedDataAccess.Client.OracleException)
         {
             Console.Error.WriteLine($"SQL error: {ex.Message}");
             return 1;
@@ -434,11 +429,12 @@ public static class SecretsCommand
         var applyOpt = new Option<bool>("--apply", () => false, "Rewrite the legacy values. Without it, lists them and exits 1 if any remain.");
         var kdfOpt = new Option<string>("--kdf", () => "sha256",
             "sha256: legacy = the v1 (AES-CBC) form. sha512: ALSO the v2 values still under the PBKDF2-SHA256 key — rewritten under the SHA-512 one (every reader must run Core 2.10.0+).");
+        var providerOpt = ProviderOption();
 
         var cmd = new Command("upgrade-legacy",
             "List the at-rest secrets in AsdamirVault still in the legacy v1 form (AES-CBC, no integrity check) — Apps.EncryptedClientSecret and AppConfigurations secrets — and, with --apply, rewrite them in the current v2 form (AES-256-GCM). Exit 0 = none remain. Values are never printed.")
         {
-            connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, keyOpt, saltOpt, applyOpt, kdfOpt,
+            connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, keyOpt, saltOpt, applyOpt, kdfOpt, providerOpt,
         };
 
         cmd.SetHandler(async ctx =>
@@ -449,7 +445,7 @@ public static class SecretsCommand
                 p.GetValueForOption(databaseOpt) ?? "", p.GetValueForOption(userOpt) ?? "",
                 p.GetValueForOption(passwordOpt) ?? "",
                 Resolve(p.GetValueForOption(keyOpt), EnvKey), Resolve(p.GetValueForOption(saltOpt), EnvSalt),
-                p.GetValueForOption(applyOpt), p.GetValueForOption(kdfOpt));
+                p.GetValueForOption(applyOpt), p.GetValueForOption(kdfOpt), p.GetValueForOption(providerOpt));
         });
         return cmd;
     }
@@ -467,7 +463,7 @@ public static class SecretsCommand
     /// </remarks>
     private static async Task<int> UpgradeLegacyAsync(
         string connection, string server, string database, string user, string password,
-        string key, string salt, bool apply, string? kdfName = "sha256")
+        string key, string salt, bool apply, string? kdfName = "sha256", string? vaultProvider = "")
     {
         if (ParseKdf(kdfName) is not { } kdf) { Console.Error.WriteLine(KdfUsage); return ExitCodes.Usage; }
         if (string.IsNullOrWhiteSpace(key))
@@ -480,9 +476,7 @@ public static class SecretsCommand
         try { svc = MakeService(key, salt, kdf); }
         catch (Exception ex) { Console.Error.WriteLine($"Invalid key/salt: {ex.Message}"); return ExitCodes.Usage; }
 
-        string connStr;
-        try { connStr = BuildConnString(connection, server, database, user, password); }
-        catch (Exception ex) { Console.Error.WriteLine($"Invalid connection settings: {ex.Message}"); return ExitCodes.Usage; }
+        if (!TryVaultTarget(vaultProvider, connection, server, database, user, password, out var oracle, out var connStr)) return ExitCodes.Usage;
 
         Console.WriteLine(apply
             ? "Rewriting legacy v1 secrets as v2 (APPLY — single transaction)."
@@ -490,28 +484,23 @@ public static class SecretsCommand
 
         try
         {
-            // One-shot maintenance tool; IDbConnectionFactory is a runtime multi-tenant abstraction.
-            await using var conn = new SqlConnection(connStr); // audit-lint:ignore AUD002
-            await conn.OpenAsync();
-            await using var tx = (SqlTransaction)await conn.BeginTransactionAsync();
+            await using var db = await VaultDb.OpenAsync(oracle, connStr);
+            var tx = db.Tx;
 
             var found = new List<(string Table, string Column, string KeyColumn, object Key, string Name, string Plain)>();
             var sha512 = kdf == SecretCrypto.KeyDerivation.Sha512;
-            await CollectLegacyAsync(conn, tx, svc, found, "dbo.Apps", "EncryptedClientSecret", "AppId", "Code", null, sha512);
-            await CollectLegacyAsync(conn, tx, svc, found, "dbo.AppConfigurations", "Value", "Id", "[Key]", "(IsSecret = 1 OR IsEncrypted = 1)", sha512);
+            await CollectLegacyAsync(db, svc, found, "Apps", "EncryptedClientSecret", "AppId", "Code", null, sha512);
+            await CollectLegacyAsync(db, svc, found, "AppConfigurations", "Value", "Id", "Key", "(IsSecret = 1 OR IsEncrypted = 1)", sha512);
 
             foreach (var row in found)
             {
-                Console.WriteLine($"  {(apply ? "rewritten" : "legacy")}: {row.Table}.{row.Column} — {row.Name}");
+                Console.WriteLine($"  {(apply ? "rewritten" : "legacy")}: {db.Label(row.Table, row.Column)} — {row.Name}");
                 if (!apply) continue;
                 var cipher = svc.Encrypt(row.Plain);
                 if (svc.Decrypt(cipher) != row.Plain)
-                    throw new RotationException($"{row.Table} '{row.Name}': the rewritten value failed verification.");
-                await using var upd = conn.CreateCommand();
-                upd.Transaction = tx;
-                upd.CommandText = $"UPDATE {row.Table} SET {row.Column} = @v WHERE {row.KeyColumn} = @k;";
-                upd.Parameters.AddWithValue("@v", cipher);
-                upd.Parameters.AddWithValue("@k", row.Key);
+                    throw new RotationException($"{db.T(row.Table)} '{row.Name}': the rewritten value failed verification.");
+                await using var upd = db.Command(
+                    $"UPDATE {db.T(row.Table)} SET {db.C(row.Column)} = {db.P("v")} WHERE {row.KeyColumn} = {db.P("k")};", ("v", cipher), ("k", row.Key));
                 await upd.ExecuteNonQueryAsync();
             }
 
@@ -537,7 +526,7 @@ public static class SecretsCommand
             Console.Error.WriteLine("No changes were committed (transaction rolled back).");
             return 1;
         }
-        catch (SqlException ex)
+        catch (Exception ex) when (ex is SqlException or Oracle.ManagedDataAccess.Client.OracleException)
         {
             Console.Error.WriteLine($"SQL error: {ex.Message}");
             return 1;
@@ -545,18 +534,18 @@ public static class SecretsCommand
     }
 
     private static async Task CollectLegacyAsync(
-        SqlConnection conn, SqlTransaction tx, SecretCrypto svc,
+        VaultDb db, SecretCrypto svc,
         List<(string Table, string Column, string KeyColumn, object Key, string Name, string Plain)> found,
         string table, string column, string keyColumn, string nameColumn, string? filter, bool includeSha256Key)
     {
-        await using var read = conn.CreateCommand();
-        read.Transaction = tx;
-        read.CommandText = $"SELECT {keyColumn}, {nameColumn}, {column} FROM {table} WHERE {column} IS NOT NULL" +
-                           (filter is null ? "" : $" AND {filter}") + $" ORDER BY {nameColumn};";
+        await using var read = db.Command(
+            $"SELECT {keyColumn}, {db.C(nameColumn)}, {db.C(column)} FROM {db.T(table)} WHERE {db.C(column)} IS NOT NULL" +
+            (filter is null ? "" : $" AND {filter}") + $" ORDER BY {db.C(nameColumn)};");
         await using var r = await read.ExecuteReaderAsync();
         while (await r.ReadAsync())
         {
-            var value = r.GetString(2);
+            var value = VaultDb.Text(r, 2);
+            if (string.IsNullOrEmpty(value)) continue;   // an empty large text on Oracle: nothing stored
             if (svc.TryDecryptLegacy(value, out var plain))
                 found.Add((table, column, keyColumn, r.GetValue(0), r.GetString(1), plain));
             else if (includeSha256Key && svc.IsOnSha256Key(value))
@@ -709,6 +698,41 @@ public static class SecretsCommand
     };
 
     private const string KdfUsage = "--kdf must be sha256 or sha512.";
+
+    /// <summary>The option that says which product the vault runs on (these commands have no app to read it from).</summary>
+    private static Option<string> ProviderOption() => new(OracleVault.OptionName, () => "",
+        "The database product the AsdamirVault runs on: 'sqlserver' (default) or 'oracle'. With oracle, --connection (or the environment variable) is the whole target.");
+
+    /// <summary>
+    /// Decides which vault a command opens: its product and its connection string. On Oracle the connection
+    /// string is the whole target — <c>--server</c>, <c>--database</c>, <c>--user</c> and <c>--password</c>
+    /// name things Oracle does not have and are refused rather than ignored.
+    /// </summary>
+    private static bool TryVaultTarget(string? vaultProvider, string connection, string server, string database, string user, string password,
+        out bool oracle, out string connStr)
+    {
+        connStr = "";
+        if (!OracleVault.TryResolve(vaultProvider, null, out oracle)) return false;
+        if (oracle)
+        {
+            if (!string.IsNullOrWhiteSpace(database) || !string.IsNullOrWhiteSpace(user) || !string.IsNullOrWhiteSpace(password))
+            {
+                Console.Error.WriteLine($"{OracleVault.OptionName} oracle takes a full --connection (User Id=…;Password=…;Data Source=//host:1521/service). --database, --user and --password are for SQL Server.");
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(connection))
+            {
+                Console.Error.WriteLine($"No connection. Pass --connection or set the {VaultConnection.EnvironmentVariable} environment variable (it keeps the password off the command line).");
+                return false;
+            }
+            try { _ = new Oracle.ManagedDataAccess.Client.OracleConnectionStringBuilder(connection); }
+            catch (ArgumentException ex) { Console.Error.WriteLine($"Invalid connection settings: {ex.Message}"); return false; }
+            connStr = connection;
+            return true;
+        }
+        try { connStr = BuildConnString(connection, server, database, user, password); return true; }
+        catch (Exception ex) { Console.Error.WriteLine($"Invalid connection settings: {ex.Message}"); return false; }
+    }
 
     private static string BuildConnString(string connection, string server, string database, string user, string password)
     {
