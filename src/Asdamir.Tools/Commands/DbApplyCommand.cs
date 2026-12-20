@@ -133,12 +133,34 @@ public static class DbApplyCommand
         if (string.IsNullOrWhiteSpace(connection) && string.IsNullOrWhiteSpace(database)
             && string.IsNullOrWhiteSpace(user) && string.IsNullOrWhiteSpace(password))
         {
-            var resolved = TryResolveConnectionFromApp(migrations, out var source);
-            if (!string.IsNullOrWhiteSpace(resolved))
+            if (IsVaultScriptsFolder(migrations))
             {
-                connection = resolved;
-                connectionSource = source;
-                Console.WriteLine($"Using ConnectionStrings:Default from {source} (no credentials on the command line).");
+                // db/admin-onboarding holds what an app runs against ASDAMIRVAULT. The app's own connection
+                // (the Gateway's ConnectionStrings:Default secret) names the app's OWN database: taking it
+                // here applied a registration to the wrong database — found 2026-12-20 by the first run of a
+                // whole installation, where the secret was set. The vault is named explicitly, or not at all.
+                var vault = ResolveVaultConnectionFromEnvironment(out var vaultSource);
+                if (string.IsNullOrWhiteSpace(vault))
+                {
+                    Console.Error.WriteLine(
+                        $"{migrations.FullName} holds scripts for AsdamirVault, not for this app's own database. "
+                        + $"Name the vault: set the {VaultConnection.EnvironmentVariable} environment variable (keeps the password off the command line) or pass --connection. "
+                        + "The app's own ConnectionStrings:Default is not used here.");
+                    return ExitCodes.Usage;
+                }
+                connection = vault;
+                connectionSource = vaultSource;
+                Console.WriteLine($"Using the AsdamirVault connection from {vaultSource} (no credentials on the command line).");
+            }
+            else
+            {
+                var resolved = TryResolveConnectionFromApp(migrations, out var source);
+                if (!string.IsNullOrWhiteSpace(resolved))
+                {
+                    connection = resolved;
+                    connectionSource = source;
+                    Console.WriteLine($"Using ConnectionStrings:Default from {source} (no credentials on the command line).");
+                }
             }
         }
 
@@ -355,6 +377,29 @@ public static class DbApplyCommand
     /// <param name="migrations">The migrations directory (it need not exist yet).</param>
     /// <param name="source">A human-readable description of where the connection came from, naming the project.</param>
     /// <returns>The connection string, or null when nothing resolves.</returns>
+    /// <summary>True for an app's <c>db/admin-onboarding</c> folder: the scripts an app runs against AsdamirVault.</summary>
+    /// <param name="migrations">The folder given to <c>db apply</c>.</param>
+    internal static bool IsVaultScriptsFolder(DirectoryInfo migrations)
+        => string.Equals(migrations.Name, "admin-onboarding", StringComparison.OrdinalIgnoreCase)
+           && string.Equals(migrations.Parent?.Name, "db", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The vault's connection from the environment: <c>ASDAMIR_VAULT_CONNECTION</c>, else
+    /// <c>ConnectionStrings__Default</c> (what Tools 2.40.0–2.43.0 documented for this folder). Never the app's
+    /// user-secret: that names the app's own database.
+    /// </summary>
+    /// <param name="source">Where the value came from, for the message.</param>
+    /// <returns>The connection string, or null when neither variable is set.</returns>
+    internal static string? ResolveVaultConnectionFromEnvironment(out string source)
+    {
+        var named = Environment.GetEnvironmentVariable(VaultConnection.EnvironmentVariable);
+        if (!string.IsNullOrWhiteSpace(named)) { source = $"the {VaultConnection.EnvironmentVariable} environment variable"; return named; }
+        var general = Environment.GetEnvironmentVariable("ConnectionStrings__Default");
+        if (!string.IsNullOrWhiteSpace(general)) { source = "the ConnectionStrings__Default environment variable"; return general; }
+        source = "";
+        return null;
+    }
+
     internal static string? TryResolveConnectionFromApp(DirectoryInfo migrations, out string source)
     {
         source = "";

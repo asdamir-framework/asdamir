@@ -2,6 +2,9 @@
 @page "/"
 @attribute [Authorize]
 @inject Asdamir.Web.Localization.ApiStringLocalizer L
+@inject IHttpClientFactory Http
+@inject AuthenticationStateProvider AuthState
+@inject ILogger<Home> Logger
 
 <PageTitle>Dashboard — {{ AppName }}</PageTitle>
 
@@ -20,17 +23,46 @@
         </div>
     </div>
 
-    @* Sample stat cards — replace with real metrics once your first entities exist. *@
+    @* Both cards show what the Gateway answered just now; a dash means it did not answer. Replace them with
+       real metrics once your first entities exist. *@
     <div class="dash-cards">
         <div class="asd-panel dash-stat">
             <div class="dash-stat-label">@L["App.Dash.DemoItems"]</div>
-            <div class="dash-stat-value">2</div>
+            <div class="dash-stat-value" data-testid="demo-count">@(_demoCount?.ToString(System.Globalization.CultureInfo.CurrentCulture) ?? "—")</div>
             <div class="dash-stat-hint">@L["App.Dash.DemoItemsHint"]</div>
         </div>
         <div class="asd-panel dash-stat">
             <div class="dash-stat-label">@L["App.Dash.Status"]</div>
-            <div class="dash-stat-value">OK</div>
+            <div class="dash-stat-value" data-testid="gateway-status">@(_demoCount is null ? "—" : "OK")</div>
             <div class="dash-stat-hint">@L["App.Dash.StatusHint"]</div>
         </div>
     </div>
 </div>
+
+@code {
+    // The number of active demo rows in this app's own database, asked of the Gateway on every visit.
+    // Null = the Gateway did not answer (the reason is in the log); the cards then show a dash, never a number.
+    private int? _demoCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var token = (await AuthState.GetAuthenticationStateAsync()).User.FindFirst("access_token")?.Value;
+            if (string.IsNullOrWhiteSpace(token)) return;
+            using var request = new HttpRequestMessage(HttpMethod.Get, "gateway/demo-items/count");
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            using var response = await Http.CreateClient("AdminApi").SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+            {
+                Logger.LogWarning("The dashboard could not read the demo item count: the Gateway answered {Status}.", (int)response.StatusCode);
+                return;
+            }
+            _demoCount = await response.Content.ReadFromJsonAsync<int>();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            Logger.LogWarning(ex, "The dashboard could not read the demo item count.");
+        }
+    }
+}

@@ -3,7 +3,7 @@
 --
 -- Run this ONCE against the AsdamirVault schema (AppManagement's control-plane database), NOT this app's own
 -- database — AFTER register_{{ AppNameLower }}.sql (it needs the app to exist):
---   asdamir db apply --provider oracle --migrations db/admin-onboarding
+--   asdamir db apply --provider oracle --migrations db/admin-onboarding   (vault connection: $ASDAMIR_VAULT_CONNECTION)
 -- It adds, scoped by this app's AppId:
 --   1) the billing.view permission + an Admin-role grant + the /billing nav menu row,
 --   2) the Billing.Page.* UI texts + the Menu.Billing nav label (tr-TR / en-US / ru-RU),

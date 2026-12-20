@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `0.9.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.43.0` | — |
+| `Asdamir.Tools` | `2.43.0` | `2.43.1` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,6 +31,26 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.43.1] — 2026-12-20 — `db apply` on an app's vault scripts names the vault; the dashboard count is real
+
+### Fixed
+- **`asdamir db apply --migrations db/admin-onboarding` used the app's own connection.** With no connection on
+  the command line the tool read the Gateway's `ConnectionStrings:Default` secret before the environment, so on
+  an app whose secret was set (the normal state after `new app`) the registration script was run against the
+  app's own database. It failed on the first vault table and registered nothing — no data was changed, but the
+  documented command did not work. For that folder the app's secret is no longer read: the vault is named by the
+  `ASDAMIR_VAULT_CONNECTION` environment variable (else `ConnectionStrings__Default` from the environment) or
+  by `--connection`; with none, the command stops with exit 64 and says how to name it. Both database products.
+  Found by the first run of a whole installation on Oracle.
+- **The generated dashboard showed "2" demo items whatever the database held**, and "OK" without asking
+  anything. `Home.razor` now asks the Gateway (`gateway/demo-items/count`) on each visit and shows the answer;
+  when the Gateway does not answer, both cards show a dash. Two generated tests cover it.
+
+### Upgrade note
+- `Home.razor` is the app's own file; `app doctor` does not compare it. To take the real count, replace the two
+  `dash-stat-value` lines and add the `@inject` lines and the `@code` block from a newly generated app, and
+  copy `HomePageRenderTests.cs` from it. Nothing else changes for an existing app.
 
 ## [Tools 2.43.0] — 2026-12-20 — `new app --db oracle`: a commercial app whose own database is Oracle
 

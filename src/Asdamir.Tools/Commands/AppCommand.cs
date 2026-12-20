@@ -851,7 +851,7 @@ public static class AppCommand
         Console.WriteLine($"  {step++}. Register + seed in AppManagement: run db/admin-onboarding/register_{model.AppNameLower}.sql");
         Console.WriteLine($"     against AsdamirVault — registers the app + seeds its users/roles/permissions/menus/config/localization (AppId-scoped).");
         if (vaultIsOracle)
-            Console.WriteLine($"     The vault is Oracle: asdamir db apply --provider oracle --migrations db/admin-onboarding   (connection in ConnectionStrings__Default)");
+            Console.WriteLine($"     The vault is Oracle: asdamir db apply --provider oracle --migrations db/admin-onboarding   (connection in the ASDAMIR_VAULT_CONNECTION environment variable — this app's own connection is not used for that folder)");
         Console.WriteLine($"  {step++}. AppManagement must sign with an asymmetric key (Jwt:SigningKeyPem — `asdamir secrets new-signing-key`): this Gateway");
         Console.WriteLine($"     trusts only the keys it publishes. If AppManagement still signs with a shared Jwt:Key, every call after login is a 401.");
         Console.WriteLine($"  {step++}. ./restart-{model.AppNameLower}.sh              # starts both tiers → open {model.ServerUrl}/ (the UI)");

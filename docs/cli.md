@@ -23,7 +23,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `0.9.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.43.0` | — |
+| `Asdamir.Tools` | `2.43.0` | `2.43.1` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -760,9 +760,12 @@ asdamir new app Shop --vault-provider oracle     # sqlserver is the default
   environment:
 
   ```bash
-  export ConnectionStrings__Default="User Id=…;Password=…;Data Source=//host:1521/SERVICE"
+  export ASDAMIR_VAULT_CONNECTION="User Id=…;Password=…;Data Source=//host:1521/SERVICE"
   asdamir db apply --provider oracle --migrations db/admin-onboarding
   ```
+
+  For `db/admin-onboarding` the tool never uses the app's own connection (see *Connection resolution* under
+  `db apply`): that folder is for AsdamirVault, and the vault is named by this variable or by `--connection`.
 
   As on SQL Server it stops while the `<REPLACE_ME …>` client secret is still in it (here the variable is
   `v_secret`), changes nothing that is already there when it runs again, and prints what it did (which of the
@@ -1686,6 +1689,14 @@ asdamir db apply --provider oracle --migrations db/migrations/Oracle
    **owns** `--migrations` (found by walking up, **never above the nearest `.sln` / `.git`**) and its
    `<UserSecretsId>` store, then
 2. the **`ConnectionStrings__Default` environment variable**.
+
+**An app's `db/admin-onboarding` folder is the exception (since Tools 2.43.1).** Its scripts are for
+AsdamirVault, and the Gateway's `ConnectionStrings:Default` names the app's **own** database — so for that
+folder the user-secret is never read. The vault comes from the **`ASDAMIR_VAULT_CONNECTION`** environment
+variable (else `ConnectionStrings__Default` from the environment), or from `--connection`; with none of them
+the command stops (exit 64) and says so. Before 2.43.1, on an app whose Gateway secret was set, the documented
+`db apply --migrations db/admin-onboarding` ran the registration against the app's own database, where it
+failed on the first missing vault table and registered nothing.
 
 **The lookup is bounded by the app root.** It used to walk all the way to the file-system root and adopt the
 first `*.Gateway.csproj` under any ancestor's `src/` — so `db apply` run on a folder with no Gateway of its
