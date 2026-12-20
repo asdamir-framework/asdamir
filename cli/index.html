@@ -2894,7 +2894,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.44.0</code></td>
+<td><code>2.45.0</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -3758,7 +3758,8 @@ string; it can wrap an existing engine without changing its signature), register
 <a href="../fundamentals/background-runs/">background-run fundamentals page</a> for the HA caveat). Generated apps
 therefore pin <strong>Asdamir.Core <code>1.4.0</code> / Data <code>1.3.0</code></strong> (the primitive's home).</p>
 <h3 id="asdamir-new-app-the-apps-own-database-on-oracle-db-oracle"><code>asdamir new app</code>: the app's own database on Oracle (<code>--db oracle</code>)<a class="headerlink" href="#asdamir-new-app-the-apps-own-database-on-oracle-db-oracle" title="Permanent link">&para;</a></h3>
-<p>A commercial app's <strong>own</strong> database can be Oracle Database (23ai and later; Tools 2.43.0):</p>
+<p>An app's <strong>own</strong> database can be Oracle Database (23ai and later) — a commercial app since Tools 2.43.0, a
+free-mode app since Tools 2.45.0:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>asdamir<span class="w"> </span>new<span class="w"> </span>app<span class="w"> </span>Shop<span class="w"> </span>--db<span class="w"> </span>oracle<span class="w"> </span>--connection-string<span class="w"> </span><span class="s2">&quot;User Id=shop;Password=…;Data Source=//host:1521/SERVICE&quot;</span>
 </code></pre></div>
 <ul>
@@ -3786,9 +3787,20 @@ therefore pin <strong>Asdamir.Core <code>1.4.0</code> / Data <code>1.3.0</code><
   value — pass <code>Name:string?</code>), and the rollback's database steps are <strong>not one transaction</strong> (Oracle commits
   at every <code>DROP</code>); each is safe to repeat, so a run that stopped is finished by running it again.
   <code>-S</code>/<code>-d</code>/<code>-U</code>/<code>-P</code> are refused there (exit <code>64</code>).</li>
-<li><strong>Not available on an Oracle app:</strong> <code>--mode free</code> (refused). <code>rollback app</code> leaves the app's schema where
-  it is and says so — on purpose: the schema is a user a DBA created, not something this tool made, and the
-  tool does not drop it (<code>DROP USER &lt;schema&gt; CASCADE</code>, by a DBA, removes it).</li>
+<li><strong>A free-mode app can be on Oracle too (Tools 2.45.0):</strong> <code>asdamir new app &lt;Name&gt; --mode free --db oracle</code>.
+  The app's one schema then holds everything it has — users, roles, menus, texts, settings, single sign-on
+  links, the audit trail and its business tables — as Oracle tables and PL/SQL procedures the unchanged
+  Gateway code calls. The seed's rows (permissions, settings, about a thousand texts in three languages) are
+  the rows of the SQL Server seed, written as PL/SQL when the app is generated: both databases are seeded
+  from one list. <code>new page</code> / <code>new feature</code> write the page's menu, permission and texts in the Oracle form,
+  and <code>rollback &lt;Name&gt; --connection …</code> removes them with the table. Apply with
+  <code>asdamir db apply --provider oracle --migrations db/migrations</code> (there is no <code>--create-database</code>: the
+  schema's user is created by a DBA).</li>
+<li><strong>Not available on an Oracle app:</strong> <code>--billing</code> together with <code>--mode free</code> (refused, exit <code>64</code>: the
+  free-mode billing tables and procedures have no Oracle form yet; commercial <code>--billing</code> works, since the
+  billing data is then in the vault). <code>rollback app</code> leaves the app's schema where it is and says so — on
+  purpose: the schema is a user a DBA created, not something this tool made, and the tool does not drop it
+  (<code>DROP USER &lt;schema&gt; CASCADE</code>, by a DBA, removes it).</li>
 <li><code>app doctor</code> compares an Oracle app with a reference generated for Oracle.</li>
 </ul>
 <h3 id="asdamir-new-app-an-asdamirvault-on-oracle-vault-provider"><code>asdamir new app</code>: an AsdamirVault on Oracle (<code>--vault-provider</code>)<a class="headerlink" href="#asdamir-new-app-an-asdamirvault-on-oracle-vault-provider" title="Permanent link">&para;</a></h3>
@@ -3831,7 +3843,7 @@ your AppManagement. That script is written for the database product the vault ru
   <code>$ASDAMIR_VAULT_CONNECTION</code>); <code>--server</code> / <code>--database</code> / <code>--user</code> describe a SQL Server and are refused.
 - The app's <strong>own</strong> database is chosen separately, with <a href="#asdamir-new-app-the-apps-own-database-on-oracle---db-oracle"><code>--db</code></a>.
 - Refused before anything is written (exit <code>64</code>): <code>--vault-provider oracle</code> with <code>--mode free</code> (a free-mode app
-  has no vault); any other value.</p>
+  has no vault — its own database is chosen with <code>--db</code>); any other value.</p>
 <h3 id="asdamir-new-app-the-servers-health-probes"><code>asdamir new app</code>: the Server's health probes<a class="headerlink" href="#asdamir-new-app-the-servers-health-probes" title="Permanent link">&para;</a></h3>
 <p>The generated Server answers three anonymous probes. <code>/health</code> and <code>/health/live</code> answer 200 as soon as the
 process is up. <code>/health/ready</code> answers 200 once the Server has read its texts from the Gateway (Tools 2.38.0);
