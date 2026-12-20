@@ -124,20 +124,39 @@ public static class RollbackCommand
         var addFieldMigs = GlobMigrations(gatewayDir, $"_to_{pluralLower}.sql").ToList(); // *__add_<field>_to_<plural>.sql
 
         // 2) DB inventory (only when the matching connection is given).
-        // An app whose own database is Oracle: the table step below is SQL Server code, so it is not tried.
+        // An app whose own database is Oracle takes the Oracle form of the table step (OracleAppDb), over a
+        // full --connection: -S/-d/-U/-P name things Oracle does not have.
         var appDbIsOracle = AppCommand.DatabaseIsOracle(appRoot);
-        var appConn = appDbIsOracle ? null : BuildAppConnection(connection, server, database, user, password);
+        if (appDbIsOracle && string.IsNullOrWhiteSpace(connection)
+            && (!string.IsNullOrWhiteSpace(database) || !string.IsNullOrWhiteSpace(user) || !string.IsNullOrWhiteSpace(password)))
+        {
+            Console.Error.WriteLine("This app's own database is Oracle: pass a full --connection (User Id=…;Password=…;Data Source=//host:1521/service). --database, --user and --password are for SQL Server. Nothing was removed.");
+            return ExitCodes.Usage;
+        }
+        var appConn = appDbIsOracle
+            ? (string.IsNullOrWhiteSpace(connection) ? null : connection)
+            : BuildAppConnection(connection, server, database, user, password);
+        // How the table is named in what this command prints.
+        var tableLabel = appDbIsOracle ? OracleNames.Identifier(plural) : $"dbo.{plural}";
         var appCode = Path.GetFileNameWithoutExtension(Directory.GetFiles(appRoot, "*.sln").FirstOrDefault() ?? "");
         bool tableExists, appRegistered, permExists;
         int journalRows, menuCount, grantCount;
         try
         {
-            (tableExists, journalRows) = appConn is null ? (false, 0) : await ProbeAppDbAsync(appConn, plural, pluralLower);
+            (tableExists, journalRows) = appConn is null ? (false, 0)
+                : appDbIsOracle ? await OracleAppDb.ProbeAsync(appConn, plural, pluralLower)
+                : await ProbeAppDbAsync(appConn, plural, pluralLower);
             (appRegistered, permExists, menuCount, grantCount) = string.IsNullOrWhiteSpace(vaultConnection)
                 ? (false, false, 0, 0)
                 : vaultIsOracle
                     ? await OracleVault.ProbeFeatureAsync(vaultConnection, appCode, permName)
                     : await ProbeVaultAsync(vaultConnection, appCode, permName);
+        }
+        catch (ArgumentException ex) when (appDbIsOracle)
+        {
+            // The driver refuses a connection string it cannot read (a SQL Server one, for instance) before it connects.
+            Console.Error.WriteLine($"--connection is not an Oracle connection string ({ex.Message}). This app's own database is Oracle: User Id=…;Password=…;Data Source=//host:1521/service. Nothing was removed.");
+            return ExitCodes.Usage;
         }
         catch (Exception ex) when (ex is SqlException or Oracle.ManagedDataAccess.Client.OracleException)
         {
@@ -161,13 +180,11 @@ public static class RollbackCommand
         foreach (var f in codeFiles) Console.WriteLine($"    {Path.GetRelativePath(appRoot, f)}");
         if (codeFiles.Count == 0) Console.WriteLine("    (none found)");
         Console.WriteLine(appConn is null
-            ? appDbIsOracle
-                ? $"  App DB (Oracle): NOT removed by this command — drop it by hand: DROP TABLE {OracleNames.Identifier(plural)}; delete its rows from SchemaMigrations; drop the {plural}_* procedures"
-                : "  App DB: SKIP — no --connection (table/journal not removed)"
+            ? "  App DB: SKIP — no --connection (table/journal not removed)"
             : tableExists || journalRows > 0
                 ? tableDrop.Drop
-                    ? $"  App DB: DROP TABLE dbo.{plural}{(tableExists ? "" : " (absent — skip)")} + its 5 CRUD procedures + {journalRows} journal row(s)"
-                    : $"  App DB: dbo.{plural} is KEPT — {tableDrop.Reason}{(journalRows > 0 ? $" ({journalRows} journal row(s) are removed)" : "")}"
+                    ? $"  App DB: DROP TABLE {tableLabel}{(tableExists ? "" : " (absent — skip)")} + its 5 CRUD procedures + {journalRows} journal row(s)"
+                    : $"  App DB: {tableLabel} is KEPT — {tableDrop.Reason}{(journalRows > 0 ? $" ({journalRows} journal row(s) are removed)" : "")}"
                 : $"  App DB: nothing to remove (table absent, no journal rows)");
         if (isFree)
         {
@@ -216,10 +233,11 @@ public static class RollbackCommand
         {
             try
             {
-                await RemoveFromAppDbAsync(appConn, plural, pluralLower, tableDrop.Drop);
+                if (appDbIsOracle) await OracleAppDb.RemoveAsync(appConn, plural, pluralLower, tableDrop.Drop);
+                else await RemoveFromAppDbAsync(appConn, plural, pluralLower, tableDrop.Drop);
                 Console.WriteLine(tableDrop.Drop
-                    ? $"App DB: dropped dbo.{plural} + its CRUD procedures (if they existed) + cleaned journal."
-                    : $"App DB: dbo.{plural} KEPT ({tableDrop.Reason}); journal cleaned.");
+                    ? $"App DB: dropped {tableLabel} + its CRUD procedures (if they existed) + cleaned journal."
+                    : $"App DB: {tableLabel} KEPT ({tableDrop.Reason}); journal cleaned.");
                 // Free mode: also remove the management rows the free-mode seeds wrote into THIS db.
                 if (isFree)
                 {
@@ -233,12 +251,22 @@ public static class RollbackCommand
                 Console.Error.WriteLine("Nothing was deleted from disk — fix the cause and re-run.");
                 return 1;
             }
+            catch (Oracle.ManagedDataAccess.Client.OracleException ex)
+            {
+                // Oracle commits at each DROP, so there is nothing to roll back: what was dropped stays dropped,
+                // and every step is safe to repeat.
+                Console.Error.WriteLine($"App DB cleanup stopped: {ex.Message}");
+                Console.Error.WriteLine("Nothing was deleted from disk — fix the cause and re-run (each database step is safe to repeat).");
+                return 1;
+            }
         }
         else
         {
             Console.WriteLine(isFree
                 ? "App DB: NOT cleaned (no --connection). Re-run with --connection/-S -d -U -P to DROP the table + remove the free-mode menu/permission/localization + clean the journal."
-                : "App DB: NOT cleaned (no --connection). Re-run with --connection/-S -d -U -P to DROP the table + clean the journal.");
+                : appDbIsOracle
+                    ? "App DB: NOT cleaned (no --connection). Re-run with --connection to DROP the table + clean the journal."
+                    : "App DB: NOT cleaned (no --connection). Re-run with --connection/-S -d -U -P to DROP the table + clean the journal.");
         }
 
         // AsdamirVault is a commercial-only concept — a free app has no control plane, so skip it entirely.

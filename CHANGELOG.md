@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `0.9.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.43.1` | — |
+| `Asdamir.Tools` | `2.43.1` | `2.44.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,6 +31,31 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.44.0] — 2026-12-20 — `add field` and `rollback` on an app whose own database is Oracle
+
+### Added
+- **`asdamir add field` on an Oracle app.** It was refused; it now writes the Oracle form of its migration — a
+  PL/SQL block that asks the catalog before `ALTER TABLE <Plural> ADD (…)`, so applying it twice changes
+  nothing — and applies it with the Oracle runner. A name Oracle reserves is quoted. A required number or flag
+  defaults to `0`, a required time to the current UTC time, a required identifier to a new one per row. The
+  "not updated" list is worded for PL/SQL (`p_<Field> IN <type>`, `CREATE OR REPLACE`).
+- **`asdamir rollback <Name> --connection "<Oracle connection>"` removes the entity from an Oracle app's
+  database**: its table, its five procedures and its create/seed journal rows (it used to print what to drop by
+  hand). The same evidence rule decides whether the table is this entity's.
+
+### Behaviour to know
+- **A required text column is refused on Oracle** (exit `64`, nothing written): an empty text is NULL there, so
+  the rows a table already holds would have no value. Pass `Name:string?`, or add the column by hand with the
+  default you choose.
+- **The rollback's database steps are not one transaction on Oracle** — it commits at every `DROP`. Each step
+  is `IF EXISTS` and the journal rows go last, so a run that stopped is finished by running it again.
+- On an Oracle app `rollback` refuses `-S`/`-d`/`-U`/`-P` and a connection string the Oracle driver cannot read
+  (exit `64`, nothing removed).
+- `rollback app` still leaves an Oracle app's schema in place, on purpose: it is a user a DBA created.
+
+### Upgrade
+- Nothing to do in an existing app: no template changed.
 
 ## [Tools 2.43.1] — 2026-12-20 — `db apply` on an app's vault scripts names the vault; the dashboard count is real
 

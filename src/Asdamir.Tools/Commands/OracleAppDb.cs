@@ -1,0 +1,113 @@
+// Copyright (C) 2026 Orhan Özşahin — Asdamir.
+// Licensed under the GNU Lesser General Public License v3.0. See LICENSE.
+// SPDX-License-Identifier: LGPL-3.0-or-later
+//
+// This file is part of the Asdamir open core. It is free software: you can redistribute it
+// and/or modify it under the terms of the GNU Lesser General Public License as published by the
+// Free Software Foundation, either version 3 of the License, or (at your option) any later
+// version. It is distributed WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU LGPL for more details.
+
+using Oracle.ManagedDataAccess.Client;
+
+namespace Asdamir.Tools.Commands;
+
+/// <summary>
+/// What <c>rollback</c> does in a generated app's OWN database when that database is Oracle: the Oracle form
+/// of the table / procedure / journal steps <see cref="RollbackCommand"/> runs on SQL Server.
+/// </summary>
+/// <remarks>
+/// Oracle commits at every DROP, so the steps cannot be one transaction as they are on SQL Server. They are
+/// ordered and written so that a run stopped half way is finished by running the command again: every DROP is
+/// <c>IF EXISTS</c>, and the journal rows — the evidence that the table is this entity's — go last.
+/// </remarks>
+internal static class OracleAppDb
+{
+    /// <summary>The five procedures <c>new entity</c> writes for a table.</summary>
+    internal static readonly string[] ProcedureSuffixes = ["_GetById", "_List", "_Insert", "_Update", "_Delete"];
+
+    // The journal's rows for this entity's create and seed scripts. '_' is a wildcard in LIKE, hence the escape.
+    private const string JournalFilter =
+        @"(Id LIKE '%\_\_create\_' || :p || '.sql' ESCAPE '\' OR Id LIKE '%\_\_seed\_' || :p || '.sql' ESCAPE '\')";
+
+    /// <summary>Whether the entity's table exists, and how many journal rows record its create/seed scripts.</summary>
+    /// <param name="connection">The app database's connection string.</param>
+    /// <param name="plural">The table name.</param>
+    /// <param name="pluralLower">The table name in lower case, as migration file names carry it.</param>
+    public static async Task<(bool tableExists, int journalRows)> ProbeAsync(string connection, string plural, string pluralLower)
+    {
+        await using var conn = new OracleConnection(connection); // audit-lint:ignore AUD002
+        await conn.OpenAsync();
+
+        await using var table = conn.CreateCommand();
+        table.BindByName = true;
+        // Compared exactly: the catalog holds a plain name in upper case and a quoted one as written.
+        table.CommandText = "SELECT COUNT(*) FROM user_tables WHERE NLSSORT(table_name, 'NLS_SORT=BINARY') = NLSSORT(:t, 'NLS_SORT=BINARY')";
+        table.Parameters.Add("t", OracleNames.CatalogName(plural));
+        var tableExists = Convert.ToInt32(await table.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) > 0;
+
+        var journalRows = 0;
+        if (await JournalExistsAsync(conn))
+        {
+            await using var journal = conn.CreateCommand();
+            journal.BindByName = true;
+            journal.CommandText = $"SELECT COUNT(*) FROM {DbApplyOracle.JournalTable} WHERE {JournalFilter}";
+            journal.Parameters.Add("p", pluralLower);
+            journalRows = Convert.ToInt32(await journal.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
+        }
+        return (tableExists, journalRows);
+    }
+
+    /// <summary>
+    /// Removes the entity from the app's database: optionally its five procedures and its table, always its
+    /// create/seed journal rows.
+    /// </summary>
+    /// <param name="connection">The app database's connection string.</param>
+    /// <param name="plural">The table name (already validated as an identifier).</param>
+    /// <param name="pluralLower">The table name in lower case.</param>
+    /// <param name="dropTable">False keeps the table and its procedures (see <see cref="RollbackCommand.DecideTableDrop"/>).</param>
+    public static async Task RemoveAsync(string connection, string plural, string pluralLower, bool dropTable)
+    {
+        await using var conn = new OracleConnection(connection); // audit-lint:ignore AUD002
+        await conn.OpenAsync();
+
+        if (dropTable)
+        {
+            foreach (var statement in DropStatements(plural))
+            {
+                await using var drop = conn.CreateCommand();
+                drop.CommandText = statement;
+                await drop.ExecuteNonQueryAsync();
+            }
+        }
+
+        if (!await JournalExistsAsync(conn)) return;
+        await using var tx = conn.BeginTransaction();
+        await using var journal = conn.CreateCommand();
+        journal.Transaction = tx;
+        journal.BindByName = true;
+        journal.CommandText = $"DELETE FROM {DbApplyOracle.JournalTable} WHERE {JournalFilter}";
+        journal.Parameters.Add("p", pluralLower);
+        await journal.ExecuteNonQueryAsync();
+        await tx.CommitAsync();
+    }
+
+    /// <summary>The DROP statements for an entity's procedures and table, procedures first.</summary>
+    /// <param name="plural">The table name (already validated as an identifier).</param>
+    internal static IReadOnlyList<string> DropStatements(string plural)
+    {
+        var statements = new List<string>();
+        foreach (var suffix in ProcedureSuffixes) statements.Add($"DROP PROCEDURE IF EXISTS {plural}{suffix}");
+        statements.Add($"DROP TABLE IF EXISTS {OracleNames.Identifier(plural)}");
+        return statements;
+    }
+
+    private static async Task<bool> JournalExistsAsync(OracleConnection conn)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.BindByName = true;
+        cmd.CommandText = "SELECT COUNT(*) FROM user_tables WHERE table_name = :t";
+        cmd.Parameters.Add("t", DbApplyOracle.JournalTable.ToUpperInvariant());
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) > 0;
+    }
+}

@@ -23,7 +23,8 @@ namespace Asdamir.Tools.Commands;
 ///   - <c>Dtos/&lt;Entity&gt;Dto.cs</c>       — new property + DataAnnotations inserted before <c>CreatedAtUtc</c>
 ///   - <c>db/migrations/V&lt;stamp&gt;__add_&lt;field&gt;_to_&lt;plural&gt;.sql</c> — an IDEMPOTENT
 ///     <c>ALTER TABLE … ADD</c> (guarded by <c>COL_LENGTH</c>, so re-applying it is a no-op), applied unless
-///     <c>--no-db</c>.
+///     <c>--no-db</c>. An app whose own database is Oracle gets the Oracle form (a PL/SQL block that asks the
+///     catalog first); there a required text column is refused, because an empty text is NULL on Oracle.
 ///
 /// NOT done — and until it is, the new field's value is silently DROPPED on every save:
 ///   - the <c>_Insert</c> / <c>_Update</c> stored procedures (they take an explicit parameter list)
@@ -78,12 +79,9 @@ public static class AddFieldCommand
             Console.Error.WriteLine(NameArgument.Explain(entityName, "entity name", "asdamir add field <Entity> --field <Name:type>"));
             return ExitCodes.Usage;
         }
-        if (AppCommand.DatabaseIsOracle(FeatureCommand.FindAppRoot(output)))
-        {
-            // Never a T-SQL ALTER written into an Oracle app: say what is missing instead.
-            Console.Error.WriteLine("add field is not available yet for an app whose own database is Oracle: its ALTER migration has no Oracle form. Add the column, the property and the procedure parameters by hand. Nothing was written.");
-            return ExitCodes.Usage;
-        }
+        // The product of the app's own database (recorded by `new app --db`) decides the migration's dialect.
+        var oracleRoot = FeatureCommand.FindAppRoot(output);
+        var appDbIsOracle = AppCommand.DatabaseIsOracle(oracleRoot);
 
         IReadOnlyList<FieldSpec> fields;
         try
@@ -113,6 +111,15 @@ public static class AddFieldCommand
         output = new DirectoryInfo(gatewayDir);
 
         var field = fields[0];
+        if (appDbIsOracle && field.CSharpType == "string")
+        {
+            // On Oracle an empty text IS NULL, so there is no value a required text column could give the rows
+            // the table already holds. Refused before anything is written, with the two ways out.
+            Console.Error.WriteLine(
+                $"A required text column cannot be added to a table on Oracle: an empty text is NULL there, so existing rows would have no value for '{field.Name}'. "
+                + $"Pass \"{field.Name}:string?\" (optional), or add the column by hand with the default you choose. Nothing was written.");
+            return ExitCodes.Usage;
+        }
         var entityPath = Path.Combine(output.FullName, "Domain", $"{entityName}.cs");
         var dtoPath = Path.Combine(output.FullName, "Dtos", $"{entityName}Dto.cs");
 
@@ -150,7 +157,9 @@ public static class AddFieldCommand
         else
         {
             Directory.CreateDirectory(Path.GetDirectoryName(migrationAbs)!);
-            var migrationContent = RenderMigration(entityName, field, migrationStamp);
+            var migrationContent = appDbIsOracle
+                ? RenderOracleMigration(entityName, field, migrationStamp)
+                : RenderMigration(entityName, field, migrationStamp);
             File.WriteAllText(migrationAbs, migrationContent);
             Console.WriteLine($"  WROTE: {migrationRel}");
             migrationWritten = true;
@@ -163,7 +172,7 @@ public static class AddFieldCommand
         Console.WriteLine();
         Console.WriteLine($"Done. {(entityResult == PatchOutcome.Patched ? 1 : 0) + (dtoResult == PatchOutcome.Patched ? 1 : 0)} files patched, {(migrationWritten ? 1 : 0)} migration written.");
         Console.WriteLine();
-        foreach (var line in NotUpdated(entityName, field)) Console.WriteLine(line);
+        foreach (var line in NotUpdated(entityName, field, appDbIsOracle, AppCommand.VaultIsOracle(oracleRoot))) Console.WriteLine(line);
 
         // Auto-apply the ALTER migration by DEFAULT (unless --no-db), reusing `db apply`'s journaled runner and
         // resolving the connection from the Gateway user-secret (same as `new entity`). If no connection
@@ -172,7 +181,7 @@ public static class AddFieldCommand
         var migDir = new DirectoryInfo(Path.Combine(output.FullName, "db", "migrations"));
         var appRoot = FeatureCommand.FindAppRoot(output);
         var migRel = appRoot is not null ? Path.GetRelativePath(appRoot, migDir.FullName).Replace('\\', '/') : "db/migrations";
-        var applyCmd = $"asdamir db apply --migrations {migRel}";
+        var applyCmd = appDbIsOracle ? $"asdamir db apply --provider oracle --migrations {migRel}" : $"asdamir db apply --migrations {migRel}";
         if (noDb)
         {
             Console.WriteLine($"  --no-db: apply the ALTER with:  {applyCmd}");
@@ -184,7 +193,9 @@ public static class AddFieldCommand
             return ExitCodes.Success;
         }
         Console.WriteLine();
-        var exit = await DbApplyCommand.RunAsync("", "localhost", "", "", "", migDir, createDatabase: false);
+        var exit = appDbIsOracle
+            ? await DbApplyCommand.RunAsync("", "localhost", "", "", "", migDir, createDatabase: false, "oracle")
+            : await DbApplyCommand.RunAsync("", "localhost", "", "", "", migDir, createDatabase: false);
         if (exit != 0)
         {
             // Attempted and failed → a negative result, not "success". The code now has a property the table
@@ -209,20 +220,39 @@ public static class AddFieldCommand
     /// </remarks>
     /// <param name="entityName">The entity.</param>
     /// <param name="field">The field that was added.</param>
+    /// <param name="appDbIsOracle">The app's own database is Oracle: step 1 is worded for PL/SQL.</param>
+    /// <param name="vaultIsOracle">The app's vault is Oracle: step 6 names the Oracle seed form.</param>
     /// <returns>The lines to print.</returns>
-    internal static IReadOnlyList<string> NotUpdated(string entityName, FieldSpec field)
+    internal static IReadOnlyList<string> NotUpdated(string entityName, FieldSpec field, bool appDbIsOracle = false, bool vaultIsOracle = false)
     {
         var table = NameHelper.Pluralize(entityName);
         var n = field.Name;
+        string[] procedures = appDbIsOracle
+            ?
+            [
+                $"  1. Stored procedures — add a NEW migration that re-creates {table}_Insert and {table}_Update",
+                $"     (CREATE OR REPLACE) with one more parameter `p_{n} IN {field.OracleParameterType}`, the column {field.OracleName} in the INSERT",
+                $"     column/VALUES lists, and `{field.OracleName} = p_{n}` in the UPDATE SET list. (_GetById/_List use SELECT * — no change.)",
+            ]
+            :
+            [
+                $"  1. Stored procedures — add a NEW migration that re-creates dbo.{table}_Insert and dbo.{table}_Update",
+                $"     (CREATE OR ALTER) with one more parameter `@{n} {field.SqlType}`, the column [{n}] in the INSERT",
+                $"     column/VALUES lists, and `[{n}] = @{n}` in the UPDATE SET list. (_GetById/_List use SELECT * — no change.)",
+            ];
+        var seedForm = vaultIsOracle
+            ? $"  6. Localization — seed the key `Field.{entityName}.{n}` in tr-TR / en-US / ru-RU (the Oracle form: one"
+            : $"  6. Localization — seed the key `Field.{entityName}.{n}` in tr-TR / en-US / ru-RU (the canonical @Seed +";
+        var seedForm2 = vaultIsOracle
+            ? "     LocalizationResource_UpsertValue call per culture), in a new seed next to the page's localize_* file."
+            : "     LocalizationResource_UpsertValue form), in a new seed next to the page's localize_* / freemode_localize_* file.";
         return
         [
             $"⚠️  NOT UPDATED — '{n}' is in the entity, the DTO and the table, and NOWHERE ELSE.",
             $"    Until the edits below are made, the value of '{n}' is silently DROPPED on every create and update",
             "    (the stored procedures do not take it), and it does not appear in the UI.",
             "",
-            $"  1. Stored procedures — add a NEW migration that re-creates dbo.{table}_Insert and dbo.{table}_Update",
-            $"     (CREATE OR ALTER) with one more parameter `@{n} {field.SqlType}`, the column [{n}] in the INSERT",
-            $"     column/VALUES lists, and `[{n}] = @{n}` in the UPDATE SET list. (_GetById/_List use SELECT * — no change.)",
+            .. procedures,
             $"  2. Repositories/{entityName}Repository.cs — add `entity.{n},` to BOTH anonymous parameter objects",
             "     (InsertAsync and UpdateAsync). Do step 1 first: Dapper sends a parameter the procedure must accept.",
             $"  3. Services/{entityName}Service.cs — three places: `existing.{n} = dto.{n};` in UpdateAsync,",
@@ -231,8 +261,8 @@ public static class AddFieldCommand
             $"  5. Server (UI) project — Dtos/{entityName}Dto.cs (the UI keeps its own DTO copy): add the same property;",
             $"     Components/Pages/{table}List.razor: a <th>@L[\"Field.{entityName}.{n}\"]</th> + its <td>;",
             $"     Components/Pages/{entityName}EditorDialog.razor: an input bound to Model.{n}.",
-            $"  6. Localization — seed the key `Field.{entityName}.{n}` in tr-TR / en-US / ru-RU (the canonical @Seed +",
-            "     LocalizationResource_UpsertValue form), in a new seed next to the page's localize_* / freemode_localize_* file.",
+            seedForm,
+            seedForm2,
         ];
     }
 
@@ -362,6 +392,58 @@ public static class AddFieldCommand
                 ALTER TABLE dbo.[{table}] ADD [{f.Name}] {f.SqlType} {nullClause}{defaultClause};
             END;
             GO
+
+            """;
+    }
+
+    /// <summary>
+    /// The Oracle form of <see cref="RenderMigration"/>: one PL/SQL block that adds the column only when the
+    /// catalog does not list it, so applying the script twice is a no-op.
+    /// </summary>
+    /// <remarks>
+    /// A required column gets a default so the rows the table already holds have a value. A required TEXT
+    /// column has no such default on Oracle (an empty text is NULL) and is refused by the command before this
+    /// is called. A default is not a named constraint on Oracle, so there is no name to give it.
+    /// </remarks>
+    /// <param name="entityName">The entity.</param>
+    /// <param name="f">The field to add.</param>
+    /// <param name="stamp">The migration's time stamp.</param>
+    /// <returns>The script, written the way <c>db apply --provider oracle</c> reads it.</returns>
+    internal static string RenderOracleMigration(string entityName, FieldSpec f, string stamp)
+    {
+        var table = NameHelper.Pluralize(entityName);
+        var defaultClause = f.IsNullable
+            ? ""
+            : f.CSharpType switch
+            {
+                "int" or "long" or "decimal" or "bool" => " DEFAULT 0",
+                "DateTime" => " DEFAULT SYS_EXTRACT_UTC(SYSTIMESTAMP)",
+                "Guid" => " DEFAULT SYS_GUID()",
+                _ => throw new ArgumentException($"A required '{f.CSharpType}' column has no default on Oracle."),
+            };
+        var notNull = f.IsNullable ? "" : " NOT NULL";
+
+        return $"""
+            -- <auto-generated>
+            --   Migration: add {f.Name} ({f.CSharpType}) to {table}, for ORACLE
+            --   Generated by `asdamir add field {entityName} --field "{f.Name}:{f.CSharpType.TrimEnd('?')}{(f.IsNullable ? "?" : "")}"` on {DateTime.UtcNow:u}.
+            --   Stamp: V{stamp}
+            --
+            --   NOTE: this adds the COLUMN only. {table}_Insert / {table}_Update do not take p_{f.Name}
+            --   until you re-create them in a follow-up migration (see the command's "NOT UPDATED" output).
+            -- </auto-generated>
+            SET DEFINE OFF
+
+            DECLARE
+              v_exists NUMBER;
+            BEGIN
+              SELECT COUNT(*) INTO v_exists FROM user_tab_columns
+               WHERE table_name = '{OracleNames.CatalogName(table)}' AND column_name = '{OracleNames.CatalogName(f.Name)}';
+              IF v_exists = 0 THEN
+                EXECUTE IMMEDIATE 'ALTER TABLE {OracleNames.Identifier(table)} ADD ({f.OracleName} {f.OracleType}{defaultClause}{notNull})';
+              END IF;
+            END;
+            /
 
             """;
     }

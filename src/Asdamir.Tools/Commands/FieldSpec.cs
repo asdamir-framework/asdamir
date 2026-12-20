@@ -65,6 +65,10 @@ public static class OracleNames
     /// <param name="name">A table or column name (already validated as an identifier).</param>
     public static string Identifier(string name) => Reserved.Contains(name) ? $"\"{name}\"" : name;
 
+    /// <summary>The name as Oracle's catalog (USER_TABLES, USER_TAB_COLUMNS) stores it: a plain name in upper case, a quoted one as written.</summary>
+    /// <param name="name">A table or column name (already validated as an identifier).</param>
+    public static string CatalogName(string name) => Reserved.Contains(name) ? name : name.ToUpperInvariant();
+
     /// <summary>The Oracle column type for a generated SQL Server column type.</summary>
     /// <param name="sqlServerType">One of the types <see cref="FieldSpecParser"/> produces.</param>
     public static string ColumnType(string sqlServerType) => sqlServerType switch

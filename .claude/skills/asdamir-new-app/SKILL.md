@@ -66,7 +66,10 @@ Notes:
   `--connection-string` to have the migrations applied, or run
   `asdamir db apply --provider oracle --migrations db/migrations`.
 - `--vault-provider` then defaults to `oracle`.
-- Not available yet: `--mode free`, `add field`, the database steps of `rollback`.
+- `add field` and `rollback <Name> --connection "<Oracle connection>"` work there (Tools 2.44.0). A required
+  text column cannot be added (an empty text is NULL on Oracle — use `Name:string?`); the rollback's database
+  steps are not one transaction, and each is safe to repeat.
+- Not available: `--mode free`. `rollback app` leaves the Oracle schema (a DBA's user) and says so.
 
 ## AppManagement's vault on Oracle (`--vault-provider oracle`, Tools 2.40.0)
 - Commercial mode only. `register_<app>.sql` is then written as PL/SQL for an AsdamirVault on Oracle; apply it

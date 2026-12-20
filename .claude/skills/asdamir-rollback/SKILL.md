@@ -34,6 +34,9 @@ asdamir rollback Supplier \
 - `--output` — app root (default: current dir). `--gateway-dir` / `--server-dir` override detection.
 - `--connection`/`-c` or `-S`/`-d`/`-U`/`-P` — app DB (enables the table + journal cleanup).
 - `--vault-connection` — AsdamirVault (enables the menu/permission/grant cleanup).
+- **An app whose own database is Oracle** takes a full Oracle `--connection` (`-S`/`-d`/`-U`/`-P` are refused).
+  The table, its five procedures and its journal rows are removed step by step — Oracle commits at every
+  `DROP`, so there is no rollback of a failed run; run the command again, each step is safe to repeat.
 - `--yes`/`-y` — skip the confirmation prompt (for scripts). **Default is interactive.**
 
 ## Behavior

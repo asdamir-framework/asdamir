@@ -23,7 +23,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `0.9.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.43.1` | — |
+| `Asdamir.Tools` | `2.43.1` | `2.44.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -739,9 +739,16 @@ asdamir new app Shop --db oracle --connection-string "User Id=shop;Password=…;
 - **The vault follows:** `--vault-provider` defaults to `oracle` when `--db` is `oracle`. Say
   `--vault-provider sqlserver` for an Oracle app that registers with a SQL Server vault.
 - **An empty text is NULL on Oracle:** a required text column refuses `''`, which SQL Server accepts.
-- **Not available yet on an Oracle app** (each says so and writes nothing, or leaves the step out):
-  `--mode free` (refused), `add field` (refused), the table step of `rollback <Name>` and the database step
-  of `rollback app` (left out, with what to drop by hand).
+- **`add field` and `rollback <Name>` work on an Oracle app (Tools 2.44.0).** `add field` writes and applies
+  the Oracle form of its migration; `rollback <Name> --connection "<Oracle connection>"` drops the entity's
+  table, its five procedures and its journal rows. Two differences from SQL Server, both said by the command:
+  a **required text** column cannot be added (an empty text is NULL on Oracle, so existing rows would have no
+  value — pass `Name:string?`), and the rollback's database steps are **not one transaction** (Oracle commits
+  at every `DROP`); each is safe to repeat, so a run that stopped is finished by running it again.
+  `-S`/`-d`/`-U`/`-P` are refused there (exit `64`).
+- **Not available on an Oracle app:** `--mode free` (refused). `rollback app` leaves the app's schema where
+  it is and says so — on purpose: the schema is a user a DBA created, not something this tool made, and the
+  tool does not drop it (`DROP USER <schema> CASCADE`, by a DBA, removes it).
 - `app doctor` compares an Oracle app with a reference generated for Oracle.
 
 ### `asdamir new app`: an AsdamirVault on Oracle (`--vault-provider`)
@@ -1017,6 +1024,12 @@ column lists" — the generated repository has none, it calls stored procedures.
 The migration is guarded (`IF COL_LENGTH(N'dbo.<Plural>', N'<Field>') IS NULL`) so re-applying it is a no-op,
 and a non-nullable column's default is a **named** constraint (`DF_<Plural>_<Field>`). `rollback` does not
 remove `add field` migrations.
+
+On an app whose own database is **Oracle** the migration is a PL/SQL block that asks the catalog
+(`USER_TAB_COLUMNS`) before it runs `ALTER TABLE <Plural> ADD (…)`, so it is a no-op the second time too. A
+required number or flag defaults to `0`, a required time to the current UTC time, a required identifier to a
+new one per row; a required **text** is refused (exit `64`, nothing written) because Oracle has no empty text
+to give the existing rows. The "not updated" list names the Oracle spelling (`p_<Field> IN <type>`).
 
 Exit codes: `0` (patched; the ALTER applied, or nothing was attempted), `1` (the ALTER was attempted and
 **failed** — the code now has a property the table has no column for), `64` (usage).
