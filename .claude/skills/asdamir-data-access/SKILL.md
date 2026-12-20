@@ -18,8 +18,9 @@ There is **ONE canonical interface — `Asdamir.Core.Contracts.IDbConnectionFact
   `AppConfigurations` at config build) and for explicit provider selection.
 
 **Register it** in the API tier with **`AddDataAccess(connectionString)`** (`Asdamir.Data.DataAccess`),
-which wires the concrete **`SqlServerConnectionFactory`** (SQL Server primary; the interface is
-multi-provider for Oracle/PostgreSQL). A raw `new SqlConnection(...)` anywhere else is an **audit-lint
+which wires the concrete **`SqlServerConnectionFactory`** — or, for Oracle, with
+**`AddOracleDataAccess(...)`** from the separate `Asdamir.Data.Oracle` package (SQL Server and Oracle 23ai+
+are the two supported databases; PostgreSQL is not). A raw `new SqlConnection(...)` anywhere else is an **audit-lint
 AUD002** failure — the factory (and one-shot CLI tools with `// audit-lint:ignore AUD002` + reason) is the
 only legitimate place to allocate one.
 ```csharp
@@ -80,3 +81,14 @@ and races under xUnit's parallel test classes (this caused a flaky CI failure; t
   canonical `IDbConnectionFactory` (AppManagement's company-aware concrete resolves the DB per request).
 - **Don't use `static` fields in an InMemory store** — use instance fields / a singleton `*Data` holder.
 - **Don't add a Dapper store without its InMemory pair** (or vice-versa) — the `UseInMemory` switch needs both.
+
+## Oracle — the same repository, another procedure
+
+`OracleConnectionFactory` (`Asdamir.Data.Oracle`) hands out a connection that carries out the call a repository
+already makes: `"dbo.Order_List"` is called as `Order_List`, a parameter `tenantId` is bound to `p_tenantId`,
+each result set is an `OUT SYS_REFCURSOR`, a `Guid` is `RAW(16)` (big-endian), a `bool` is `NUMBER(1)`, a number
+is read as the type its declared width stands for. **Do not fork the C# for Oracle** — a repository that needs
+`if (oracle)` around a stored-procedure call means the Oracle procedure was written to a different contract.
+A parameter the procedure does not declare is refused by name. Code that reacts to a procedure's refusal asks
+`DbRefusal` (never `catch (SqlException …)`). What is written for Oracle is the procedure — see the
+`asdamir-migration` skill → Oracle.

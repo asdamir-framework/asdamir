@@ -74,3 +74,9 @@ there (+ the scaffold's localization seed) for all three cultures.
 - **Don't seed only one culture** — always tr-TR + en-US + ru-RU, or the others fall back to the key.
 - **Don't forget the in-memory mirror** (step 3) — the migration alone won't show in `UseInMemory` mode.
 - **Don't hardcode the literal** in markup/`Program.cs` — every user-facing string is a key.
+
+## Oracle
+A text is seeded on both databases. For AsdamirVault write the Oracle migration's rows through
+`LocalizationResource_UpsertValue(p_appId => …)` inside a `BEGIN … END;` block, a non-ASCII text as
+`UNISTR('…')`, and regenerate the seed extract. In a free-mode app add the row to the SQL Server seed only —
+the Oracle seed is derived from it when the app is generated.

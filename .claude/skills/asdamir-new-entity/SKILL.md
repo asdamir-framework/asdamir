@@ -60,3 +60,8 @@ Names are identifiers (ASCII letter A–Z first, then letters/digits/`_`); `doub
   UI hosts. The UI calls the API.
 - **Don't hand-write the slice** if the scaffolder covers it — generated code already follows the
   conventions `audit-lint` enforces.
+
+## An app on Oracle
+In an app generated with `--db oracle` the same command writes the migration as PL/SQL (types mapped, a name
+Oracle reserves quoted) and applies it with the Oracle runner; the generated C# is identical. `add field`
+works there too, except a required text column (an empty text is NULL on Oracle — use `Name:string?`).

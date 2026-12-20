@@ -8,7 +8,8 @@ This guide gets a new application running on Asdamir in a few minutes.
   app. 10.0.0–10.0.15 are covered by two denial-of-service advisories (CVE-2026-128145, CVE-2026-136568); the
   packages pin the fixed 10.0.16 libraries, but a package cannot update the runtime a server runs. Check with
   `dotnet --list-runtimes` (`Microsoft.NETCore.App` and `Microsoft.AspNetCore.App` both 10.0.16+).
-- **SQL Server** running on `localhost:1433` (local or Docker). Oracle / PostgreSQL are also supported.
+- **SQL Server** running on `localhost:1433` (local or Docker) — or **Oracle Database 23ai or later**: add
+  `--db oracle` to `asdamir new app` (see the [CLI](cli.md)). No other database is supported.
 
 > **Package signing.** The `Asdamir.*` packages carry the **nuget.org repository signature** (applied by
 > NuGet.org at publish, and what `dotnet nuget verify` checks by default) but **not yet an author

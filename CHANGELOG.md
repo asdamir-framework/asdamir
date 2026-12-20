@@ -17,9 +17,9 @@ sentence that was, when this was written, three releases stale.
 | --- | --- | --- |
 | `Asdamir.Core` | `2.13.0` | — |
 | `Asdamir.Data` | `2.10.0` | — |
-| `Asdamir.Data.Oracle` | `0.9.0` | — |
+| `Asdamir.Data.Oracle` | `0.9.0` | `1.0.0` built, pending publish |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.47.0` | — |
+| `Asdamir.Tools` | `2.47.0` | `2.48.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,6 +31,32 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.48.0] — 2026-12-20 — an Oracle app's own rules file says how to write for Oracle; generated apps pin `Asdamir.Data.Oracle` 1.0.0
+
+### Added
+- **The `CLAUDE.md` that `asdamir new app --db oracle` writes has a section "This app's database is Oracle":**
+  the rules a hand-written migration or procedure must follow there (how a procedure is shaped to fit the
+  call the repository makes, the type of a time parameter, the empty text, exact comparison, NULL ordering,
+  reserved names, compile errors). A SQL Server app's file is unchanged.
+
+### Changed
+- A newly generated Oracle app references `Asdamir.Data.Oracle` **1.0.0**.
+
+### Upgrade
+- **An existing app generated with `--db oracle`:** raise `Asdamir.Data.Oracle` to `1.0.0` in
+  `Directory.Packages.props` (nothing else changes — the package's API is the same as 0.9.0). Its `CLAUDE.md`
+  is the app's own file and is not replaced; copy the "This app's database is Oracle" section from a newly
+  generated Oracle app if you want it. Nothing to do in a SQL Server app.
+
+## [Data.Oracle 1.0.0] — 2026-12-20 — `Asdamir.Data.Oracle` is 1.0
+
+### Changed
+- **1.0.0 — the API is stable.** No type or member changed since 0.9.0. The package was published at 0.9 while
+  only the control plane ran on it; since then the generated apps (commercial and free mode, with billing),
+  `add field`, `rollback` and the CLI's vault commands have been built on it and proven against a real Oracle
+  Database 23ai, which is what 1.0 was waiting for.
+- The package's README gained "Rules that bite" — what to know when writing a procedure for Oracle.
 
 ## [Tools 2.47.0] — 2026-12-20 — `verify-signatures` no longer calls valid signatures invalid; the vault commands on Oracle
 

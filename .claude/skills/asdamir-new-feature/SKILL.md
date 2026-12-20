@@ -67,3 +67,8 @@ asdamir new feature Supplier \
 
 Related: `asdamir-new-entity` (backend slice only), `asdamir-blazor-ui` (page/UI styling),
 `asdamir-migration` (`db apply`), `asdamir-rollback` (tear a feature down).
+
+## An app on Oracle
+`new feature` reads the app's database (`--db oracle`) and its vault's product (`--vault-provider`) from
+`.asdamir/template.json` and writes the entity migration, the menu/permission seed and the texts in the right
+form for each; in a free-mode Oracle app everything goes into the app's own schema. Nothing extra to pass.

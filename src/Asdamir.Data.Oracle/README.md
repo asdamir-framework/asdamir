@@ -3,8 +3,8 @@
 Oracle Database (23ai and later) behind [Asdamir](https://www.nuget.org/packages/Asdamir.Core)'s
 `IDbConnectionFactory`. A separate package, so an app on SQL Server does not carry the Oracle driver.
 
-> **0.9 — before 1.0 the API may still change.** It runs the Asdamir control plane on Oracle today; support in
-> the generated-app templates is in progress.
+> **1.0.** The Asdamir control plane and the apps `asdamir new app --db oracle` generates — commercial and
+> free mode — run on this package. Oracle Database **23ai and later**.
 
 ```bash
 dotnet add package Asdamir.Data.Oracle
@@ -52,6 +52,28 @@ END;
 
 A procedure whose SQL Server form ends with `SELECT @@ROWCOUNT` opens a cursor over the saved `SQL%ROWCOUNT`.
 A refusal is `RAISE_APPLICATION_ERROR(-20xxx, '…')`. Apply scripts with `asdamir db apply --provider oracle`.
+
+### Rules that bite
+
+- **A procedure is written to fit the call the repository already makes:** the same name without `dbo.`, one
+  `p_<name>` argument per parameter, and one `OUT SYS_REFCURSOR` per result set of the SQL Server procedure,
+  in the same order. "Rows affected" is a cursor over the saved `SQL%ROWCOUNT`. It never commits.
+- **A time parameter is `TIMESTAMP_UNCONSTRAINED`, not `TIMESTAMP`** — a parameter declared `TIMESTAMP` rounds
+  what it is given to microseconds; a .NET time has seven digits. (A column says its precision: `TIMESTAMP(7)`.)
+- **An empty text is `NULL`.** A required text column refuses `''`; a large-text column that must not be NULL
+  holds `EMPTY_CLOB()`. A large-text column cannot be compared with `=` — compare its first characters
+  (`DBMS_LOB.SUBSTR`).
+- **Text compares without regard to case** (the connection says so on open), so a key that contains text is
+  a unique index over `NLSSORT(col, 'NLS_SORT=BINARY_CI')`. Where a comparison must be exact (a token, a
+  digest), write `NLSSORT(a, 'NLS_SORT=BINARY') = NLSSORT(b, 'NLS_SORT=BINARY')` in a `WHERE` or an `IF`, and
+  `RAWTOHEX(NLSSORT(a, 'NLS_SORT=BINARY')) = RAWTOHEX(NLSSORT(b, 'NLS_SORT=BINARY'))` anywhere else — inside a
+  `CASE` the first form can be evaluated by the session's rule again. Test it with the other-case value.
+- **`ORDER BY` on a column that can be NULL says where the NULLs go** (`x DESC NULLS LAST`): SQL Server sorts
+  NULL lowest, Oracle highest.
+- **Only a word Oracle reserves is quoted** (`"Order"`, `"Number"`, `"Size"`); a quoted name is case-sensitive
+  for ever. `Key` and `Value` are not reserved.
+- **Oracle answers "created" for a procedure that does not compile.** `asdamir db apply --provider oracle`
+  reads the compile errors after each script and fails it; a script run any other way must do the same.
 
 ## Differences worth knowing
 

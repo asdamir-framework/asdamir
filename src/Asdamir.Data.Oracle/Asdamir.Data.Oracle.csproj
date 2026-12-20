@@ -5,12 +5,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>true</IsPackable>
-    <!-- 0.9.0: first publication. Before 1.0 the API may change — it becomes 1.0 when the generated-app
-         templates run on it. -->
-    <Version>0.9.0</Version>
+    <!-- 1.0.0: the control plane, the commercial and the free-mode generated apps and the CLI's vault commands
+         all run on it (2026-12-20). 0.9.0 was the first publication, before the templates used it. -->
+    <Version>1.0.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
-    <PackageReleaseNotes>0.9.0 — first publication. OracleConnectionFactory (IDbConnectionFactory for Oracle Database 23ai and later): the stored-procedure calls written for SQL Server run unchanged (dbo.X → X, parameter name → p_name, result sets as OUT SYS_REFCURSOR, Guid as RAW(16), bool as NUMBER(1), case-insensitive text comparison). AddOracleDataAccess registers it. Before 1.0 the API may change.</PackageReleaseNotes>
+    <PackageReleaseNotes>1.0.0 — the API is stable: no type or member changed since 0.9.0. Asdamir's control plane, the apps `asdamir new app --db oracle` generates (commercial and free mode, with billing) and the CLI's vault commands run on this package, each proven against a real Oracle Database 23ai.
+
+0.9.0 — first publication. OracleConnectionFactory (IDbConnectionFactory for Oracle Database 23ai and later): the stored-procedure calls written for SQL Server run unchanged (dbo.X → X, parameter name → p_name, result sets as OUT SYS_REFCURSOR, Guid as RAW(16), bool as NUMBER(1), case-insensitive text comparison). AddOracleDataAccess registers it. Before 1.0 the API may change.</PackageReleaseNotes>
     <AssemblyName>Asdamir.Data.Oracle</AssemblyName>
     <RootNamespace>Asdamir.Data.Oracle</RootNamespace>
     <PackageId>Asdamir.Data.Oracle</PackageId>

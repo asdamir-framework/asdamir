@@ -7,9 +7,10 @@ description: Use when writing or applying a SQL schema/seed migration for Asdami
 
 Migrations are plain `*.sql` applied **in filename order, exactly once each**, by the journaled runner
 `asdamir db apply` (records applied files in `dbo.__SchemaMigrations`; re-runs skip what's done). Deep
-**Oracle** (Tools 2.39.0): `asdamir db apply --provider oracle --migrations <dir>` — journal table
-`SchemaMigrations`; a statement ends with `;`, a PL/SQL unit with a line holding only `/`; a procedure that
-does not compile fails its script. See `docs/cli.md` → `db apply` → Oracle. Deep
+**Two databases, equal: SQL Server and Oracle (23ai+). PostgreSQL is not supported.** Oracle scripts are
+applied with `asdamir db apply --provider oracle --migrations <dir>` — journal table `SchemaMigrations`; a
+statement ends with `;`, a PL/SQL unit with a line holding only `/`; a procedure that does not compile fails
+its script. See the **Oracle** section below and `docs/cli.md` → `db apply` → Oracle. Deep
 reference: `AppManagement/db/README.md`, `docs/cli.md` → `db apply`, memory `2026-06-14-journaled-migration-runner`.
 
 ## Where a migration goes (the placement RULE — highest priority)
@@ -70,3 +71,46 @@ Before pushing, prove it on a throwaway DB: apply (N applied) → re-run (`Done.
   `dbo.Permissions`/`dbo.RolePermissions` fails the build. Name the codes: `p.Name IN (N'…', N'…')`.
 - **Don't rely on a re-apply** of a non-idempotent script — write idempotent guards; the journal is the
   safety net, not an excuse.
+
+## Oracle — every database change is made for both (RULE)
+
+- **AsdamirVault:** a migration is TWO files under one number —
+  `AppManagement/db/migrations/MSSQL/AsdamirVault_NNN__x.sql` and `…/Oracle/AsdamirVault_NNN__x.sql` — tables,
+  procedures, triggers AND seed rows. Gates: `BothDatabasesGateTests` (a number on one side only fails; a real
+  one-sided fix is listed with its reason in `packaging/oracle/one-database-only.txt`), the seed extract
+  (`vault-seed.json`) and the object catalog (`vault-catalog.txt` + `catalog-differences.txt`) — regenerate
+  both after a change (`ASDAMIR_WRITE_VAULT_SEED=1` / `ASDAMIR_WRITE_VAULT_CATALOG=1` on their SQL Server tests).
+  The Oracle baseline (`AsdamirVault_000_baseline_*`) is frozen: a correction is a new numbered migration.
+- **A generated app:** the product is recorded in `.asdamir/template.json` (`"database"`); `new entity`,
+  `new feature`, `new page`, `add field` and `rollback` write and run the Oracle forms by themselves. A
+  hand-written migration in an Oracle app is PL/SQL.
+- **Scaffold templates:** a template that writes SQL has an Oracle twin (`…Oracle.sql` / `…Oracle.sbn`); change
+  both in the same edit. A free-mode seed's ROWS are written once, in the SQL Server seed — the Oracle seed is
+  derived from them (`OracleSeed`).
+
+### Writing the Oracle file
+
+- **A procedure is written to fit the call the repository already makes:** the same name without `dbo.`, one
+  `p_<name>` argument per parameter, and one `OUT SYS_REFCURSOR` per result set of the SQL Server procedure,
+  in the same order. "Rows affected" is a cursor over the saved `SQL%ROWCOUNT`. It never commits.
+- **A time parameter is `TIMESTAMP_UNCONSTRAINED`, not `TIMESTAMP`** — a parameter declared `TIMESTAMP` rounds
+  what it is given to microseconds; a .NET time has seven digits. (A column says its precision: `TIMESTAMP(7)`.)
+- **An empty text is `NULL`.** A required text column refuses `''`; a large-text column that must not be NULL
+  holds `EMPTY_CLOB()`. A large-text column cannot be compared with `=` — compare its first characters
+  (`DBMS_LOB.SUBSTR`).
+- **Text compares without regard to case** (the connection says so on open), so a key that contains text is
+  a unique index over `NLSSORT(col, 'NLS_SORT=BINARY_CI')`. Where a comparison must be exact (a token, a
+  digest), write `NLSSORT(a, 'NLS_SORT=BINARY') = NLSSORT(b, 'NLS_SORT=BINARY')` in a `WHERE` or an `IF`, and
+  `RAWTOHEX(NLSSORT(a, 'NLS_SORT=BINARY')) = RAWTOHEX(NLSSORT(b, 'NLS_SORT=BINARY'))` anywhere else — inside a
+  `CASE` the first form can be evaluated by the session's rule again. Test it with the other-case value.
+- **`ORDER BY` on a column that can be NULL says where the NULLs go** (`x DESC NULLS LAST`): SQL Server sorts
+  NULL lowest, Oracle highest.
+- **Only a word Oracle reserves is quoted** (`"Order"`, `"Number"`, `"Size"`); a quoted name is case-sensitive
+  for ever. `Key` and `Value` are not reserved.
+- **Oracle answers "created" for a procedure that does not compile.** `asdamir db apply --provider oracle`
+  reads the compile errors after each script and fails it; a script run any other way must do the same.
+- Idempotent by `CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, `CREATE OR REPLACE`, `MERGE`; a
+  refusal is `RAISE_APPLICATION_ERROR(-20xxx, …)` (T-SQL `THROW 50xxx` keeps its last three digits).
+- A seed text with a non-ASCII character or a line break is `UNISTR('…')`.
+- Prove it by running it: the store's contract tests against a real Oracle (`Oracle…IntegrationTests`), and
+  mutate the PL/SQL through `packaging/mutate.py`. A procedure that compiles is not a procedure that works.
