@@ -73,7 +73,7 @@ Notes:
   are written in their Oracle forms into the app's one schema; apply with
   `asdamir db apply --provider oracle --migrations db/migrations`. The seed's rows are derived from the SQL
   Server seed — add a text, permission or setting there and an Oracle app gets it.
-- Not available: `--billing` with `--mode free --db oracle` (refused). `rollback app` leaves the Oracle schema
+- `--billing` works with `--mode free --db oracle` too (Tools 2.46.0). `rollback app` leaves the Oracle schema
   (a DBA's user) and says so.
 
 ## AppManagement's vault on Oracle (`--vault-provider oracle`, Tools 2.40.0)

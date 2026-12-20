@@ -236,12 +236,6 @@ public static class AppCommand
             Console.Error.WriteLine("--db must be 'sqlserver' or 'oracle'.");
             return ExitCodes.Usage;
         }
-        if (dbIsOracle && isFreeMode && raw.Billing)
-        {
-            // Never SQL Server billing scripts handed to an Oracle database: say what is missing instead.
-            Console.Error.WriteLine("--billing with --mode free --db oracle is not available yet: the free-mode billing schema has no Oracle form. Nothing was written.");
-            return ExitCodes.Usage;
-        }
 
         // The product of the control plane's vault decides the dialect of what is run AGAINST that vault.
         // Not given: the same product as the app's own database (one installation, one product).
@@ -702,9 +696,22 @@ public static class AppCommand
                 // journaled migrations (so `db apply` sets it all up).
                 written += WriteRendered(appRoot, $"src/{gatewayProject}/Controllers/BillingController.cs", "FreeGatewayBillingController", model);
                 written += WriteRendered(appRoot, $"src/{gatewayProject}/Controllers/BillingWebhookController.cs", "FreeGatewayBillingWebhookController", model);
+                if (dbIsOracle)
+                {
+                    // The Oracle forms; the seed's texts are the rows of the SQL Server seed (OracleSeed).
+                    written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeBillingSchemaStamp}__freemode_billing_schema.sql", "FreeModeBillingSchemaOracle.sql");
+                    written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeBillingProcsStamp}__freemode_billing_procs.sql", "FreeModeBillingProcsOracle.sql");
+                    written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeBillingSeedStamp}__freemode_billing_seed.sql", "FreeModeBillingSeedOracle", new
+                    {
+                        TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeBillingSeed.sql")))),
+                    });
+                }
+                else
+                {
                 written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeBillingSchemaStamp}__freemode_billing_schema.sql", "FreeModeBillingSchema.sql");
                 written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeBillingProcsStamp}__freemode_billing_procs.sql", "FreeModeBillingProcs.sql");
                 written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeBillingSeedStamp}__freemode_billing_seed.sql", "FreeModeBillingSeed.sql");
+                }
             }
             else
             {

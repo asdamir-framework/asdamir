@@ -35,7 +35,10 @@ public sealed class BillingWebhookController : ControllerBase
         _logger = logger;
     }
 
+    // In the audit trail a delivery is recorded against the provider that sent it — the one value this address
+    // carries. (Without it the entry named no target, and the generated audit tests said so.)
     [HttpPost("{provider}")]
+    [{{ GatewayNamespace }}.Audit.AuditAction("billing.webhook", "PaymentProvider", TargetRoute = "provider")] // asdamir:doctor require "billing.webhook"
     public async Task<IActionResult> Receive(string provider, CancellationToken ct)
     {
         // Route to the rail (paddle | crypto); anything else is unknown.

@@ -57,7 +57,7 @@
          (Microsoft.* 10.0.15, OpenTelemetry 1.21.0, SqlClient 6.1.8, Microsoft.OpenApi 2.13.1). -->
     <!-- 2.35.1 (PATCH): a generated CRUD page marks its text and guid cells cell-long (the theme rule from
          Asdamir.Web 2.20.0, which new apps now pin), so one long value no longer widens the table past the window. -->
-    <Version>2.45.0</Version>
+    <Version>2.46.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Code generator and scaffolding tool for the Asdamir stack. Generates entity/DTO/repository/service/controller/test/migration sets that follow the framework's audited conventions out of the box.</Description>
     <PackageTags>cli;scaffolding;codegen;dotnet-tool;framework</PackageTags>
@@ -66,7 +66,9 @@
          until now, so a consumer reading the listing could not learn that the version they are pinned to has
          a known defect. It exists from 1.5.1 on; keep it to the CORRECTION a consumer must act on, not a
          feature list — the full entry lives in CHANGELOG.md. -->
-    <PackageReleaseNotes>2.45.0 — A free-mode app can be on Oracle: `new app --mode free --db oracle` writes the management schema, its procedures, single sign-on and the seed in their Oracle forms into the app's one schema (the seed's rows are those of the SQL Server seed); `new page` / `new feature` / `rollback` follow. `--billing` with free mode on Oracle is refused for now. Fixed: the FIRST `new entity` / `new feature` of an app was generated and then not applied when the connection came from the Gateway's secret or the environment (SQL Server and Oracle).
+    <PackageReleaseNotes>2.46.0 — `--billing` works with `--mode free --db oracle`: the billing tables, the eighteen procedures of the local billing store, the starter plans and the Payment page's seed in their Oracle forms. Fixed: every `new app --mode free --billing` app shipped one failing test of its own — its webhook endpoint named no target for the audit trail; a delivery is now recorded against its provider (existing apps: one attribute line, see the changelog).
+
+2.45.0 — A free-mode app can be on Oracle: `new app --mode free --db oracle` writes the management schema, its procedures, single sign-on and the seed in their Oracle forms into the app's one schema (the seed's rows are those of the SQL Server seed); `new page` / `new feature` / `rollback` follow. `--billing` with free mode on Oracle is refused for now. Fixed: the FIRST `new entity` / `new feature` of an app was generated and then not applied when the connection came from the Gateway's secret or the environment (SQL Server and Oracle).
 
 2.44.0 — `add field` and `rollback &lt;Name&gt;` work on an app whose own database is Oracle: the column migration has its Oracle form (applied twice without harm; a required text column is refused, an empty text being NULL there), and rollback drops the entity's table, procedures and journal rows over an Oracle --connection (step by step: Oracle commits at every DROP, each step is safe to repeat).
 

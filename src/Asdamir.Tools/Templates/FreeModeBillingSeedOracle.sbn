@@ -1,0 +1,42 @@
+-- Free-mode billing seed, for ORACLE — the permission, the menu row and the texts the Payment page and the
+-- navigation need.
+--
+-- FREE MODE ONLY. It fills THIS app's own management tables (no AppId, no control plane), applied by
+-- `asdamir db apply --provider oracle` alongside the billing schema and procedures. Running it again changes
+-- nothing but puts the texts back to their seeded values, as on SQL Server. The Paddle secrets are NOT seeded
+-- here: a free app reads Payment:Paddle:* from its own configuration (user-secrets, the environment or its
+-- AppConfigurations) — set them there and the Payment page's checkout goes live.
+--
+-- The texts below are the rows of the SQL Server seed, written as calls when the app was generated.
+SET DEFINE OFF
+
+DECLARE
+  v_permId NUMBER(10);
+  v_roleId NUMBER(10);
+BEGIN
+  -- 1) The page's view permission, for the Admin role, and its menu row (/billing).
+  INSERT INTO Permissions (Name, Description)
+  SELECT N'billing.view', N'View the billing/payment page' FROM dual
+   WHERE NOT EXISTS (SELECT 1 FROM Permissions WHERE Name = N'billing.view');
+  SELECT Id INTO v_permId FROM Permissions WHERE Name = N'billing.view';
+
+  INSERT INTO Roles (Name, Description)
+  SELECT N'Admin', N'Full administrative access' FROM dual
+   WHERE NOT EXISTS (SELECT 1 FROM Roles WHERE Name = N'Admin');
+  SELECT Id INTO v_roleId FROM Roles WHERE Name = N'Admin';
+  INSERT INTO RolePermissions (RoleId, PermissionId)
+  SELECT v_roleId, v_permId FROM dual
+   WHERE NOT EXISTS (SELECT 1 FROM RolePermissions WHERE RoleId = v_roleId AND PermissionId = v_permId);
+
+  INSERT INTO Menus (Name, Description, Icon, Url, "Order", IsActive, IsVisible, PermissionId, CreatedBy)
+  SELECT N'Billing', N'Billing / payment page', N'payment', N'/billing',
+         (SELECT NVL(MAX("Order"), 0) + 1 FROM Menus), 1, 1, v_permId, N'seed'
+    FROM dual
+   WHERE NOT EXISTS (SELECT 1 FROM Menus WHERE Url = N'/billing');
+
+  DBMS_OUTPUT.PUT_LINE('Free-mode billing seed applied: billing.view, the /billing menu and the Payment page''s texts.');
+END;
+/
+
+-- 2) The texts (Menu.Billing, Billing.Page.*, the checkout's error messages; tr-TR / en-US / ru-RU).
+{{ TextBlocks }}

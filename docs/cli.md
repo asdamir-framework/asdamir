@@ -23,7 +23,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `0.9.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.45.0` | — |
+| `Asdamir.Tools` | `2.45.0` | `2.46.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -756,11 +756,13 @@ asdamir new app Shop --db oracle --connection-string "User Id=shop;Password=…;
   and `rollback <Name> --connection …` removes them with the table. Apply with
   `asdamir db apply --provider oracle --migrations db/migrations` (there is no `--create-database`: the
   schema's user is created by a DBA).
-- **Not available on an Oracle app:** `--billing` together with `--mode free` (refused, exit `64`: the
-  free-mode billing tables and procedures have no Oracle form yet; commercial `--billing` works, since the
-  billing data is then in the vault). `rollback app` leaves the app's schema where it is and says so — on
-  purpose: the schema is a user a DBA created, not something this tool made, and the tool does not drop it
-  (`DROP USER <schema> CASCADE`, by a DBA, removes it).
+- **`--billing` works with `--mode free --db oracle` (Tools 2.46.0):** the plans, billing accounts,
+  subscriptions, invoices, payment methods and the webhook journal are Oracle tables in the app's own schema,
+  with the eighteen procedures the local billing store calls, and the Payment page's permission, menu and
+  texts. (Commercial `--billing` on Oracle already worked: that billing data is in the vault.)
+- **`rollback app` leaves an Oracle app's schema where it is and says so** — on purpose: the schema is a user
+  a DBA created, not something this tool made, and the tool does not drop it (`DROP USER <schema> CASCADE`,
+  by a DBA, removes it).
 - `app doctor` compares an Oracle app with a reference generated for Oracle.
 
 ### `asdamir new app`: an AsdamirVault on Oracle (`--vault-provider`)

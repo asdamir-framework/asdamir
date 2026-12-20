@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `0.9.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.45.0` | — |
+| `Asdamir.Tools` | `2.45.0` | `2.46.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,6 +31,28 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.46.0] — 2026-12-20 — free-mode billing on Oracle; a free-mode billing app passes its own tests
+
+### Added
+- **`--billing` with `--mode free --db oracle`.** It was refused; a free-mode app on Oracle now gets the billing
+  tables (plans, billing accounts, subscriptions, invoices, payment methods, the webhook journal), the eighteen
+  procedures the local billing store calls, the three starter plans, and the Payment page's permission, menu
+  and texts — all in the app's own Oracle schema. The billing code is the same as on SQL Server.
+
+### Fixed
+- **Every `new app --mode free --billing` app (any database) was generated with one failing test of its own**
+  (`AuditTrailTests.Every_audited_write_endpoint_whose_route_carries_a_value_names_its_target`): the webhook
+  endpoint `POST gateway/billing/webhooks/{provider}` named no target for the audit trail. A delivery is now
+  recorded against the provider that sent it (`[AuditAction("billing.webhook", "PaymentProvider", TargetRoute = "provider")]`).
+  Nothing was wrong with the webhook itself; its audit entries simply had an empty target.
+
+### Upgrade
+- **An existing free-mode app generated with `--billing`:** in `src/<App>.Gateway/Controllers/BillingWebhookController.cs`,
+  add above `public async Task<IActionResult> Receive(...)`, under `[HttpPost("{provider}")]`:
+  `[<App>.Gateway.Audit.AuditAction("billing.webhook", "PaymentProvider", TargetRoute = "provider")]`
+  (use your Gateway's namespace). `asdamir app doctor` lists the file until the line is there, and the app's
+  own `AuditTrailTests` pass afterwards. Nothing to do in any other app.
 
 ## [Tools 2.45.0] — 2026-12-20 — a free-mode app on Oracle; the first entity of an app is applied
 
