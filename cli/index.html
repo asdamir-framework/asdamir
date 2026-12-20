@@ -2894,7 +2894,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.43.1</code></td>
+<td><code>2.44.0</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -3779,9 +3779,16 @@ therefore pin <strong>Asdamir.Core <code>1.4.0</code> / Data <code>1.3.0</code><
 <li><strong>The vault follows:</strong> <code>--vault-provider</code> defaults to <code>oracle</code> when <code>--db</code> is <code>oracle</code>. Say
   <code>--vault-provider sqlserver</code> for an Oracle app that registers with a SQL Server vault.</li>
 <li><strong>An empty text is NULL on Oracle:</strong> a required text column refuses <code>''</code>, which SQL Server accepts.</li>
-<li><strong>Not available yet on an Oracle app</strong> (each says so and writes nothing, or leaves the step out):
-  <code>--mode free</code> (refused), <code>add field</code> (refused), the table step of <code>rollback &lt;Name&gt;</code> and the database step
-  of <code>rollback app</code> (left out, with what to drop by hand).</li>
+<li><strong><code>add field</code> and <code>rollback &lt;Name&gt;</code> work on an Oracle app (Tools 2.44.0).</strong> <code>add field</code> writes and applies
+  the Oracle form of its migration; <code>rollback &lt;Name&gt; --connection "&lt;Oracle connection&gt;"</code> drops the entity's
+  table, its five procedures and its journal rows. Two differences from SQL Server, both said by the command:
+  a <strong>required text</strong> column cannot be added (an empty text is NULL on Oracle, so existing rows would have no
+  value — pass <code>Name:string?</code>), and the rollback's database steps are <strong>not one transaction</strong> (Oracle commits
+  at every <code>DROP</code>); each is safe to repeat, so a run that stopped is finished by running it again.
+  <code>-S</code>/<code>-d</code>/<code>-U</code>/<code>-P</code> are refused there (exit <code>64</code>).</li>
+<li><strong>Not available on an Oracle app:</strong> <code>--mode free</code> (refused). <code>rollback app</code> leaves the app's schema where
+  it is and says so — on purpose: the schema is a user a DBA created, not something this tool made, and the
+  tool does not drop it (<code>DROP USER &lt;schema&gt; CASCADE</code>, by a DBA, removes it).</li>
 <li><code>app doctor</code> compares an Oracle app with a reference generated for Oracle.</li>
 </ul>
 <h3 id="asdamir-new-app-an-asdamirvault-on-oracle-vault-provider"><code>asdamir new app</code>: an AsdamirVault on Oracle (<code>--vault-provider</code>)<a class="headerlink" href="#asdamir-new-app-an-asdamirvault-on-oracle-vault-provider" title="Permanent link">&para;</a></h3>
@@ -4153,6 +4160,11 @@ column lists" — the generated repository has none, it calls stored procedures.
 <p>The migration is guarded (<code>IF COL_LENGTH(N'dbo.&lt;Plural&gt;', N'&lt;Field&gt;') IS NULL</code>) so re-applying it is a no-op,
 and a non-nullable column's default is a <strong>named</strong> constraint (<code>DF_&lt;Plural&gt;_&lt;Field&gt;</code>). <code>rollback</code> does not
 remove <code>add field</code> migrations.</p>
+<p>On an app whose own database is <strong>Oracle</strong> the migration is a PL/SQL block that asks the catalog
+(<code>USER_TAB_COLUMNS</code>) before it runs <code>ALTER TABLE &lt;Plural&gt; ADD (…)</code>, so it is a no-op the second time too. A
+required number or flag defaults to <code>0</code>, a required time to the current UTC time, a required identifier to a
+new one per row; a required <strong>text</strong> is refused (exit <code>64</code>, nothing written) because Oracle has no empty text
+to give the existing rows. The "not updated" list names the Oracle spelling (<code>p_&lt;Field&gt; IN &lt;type&gt;</code>).</p>
 <p>Exit codes: <code>0</code> (patched; the ALTER applied, or nothing was attempted), <code>1</code> (the ALTER was attempted and
 <strong>failed</strong> — the code now has a property the table has no column for), <code>64</code> (usage).</p>
 <h3 id="asdamir-new-page-localization-menu-permission-seeds"><code>asdamir new page</code> — localization, menu &amp; permission seeds<a class="headerlink" href="#asdamir-new-page-localization-menu-permission-seeds" title="Permanent link">&para;</a></h3>
