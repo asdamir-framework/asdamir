@@ -17,7 +17,7 @@ sentence that was, when this was written, three releases stale.
 | --- | --- | --- |
 | `Asdamir.Core` | `2.13.0` | — |
 | `Asdamir.Data` | `2.10.0` | — |
-| `Asdamir.Data.Oracle` | `0.9.0` | `1.0.0` built, pending publish |
+| `Asdamir.Data.Oracle` | `1.0.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.47.0` | `2.48.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
