@@ -30,6 +30,10 @@ BEGIN
   text(N'Page.{{ EntityName }}.Title', N'tr-TR', N'{{ EntityPlural }}');
   text(N'Page.{{ EntityName }}.Title', N'en-US', N'{{ EntityPlural }}');
   text(N'Page.{{ EntityName }}.Title', N'ru-RU', N'{{ EntityPlural }}');
+  -- One record of this page, in the editor's and the delete dialog's title.
+  text(N'Page.{{ EntityName }}.Item', N'tr-TR', N'{{ EntityName }}');
+  text(N'Page.{{ EntityName }}.Item', N'en-US', N'{{ EntityName }}');
+  text(N'Page.{{ EntityName }}.Item', N'ru-RU', N'{{ EntityName }}');
   -- Nav label: the generated NavMenu derives this key from the page Url ("{{ Route }}" -> "{{ MenuKey }}").
   text(N'{{ MenuKey }}', N'tr-TR', N'{{ EntityPlural }}');
   text(N'{{ MenuKey }}', N'en-US', N'{{ EntityPlural }}');

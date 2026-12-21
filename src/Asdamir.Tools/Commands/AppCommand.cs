@@ -810,12 +810,11 @@ public static class AppCommand
             // Free mode — self-contained app. The starter admin + menu + localization + config are seeded
             // into THIS app's OWN database by the free-mode migrations (applied by `db apply`); there is no
             // control plane to register against, and the Gateway issues + validates its own JWTs.
-            Console.WriteLine("  ┌─────────────────────────────────────────────────────────────────────────┐");
-            Console.WriteLine("  │  STARTER ADMIN — seeded into THIS app's OWN database, applied");
-            Console.WriteLine("  │  automatically by `asdamir db apply`. Change it after first sign-in.");
-            Console.WriteLine($"  │    Email:    {adminEmail,-58}│");
-            Console.WriteLine($"  │    Password: {adminPassword,-58}│");
-            Console.WriteLine("  └─────────────────────────────────────────────────────────────────────────┘");
+            PrintBox(
+                "STARTER ADMIN — seeded into THIS app's OWN database, applied",
+                "automatically by `asdamir db apply`. Change it after first sign-in.",
+                $"  Email:    {adminEmail}",
+                $"  Password: {adminPassword}");
             Console.WriteLine();
             if (dbProvisioned) Console.WriteLine("  ✓ Database created + all migrations applied (starter admin/menu/localization/config seeded).");
             PrintConfigured(secrets, hasRealSecret, isFreeMode);
@@ -839,12 +838,11 @@ public static class AppCommand
         }
         else
         {
-        Console.WriteLine("  ┌─────────────────────────────────────────────────────────────────────────┐");
-        Console.WriteLine("  │  STARTER ADMIN — seeded into AsdamirVault (scoped by this app's AppId)     │");
-        Console.WriteLine("  │  when you run register_" + model.AppNameLower + ".sql. Change it after first sign-in.");
-        Console.WriteLine($"  │    Email:    {adminEmail,-58}│");
-        Console.WriteLine($"  │    Password: {adminPassword,-58}│");
-        Console.WriteLine("  └─────────────────────────────────────────────────────────────────────────┘");
+        PrintBox(
+            "STARTER ADMIN — seeded into AsdamirVault (scoped by this app's AppId)",
+            "when you run register_" + model.AppNameLower + ".sql. Change it after first sign-in.",
+            $"  Email:    {adminEmail}",
+            $"  Password: {adminPassword}");
         Console.WriteLine("  If this e-mail already belongs to a user in AsdamirVault (another app's user, a console operator),");
         Console.WriteLine("  no user is created: that person is granted Admin on this app and keeps the password they have.");
         Console.WriteLine("  The registration script says which case it was.");
@@ -962,6 +960,29 @@ public static class AppCommand
     }
 
     /// <summary>Prints the "✓ configured" summary line for whatever secrets were written.</summary>
+    /// <summary>
+    /// Prints <paramref name="lines"/> in a frame whose right edge lines up on every line: the frame is as wide as
+    /// its longest line (at least 73 columns). The two boxes used to have fixed borders, and a line longer than the
+    /// frame lost its right edge — on every `new app`, in the demo video on asdamir.com too.
+    /// </summary>
+    /// <param name="lines">The lines, without the frame.</param>
+    internal static void PrintBox(params string[] lines)
+    {
+        foreach (var line in BoxLines(lines)) Console.WriteLine(line);
+    }
+
+    /// <summary>The framed lines <see cref="PrintBox"/> writes (kept apart so a test can measure them).</summary>
+    /// <param name="lines">The lines, without the frame.</param>
+    /// <returns>The top border, one framed line per input line, the bottom border.</returns>
+    internal static IReadOnlyList<string> BoxLines(params string[] lines)
+    {
+        var inner = Math.Max(73, lines.Max(l => l.Length) + 4);
+        var framed = new List<string> { "  ┌" + new string('─', inner) + "┐" };
+        framed.AddRange(lines.Select(l => "  │  " + l.PadRight(inner - 2) + "│"));
+        framed.Add("  └" + new string('─', inner) + "┘");
+        return framed;
+    }
+
     private static void PrintConfigured(SecretsResult s, bool hasRealSecret, bool isFreeMode)
     {
         if (!s.Attempted) return;  // --no-secrets → say nothing (the manual steps are printed below)

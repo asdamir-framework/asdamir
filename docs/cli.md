@@ -23,7 +23,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `1.0.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.48.0` | — |
+| `Asdamir.Tools` | `2.48.0` | `2.49.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -1053,8 +1053,10 @@ Exit codes: `0` (patched; the ALTER applied, or nothing was attempted), `1` (the
 Besides the page and its editor dialog, `new page` writes two idempotent, AppId-scoped SQL seeds under
 `db/admin-onboarding/`:
 
-- `localize_<plural>.sql` — `Page.<Entity>.Title`, one `Field.<Entity>.<Field>` per field, and the
-  `Menu.<Slug>` label, in all three cultures.
+- `localize_<plural>.sql` — `Page.<Entity>.Title` (the list), `Page.<Entity>.Item` (one record, in the editor's
+  and the delete dialog's title — since Tools 2.49.0), one `Field.<Entity>.<Field>` per field, and the
+  `Menu.<Slug>` label, in all three cultures. The list shows a number in the reader's culture: a whole number
+  with group separators, a decimal with two to four places.
 - `seed_menu_<plural>.sql` — a `<plural>.view` permission, an Admin-role grant, and a guarded `dbo.Menus`
   row (so the page appears in the nav for users who may view it). `--icon` sets that row's icon.
 

@@ -416,7 +416,7 @@ public static class RollbackCommand
     }
 
     // ── Free mode: the management rows live in the app's OWN db (single-tenant — no AppId) ──────────────
-    // Localization keys the free-mode page-localization seed writes: Page.<Name>.Title, Field.<Name>.*, and
+    // Localization keys the free-mode page-localization seed writes: Page.<Name>.Title, Page.<Name>.Item, Field.<Name>.*, and
     // the nav-label key Menu.<Plural> (derived from the default route /<plural>). Matched by exact name.
     private static async Task<(int perm, int menu, int loc, int journal)> ProbeFreeSeedsAsync(string conn, string name, string plural, string pluralLower)
     {
@@ -430,7 +430,7 @@ public static class RollbackCommand
                 "DECLARE @pid INT = (SELECT TOP 1 Id FROM dbo.Permissions WHERE Name=@perm); " +
                 "SELECT CASE WHEN @pid IS NULL THEN 0 ELSE 1 END, " +
                 "(SELECT COUNT(*) FROM dbo.Menus WHERE PermissionId=@pid), " +
-                "(SELECT COUNT(*) FROM dbo.LocalizationResource WHERE [Key]=@pageKey OR [Key] LIKE @fieldPrefix OR [Key]=@menuKey), " +
+                "(SELECT COUNT(*) FROM dbo.LocalizationResource WHERE [Key]=@pageKey OR [Key]=@itemKey OR [Key] LIKE @fieldPrefix OR [Key]=@menuKey), " +
                 "(SELECT COUNT(*) FROM dbo.__SchemaMigrations WHERE Id LIKE '%__freemode_menu_'+@p+'.sql' OR Id LIKE '%__freemode_localize_'+@p+'.sql') END";
             AddFreeParams(cmd, name, plural, pluralLower);
             await using var r = await cmd.ExecuteReaderAsync();
@@ -457,7 +457,7 @@ public static class RollbackCommand
             "  DELETE FROM dbo.Menus WHERE PermissionId=@pid; " +
             "  DELETE FROM dbo.Permissions WHERE Id=@pid; " +
             "END " +
-            "DELETE FROM dbo.LocalizationResource WHERE [Key]=@pageKey OR [Key] LIKE @fieldPrefix OR [Key]=@menuKey; " +
+            "DELETE FROM dbo.LocalizationResource WHERE [Key]=@pageKey OR [Key]=@itemKey OR [Key] LIKE @fieldPrefix OR [Key]=@menuKey; " +
             "DELETE FROM dbo.__SchemaMigrations WHERE Id LIKE '%__freemode_menu_'+@p+'.sql' OR Id LIKE '%__freemode_localize_'+@p+'.sql'; " +
             "COMMIT;";
         AddFreeParams(cmd, name, plural, pluralLower);
@@ -468,6 +468,7 @@ public static class RollbackCommand
     {
         cmd.Parameters.AddWithValue("@perm", $"{pluralLower}.view");
         cmd.Parameters.AddWithValue("@pageKey", $"Page.{name}.Title");
+        cmd.Parameters.AddWithValue("@itemKey", $"Page.{name}.Item");   // since Tools 2.49.0
         cmd.Parameters.AddWithValue("@fieldPrefix", $"Field.{name}.%");
         cmd.Parameters.AddWithValue("@menuKey", $"Menu.{plural}");
         cmd.Parameters.AddWithValue("@p", pluralLower);

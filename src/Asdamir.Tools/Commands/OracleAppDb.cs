@@ -103,15 +103,16 @@ internal static class OracleAppDb
     }
 
     // ── Free mode: the page's menu, permission and texts live in the app's OWN schema ──────────────────
-    // The texts the free-mode page seed writes: Page.<Name>.Title, Field.<Name>.<field> and the menu label
+    // The texts the free-mode page seed writes: Page.<Name>.Title, Page.<Name>.Item, Field.<Name>.<field> and the menu label
     // Menu.<Plural>. '_' is a wildcard in LIKE, so it is escaped: Field.Order_Line.* is not Field.OrderXLine.*.
-    private const string FreeTextFilter = @"(Key = :pageKey OR Key LIKE :fieldPrefix ESCAPE '\' OR Key = :menuKey)";
+    private const string FreeTextFilter = @"(Key = :pageKey OR Key = :itemKey OR Key LIKE :fieldPrefix ESCAPE '\' OR Key = :menuKey)";
     private const string FreeJournalFilter =
         @"(Id LIKE '%\_\_freemode\_menu\_' || :p || '.sql' ESCAPE '\' OR Id LIKE '%\_\_freemode\_localize\_' || :p || '.sql' ESCAPE '\')";
 
     private static void AddFreeTextBinds(OracleCommand cmd, string name, string plural)
     {
         cmd.Parameters.Add("pageKey", OracleDbType.NVarchar2).Value = $"Page.{name}.Title";
+        cmd.Parameters.Add("itemKey", OracleDbType.NVarchar2).Value = $"Page.{name}.Item";   // since Tools 2.49.0
         cmd.Parameters.Add("fieldPrefix", OracleDbType.NVarchar2).Value = $"Field.{name.Replace("_", "\\_", StringComparison.Ordinal)}.%";
         cmd.Parameters.Add("menuKey", OracleDbType.NVarchar2).Value = $"Menu.{plural}";
     }

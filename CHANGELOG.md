@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `1.0.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.48.0` | — |
+| `Asdamir.Tools` | `2.48.0` | `2.49.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,6 +31,29 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.49.0] — 2026-12-21 — generated lists show numbers in the reader's culture; the editor names one record
+
+Three defects seen on asdamir.com's own screenshots of a freshly generated app:
+
+### Fixed
+- **A generated list printed a `decimal` with four places** (`119,0000`): the column is `DECIMAL(18,4)` and the
+  page wrote the raw value. A number is now shown in the reader's culture — a whole number with group
+  separators (`N0`), a decimal with two to four places (`#,0.00##`): `119,00`, `1.250`, `0,1234`.
+- **The editor's and the delete dialog's title named the list, not the record** ("New Products"). They read a
+  new key, `Page.<Entity>.Item`, seeded by `new page` / `new feature` in all three cultures (with the entity
+  name, like `Field.*` — translate it). Commercial, free mode and Oracle seeds alike. `rollback <Name>` of a
+  free-mode feature removes it with the page's other texts, on SQL Server and on Oracle.
+- **`new app`'s starter-admin box lost its right edge** on its first two lines; the frame now sizes to its
+  longest line.
+
+### Upgrade
+- **Nothing to do for existing pages** — a generated page is the app's own file and keeps working as it is.
+  A page generated after the upgrade gets both changes and seeds its own `Page.<Entity>.Item`.
+- To give an existing page the same: in its `<Plural>List.razor`, write a number cell as
+  `@row.Price.ToString("#,0.00##")` (an `int`/`long` as `ToString("N0")`), and in the two modal titles replace
+  `L["Page.<Entity>.Title"]` with `L["Page.<Entity>.Item"]` — then seed that key in the three cultures (the
+  page's `localize_<plural>.sql` shows the form), or the title shows the raw key.
 
 ## [Tools 2.48.0] — 2026-12-20 — an Oracle app's own rules file says how to write for Oracle; generated apps pin `Asdamir.Data.Oracle` 1.0.0
 

@@ -380,6 +380,13 @@ public static class PageCommand
             ResolveNumberDecimals(f.CSharpType))
         { }
 
+        /// <summary>
+        /// How a number of this field is shown in the list, in the reader's culture: a whole number with group
+        /// separators, a decimal with two to four places. The column is <c>DECIMAL(18,4)</c>, so printing the raw
+        /// value showed every price with four places (<c>119,0000</c>).
+        /// </summary>
+        public string DisplayFormat => NumberDecimals == 0 ? "N0" : "#,0.00##";
+
         private static string ResolveInputKind(string cs) => cs.TrimEnd('?') switch
         {
             "string" => "text",

@@ -68,7 +68,11 @@
                 <td>@row.{{ f.Name }}.ToString("dd.MM.yyyy HH:mm")</td>
 {{ end ~}}
 {{ else if f.InputKind == "number" ~}}
-                <td>@row.{{ f.Name }}</td>
+{{ if f.IsNullable ~}}
+                <td>@(row.{{ f.Name }}?.ToString("{{ f.DisplayFormat }}"))</td>
+{{ else ~}}
+                <td>@row.{{ f.Name }}.ToString("{{ f.DisplayFormat }}")</td>
+{{ end ~}}
 {{ else ~}}
                 <td class="cell-long">@row.{{ f.Name }}</td>
 {{ end ~}}
@@ -89,7 +93,7 @@
 </div>
 
 @* Editor + delete-confirm modals + toaster all render inside this interactive island (no FluentUI providers). *@
-<AsdamirModal Open="_editorOpen" OpenChanged="@(v => _editorOpen = v)" Title="@((_isNew ? L["Common.New"].Value : L["Common.Edit"].Value) + " " + L["Page.{{ EntityName }}.Title"].Value)">
+<AsdamirModal Open="_editorOpen" OpenChanged="@(v => _editorOpen = v)" Title="@((_isNew ? L["Common.New"].Value : L["Common.Edit"].Value) + " " + L["Page.{{ EntityName }}.Item"].Value)">
     <ChildContent>
         <{{ EntityName }}EditorDialog Model="_draft" />
     </ChildContent>
@@ -99,7 +103,7 @@
     </Footer>
 </AsdamirModal>
 
-<AsdamirModal Open="_deleteOpen" OpenChanged="@(v => _deleteOpen = v)" Title="@(L["Common.Delete"].Value + " " + L["Page.{{ EntityName }}.Title"].Value)">
+<AsdamirModal Open="_deleteOpen" OpenChanged="@(v => _deleteOpen = v)" Title="@(L["Common.Delete"].Value + " " + L["Page.{{ EntityName }}.Item"].Value)">
     <ChildContent>
         <div class="asd-confirm-body">@L["Common.DeleteConfirm"]</div>
     </ChildContent>
