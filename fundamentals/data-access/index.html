@@ -844,13 +844,30 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#oracle-asdamirdataoracle-09" class="md-nav__link">
+  <a href="#oracle-asdamirdataoracle" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Oracle (Asdamir.Data.Oracle, 0.9)
+        Oracle (Asdamir.Data.Oracle)
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Oracle (Asdamir.Data.Oracle)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#writing-a-procedure-for-oracle-rules-that-bite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Writing a procedure for Oracle — rules that bite
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1700,13 +1717,30 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#oracle-asdamirdataoracle-09" class="md-nav__link">
+  <a href="#oracle-asdamirdataoracle" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Oracle (Asdamir.Data.Oracle, 0.9)
+        Oracle (Asdamir.Data.Oracle)
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Oracle (Asdamir.Data.Oracle)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#writing-a-procedure-for-oracle-rules-that-bite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Writing a procedure for Oracle — rules that bite
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1793,7 +1827,7 @@
 <blockquote>
 <p>The management app uses an async factory variant (<code>CreateAsync(ct)</code>) for its stores; pick the shape that matches your hosting.</p>
 </blockquote>
-<h2 id="oracle-asdamirdataoracle-09">Oracle (<code>Asdamir.Data.Oracle</code>, 0.9)<a class="headerlink" href="#oracle-asdamirdataoracle-09" title="Permanent link">&para;</a></h2>
+<h2 id="oracle-asdamirdataoracle">Oracle (<code>Asdamir.Data.Oracle</code>)<a class="headerlink" href="#oracle-asdamirdataoracle" title="Permanent link">&para;</a></h2>
 <p>A separate package, so an app on SQL Server does not carry the Oracle driver:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddOracleDataAccess</span><span class="p">(</span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">);</span><span class="w">   </span><span class="c1">// ConnectionStrings:Default</span>
 </code></pre></div>
@@ -1810,7 +1844,33 @@ without regard to case. So the repository above runs unchanged; what is written 
 <p>A parameter the procedure does not declare is refused by name. Scripts are applied with
 <code>asdamir db apply --provider oracle</code> (see the <a href="../../cli/">CLI</a>). Three text comparisons differ from SQL Server's
 default collation: Oracle treats dotted <code>İ</code> as <code>i</code>, does not treat <code>ß</code> as <code>ss</code>, and does not ignore a trailing
-space. Before 1.0 the package's API may change; the generated-app templates do not use it yet.</p>
+space.</p>
+<p>Everything Asdamir is runs on it: the control plane (<code>Persistence:Provider=Oracle</code>), a commercial or free-mode
+app generated with <code>asdamir new app --db oracle</code> — its tables, procedures and seeds are then written for
+Oracle and the C# is the same — and the CLI's vault commands (<code>--vault-provider oracle</code>). Oracle Database 23ai
+and later; PostgreSQL is not supported.</p>
+<h3 id="writing-a-procedure-for-oracle-rules-that-bite">Writing a procedure for Oracle — rules that bite<a class="headerlink" href="#writing-a-procedure-for-oracle-rules-that-bite" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>A procedure is written to fit the call the repository already makes:</strong> the same name without <code>dbo.</code>, one
+  <code>p_&lt;name&gt;</code> argument per parameter, and one <code>OUT SYS_REFCURSOR</code> per result set of the SQL Server procedure,
+  in the same order. "Rows affected" is a cursor over the saved <code>SQL%ROWCOUNT</code>. It never commits.</li>
+<li><strong>A time parameter is <code>TIMESTAMP_UNCONSTRAINED</code>, not <code>TIMESTAMP</code></strong> — a parameter declared <code>TIMESTAMP</code> rounds
+  what it is given to microseconds; a .NET time has seven digits. (A column says its precision: <code>TIMESTAMP(7)</code>.)</li>
+<li><strong>An empty text is <code>NULL</code>.</strong> A required text column refuses <code>''</code>; a large-text column that must not be NULL
+  holds <code>EMPTY_CLOB()</code>. A large-text column cannot be compared with <code>=</code> — compare its first characters
+  (<code>DBMS_LOB.SUBSTR</code>).</li>
+<li><strong>Text compares without regard to case</strong> (the connection says so on open), so a key that contains text is
+  a unique index over <code>NLSSORT(col, 'NLS_SORT=BINARY_CI')</code>. Where a comparison must be exact (a token, a
+  digest), write <code>NLSSORT(a, 'NLS_SORT=BINARY') = NLSSORT(b, 'NLS_SORT=BINARY')</code> in a <code>WHERE</code> or an <code>IF</code>, and
+  <code>RAWTOHEX(NLSSORT(a, 'NLS_SORT=BINARY')) = RAWTOHEX(NLSSORT(b, 'NLS_SORT=BINARY'))</code> anywhere else — inside a
+  <code>CASE</code> the first form can be evaluated by the session's rule again. Test it with the other-case value.</li>
+<li><strong><code>ORDER BY</code> on a column that can be NULL says where the NULLs go</strong> (<code>x DESC NULLS LAST</code>): SQL Server sorts
+  NULL lowest, Oracle highest.</li>
+<li><strong>Only a word Oracle reserves is quoted</strong> (<code>"Order"</code>, <code>"Number"</code>, <code>"Size"</code>); a quoted name is case-sensitive
+  for ever. <code>Key</code> and <code>Value</code> are not reserved.</li>
+<li><strong>Oracle answers "created" for a procedure that does not compile.</strong> <code>asdamir db apply --provider oracle</code>
+  reads the compile errors after each script and fails it; a script run any other way must do the same.</li>
+</ul>
 <h2 id="conventions">Conventions<a class="headerlink" href="#conventions" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Stored procedures over inline SQL</strong> where practical — the management app routes every operation through canonical <code>dbo.*</code> procs.</li>
@@ -1821,7 +1881,7 @@ space. Before 1.0 the package's API may change; the generated-app templates do n
 <p>Register Dapper type handlers (e.g. JSON columns ⇄ <code>string[]</code>) once at startup. The management app ships a <code>JsonStringArrayHandler</code> as a reference.</p>
 <h2 id="migrations">Migrations<a class="headerlink" href="#migrations" title="Permanent link">&para;</a></h2>
 <p>Schema is managed with ordered SQL migration scripts. The CLI can scaffold a new migration:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>entity<span class="w"> </span>new<span class="w"> </span>Order<span class="w">   </span><span class="c1"># generates entity + repository + migration</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>asdamir<span class="w"> </span>new<span class="w"> </span>entity<span class="w"> </span>Order<span class="w"> </span>--fields<span class="w"> </span><span class="s2">&quot;Number:string,Total:decimal&quot;</span><span class="w">   </span><span class="c1"># entity + repository + migration (T-SQL, or PL/SQL in an app generated with --db oracle)</span>
 </code></pre></div>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
