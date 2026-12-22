@@ -80,3 +80,89 @@
    header. Force a visible, scheme-aware tone in both modes. */
 .md-header .md-search__icon,
 .md-search__icon { color: var(--md-default-fg-color--light); }
+
+/* ── Typography — clear hierarchy (Material's default headings are light grey, weight 300). ── */
+.md-typeset h1 { font-weight: 800; letter-spacing: -.02em; color: var(--md-default-fg-color); margin-bottom: .6em; }
+.md-typeset h2 { font-weight: 700; letter-spacing: -.01em; color: var(--md-default-fg-color);
+                 margin-top: 2.2em; padding-bottom: .3em; border-bottom: 1px solid var(--asd-line); }
+.md-typeset h3 { font-weight: 650; color: var(--md-default-fg-color); }
+.md-typeset h4 { font-weight: 650; }
+.md-typeset { font-size: .78rem; line-height: 1.65; }
+.md-nav__title { font-weight: 700; }
+.md-nav__link--active { font-weight: 600; }
+
+/* ── Release line above the header (overrides/main.html). ───────────────────── */
+.md-banner { background-color: #0F766E; color: #fff; }
+.md-banner__inner { margin: .35rem auto; font-size: .68rem; text-align: center; }
+.md-banner a { color: #fff; text-decoration: underline; text-underline-offset: 2px; }
+[data-md-color-scheme="slate"] .md-banner { background-color: #0c5e57; }
+
+/* ── Repository link: the name, without star and fork counts. ───────────────── */
+.md-source__facts { display: none; }
+.md-source__repository { max-width: none; }
+
+/* ── A leading note ("New here? …") reads as a tip box, not a grey quote. ───── */
+[dir="ltr"] .md-typeset blockquote,
+[dir="rtl"] .md-typeset blockquote {
+  border-inline-start: 4px solid var(--md-primary-fg-color);
+  background: color-mix(in srgb, var(--md-primary-fg-color) 7%, transparent);
+  color: var(--md-default-fg-color);
+  border-radius: 0 .4rem .4rem 0;
+  padding: .7rem 1rem;
+  margin: 1.2em 0;
+}
+.md-typeset blockquote > :first-child { margin-top: 0; }
+.md-typeset blockquote > :last-child  { margin-bottom: 0; }
+
+/* ── Front page: hero + cards. ──────────────────────────────────────────────── */
+.asd-hero {
+  margin: .4rem 0 1.6rem;
+  padding: 1.6rem 1.8rem;
+  border: 1px solid var(--asd-line);
+  border-radius: .8rem;
+  background:
+    radial-gradient(60rem 18rem at 100% 0%, color-mix(in srgb, var(--md-accent-fg-color) 10%, transparent), transparent 60%),
+    color-mix(in srgb, var(--md-primary-fg-color) 6%, transparent);
+}
+.asd-hero p:first-child { font-size: 1.15rem; line-height: 1.45; font-weight: 700; letter-spacing: -.01em; margin-top: 0; }
+.asd-hero p { max-width: 46rem; }
+.asd-hero .md-button { margin: .5rem .5rem 0 0; }
+.md-typeset .md-button { border-radius: .5rem; font-weight: 600; }
+.md-typeset .md-button--primary { background-color: var(--md-primary-fg-color); border-color: var(--md-primary-fg-color); color: #fff; }
+.md-typeset .md-button--primary:hover { background-color: var(--md-primary-fg-color--dark); border-color: var(--md-primary-fg-color--dark); color: #fff; }
+
+.md-typeset .grid.cards > ul > li {
+  border: 1px solid var(--asd-line);
+  border-radius: .6rem;
+  transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+.md-typeset .grid.cards > ul > li:hover {
+  border-color: var(--md-primary-fg-color);
+  box-shadow: 0 6px 18px -8px rgba(16, 24, 40, .25);
+  transform: translateY(-1px);
+}
+.md-typeset .grid.cards > ul > li > p:first-child { font-weight: 700; font-size: .85rem; margin-bottom: .2em; }
+
+/* ── Tables: a header that reads as one, rows that are easy to follow. ──────── */
+.md-typeset table:not([class]) { border-radius: .5rem; font-size: .72rem; }
+.md-typeset table:not([class]) th { font-weight: 700; background: color-mix(in srgb, var(--md-primary-fg-color) 6%, transparent); }
+.md-typeset table:not([class]) tbody tr:hover { background: color-mix(in srgb, var(--md-primary-fg-color) 4%, transparent); }
+
+/* ── Code blocks: rounded, with a hairline. ─────────────────────────────────── */
+.md-typeset pre > code { border-radius: .5rem; }
+
+/* ── The brand teal, for real. Material's "teal" palette sets these variables on
+   [data-md-color-primary] / [data-md-color-accent], which outranks the :root block at the top of
+   this file — so links and buttons were Material's #009485, not asdamir.com's #0F766E. ───────── */
+[data-md-color-primary="teal"] {
+  --md-primary-fg-color:        #0F766E;
+  --md-primary-fg-color--light: #14857b;
+  --md-primary-fg-color--dark:  #0c5e57;
+  --md-typeset-a-color:         #0F766E;
+}
+[data-md-color-accent="teal"] { --md-accent-fg-color: #B8860B; }
+[data-md-color-scheme="slate"][data-md-color-primary="teal"] {
+  --md-primary-fg-color: #2aa198;
+  --md-typeset-a-color:  #4fc3b8;
+}
+[data-md-color-scheme="slate"][data-md-color-accent="teal"] { --md-accent-fg-color: #d4af52; }

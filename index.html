@@ -46,8 +46,8 @@
         
         
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
-        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CJetBrains+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
       
     
     
@@ -84,6 +84,22 @@
       
     </div>
     <div data-md-component="announce">
+      
+        <aside class="md-banner">
+          <div class="md-banner__inner md-grid md-typeset">
+            
+            
+  
+    <span class="asd-release">
+      <strong>Asdamir.Tools 2.49.0</strong> is the current release
+      · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
+      · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
+    </span>
+  
+
+          </div>
+          
+        </aside>
       
     </div>
     
@@ -1052,6 +1068,58 @@
   
   
   
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_14" id="__nav_5_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent Audit
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_14">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Agent Audit
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
       <a href="fundamentals/agent-audit/" class="md-nav__link">
         
@@ -1060,7 +1128,7 @@
   <span class="md-ellipsis">
     
   
-    Agent Audit
+    Overview
   
 
     
@@ -1088,7 +1156,7 @@
   <span class="md-ellipsis">
     
   
-    Agent Audit — Canonicalization v1
+    Canonicalization v1
   
 
     
@@ -1116,7 +1184,7 @@
   <span class="md-ellipsis">
     
   
-    Agent Audit — Archive Format v1
+    Archive Format v1
   
 
     
@@ -1144,7 +1212,7 @@
   <span class="md-ellipsis">
     
   
-    Agent Audit — Canonicalization v2 (SHA-512)
+    Canonicalization v2 (SHA-512)
   
 
     
@@ -1172,7 +1240,7 @@
   <span class="md-ellipsis">
     
   
-    Agent Audit — Archive Format v2
+    Archive Format v2
   
 
     
@@ -1181,6 +1249,14 @@
   
 
       </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -1724,6 +1800,45 @@
 
 
 <h1 id="asdamir-documentation">Asdamir Documentation<a class="headerlink" href="#asdamir-documentation" title="Permanent link">&para;</a></h1>
+<div class="asd-hero">
+<p>Build secure .NET 10 + Blazor applications in minutes — and keep them under control.</p>
+<p>A CLI that generates working applications, a control plane that manages them from one place, and a tamper-evident ledger of what AI agents did. On SQL Server or Oracle, on your own servers.</p>
+<p><a class="md-button md-button--primary" href="getting-started/">Get started</a> <a class="md-button" href="cli/">CLI reference</a> <a class="md-button" href="demo/customer-order-management/">Follow the demo</a></p>
+</div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>dotnet<span class="w"> </span>tool<span class="w"> </span>install<span class="w"> </span>-g<span class="w"> </span>Asdamir.Tools
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>asdamir<span class="w"> </span>new<span class="w"> </span>app<span class="w"> </span>DemoApp<span class="w"> </span>--mode<span class="w"> </span>free
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nb">cd</span><span class="w"> </span>DemoApp
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>asdamir<span class="w"> </span>new<span class="w"> </span>feature<span class="w"> </span>Product<span class="w"> </span>--fields<span class="w"> </span><span class="s2">&quot;Name:string,Price:decimal&quot;</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>./restart-demoapp.sh
+</code></pre></div>
+<div class="grid cards">
+<ul>
+<li>
+<p><strong><a href="getting-started/">Getting Started</a></strong></p>
+<p>Install the packages, wire up the framework and run your first app.</p>
+</li>
+<li>
+<p><strong><a href="#fundamentals">Fundamentals</a></strong></p>
+<p>Authentication, authorization, multi-tenancy, data access, localization — one page per building block.</p>
+</li>
+<li>
+<p><strong><a href="cli/">CLI (<code>asdamir</code>)</a></strong></p>
+<p>Generate apps, entities and pages; apply migrations; audit the code; manage secrets.</p>
+</li>
+<li>
+<p><strong><a href="ui-components/">UI Components</a></strong></p>
+<p>Grid, inputs, dialogs, charts and export, with one shared theme.</p>
+</li>
+<li>
+<p><strong><a href="fundamentals/agent-audit/">Agent Audit</a></strong></p>
+<p>A hash-chained, signed record of what AI agents did, verifiable by a third party.</p>
+</li>
+<li>
+<p><strong><a href="demo/customer-order-management/">Demo</a></strong></p>
+<p>A complete customer and order app, built step by step with the CLI.</p>
+</li>
+</ul>
+</div>
 <p>Welcome to the Asdamir documentation. Asdamir is a security-first application framework for <strong>.NET 10 + Blazor</strong>, delivered as six NuGet packages (<code>Asdamir.Core</code>, <code>Asdamir.Data</code>, <code>Asdamir.Data.Oracle</code>, <code>Asdamir.Web</code>, <code>Asdamir.Payments</code>, <code>Asdamir.Tools</code>) plus <code>AppManagement</code>, the control plane that registers, configures and manages the apps built on it. It runs on SQL Server or Oracle Database 23ai and later.</p>
 <blockquote>
 <p>New here? Start with <strong><a href="getting-started/">Getting Started</a></strong>, then skim the <strong>Fundamentals</strong> for the building blocks you need.</p>
@@ -1918,6 +2033,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1930,6 +2047,30 @@
       </main>
       
         <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+        
+          
+          <a href="getting-started/" class="md-footer__link md-footer__link--next" aria-label="Next: Getting Started">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Getting Started
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
   
   <div class="md-footer-meta md-typeset">
     <div class="md-footer-meta__inner md-grid">
@@ -1960,7 +2101,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.instant", "navigation.tracking", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.instant", "navigation.tracking", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.tabs.link", "navigation.footer"], "search": "assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
       <script src="assets/javascripts/bundle.79ae519e.min.js"></script>
