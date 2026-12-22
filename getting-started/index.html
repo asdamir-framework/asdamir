@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.49.0</strong> is the current release
+      <strong>Asdamir.Tools 2.50.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -1854,7 +1854,8 @@
   packages pin the fixed 10.0.16 libraries, but a package cannot update the runtime a server runs. Check with
   <code>dotnet --list-runtimes</code> (<code>Microsoft.NETCore.App</code> and <code>Microsoft.AspNetCore.App</code> both 10.0.16+).</li>
 <li><strong>SQL Server</strong> running on <code>localhost:1433</code> (local or Docker) — or <strong>Oracle Database 23ai or later</strong>: add
-  <code>--db oracle</code> to <code>asdamir new app</code> (see the <a href="../cli/">CLI</a>). No other database is supported.</li>
+  <code>--db oracle</code> to <code>asdamir new app</code> (see the <a href="../cli/">CLI</a>). No other database is supported. Each app's own
+  database is chosen per app, independently of the database AppManagement runs on.</li>
 </ul>
 <blockquote>
 <p><strong>Package signing.</strong> The <code>Asdamir.*</code> packages carry the <strong>nuget.org repository signature</strong> (applied by
