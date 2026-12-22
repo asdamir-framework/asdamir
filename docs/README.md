@@ -1,5 +1,51 @@
 # Asdamir Documentation
 
+<div class="asd-hero" markdown>
+
+Build secure .NET 10 + Blazor applications in minutes — and keep them under control.
+
+A CLI that generates working applications, a control plane that manages them from one place, and a tamper-evident ledger of what AI agents did. On SQL Server or Oracle, on your own servers.
+
+[Get started](getting-started.md){.md-button .md-button--primary} [CLI reference](cli.md){.md-button} [Follow the demo](demo/customer-order-management.md){.md-button}
+
+</div>
+
+```bash
+dotnet tool install -g Asdamir.Tools
+asdamir new app DemoApp --mode free
+cd DemoApp
+asdamir new feature Product --fields "Name:string,Price:decimal"
+./restart-demoapp.sh
+```
+
+<div class="grid cards" markdown>
+
+-   **[Getting Started](getting-started.md)**
+
+    Install the packages, wire up the framework and run your first app.
+
+-   **[Fundamentals](#fundamentals)**
+
+    Authentication, authorization, multi-tenancy, data access, localization — one page per building block.
+
+-   **[CLI (`asdamir`)](cli.md)**
+
+    Generate apps, entities and pages; apply migrations; audit the code; manage secrets.
+
+-   **[UI Components](ui-components.md)**
+
+    Grid, inputs, dialogs, charts and export, with one shared theme.
+
+-   **[Agent Audit](fundamentals/agent-audit.md)**
+
+    A hash-chained, signed record of what AI agents did, verifiable by a third party.
+
+-   **[Demo](demo/customer-order-management.md)**
+
+    A complete customer and order app, built step by step with the CLI.
+
+</div>
+
 Welcome to the Asdamir documentation. Asdamir is a security-first application framework for **.NET 10 + Blazor**, delivered as six NuGet packages (`Asdamir.Core`, `Asdamir.Data`, `Asdamir.Data.Oracle`, `Asdamir.Web`, `Asdamir.Payments`, `Asdamir.Tools`) plus `AppManagement`, the control plane that registers, configures and manages the apps built on it. It runs on SQL Server or Oracle Database 23ai and later.
 
 > New here? Start with **[Getting Started](getting-started.md)**, then skim the **Fundamentals** for the building blocks you need.

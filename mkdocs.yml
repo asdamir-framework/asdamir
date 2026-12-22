@@ -15,6 +15,11 @@ copyright: '© Asdamir · <a href="https://asdamir.com">asdamir.com</a> · open 
 theme:
   name: material
   language: en
+  custom_dir: overrides
+  # The same faces asdamir.com uses, so the two sites read as one product.
+  font:
+    text: Inter
+    code: JetBrains Mono
   logo: assets/favicon.svg
   favicon: assets/favicon.svg
   palette:
@@ -39,6 +44,13 @@ theme:
     - search.highlight
     - content.code.copy
     - content.code.annotate
+    - content.tabs.link
+    - navigation.footer
+
+# The header's release line reads the published version from the one file that records it
+# (src/Asdamir.Tools/published-versions.json) — never a number typed here.
+hooks:
+  - hooks/versions.py
 
 extra_css:
   - assets/extra.css
@@ -83,11 +95,12 @@ nav:
       - Transactional Outbox: fundamentals/outbox.md
       - Localization: fundamentals/localization.md
       - Audit Logging: fundamentals/audit-logging.md
-      - Agent Audit: fundamentals/agent-audit.md
-      - Agent Audit — Canonicalization v1: fundamentals/agent-audit-canonicalization-v1.md
-      - Agent Audit — Archive Format v1: fundamentals/agent-audit-archive-format-v1.md
-      - Agent Audit — Canonicalization v2 (SHA-512): fundamentals/agent-audit-canonicalization-v2.md
-      - Agent Audit — Archive Format v2: fundamentals/agent-audit-archive-format-v2.md
+      - Agent Audit:
+          - Overview: fundamentals/agent-audit.md
+          - Canonicalization v1: fundamentals/agent-audit-canonicalization-v1.md
+          - Archive Format v1: fundamentals/agent-audit-archive-format-v1.md
+          - Canonicalization v2 (SHA-512): fundamentals/agent-audit-canonicalization-v2.md
+          - Archive Format v2: fundamentals/agent-audit-archive-format-v2.md
       - Encryption: fundamentals/encryption.md
       - Observability: fundamentals/observability.md
       - Billing: fundamentals/billing.md

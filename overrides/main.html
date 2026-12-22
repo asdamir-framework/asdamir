@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{# The release line above the header: the published CLI version (hooks/versions.py) and where to read what changed. #}
+{% block announce %}
+  {% if config.extra.asdamir and config.extra.asdamir.tools %}
+    <span class="asd-release">
+      <strong>Asdamir.Tools {{ config.extra.asdamir.tools }}</strong> is the current release
+      · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
+      · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
+    </span>
+  {% endif %}
+{% endblock %}
