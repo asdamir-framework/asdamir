@@ -9,7 +9,8 @@ This guide gets a new application running on Asdamir in a few minutes.
   packages pin the fixed 10.0.16 libraries, but a package cannot update the runtime a server runs. Check with
   `dotnet --list-runtimes` (`Microsoft.NETCore.App` and `Microsoft.AspNetCore.App` both 10.0.16+).
 - **SQL Server** running on `localhost:1433` (local or Docker) — or **Oracle Database 23ai or later**: add
-  `--db oracle` to `asdamir new app` (see the [CLI](cli.md)). No other database is supported.
+  `--db oracle` to `asdamir new app` (see the [CLI](cli.md)). No other database is supported. Each app's own
+  database is chosen per app, independently of the database AppManagement runs on.
 
 > **Package signing.** The `Asdamir.*` packages carry the **nuget.org repository signature** (applied by
 > NuGet.org at publish, and what `dotnet nuget verify` checks by default) but **not yet an author

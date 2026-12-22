@@ -23,7 +23,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `1.0.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.49.0` | — |
+| `Asdamir.Tools` | `2.49.0` | `2.50.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -739,6 +739,20 @@ asdamir new app Shop --db oracle --connection-string "User Id=shop;Password=…;
   written and the command to run is printed.
 - **The vault follows:** `--vault-provider` defaults to `oracle` when `--db` is `oracle`. Say
   `--vault-provider sqlserver` for an Oracle app that registers with a SQL Server vault.
+- **The two products are independent — an installation may mix them.** An app reaches the vault only through
+  AppManagement's API, so its own database can be on one product and the vault on the other, in either
+  direction, and different apps of one installation can differ:
+
+  ```bash
+  asdamir new app Shop   --db sqlserver --vault-provider oracle      # AppManagement on Oracle, this app on SQL Server
+  asdamir new app Ledger --db oracle    --vault-provider sqlserver   # AppManagement on SQL Server, this app on Oracle
+  ```
+
+  Both directions run end to end in the browser tests (sign-in answered by the vault's product, the feature
+  page's rows read from the app's). What is chosen at `new app` stays: one app does not span two products, and
+  there is no command that moves an app's data from one product to the other. Since Tools 2.50.0 the
+  registration script also tells AppManagement which product the app's own data is on (shown on its Apps
+  screen); against an AppManagement that does not know the field yet the script skips that step with a note.
 - **An empty text is NULL on Oracle:** a required text column refuses `''`, which SQL Server accepts.
 - **`add field` and `rollback <Name>` work on an Oracle app (Tools 2.44.0).** `add field` writes and applies
   the Oracle form of its migration; `rollback <Name> --connection "<Oracle connection>"` drops the entity's

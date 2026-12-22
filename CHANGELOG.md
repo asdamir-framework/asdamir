@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `1.0.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.49.0` | — |
+| `Asdamir.Tools` | `2.49.0` | `2.50.0` built, pending publish |
 | `Asdamir.Web` | `2.21.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,6 +31,27 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.50.0] — 2026-12-22 — an installation may mix SQL Server and Oracle
+
+### Proven
+- **AppManagement on one product, an app on the other — both directions run end to end.** The two were always
+  separate options of `new app` (`--db`, `--vault-provider`); the browser tests now run each mixed direction
+  through the real path (sign-in answered by the vault's product, the feature page's rows read from the app's).
+
+### Fixed
+- **`db apply` kept its lock on a SQL Server database for as long as the process lived** (the session-owned lock
+  was on a pooled connection). Invisible when each command is a process of its own; a caller that ran two
+  commands in one process got a 60-second wait and "another db apply is already running".
+
+### Added
+- The registration script `new app` writes tells AppManagement which database product the app's own data is on
+  (shown on its Apps screen). Against an AppManagement that does not know the field yet, the step is skipped
+  with a note.
+
+### Upgrade
+- Nothing to change in an existing app. To have an existing app's database shown in AppManagement, choose it on
+  the app's edit dialog there.
 
 ## [Tools 2.49.0] — 2026-12-21 — generated lists show numbers in the reader's culture; the editor names one record
 

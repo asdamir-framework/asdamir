@@ -263,6 +263,14 @@ public static class DbApplyCommand
             if (createDatabase)
                 await EnsureDatabaseAsync(builder, dbName);
 
+            // Not pooled: the apply lock below is owned by the SESSION and is meant to go when this connection
+            // closes. A pooled connection keeps its session open after Close, so the lock stayed held for as long
+            // as the PROCESS lived — invisible when each command is a process of its own, and a 60-second wait
+            // followed by "another db apply is already running" for the next apply when a caller runs two commands
+            // in one process (found 2026-12-22 by the first fixture that ran `new app` in-process and then
+            // `new feature` against the same database).
+            builder.Pooling = false;
+
             // CLI scaffolding tool; IDbConnectionFactory is a runtime (multi-tenant)
             // abstraction that doesn't exist in this one-shot setup context.
             await using var conn = new SqlConnection(builder.ConnectionString); // audit-lint:ignore AUD002

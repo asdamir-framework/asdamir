@@ -69,6 +69,23 @@ BEGIN
     PRINT 'Sync push: off (central model).';
 END
 GO
+
+-- ── Which database this app's OWN data is on ──────────────────────────────────────────────────
+-- Information for the Apps screen of AppManagement: an app reaches the vault only through AppManagement's API,
+-- so its own database is independent of the vault's — this one is on {{ if IsOracle }}Oracle{{ else }}SQL Server{{ end }}. Guarded like the step
+-- above: a vault that predates Apps.DatabaseProvider (AsdamirVault_235) skips it with a note.
+DECLARE @AppId UNIQUEIDENTIFIER = (SELECT AppId FROM dbo.Apps WHERE Code = N'{{ AppName }}');
+IF @AppId IS NULL
+    PRINT 'App database: the app is not registered - skipped.';
+ELSE IF COL_LENGTH('dbo.Apps', 'DatabaseProvider') IS NULL
+    PRINT 'App database: NOT recorded - this AsdamirVault predates Apps.DatabaseProvider (apply its migrations, then re-run this script).';
+ELSE
+BEGIN
+    EXEC sp_executesql N'UPDATE dbo.Apps SET DatabaseProvider = @p WHERE AppId = @id',
+        N'@id UNIQUEIDENTIFIER, @p NVARCHAR(16)', @id = @AppId, @p = N'{{ if IsOracle }}oracle{{ else }}sqlserver{{ end }}';
+    PRINT 'App database: {{ if IsOracle }}oracle{{ else }}sqlserver{{ end }}.';
+END
+GO
 {{ if HasServiceKey ~}}
 
 -- ── This app's service key (PUBLIC half) ──────────────────────────────────────────────────────

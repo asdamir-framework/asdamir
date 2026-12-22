@@ -79,6 +79,21 @@ BEGIN
   -- request, keeps no local copy and has no sync receiver.
   UPDATE Apps SET ReceivesSyncPush = 0 WHERE AppId = v_appId;
   DBMS_OUTPUT.PUT_LINE('Sync push: off (central model).');
+
+  -- Which database this app's OWN data is on — information for the Apps screen of AppManagement. An app
+  -- reaches the vault only through AppManagement's API, so its own database is independent of the vault's:
+  -- this one is on {{ if IsOracle }}Oracle{{ else }}SQL Server{{ end }}. A vault that predates Apps.DatabaseProvider (AsdamirVault_235) skips the step.
+  DECLARE
+    v_has NUMBER;
+  BEGIN
+    SELECT COUNT(*) INTO v_has FROM USER_TAB_COLUMNS WHERE TABLE_NAME = 'APPS' AND COLUMN_NAME = 'DATABASEPROVIDER';
+    IF v_has = 0 THEN
+      DBMS_OUTPUT.PUT_LINE('App database: NOT recorded - this AsdamirVault predates Apps.DatabaseProvider (apply its migrations, then re-run this script).');
+    ELSE
+      EXECUTE IMMEDIATE 'UPDATE Apps SET DatabaseProvider = :p WHERE AppId = :id' USING N'{{ if IsOracle }}oracle{{ else }}sqlserver{{ end }}', v_appId;
+      DBMS_OUTPUT.PUT_LINE('App database: {{ if IsOracle }}oracle{{ else }}sqlserver{{ end }}.');
+    END IF;
+  END;
 {{ if HasServiceKey ~}}
 
   -- This app's service key (PUBLIC half). The private half is in the Gateway's user-secrets as
