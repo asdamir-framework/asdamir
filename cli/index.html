@@ -2894,7 +2894,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.48.0</code></td>
+<td><code>2.49.0</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -4185,8 +4185,10 @@ to give the existing rows. The "not updated" list names the Oracle spelling (<co
 <p>Besides the page and its editor dialog, <code>new page</code> writes two idempotent, AppId-scoped SQL seeds under
 <code>db/admin-onboarding/</code>:</p>
 <ul>
-<li><code>localize_&lt;plural&gt;.sql</code> — <code>Page.&lt;Entity&gt;.Title</code>, one <code>Field.&lt;Entity&gt;.&lt;Field&gt;</code> per field, and the
-  <code>Menu.&lt;Slug&gt;</code> label, in all three cultures.</li>
+<li><code>localize_&lt;plural&gt;.sql</code> — <code>Page.&lt;Entity&gt;.Title</code> (the list), <code>Page.&lt;Entity&gt;.Item</code> (one record, in the editor's
+  and the delete dialog's title — since Tools 2.49.0), one <code>Field.&lt;Entity&gt;.&lt;Field&gt;</code> per field, and the
+  <code>Menu.&lt;Slug&gt;</code> label, in all three cultures. The list shows a number in the reader's culture: a whole number
+  with group separators, a decimal with two to four places.</li>
 <li><code>seed_menu_&lt;plural&gt;.sql</code> — a <code>&lt;plural&gt;.view</code> permission, an Admin-role grant, and a guarded <code>dbo.Menus</code>
   row (so the page appears in the nav for users who may view it). <code>--icon</code> sets that row's icon.</li>
 </ul>

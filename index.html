@@ -1724,7 +1724,7 @@
 
 
 <h1 id="asdamir-documentation">Asdamir Documentation<a class="headerlink" href="#asdamir-documentation" title="Permanent link">&para;</a></h1>
-<p>Welcome to the Asdamir documentation. Asdamir is a security-first application framework for <strong>.NET 10 + Blazor</strong>, delivered as four NuGet packages (<code>Asdamir.Core</code>, <code>Asdamir.Data</code>, <code>Asdamir.Web</code>, <code>Asdamir.Tools</code>) plus a reference management application (<code>AppManagement</code>).</p>
+<p>Welcome to the Asdamir documentation. Asdamir is a security-first application framework for <strong>.NET 10 + Blazor</strong>, delivered as six NuGet packages (<code>Asdamir.Core</code>, <code>Asdamir.Data</code>, <code>Asdamir.Data.Oracle</code>, <code>Asdamir.Web</code>, <code>Asdamir.Payments</code>, <code>Asdamir.Tools</code>) plus <code>AppManagement</code>, the control plane that registers, configures and manages the apps built on it. It runs on SQL Server or Oracle Database 23ai and later.</p>
 <blockquote>
 <p>New here? Start with <strong><a href="getting-started/">Getting Started</a></strong>, then skim the <strong>Fundamentals</strong> for the building blocks you need.</p>
 </blockquote>
@@ -1744,6 +1744,10 @@
 <tr>
 <td><a href="ARCHITECTURE/">Architecture</a></td>
 <td>Platform topology, repository roles, two-tier RBAC, cross-app orchestration</td>
+</tr>
+<tr>
+<td><a href="demo/customer-order-management/">Demo: customer order management</a></td>
+<td>A complete app built step by step with the CLI</td>
 </tr>
 </tbody>
 </table>
@@ -1790,8 +1794,8 @@
 </tr>
 <tr>
 <td><a href="fundamentals/data-access/">Data Access</a></td>
-<td><code>Asdamir.Data</code></td>
-<td>Dapper repositories over a multi-provider connection abstraction</td>
+<td><code>Asdamir.Data</code> / <code>Asdamir.Data.Oracle</code></td>
+<td>Dapper repositories over one connection abstraction — SQL Server or Oracle 23ai+</td>
 </tr>
 <tr>
 <td><a href="fundamentals/configuration/">Configuration &amp; Feature Flags</a></td>
@@ -1802,6 +1806,11 @@
 <td><a href="fundamentals/background-jobs/">Background Jobs</a></td>
 <td><code>Asdamir.Data</code></td>
 <td>Hangfire-based scheduling, execution and dashboard</td>
+</tr>
+<tr>
+<td><a href="fundamentals/background-runs/">Background Runs</a></td>
+<td><code>Asdamir.Core</code> / <code>Asdamir.Data</code></td>
+<td>Trigger → run in background → query status/progress for long-running ops (self-hosted runner, restart-recovery, throttled progress)</td>
 </tr>
 <tr>
 <td><a href="fundamentals/outbox/">Transactional Outbox</a></td>
@@ -1819,9 +1828,19 @@
 <td>Capture security-relevant actions to an audit trail</td>
 </tr>
 <tr>
+<td><a href="fundamentals/agent-audit/">Agent Audit</a></td>
+<td><code>Asdamir.Core</code> / <code>Asdamir.Data</code></td>
+<td>A tamper-evident ledger of what AI agents do: hash chain, signatures, four-eyes fold, offline archive verification — specifications: <a href="fundamentals/agent-audit-canonicalization-v1/">Canonicalization v1</a> · <a href="fundamentals/agent-audit-canonicalization-v2/">v2</a>, <a href="fundamentals/agent-audit-archive-format-v1/">Archive Format v1</a> · <a href="fundamentals/agent-audit-archive-format-v2/">v2</a></td>
+</tr>
+<tr>
 <td><a href="fundamentals/encryption/">Encryption</a></td>
 <td><code>Asdamir.Core</code></td>
 <td>AES-GCM encryption + PBKDF2 key derivation for data at rest</td>
+</tr>
+<tr>
+<td><a href="fundamentals/billing/">Billing</a></td>
+<td><code>Asdamir.Payments</code></td>
+<td>Subscriptions and one-off payments through Paddle (Merchant-of-Record), in commercial and free mode</td>
 </tr>
 <tr>
 <td><a href="fundamentals/observability/">Observability</a></td>

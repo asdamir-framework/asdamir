@@ -1825,7 +1825,7 @@ with <code>Asdamir.Core</code> and add others as required.</p>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>dotnet<span class="w"> </span>add<span class="w"> </span>package<span class="w"> </span>Asdamir.Web<span class="w">     </span><span class="c1"># Blazor + FluentUI, web security, localization</span>
 </code></pre></div>
 <blockquote>
-<p>Inside this repository the four packages are consumed via <strong>ProjectReference</strong> (lockstep versioning). External consumers use <strong>PackageReference</strong> against the published <code>Asdamir.*</code> NuGet packages.</p>
+<p>Inside this repository the packages are consumed via <strong>ProjectReference</strong> (lockstep versioning). External consumers use <strong>PackageReference</strong> against the published <code>Asdamir.*</code> NuGet packages.</p>
 </blockquote>
 <h2 id="wire-up-the-framework">Wire up the framework<a class="headerlink" href="#wire-up-the-framework" title="Permanent link">&para;</a></h2>
 <p>The umbrella extensions register the core building blocks and add the matching middleware to the pipeline:</p>
