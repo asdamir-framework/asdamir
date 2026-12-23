@@ -204,6 +204,30 @@ The host is FluentUI-free, so it works inside a Blazor Web App interactive islan
 
 **Accessibility.** An **error** toast is rendered with `role="alert"` (assertive — a screen reader interrupts to announce it); success and info toasts are `role="status"` (polite). `AsdamirModal` is a labelled dialog (`role="dialog"`, `aria-modal`, `aria-labelledby` its title): it **takes focus when it opens** and **Escape closes it**, through the same path as the ✕ button and the backdrop click.
 
+### Knowing when a grid's data leaves (`IGridExportObserver`, Web 2.22.0)
+
+`AsdamirGrid` hands its data to the user in five ways: a copy to the clipboard, a print, and a CSV, Excel or
+PDF file. Register one `IGridExportObserver` and it is told after each of them — for every grid of the app,
+with nothing to wire on a page:
+
+```csharp
+builder.Services.AddScoped<IGridExportObserver, MyExportAudit>();
+
+public sealed class MyExportAudit(IMyAuditTrail trail) : IGridExportObserver
+{
+    public Task ExportedAsync(GridExportNotice notice, CancellationToken ct = default)
+        => trail.WriteAsync("data.export", notice.FileName, notice.Format, notice.RowCount);
+}
+```
+
+`GridExportNotice` carries the format (`copy`, `print`, `csv`, `excel`, `pdf`), the number of rows handed
+over, the grid's `ExportFileName`, its sheet name and the exported column titles. The row count is `null`
+when the file was written by the page's own `ExportProvider` (server mode): the grid never held those rows.
+The observer is called after the export succeeded and on the server, so the user's browser cannot skip it;
+an export that was refused (too many rows) or failed is not reported. An exception the observer throws is
+logged as a warning and does not undo the export — the data has already left. Optional: with no observer
+registered nothing changes.
+
 ### File download from a page (`IFileDownloadService`, Web 2.10.0)
 
 A page of the UI tier fetches a file from its API with the user's token, server side — the browser holds no

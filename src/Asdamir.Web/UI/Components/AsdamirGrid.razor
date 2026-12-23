@@ -616,9 +616,11 @@
                     var whole = await ReadWholeResultAsync();
                     if (whole is null) return;
                     await CopyOrPrintAsync(format, headers, ToRows(whole, cols));
+                    await NotifyExportedAsync(format, whole.Count, headers);
                     return;
                 }
-                await ExportFromServerAsync(format == ExportFormat.Excel ? GridExportFormat.Excel : GridExportFormat.Csv);
+                if (await ExportFromServerAsync(format == ExportFormat.Excel ? GridExportFormat.Excel : GridExportFormat.Csv))
+                    await NotifyExportedAsync(format, null, headers);
                 return;
             }
 
@@ -641,10 +643,28 @@
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
                     break;
             }
+            await NotifyExportedAsync(format, rows.Count, headers);
         }
         finally
         {
             _exporting = false;
+        }
+    }
+
+    // The host's observer (IGridExportObserver, optional) is told once the data has left: an audit entry is
+    // its usual use. Its failure is logged and never undoes — or reports as failed — an export that happened.
+    private async Task NotifyExportedAsync(ExportFormat format, int? rowCount, IReadOnlyList<string> headers)
+    {
+        if (HostServices.GetService(typeof(IGridExportObserver)) is not IGridExportObserver observer) return;
+        try
+        {
+            await observer.ExportedAsync(new GridExportNotice(format.ToString().ToLowerInvariant(), rowCount, ExportFileName, SheetName, headers));
+        }
+        catch (Exception ex)
+        {
+            if (HostServices.GetService(typeof(Microsoft.Extensions.Logging.ILoggerFactory)) is Microsoft.Extensions.Logging.ILoggerFactory factory)
+                Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(factory.CreateLogger("Asdamir.Web.UI.Components.AsdamirGrid"), ex,
+                    "AsdamirGrid: the export observer failed after a {Format} export of {File}", format, ExportFileName);
         }
     }
 
@@ -693,9 +713,10 @@
     // Server mode: the provider writes the WHOLE result (current search and sort); the grid only hands the file
     // to the browser. Too many rows for Excel → the user is offered CSV, never a cut-off workbook. Any other
     // failure is shown as one, instead of escaping into the circuit.
-    private async Task ExportFromServerAsync(GridExportFormat format)
+    // True when a file was handed to the browser.
+    private async Task<bool> ExportFromServerAsync(GridExportFormat format)
     {
-        if (ExportProvider is null) return;
+        if (ExportProvider is null) return false;
         GridExportFile file;
         try
         {
@@ -706,23 +727,24 @@
             // The limit the API gave is said to the user; without one, the message names no number.
             _excelMaxRows = tooLarge.MaxRows is > 0 ? tooLarge.MaxRows : null;
             _tooLargeForExcel = true;
-            return;
+            return false;
         }
         catch (Exception)
         {
             _exportFailed = true;
-            return;
+            return false;
         }
         await using (file.Content)
         {
             if (HostServices.GetService(typeof(IFileDownloadService)) is IFileDownloadService downloads)
             {
                 await downloads.DownloadAsync(file.Content, file.FileName, file.ContentType);
-                return;
+                return true;
             }
             using var copy = new MemoryStream();
             await file.Content.CopyToAsync(copy);
             await (await ExportModuleAsync()).InvokeVoidAsync("download", file.FileName, Convert.ToBase64String(copy.ToArray()), file.ContentType);
+            return true;
         }
     }
 

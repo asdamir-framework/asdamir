@@ -20,7 +20,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data.Oracle` | `1.0.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.50.0` | — |
-| `Asdamir.Web` | `2.21.1` | — |
+| `Asdamir.Web` | `2.22.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -31,6 +31,16 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Web 2.22.0] — 2026-12-23 — a grid tells the host when its data leaves
+
+### Added
+- **`IGridExportObserver`** (optional). Register one and `AsdamirGrid` tells it after every export — copy,
+  print, CSV, Excel, PDF — for every grid of the app: the format, the number of rows, the grid's file and
+  sheet name and the column titles (`GridExportNotice`). Meant for an audit entry: the exports of a
+  client-mode grid are made in the app's own process and no API sees them. It is called after the export
+  succeeded, on the server; a refused or failed export is not reported; an exception it throws is logged and
+  does not undo the export. With none registered nothing changes. See `docs/ui-components.md`.
 
 ## [Tools 2.50.0] — 2026-12-22 — an installation may mix SQL Server and Oracle
 
