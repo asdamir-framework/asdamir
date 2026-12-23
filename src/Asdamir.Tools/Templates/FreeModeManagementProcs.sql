@@ -316,6 +316,17 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
+    -- A menu is offered only while it AND every menu above it are active. "under" is what is NOT offered:
+    -- every passive menu and every active menu beneath one, at any depth. The walk descends only into
+    -- active menus, so a loop of parents ends (it is entered only through a passive member).
+    DECLARE @under TABLE (Id INT NOT NULL);
+    ;WITH under AS (
+        SELECT m.Id FROM dbo.Menus m WHERE m.IsActive = 0
+        UNION ALL
+        SELECT c.Id FROM dbo.Menus c JOIN under u ON c.ParentId = u.Id WHERE c.IsActive = 1
+    )
+    INSERT INTO @under (Id) SELECT Id FROM under;
+
     -- admin.access bypass: see every active menu.
     IF EXISTS (SELECT 1 FROM dbo.UserRoles ur
                JOIN dbo.RolePermissions rp ON ur.RoleId = rp.RoleId
@@ -326,6 +337,7 @@ BEGIN
                CreatedAtUtc, UpdatedAtUtc, CreatedBy, UpdatedBy
           FROM dbo.Menus
          WHERE IsActive = 1
+           AND Id NOT IN (SELECT Id FROM @under)
          ORDER BY [Order], Name;
         RETURN;
     END
@@ -341,6 +353,7 @@ BEGIN
              ORDER BY ump.Id DESC
       ) ov
      WHERE m.IsActive = 1
+       AND m.Id NOT IN (SELECT Id FROM @under)
        AND (
             CASE
                 WHEN ov.CanView IS NOT NULL THEN ov.CanView                  -- override wins (grant/deny)

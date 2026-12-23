@@ -201,8 +201,8 @@ GO
 MERGE dbo.Plans AS t
 USING (VALUES
     ('free',     N'Free',     0.00,    'TRY', 'month',  0, N'{"maxUsers":2,"features":["core"]}',                                     10),
-    ('pro',      N'Pro',      499.00,  'TRY', 'month', 14, N'{"maxUsers":10,"features":["core","export","2fa"]}',                     20),
-    ('business', N'Business', 1499.00, 'TRY', 'month', 14, N'{"maxUsers":50,"features":["core","export","2fa","webhooks","priority_support"]}', 30)
+    ('pro',      N'Standard', 499.00,  'TRY', 'month', 14, N'{"maxUsers":10,"features":["core","export","2fa"]}',                     20),
+    ('business', N'Plus',     1499.00, 'TRY', 'month', 14, N'{"maxUsers":50,"features":["core","export","2fa","webhooks","priority_support"]}', 30)
 ) AS s ([Code],[Name],[Price],[Currency],[Interval],[TrialDays],[FeaturesJson],[SortOrder])
    ON t.[Code] = s.[Code]
 WHEN MATCHED THEN

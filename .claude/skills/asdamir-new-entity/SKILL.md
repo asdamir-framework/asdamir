@@ -65,3 +65,11 @@ Names are identifiers (ASCII letter A–Z first, then letters/digits/`_`); `doub
 In an app generated with `--db oracle` the same command writes the migration as PL/SQL (types mapped, a name
 Oracle reserves quoted) and applies it with the Oracle runner; the generated C# is identical. `add field`
 works there too, except a required text column (an empty text is NULL on Oracle — use `Name:string?`).
+
+## The audit trail of an edit (Tools 2.51.0+)
+The generated `Update` reads the row first and calls `AuditNote.SetChanged(HttpContext, before, dto)`: the
+entry lists the fields that changed with their old and new value. Put `[AuditHidden]` on a DTO property whose
+value must not leave the app's database (a national id, an IBAN) — the field is still named, its values are
+`***`. `Audit:RecordChangedValues = false` hides every value. In an app generated before 2.51.0 and not yet
+upgraded, `new entity` writes the controller without the call (see the upgrade note in `CHANGELOG.md`).
+

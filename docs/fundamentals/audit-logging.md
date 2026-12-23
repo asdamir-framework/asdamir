@@ -155,6 +155,44 @@ The console's own API (AppManagement) records a write rejected by automatic vali
 endpoint of its API without `[AuditAction]` is still named by controller and verb, and a test fails when two
 of them share a name.
 
+### What an edit changed, and what left the app (Tools 2.51.0+)
+
+**An edit says what changed.** A generated controller's `Update` reads the row before it changes and hands
+both to `AuditNote`:
+
+```csharp
+var before = await _service.GetByIdAsync(id, ct);
+var ok = await _service.UpdateAsync(dto, ct);
+if (ok && before is not null) AuditNote.SetChanged(HttpContext, before, dto);
+```
+
+The entry's payload then lists the fields that differ, each with what it was and what it became —
+`{ "changed": { "number": { "from": "A-1", "to": "A-2" } } }` — and not the fields that stayed. Compared are
+the DTO's simple public properties (text, number, yes/no, date, id, enum). `Id`, the fields the app maintains
+by itself (`CreatedAtUtc`, `UpdatedAtUtc`, `CreatedBy`, `UpdatedBy`, `TenantId`, `RowVersion` — a request does
+not carry them), lists and nested objects are left out. A save that changed nothing is recorded with an empty
+`changed`. An edit endpoint you write by hand makes the same call.
+
+**Keeping a value out of the trail.** In a commercial app an audit entry is delivered to the control plane's
+central trail — it leaves the app's own database. Two switches:
+
+- `[AuditHidden]` on a DTO property: the entry still says the field changed, with `***` for both values.
+  Use it for what must not be copied elsewhere — a national id, an IBAN, a note about a person.
+- `Audit:RecordChangedValues = false` (the Gateway's settings): every field is written that way; the trail
+  then says which fields changed and never what they held.
+
+**Exports.** A list is exported in the Server's own process — the rows are already there — so the Gateway
+never sees an export. The generated Server registers `ExportObserver` (the grid's `IGridExportObserver`,
+see [UI components](../ui-components.md)): each copy, print, CSV, Excel and PDF an `AsdamirGrid` makes is
+reported to `POST gateway/audit/exports` and recorded as `data.export` with the page, the way it left, the
+number of rows and the column titles, under the signed-in user. The exported content is never written. A
+generated page has no export button of its own; the observer covers every grid you give one
+(`ShowExport` with a column model). Opening a list or a record is not recorded.
+
+**Naming a target or adding a detail yourself.** `AuditNote.Set(HttpContext, targetId: "...", payload: new { ... })`
+in an action replaces the target read from the route and adds a detail object to the entry. Never pass a
+secret or a password.
+
 ### Sign-in and the other auth actions
 
 Nobody is signed in on a sign-in request, so the filter has no user to record. The generated auth controller

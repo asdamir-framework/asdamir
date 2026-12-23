@@ -209,6 +209,8 @@ builder.Services.AddSingleton(sp => new Asdamir.Web.Security.Sso.SsoBrowserState
 // AddRazorComponents so it replaces the default ServerAuthenticationStateProvider.
 builder.Services.AddScoped<Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider,
     {{ ServerNamespace }}.Auth.GatewayTokenAuthenticationStateProvider>();
+// Every export a list makes (copy, print, CSV, Excel, PDF) is reported to the Gateway's audit trail.
+builder.Services.AddScoped<Asdamir.Web.UI.Services.IGridExportObserver, {{ ServerNamespace }}.Auth.ExportObserver>(); // asdamir:doctor require "IGridExportObserver, {{ ServerNamespace }}.Auth.ExportObserver"
 
 builder.Services.AddAuthorization(o =>
     o.AddPolicy("AdminAccess", p => p.RequireAuthenticatedUser()));

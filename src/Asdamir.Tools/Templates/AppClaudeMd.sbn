@@ -118,6 +118,10 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
   write endpoints never share a name, and a write whose route carries a value names it as its target
   (`AuditTrailTests` fails on either). A write refused for an invalid body is
   recorded too — a test asserting "no entry" for a 400 is wrong.
+- **An edit says what it changed.** An `Update` you write reads the row first and calls
+  `AuditNote.SetChanged(HttpContext, before, dto)` — a generated one does. A property whose value must not
+  leave the app's database (a national id, an IBAN) carries `[AuditHidden]`. Exports are recorded by the
+  Server's `ExportObserver`; never pass a secret or a password to `AuditNote`.
 
 ### Tests
 - **Test through the real pipeline at least once per surface** — a test that builds a repository with a fake

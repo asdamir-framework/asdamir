@@ -216,7 +216,8 @@ public sealed class AuditActionFilter(IAuditLogStore audit, ILogger<AuditActionF
         var meta = d.MethodInfo.GetCustomAttribute<AuditActionAttribute>();
         var action = AuditRequest.ActionName(d, meta, http.Request.Method, http.RequestServices.GetRequiredService<IConfiguration>());
         var targetType = meta?.TargetType ?? d.ControllerName;
-        var targetId = AuditRequest.TargetId(context.RouteData.Values, meta);
+        // What the action said about itself (AuditNote) wins over what the route names.
+        var targetId = AuditNote.Target(http) ?? AuditRequest.TargetId(context.RouteData.Values, meta);
 
         var (userId, userName) = AuditRequest.Actor(http);
         var (ok, error) = Outcome(executed, http);
@@ -228,6 +229,7 @@ public sealed class AuditActionFilter(IAuditLogStore audit, ILogger<AuditActionF
             Action: action, UserId: userId, UserName: userName, TargetType: targetType, TargetId: targetId,
             Result: ok ? "success" : "failure", IpAddress: http.Connection.RemoteIpAddress?.ToString(),
             UserAgent: http.Request.Headers.UserAgent.ToString() is { Length: > 0 } ua ? ua : null,
+            PayloadJson: AuditNote.Payload(http),
             ErrorMessage: error, CorrelationId: http.TraceIdentifier));
     }
 
@@ -247,6 +249,101 @@ public sealed class AuditActionFilter(IAuditLogStore audit, ILogger<AuditActionF
         if (!ok && executed.Result is ObjectResult { Value: ProblemDetails pd }) error = pd.Title ?? pd.Detail;
         return (ok, error);
     }
+}
+
+/// <summary>
+/// Marks a property of a DTO whose VALUE must not reach the audit trail (a national id, an IBAN, a note about a
+/// person). An edit that changes it is still recorded — the entry says that the field changed, with
+/// <c>***</c> for what it was and what it became.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class AuditHiddenAttribute : Attribute;
+
+/// <summary>
+/// What an action says about itself for its audit entry: the entry's target and a detail object — most often
+/// "what changed". The filter writes it with the entry. Never pass a secret or a password.
+/// <para><b>Values and where they go.</b> An edit's entry carries the changed fields with their old and new
+/// value. In a commercial app that entry is delivered to AppManagement's central trail, outside this app's
+/// database. Hide one field's value with <see cref="AuditHiddenAttribute"/> on the DTO's property; hide every
+/// value with the setting <c>Audit:RecordChangedValues = false</c> (the entry then names the fields only).</para>
+/// </summary>
+public static class AuditNote
+{
+    internal const string TargetKey = "asd.audit.note.target";
+    internal const string PayloadKey = "asd.audit.note.payload";
+
+    /// <summary>What stands in for a value that is not written.</summary>
+    public const string Hidden = "***";
+
+    /// <summary>The longest text value a note keeps; longer values are cut and marked.</summary>
+    public const int MaxValueLength = 200;
+
+    /// <summary>Fields the app sets by itself on every save; a person does not edit them and a request does not carry them.</summary>
+    public static readonly IReadOnlySet<string> Maintained = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "CreatedAtUtc", "UpdatedAtUtc", "CreatedBy", "UpdatedBy", "TenantId", "RowVersion",
+    };
+
+    /// <summary>Names the entry's target and/or adds a detail object, serialized as JSON into the entry's payload.</summary>
+    public static void Set(HttpContext http, string? targetId = null, object? payload = null)
+    {
+        if (targetId is not null) http.Items[TargetKey] = targetId;
+        if (payload is not null) http.Items[PayloadKey] = System.Text.Json.JsonSerializer.Serialize(payload);
+    }
+
+    /// <summary>A value fit for a note: null stays null, a long text is cut to <see cref="MaxValueLength"/> with "…".</summary>
+    public static string? Value(string? value)
+        => value is null || value.Length <= MaxValueLength ? value : value[..MaxValueLength] + "…";
+
+    /// <summary>
+    /// Writes an edit's note: the fields of <paramref name="after"/> whose value differs from
+    /// <paramref name="before"/>, each with what it was and what it became (<c>{ "changed": { field: { from,
+    /// to } } }</c>). Compared: the type's public readable properties of a simple kind (text, number, yes/no,
+    /// date, id, enum); <c>Id</c>, the fields the app maintains by itself (<see cref="Maintained"/>: a request
+    /// does not carry them, so they would always read as changed) and anything else (lists, nested objects)
+    /// are left out. A property marked
+    /// <see cref="AuditHiddenAttribute"/>, and every property when <c>Audit:RecordChangedValues</c> is false,
+    /// is named without its values. An empty <c>changed</c> says "saved with nothing changed".
+    /// </summary>
+    public static void SetChanged<T>(HttpContext http, T before, T after) where T : class
+    {
+        var values = http.RequestServices.GetService<IConfiguration>()?.GetValue("Audit:RecordChangedValues", true) ?? true;
+        var changed = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var property in typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            if (!property.CanRead || property.GetIndexParameters().Length > 0) continue;
+            if (string.Equals(property.Name, "Id", StringComparison.Ordinal) || Maintained.Contains(property.Name) || !IsSimple(property.PropertyType)) continue;
+            var was = Normal(property.GetValue(before));
+            var now = Normal(property.GetValue(after));
+            if (Equals(was, now)) continue;
+            var hide = !values || property.GetCustomAttribute<AuditHiddenAttribute>() is not null;
+            changed[char.ToLowerInvariant(property.Name[0]) + property.Name[1..]] = new Dictionary<string, object?>
+            {
+                ["from"] = hide ? Hidden : was is string a ? Value(a) : was,
+                ["to"] = hide ? Hidden : now is string b ? Value(b) : now,
+            };
+        }
+        Set(http, payload: new Dictionary<string, object?> { ["changed"] = changed });
+
+        // A missing text and an empty one are the same value; an enum is written by its name.
+        static object? Normal(object? value) => value switch
+        {
+            string { Length: 0 } => null,
+            Enum e => e.ToString(),
+            _ => value,
+        };
+        static bool IsSimple(Type type)
+        {
+            type = Nullable.GetUnderlyingType(type) ?? type;
+            return type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal)
+                || type == typeof(DateTime) || type == typeof(DateTimeOffset) || type == typeof(DateOnly)
+                || type == typeof(TimeOnly) || type == typeof(TimeSpan) || type == typeof(Guid);
+        }
+    }
+
+    internal static string? Target(HttpContext http) => http.Items.TryGetValue(TargetKey, out var v) ? v as string : null;
+
+    internal static string? Payload(HttpContext http) => http.Items.TryGetValue(PayloadKey, out var v) ? v as string : null;
 }
 
 /// <summary>

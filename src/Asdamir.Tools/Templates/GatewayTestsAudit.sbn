@@ -448,6 +448,65 @@ public sealed class AuditTrailTests
         signedIn.AuditEntries.Should().HaveCount(25);
     }
 
+    // ---- "what changed" and exports (Tools 2.51.0) -------------------------------------------------------
+
+    [Fact]
+    public async Task An_edit_names_the_fields_that_changed_with_what_they_were_and_hides_what_it_is_told_to()
+    {
+        using var factory = new SmokeFactory();
+
+        (await SendAsync(factory, HttpMethod.Put, "__audit-target/2026/9/edit", UserToken())).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var changed = System.Text.Json.JsonDocument.Parse(factory.AuditEntries.Should().ContainSingle().Subject.PayloadJson!).RootElement.GetProperty("changed");
+        changed.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(["name", "iban", "state"], "the size stayed; the tags, the id and the creation time are not compared");
+        changed.GetProperty("name").GetProperty("from").GetString().Should().Be("March");
+        changed.GetProperty("name").GetProperty("to").GetString().Should().Be("April");
+        changed.GetProperty("state").GetProperty("to").GetString().Should().Be("Closed", "an enum is written by its name");
+        changed.GetProperty("iban").GetProperty("from").GetString().Should().Be(AuditNote.Hidden, "[AuditHidden]: the field is named, its value is not");
+        changed.GetProperty("iban").GetProperty("to").GetString().Should().Be(AuditNote.Hidden);
+        factory.AuditEntries.Single().PayloadJson.Should().NotContain("TR00").And.NotContain("TR99");
+    }
+
+    [Fact]
+    public async Task With_values_switched_off_an_edit_names_the_fields_only()
+    {
+        using var smoke = new SmokeFactory();
+        using var factory = smoke.WithWebHostBuilder(b => b.UseSetting("Audit:RecordChangedValues", "false"));
+
+        (await SendAsync(factory, HttpMethod.Put, "__audit-target/2026/9/edit", UserToken())).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        // The host with the setting is its own host: its entries are read from ITS services.
+        var payload = factory.Services.GetRequiredService<RecordingAuditLogStore>().Entries.Should().ContainSingle().Subject.PayloadJson!;
+        payload.Should().Contain("\"name\"").And.NotContain("March").And.NotContain("April");
+    }
+
+    [Fact]
+    public async Task An_export_is_recorded_with_the_page_the_way_it_left_and_the_rows()
+    {
+        using var factory = new SmokeFactory();
+
+        (await SendJsonAsync(factory, HttpMethod.Post, "gateway/audit/exports",
+            """{"page":"/parcels","format":"excel","rows":12,"file":"parcels","columns":["Title","Size"]}""")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var entry = factory.AuditEntries.Should().ContainSingle().Subject;
+        entry.Action.Should().Be("data.export");
+        entry.TargetType.Should().Be("Export");
+        entry.TargetId.Should().Be("/parcels");
+        entry.UserName.Should().Be("audit@example.test");
+        var note = System.Text.Json.JsonDocument.Parse(entry.PayloadJson!).RootElement;
+        note.GetProperty("format").GetString().Should().Be("excel");
+        note.GetProperty("rows").GetInt32().Should().Be(12);
+    }
+
+    [Fact]
+    public async Task An_export_nobody_signed_in_reports_is_refused_and_an_unknown_way_of_leaving_too()
+    {
+        using var factory = new SmokeFactory();
+        (await SendAsync(factory, HttpMethod.Post, "gateway/audit/exports", token: null)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await SendJsonAsync(factory, HttpMethod.Post, "gateway/audit/exports", """{"page":"/parcels","format":"zip"}""")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        factory.AuditEntries.Should().OnlyContain(e => e.Result == "failure", "neither is an export that happened");
+    }
+
     private static string UserToken(string? tenant = "default")
     {
         var claims = new List<Claim>
@@ -558,7 +617,34 @@ public sealed class AuditTargetProbeController : ControllerBase
     [HttpPost("answers-400")]
     [AllowAnonymous]
     public IActionResult AnswersBadRequest() => BadRequest();
+
+    /// <summary>An edit that says what it changed, the way a generated controller's Update does.</summary>
+    [HttpPut("edit")]
+    [AllowAnonymous]
+    public IActionResult Edit()
+    {
+        {{ GatewayNamespace }}.Audit.AuditNote.SetChanged(HttpContext,
+            new AuditProbeDto { Id = 1, Name = "March", Iban = "TR00", Size = 3, State = AuditProbeState.Open, Tags = ["a"], CreatedAtUtc = new DateTime(2026, 1, 2) },
+            new AuditProbeDto { Id = 2, Name = "April", Iban = "TR99", Size = 3, State = AuditProbeState.Closed, Tags = ["b"] });
+        return NoContent();
+    }
 }
+
+/// <summary>TEST ONLY: what <see cref="AuditTargetProbeController.Edit"/> compares.</summary>
+public sealed class AuditProbeDto
+{
+    public int Id { get; set; }
+    public string? Name { get; set; }
+    [{{ GatewayNamespace }}.Audit.AuditHidden] public string? Iban { get; set; }
+    public int Size { get; set; }
+    public AuditProbeState State { get; set; }
+    public List<string> Tags { get; set; } = [];
+    /// <summary>Maintained by the app: a request does not carry it, and it is not compared.</summary>
+    public DateTime CreatedAtUtc { get; set; }
+}
+
+/// <summary>TEST ONLY.</summary>
+public enum AuditProbeState { Open, Closed }
 
 /// <summary>TEST ONLY: the body of <see cref="AuditTargetProbeController.Validated"/>.</summary>
 public sealed class AuditProbeBody

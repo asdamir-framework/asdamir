@@ -59,7 +59,14 @@ public sealed class {{ EntityPlural }}Controller : ControllerBase
         await ValidateAsync(dto, ct);
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
         dto.Id = id;
+{{ if HasAuditNote ~}}
+        // What it was, for the audit entry's "what changed" (hide a field's value with [AuditHidden] on the DTO).
+        var before = await _service.GetByIdAsync(id, ct);
         var ok = await _service.UpdateAsync(dto, ct);
+        if (ok && before is not null) {{ Namespace }}.Audit.AuditNote.SetChanged(HttpContext, before, dto); // asdamir:doctor require "Audit.AuditNote.SetChanged(HttpContext, before, dto)"
+{{ else ~}}
+        var ok = await _service.UpdateAsync(dto, ct);
+{{ end ~}}
         return ok ? NoContent() : NotFound();
     }
 

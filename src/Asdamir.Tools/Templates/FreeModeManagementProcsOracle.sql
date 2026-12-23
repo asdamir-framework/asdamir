@@ -304,13 +304,26 @@ BEGIN
 
   IF v_admin > 0 THEN
     OPEN p_result FOR
+      WITH under (Id) AS (
+        -- not offered: every passive menu and every active menu beneath one, at any depth
+        SELECT m.Id FROM Menus m WHERE m.IsActive = 0
+        UNION ALL
+        SELECT c.Id FROM Menus c JOIN under u ON c.ParentId = u.Id WHERE c.IsActive = 1
+      )
       SELECT Id, Name, Description, Icon, Url, ParentId, "Order", IsActive, IsVisible, PermissionId,
              CreatedAtUtc, UpdatedAtUtc, CreatedBy, UpdatedBy
         FROM Menus
        WHERE IsActive = 1
+         AND Id NOT IN (SELECT Id FROM under)
        ORDER BY "Order", Name;
   ELSE
     OPEN p_result FOR
+      WITH under (Id) AS (
+        -- not offered: every passive menu and every active menu beneath one, at any depth
+        SELECT m.Id FROM Menus m WHERE m.IsActive = 0
+        UNION ALL
+        SELECT c.Id FROM Menus c JOIN under u ON c.ParentId = u.Id WHERE c.IsActive = 1
+      )
       SELECT m.Id, m.Name, m.Description, m.Icon, m.Url, m.ParentId, m."Order", m.IsActive, m.IsVisible,
              m.PermissionId, m.CreatedAtUtc, m.UpdatedAtUtc, m.CreatedBy, m.UpdatedBy
         FROM Menus m
@@ -322,6 +335,7 @@ BEGIN
                 AND (ump.ExpiresAt IS NULL OR ump.ExpiresAt > SYS_EXTRACT_UTC(SYSTIMESTAMP))
        ) ov
        WHERE m.IsActive = 1
+         AND m.Id NOT IN (SELECT Id FROM under)
          AND CASE
                WHEN ov.CanView IS NOT NULL THEN ov.CanView                   -- override wins (grant/deny)
                WHEN m.PermissionId IS NULL THEN 1                            -- unguarded menu

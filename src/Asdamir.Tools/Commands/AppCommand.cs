@@ -140,7 +140,7 @@ public static class AppCommand
     /// </summary>
     internal static readonly HashSet<string> FrameworkOwnedTemplates = new(StringComparer.Ordinal)
     {
-        "GatewayAudit", "GatewayAuditTrailController", "GatewayClientSettingsController", "FreeGatewayClientSettingsController",
+        "GatewayAudit", "GatewayAuditExportsController", "ServerExportObserver", "GatewayAuditTrailController", "GatewayClientSettingsController", "FreeGatewayClientSettingsController",
         "GatewayHealthController", "GatewayMenuController", "FreeGatewayMenuController", "GatewayForwardCultureHandler",
         "GatewayLocalizationController", "FreeGatewayLocalizationController", "GatewayBackgroundRunsController",
         "ServerAppUserSessionStore", "ServerAuthEndpoints", "ServerGatewayTokenAuthStateProvider",
@@ -549,6 +549,9 @@ public static class AppCommand
             // entries to AppManagement's central trail (no local table, no read endpoint); a free-mode app
             // keeps them in its own dbo.AuditLog and serves them at gateway/admin/audittrail (added below).
             ($"src/{gatewayProject}/Audit/Audit.cs",                     "GatewayAudit"),
+            // Exports are part of the trail: the Server reports each one (ExportObserver) to this endpoint.
+            ($"src/{gatewayProject}/Controllers/AuditExportsController.cs", "GatewayAuditExportsController"),
+            ($"src/{serverProject}/Auth/ExportObserver.cs",                "ServerExportObserver"),
             ($"src/{gatewayProject}/appsettings.json",                   "GatewayAppsettings"),
             ($"src/{gatewayProject}/Properties/launchSettings.json",     "GatewayLaunchSettings"),
 
@@ -557,6 +560,7 @@ public static class AppCommand
             ($"tests/{serverProject}.Tests/HomePageRenderTests.cs",       "ServerTestsHome"),
             ($"tests/{serverProject}.Tests/Usings.cs",                    "ServerTestsUsings"),
             ($"tests/{serverProject}.Tests/ReadinessTests.cs",            "ServerTestsReadiness"),
+            ($"tests/{serverProject}.Tests/ExportObserverTests.cs",       "ServerTestsExportObserver"),
             ($"tests/{gatewayProject}.Tests/{gatewayProject}.Tests.csproj","GatewayTestsCsproj"),
             ($"tests/{gatewayProject}.Tests/SmokeFactory.cs",             "GatewayTestsSmokeFactory"),
             ($"tests/{gatewayProject}.Tests/HealthEndpointTests.cs",      "GatewayTestsHealth"),

@@ -126,8 +126,8 @@ DECLARE
   END;
 BEGIN
   plan(N'free',     N'Free',     0.00,    0,  N'{"maxUsers":2,"features":["core"]}', 10);
-  plan(N'pro',      N'Pro',      499.00,  14, N'{"maxUsers":10,"features":["core","export","2fa"]}', 20);
-  plan(N'business', N'Business', 1499.00, 14, N'{"maxUsers":50,"features":["core","export","2fa","webhooks","priority_support"]}', 30);
+  plan(N'pro',      N'Standard', 499.00,  14, N'{"maxUsers":10,"features":["core","export","2fa"]}', 20);
+  plan(N'business', N'Plus',     1499.00, 14, N'{"maxUsers":50,"features":["core","export","2fa","webhooks","priority_support"]}', 30);
   DBMS_OUTPUT.PUT_LINE('Free-mode billing schema applied: Plans, BillingAccounts, Subscriptions, Invoices, PaymentMethods, BillingWebhookEvents and the three starter plans.');
 END;
 /

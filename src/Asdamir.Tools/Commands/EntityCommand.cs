@@ -220,6 +220,10 @@ public static class EntityCommand
             TableName = NameHelper.Pluralize(name),      // "Customers"
             OracleTable = OracleNames.Identifier(NameHelper.Pluralize(name)),   // quoted only when Oracle reserves the word
             Namespace = ns,                   // root namespace
+            // The Gateway's audit file knows "what changed" notes since Tools 2.51.0. An app generated before
+            // that (and not upgraded) has no AuditNote: the controller is written without the call, so it compiles.
+            HasAuditNote = File.Exists(Path.Combine(output.FullName, "Audit", "Audit.cs"))
+                && File.ReadAllText(Path.Combine(output.FullName, "Audit", "Audit.cs")).Contains("class AuditNote", StringComparison.Ordinal),
             Fields = fields,
             GeneratedAtUtc = DateTime.UtcNow.ToString("u"),
             // ms precision (…fff) so two entities scaffolded in the same second get distinct, ordered
