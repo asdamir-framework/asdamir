@@ -1544,6 +1544,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#knowing-when-a-grids-data-leaves-igridexportobserver-web-2220" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Knowing when a grid's data leaves (IGridExportObserver, Web 2.22.0)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#file-download-from-a-page-ifiledownloadservice-web-2100" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2203,6 +2214,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#knowing-when-a-grids-data-leaves-igridexportobserver-web-2220" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Knowing when a grid's data leaves (IGridExportObserver, Web 2.22.0)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#file-download-from-a-page-ifiledownloadservice-web-2100" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2813,30 +2835,49 @@ interactive render mode.</p>
 </code></pre></div>
 <p>The host is FluentUI-free, so it works inside a Blazor Web App interactive island and the MAUI Blazor-Hybrid app. <strong>Without a host rendered, <code>ConfirmAsync</code>/<code>ConfirmDangerAsync</code> return <code>false</code></strong> (deny) — a destructive action never proceeds un-confirmed.</p>
 <p><strong>Accessibility.</strong> An <strong>error</strong> toast is rendered with <code>role="alert"</code> (assertive — a screen reader interrupts to announce it); success and info toasts are <code>role="status"</code> (polite). <code>AsdamirModal</code> is a labelled dialog (<code>role="dialog"</code>, <code>aria-modal</code>, <code>aria-labelledby</code> its title): it <strong>takes focus when it opens</strong> and <strong>Escape closes it</strong>, through the same path as the ✕ button and the backdrop click.</p>
+<h3 id="knowing-when-a-grids-data-leaves-igridexportobserver-web-2220">Knowing when a grid's data leaves (<code>IGridExportObserver</code>, Web 2.22.0)<a class="headerlink" href="#knowing-when-a-grids-data-leaves-igridexportobserver-web-2220" title="Permanent link">&para;</a></h3>
+<p><code>AsdamirGrid</code> hands its data to the user in five ways: a copy to the clipboard, a print, and a CSV, Excel or
+PDF file. Register one <code>IGridExportObserver</code> and it is told after each of them — for every grid of the app,
+with nothing to wire on a page:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddScoped</span><span class="o">&lt;</span><span class="n">IGridExportObserver</span><span class="p">,</span><span class="w"> </span><span class="n">MyExportAudit</span><span class="o">&gt;</span><span class="p">();</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="k">public</span><span class="w"> </span><span class="k">sealed</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nf">MyExportAudit</span><span class="p">(</span><span class="n">IMyAuditTrail</span><span class="w"> </span><span class="n">trail</span><span class="p">)</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">IGridExportObserver</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="p">{</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">    </span><span class="k">public</span><span class="w"> </span><span class="n">Task</span><span class="w"> </span><span class="nf">ExportedAsync</span><span class="p">(</span><span class="n">GridExportNotice</span><span class="w"> </span><span class="n">notice</span><span class="p">,</span><span class="w"> </span><span class="n">CancellationToken</span><span class="w"> </span><span class="n">ct</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">)</span>
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="w">        </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">trail</span><span class="p">.</span><span class="n">WriteAsync</span><span class="p">(</span><span class="s">&quot;data.export&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">notice</span><span class="p">.</span><span class="n">FileName</span><span class="p">,</span><span class="w"> </span><span class="n">notice</span><span class="p">.</span><span class="n">Format</span><span class="p">,</span><span class="w"> </span><span class="n">notice</span><span class="p">.</span><span class="n">RowCount</span><span class="p">);</span>
+<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="p">}</span>
+</code></pre></div>
+<p><code>GridExportNotice</code> carries the format (<code>copy</code>, <code>print</code>, <code>csv</code>, <code>excel</code>, <code>pdf</code>), the number of rows handed
+over, the grid's <code>ExportFileName</code>, its sheet name and the exported column titles. The row count is <code>null</code>
+when the file was written by the page's own <code>ExportProvider</code> (server mode): the grid never held those rows.
+The observer is called after the export succeeded and on the server, so the user's browser cannot skip it;
+an export that was refused (too many rows) or failed is not reported. An exception the observer throws is
+logged as a warning and does not undo the export — the data has already left. Optional: with no observer
+registered nothing changes.</p>
 <h3 id="file-download-from-a-page-ifiledownloadservice-web-2100">File download from a page (<code>IFileDownloadService</code>, Web 2.10.0)<a class="headerlink" href="#file-download-from-a-page-ifiledownloadservice-web-2100" title="Permanent link">&para;</a></h3>
 <p>A page of the UI tier fetches a file from its API with the user's token, server side — the browser holds no
 token, so a plain link to the API does not work. <code>IFileDownloadService</code> hands such a file to the browser
 <strong>without holding it in the server's memory</strong>: the content is read a piece at a time and sent over the
 page's circuit as it is read.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>@inject Asdamir.Web.UI.Services.IFileDownloadService Downloads
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>@inject IHttpClientFactory Http
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>@code {
-<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>    private async Task ExportAsync()
-<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>    {
-<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>        // ResponseHeadersRead: without it the HTTP client reads the whole body into memory first.
-<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>        using var response = await Http.CreateClient(&quot;AdminApi&quot;)
-<a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a>            .GetAsync(&quot;gateway/reports/42/export&quot;, HttpCompletionOption.ResponseHeadersRead);
-<a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a>        try
-<a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a>        {
-<a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a>            await Downloads.DownloadAsync(response, fallbackFileName: &quot;report.csv&quot;);
-<a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a>        }
-<a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a>        catch (FileDownloadException ex)
-<a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a>        {
-<a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a>            // nothing was saved; ex.Message says why
-<a id="__codelineno-10-17" name="__codelineno-10-17" href="#__codelineno-10-17"></a>        }
-<a id="__codelineno-10-18" name="__codelineno-10-18" href="#__codelineno-10-18"></a>    }
-<a id="__codelineno-10-19" name="__codelineno-10-19" href="#__codelineno-10-19"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>@inject Asdamir.Web.UI.Services.IFileDownloadService Downloads
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>@inject IHttpClientFactory Http
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>@code {
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>    private async Task ExportAsync()
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>    {
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>        // ResponseHeadersRead: without it the HTTP client reads the whole body into memory first.
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a>        using var response = await Http.CreateClient(&quot;AdminApi&quot;)
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a>            .GetAsync(&quot;gateway/reports/42/export&quot;, HttpCompletionOption.ResponseHeadersRead);
+<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a>        try
+<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a>        {
+<a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a>            await Downloads.DownloadAsync(response, fallbackFileName: &quot;report.csv&quot;);
+<a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a>        }
+<a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a>        catch (FileDownloadException ex)
+<a id="__codelineno-11-15" name="__codelineno-11-15" href="#__codelineno-11-15"></a>        {
+<a id="__codelineno-11-16" name="__codelineno-11-16" href="#__codelineno-11-16"></a>            // nothing was saved; ex.Message says why
+<a id="__codelineno-11-17" name="__codelineno-11-17" href="#__codelineno-11-17"></a>        }
+<a id="__codelineno-11-18" name="__codelineno-11-18" href="#__codelineno-11-18"></a>    }
+<a id="__codelineno-11-19" name="__codelineno-11-19" href="#__codelineno-11-19"></a>}
 </code></pre></div>
 <table>
 <thead>
@@ -2894,25 +2935,25 @@ and 200 MB (refused) — where exactly was not measured.</p>
 <h3 id="producing-the-file-in-the-api-tabularexport-data-270">Producing the file in the API (<code>TabularExport</code>, Data 2.7.0+)<a class="headerlink" href="#producing-the-file-in-the-api-tabularexport-data-270" title="Permanent link">&para;</a></h3>
 <p>The file a page downloads is produced where the data is — in the API tier. <code>Asdamir.Data.Export.TabularExport</code>
 writes rows straight into the answer, as CSV or as an Excel workbook:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="na">[HttpGet(&quot;gateway/orders/export&quot;)]</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="k">public</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="n">Task</span><span class="w"> </span><span class="nf">Export</span><span class="p">([</span><span class="n">FromQuery</span><span class="p">]</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="n">format</span><span class="p">,</span><span class="w"> </span><span class="n">CancellationToken</span><span class="w"> </span><span class="n">ct</span><span class="p">)</span>
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="p">{</span>
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">    </span><span class="kt">string</span><span class="p">[]</span><span class="w"> </span><span class="n">headers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s">&quot;No&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Customer&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Total&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Created&quot;</span><span class="p">];</span>
-<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">    </span><span class="n">IAsyncEnumerable</span><span class="o">&lt;</span><span class="n">IReadOnlyList</span><span class="o">&lt;</span><span class="kt">object?</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">_orders</span><span class="p">.</span><span class="n">StreamForExportAsync</span><span class="p">(</span><span class="n">ct</span><span class="p">);</span><span class="w">   </span><span class="c1">// read as it is written</span>
-<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>
-<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">format</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">&quot;xlsx&quot;</span><span class="p">)</span>
-<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="w">    </span><span class="p">{</span>
-<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a><span class="w">        </span><span class="n">Response</span><span class="p">.</span><span class="n">ContentType</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TabularExport</span><span class="p">.</span><span class="n">ExcelContentType</span><span class="p">;</span>
-<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a><span class="w">        </span><span class="n">Response</span><span class="p">.</span><span class="n">Headers</span><span class="p">.</span><span class="n">ContentDisposition</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TabularExport</span><span class="p">.</span><span class="n">ContentDisposition</span><span class="p">(</span><span class="s">&quot;Orders.xlsx&quot;</span><span class="p">);</span>
-<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a><span class="w">        </span><span class="k">await</span><span class="w"> </span><span class="n">TabularExport</span><span class="p">.</span><span class="n">WriteExcelAsync</span><span class="p">(</span><span class="n">Response</span><span class="p">.</span><span class="n">Body</span><span class="p">,</span><span class="w"> </span><span class="n">headers</span><span class="p">,</span><span class="w"> </span><span class="n">rows</span><span class="p">,</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">ExcelExportOptions</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">SheetName</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;Orders&quot;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="n">ct</span><span class="p">);</span>
-<a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a><span class="w">    </span><span class="k">else</span>
-<a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a><span class="w">    </span><span class="p">{</span>
-<a id="__codelineno-11-15" name="__codelineno-11-15" href="#__codelineno-11-15"></a><span class="w">        </span><span class="n">Response</span><span class="p">.</span><span class="n">ContentType</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TabularExport</span><span class="p">.</span><span class="n">CsvContentType</span><span class="p">;</span>
-<a id="__codelineno-11-16" name="__codelineno-11-16" href="#__codelineno-11-16"></a><span class="w">        </span><span class="n">Response</span><span class="p">.</span><span class="n">Headers</span><span class="p">.</span><span class="n">ContentDisposition</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TabularExport</span><span class="p">.</span><span class="n">ContentDisposition</span><span class="p">(</span><span class="s">&quot;Orders.csv&quot;</span><span class="p">);</span>
-<a id="__codelineno-11-17" name="__codelineno-11-17" href="#__codelineno-11-17"></a><span class="w">        </span><span class="k">await</span><span class="w"> </span><span class="n">TabularExport</span><span class="p">.</span><span class="n">WriteCsvAsync</span><span class="p">(</span><span class="n">Response</span><span class="p">.</span><span class="n">Body</span><span class="p">,</span><span class="w"> </span><span class="n">headers</span><span class="p">,</span><span class="w"> </span><span class="n">rows</span><span class="p">,</span><span class="w"> </span><span class="n">ct</span><span class="p">);</span>
-<a id="__codelineno-11-18" name="__codelineno-11-18" href="#__codelineno-11-18"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-11-19" name="__codelineno-11-19" href="#__codelineno-11-19"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="na">[HttpGet(&quot;gateway/orders/export&quot;)]</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="k">public</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="n">Task</span><span class="w"> </span><span class="nf">Export</span><span class="p">([</span><span class="n">FromQuery</span><span class="p">]</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="n">format</span><span class="p">,</span><span class="w"> </span><span class="n">CancellationToken</span><span class="w"> </span><span class="n">ct</span><span class="p">)</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="p">{</span>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="w">    </span><span class="kt">string</span><span class="p">[]</span><span class="w"> </span><span class="n">headers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s">&quot;No&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Customer&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Total&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Created&quot;</span><span class="p">];</span>
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="w">    </span><span class="n">IAsyncEnumerable</span><span class="o">&lt;</span><span class="n">IReadOnlyList</span><span class="o">&lt;</span><span class="kt">object?</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">_orders</span><span class="p">.</span><span class="n">StreamForExportAsync</span><span class="p">(</span><span class="n">ct</span><span class="p">);</span><span class="w">   </span><span class="c1">// read as it is written</span>
+<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a>
+<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">format</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">&quot;xlsx&quot;</span><span class="p">)</span>
+<a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a><span class="w">        </span><span class="n">Response</span><span class="p">.</span><span class="n">ContentType</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TabularExport</span><span class="p">.</span><span class="n">ExcelContentType</span><span class="p">;</span>
+<a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a><span class="w">        </span><span class="n">Response</span><span class="p">.</span><span class="n">Headers</span><span class="p">.</span><span class="n">ContentDisposition</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TabularExport</span><span class="p">.</span><span class="n">ContentDisposition</span><span class="p">(</span><span class="s">&quot;Orders.xlsx&quot;</span><span class="p">);</span>
+<a id="__codelineno-12-11" name="__codelineno-12-11" href="#__codelineno-12-11"></a><span class="w">        </span><span class="k">await</span><span class="w"> </span><span class="n">TabularExport</span><span class="p">.</span><span class="n">WriteExcelAsync</span><span class="p">(</span><span class="n">Response</span><span class="p">.</span><span class="n">Body</span><span class="p">,</span><span class="w"> </span><span class="n">headers</span><span class="p">,</span><span class="w"> </span><span class="n">rows</span><span class="p">,</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">ExcelExportOptions</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">SheetName</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;Orders&quot;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="n">ct</span><span class="p">);</span>
+<a id="__codelineno-12-12" name="__codelineno-12-12" href="#__codelineno-12-12"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-12-13" name="__codelineno-12-13" href="#__codelineno-12-13"></a><span class="w">    </span><span class="k">else</span>
+<a id="__codelineno-12-14" name="__codelineno-12-14" href="#__codelineno-12-14"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-12-15" name="__codelineno-12-15" href="#__codelineno-12-15"></a><span class="w">        </span><span class="n">Response</span><span class="p">.</span><span class="n">ContentType</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TabularExport</span><span class="p">.</span><span class="n">CsvContentType</span><span class="p">;</span>
+<a id="__codelineno-12-16" name="__codelineno-12-16" href="#__codelineno-12-16"></a><span class="w">        </span><span class="n">Response</span><span class="p">.</span><span class="n">Headers</span><span class="p">.</span><span class="n">ContentDisposition</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TabularExport</span><span class="p">.</span><span class="n">ContentDisposition</span><span class="p">(</span><span class="s">&quot;Orders.csv&quot;</span><span class="p">);</span>
+<a id="__codelineno-12-17" name="__codelineno-12-17" href="#__codelineno-12-17"></a><span class="w">        </span><span class="k">await</span><span class="w"> </span><span class="n">TabularExport</span><span class="p">.</span><span class="n">WriteCsvAsync</span><span class="p">(</span><span class="n">Response</span><span class="p">.</span><span class="n">Body</span><span class="p">,</span><span class="w"> </span><span class="n">headers</span><span class="p">,</span><span class="w"> </span><span class="n">rows</span><span class="p">,</span><span class="w"> </span><span class="n">ct</span><span class="p">);</span>
+<a id="__codelineno-12-18" name="__codelineno-12-18" href="#__codelineno-12-18"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-12-19" name="__codelineno-12-19" href="#__codelineno-12-19"></a><span class="p">}</span>
 </code></pre></div>
 <table>
 <thead>
@@ -2982,10 +3023,10 @@ a name used twice gets " (2)".</p>
 <h3 id="a-cell-with-markup-a-status-pill-a-link-asdamirgridcolumntemplate-web-2160">A cell with markup — a status pill, a link (<code>AsdamirGridColumn.Template</code>, Web 2.16.0)<a class="headerlink" href="#a-cell-with-markup-a-status-pill-a-link-asdamirgridcolumntemplate-web-2160" title="Permanent link">&para;</a></h3>
 <p>Export, copy and print exist only on a grid with <code>Columns</code>: they read each column's <code>Value</code>. A cell that needs
 more than text sets the column's <code>Template</code>; the data stays <code>Value</code>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>new() { Title = L[&quot;Field.Run.Status&quot;], Value = r =&gt; r.Status, Sortable = true, SortKey = &quot;status&quot;,
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>        Template = r =&gt; @&lt;span class=&quot;asd-pill @(r.Failed ? &quot;err&quot; : &quot;ok&quot;)&quot;&gt;@L[$&quot;Run.Status.{r.Status}&quot;]&lt;/span&gt; },
-<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>new() { Title = L[&quot;Field.Run.File&quot;], Value = r =&gt; r.FileName,
-<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>        Template = r =&gt; @&lt;a href=&quot;@($&quot;/runs/{r.Id}&quot;)&quot;&gt;@r.FileName&lt;/a&gt; },
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>new() { Title = L[&quot;Field.Run.Status&quot;], Value = r =&gt; r.Status, Sortable = true, SortKey = &quot;status&quot;,
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>        Template = r =&gt; @&lt;span class=&quot;asd-pill @(r.Failed ? &quot;err&quot; : &quot;ok&quot;)&quot;&gt;@L[$&quot;Run.Status.{r.Status}&quot;]&lt;/span&gt; },
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>new() { Title = L[&quot;Field.Run.File&quot;], Value = r =&gt; r.FileName,
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>        Template = r =&gt; @&lt;a href=&quot;@($&quot;/runs/{r.Id}&quot;)&quot;&gt;@r.FileName&lt;/a&gt; },
 </code></pre></div>
 <ul>
 <li>The template decides only how the cell <strong>looks</strong>. Search, sort, CSV / Excel / PDF, copy and print use
@@ -3006,33 +3047,33 @@ more than text sets the column's <code>Template</code>; the data stays <code>Val
 <h3 id="a-grid-over-an-api-result-asdamirgrid-server-mode-web-2140-copy-and-print-web-2150">A grid over an API result (<code>AsdamirGrid</code> server mode, Web 2.14.0; copy and print, Web 2.15.0)<a class="headerlink" href="#a-grid-over-an-api-result-asdamirgrid-server-mode-web-2140-copy-and-print-web-2150" title="Permanent link">&para;</a></h3>
 <p><code>Items</code> holds every row in memory. For a list read from an API page by page, give the grid an
 <code>ItemsProvider</code> instead: it asks for <strong>one page at a time</strong> and shows that page and the total.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>&lt;AsdamirGrid @ref=&quot;_grid&quot; TItem=&quot;OrderRow&quot; ItemsProvider=&quot;LoadAsync&quot; ExportProvider=&quot;ExportAsync&quot;
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>             PageSize=&quot;25&quot; ShowExport=&quot;true&quot; Columns=&quot;_columns&quot; /&gt;
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>@code {
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>    private AsdamirGrid&lt;OrderRow&gt;? _grid;
-<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>    private readonly List&lt;AsdamirGridColumn&lt;OrderRow&gt;&gt; _columns =
-<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>    [
-<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a>        new() { Title = L[&quot;Field.Order.No&quot;], Value = o =&gt; o.No, Sortable = true, SortKey = &quot;no&quot; },
-<a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a>        new() { Title = L[&quot;Field.Order.Total&quot;], Value = o =&gt; o.Total, Sortable = true, SortKey = &quot;total&quot; },
-<a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a>    ];
-<a id="__codelineno-13-11" name="__codelineno-13-11" href="#__codelineno-13-11"></a>
-<a id="__codelineno-13-12" name="__codelineno-13-12" href="#__codelineno-13-12"></a>    // GridRequest: Offset, Count, Search, SortKey, SortDescending — map SortKey to a column; never interpolate it.
-<a id="__codelineno-13-13" name="__codelineno-13-13" href="#__codelineno-13-13"></a>    private async Task&lt;GridPage&lt;OrderRow&gt;&gt; LoadAsync(GridRequest r, CancellationToken ct)
-<a id="__codelineno-13-14" name="__codelineno-13-14" href="#__codelineno-13-14"></a>    {
-<a id="__codelineno-13-15" name="__codelineno-13-15" href="#__codelineno-13-15"></a>        var page = await Api.GetOrdersAsync(r.Offset, r.Count, r.Search, r.SortKey, r.SortDescending, ct);
-<a id="__codelineno-13-16" name="__codelineno-13-16" href="#__codelineno-13-16"></a>        return new GridPage&lt;OrderRow&gt;(page.Rows, page.Total);
-<a id="__codelineno-13-17" name="__codelineno-13-17" href="#__codelineno-13-17"></a>    }
-<a id="__codelineno-13-18" name="__codelineno-13-18" href="#__codelineno-13-18"></a>
-<a id="__codelineno-13-19" name="__codelineno-13-19" href="#__codelineno-13-19"></a>    // The WHOLE result under the current search and sort, written by the API with TabularExport.
-<a id="__codelineno-13-20" name="__codelineno-13-20" href="#__codelineno-13-20"></a>    private async Task&lt;GridExportFile&gt; ExportAsync(GridExportRequest r, CancellationToken ct)
-<a id="__codelineno-13-21" name="__codelineno-13-21" href="#__codelineno-13-21"></a>    {
-<a id="__codelineno-13-22" name="__codelineno-13-22" href="#__codelineno-13-22"></a>        var response = await Api.ExportOrdersAsync(r.Format, r.Search, r.SortKey, r.SortDescending, ct);
-<a id="__codelineno-13-23" name="__codelineno-13-23" href="#__codelineno-13-23"></a>        if (response.StatusCode == HttpStatusCode.RequestEntityTooLarge) throw new GridExportTooLargeException();
-<a id="__codelineno-13-24" name="__codelineno-13-24" href="#__codelineno-13-24"></a>        return new GridExportFile(await response.Content.ReadAsStreamAsync(ct), r.Format == GridExportFormat.Excel ? &quot;Orders.xlsx&quot; : &quot;Orders.csv&quot;,
-<a id="__codelineno-13-25" name="__codelineno-13-25" href="#__codelineno-13-25"></a>            response.Content.Headers.ContentType?.ToString() ?? &quot;application/octet-stream&quot;);
-<a id="__codelineno-13-26" name="__codelineno-13-26" href="#__codelineno-13-26"></a>    }
-<a id="__codelineno-13-27" name="__codelineno-13-27" href="#__codelineno-13-27"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>&lt;AsdamirGrid @ref=&quot;_grid&quot; TItem=&quot;OrderRow&quot; ItemsProvider=&quot;LoadAsync&quot; ExportProvider=&quot;ExportAsync&quot;
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>             PageSize=&quot;25&quot; ShowExport=&quot;true&quot; Columns=&quot;_columns&quot; /&gt;
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>@code {
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>    private AsdamirGrid&lt;OrderRow&gt;? _grid;
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>    private readonly List&lt;AsdamirGridColumn&lt;OrderRow&gt;&gt; _columns =
+<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>    [
+<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>        new() { Title = L[&quot;Field.Order.No&quot;], Value = o =&gt; o.No, Sortable = true, SortKey = &quot;no&quot; },
+<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a>        new() { Title = L[&quot;Field.Order.Total&quot;], Value = o =&gt; o.Total, Sortable = true, SortKey = &quot;total&quot; },
+<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a>    ];
+<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a>
+<a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a>    // GridRequest: Offset, Count, Search, SortKey, SortDescending — map SortKey to a column; never interpolate it.
+<a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a>    private async Task&lt;GridPage&lt;OrderRow&gt;&gt; LoadAsync(GridRequest r, CancellationToken ct)
+<a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a>    {
+<a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a>        var page = await Api.GetOrdersAsync(r.Offset, r.Count, r.Search, r.SortKey, r.SortDescending, ct);
+<a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a>        return new GridPage&lt;OrderRow&gt;(page.Rows, page.Total);
+<a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a>    }
+<a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a>
+<a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a>    // The WHOLE result under the current search and sort, written by the API with TabularExport.
+<a id="__codelineno-14-20" name="__codelineno-14-20" href="#__codelineno-14-20"></a>    private async Task&lt;GridExportFile&gt; ExportAsync(GridExportRequest r, CancellationToken ct)
+<a id="__codelineno-14-21" name="__codelineno-14-21" href="#__codelineno-14-21"></a>    {
+<a id="__codelineno-14-22" name="__codelineno-14-22" href="#__codelineno-14-22"></a>        var response = await Api.ExportOrdersAsync(r.Format, r.Search, r.SortKey, r.SortDescending, ct);
+<a id="__codelineno-14-23" name="__codelineno-14-23" href="#__codelineno-14-23"></a>        if (response.StatusCode == HttpStatusCode.RequestEntityTooLarge) throw new GridExportTooLargeException();
+<a id="__codelineno-14-24" name="__codelineno-14-24" href="#__codelineno-14-24"></a>        return new GridExportFile(await response.Content.ReadAsStreamAsync(ct), r.Format == GridExportFormat.Excel ? &quot;Orders.xlsx&quot; : &quot;Orders.csv&quot;,
+<a id="__codelineno-14-25" name="__codelineno-14-25" href="#__codelineno-14-25"></a>            response.Content.Headers.ContentType?.ToString() ?? &quot;application/octet-stream&quot;);
+<a id="__codelineno-14-26" name="__codelineno-14-26" href="#__codelineno-14-26"></a>    }
+<a id="__codelineno-14-27" name="__codelineno-14-27" href="#__codelineno-14-27"></a>}
 </code></pre></div>
 <ul>
 <li>Paging, search and sort go to the provider. Search waits <code>SearchDelay</code> (300 ms) after the last keystroke, and
@@ -3093,18 +3134,18 @@ the selected file and drop it when it is removed, show a busy state, build the m
 answer, empty the picker after an accepted upload and keep the file after a refused one, and remove the last
 message when another file is chosen. <code>AsdamirFileUpload</code> does all of them except one — <strong>what the answer
 means stays with the page</strong>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>&lt;AsdamirFileUpload Url=&quot;api/statements&quot;
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>                   ClientFactory=&quot;AuthedApiAsync&quot;
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>                   MaxFileSize=&quot;20_000_000&quot; Accept=&quot;.csv,.xlsx&quot;
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>                   Fields=&quot;@(new Dictionary&lt;string, string&gt; { [&quot;source&quot;] = _source })&quot;
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>                   CanUpload=&quot;@(() =&gt; _source is null ? L[&quot;Upload.ChooseSource&quot;].Value : null)&quot;
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>                   OnResponse=&quot;ReadAnswerAsync&quot;
-<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>                   OnSelectionChanged=&quot;@(_ =&gt; _result = null)&quot; /&gt;
-<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>
-<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a>@code {
-<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a>    private async Task ReadAnswerAsync(HttpResponseMessage response)
-<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a>        =&gt; _result = response.IsSuccessStatusCode ? L[&quot;Upload.Accepted&quot;].Value : await response.ToUserMessageAsync(L);
-<a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>&lt;AsdamirFileUpload Url=&quot;api/statements&quot;
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>                   ClientFactory=&quot;AuthedApiAsync&quot;
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>                   MaxFileSize=&quot;20_000_000&quot; Accept=&quot;.csv,.xlsx&quot;
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>                   Fields=&quot;@(new Dictionary&lt;string, string&gt; { [&quot;source&quot;] = _source })&quot;
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>                   CanUpload=&quot;@(() =&gt; _source is null ? L[&quot;Upload.ChooseSource&quot;].Value : null)&quot;
+<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>                   OnResponse=&quot;ReadAnswerAsync&quot;
+<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>                   OnSelectionChanged=&quot;@(_ =&gt; _result = null)&quot; /&gt;
+<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a>
+<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a>@code {
+<a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a>    private async Task ReadAnswerAsync(HttpResponseMessage response)
+<a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a>        =&gt; _result = response.IsSuccessStatusCode ? L[&quot;Upload.Accepted&quot;].Value : await response.ToUserMessageAsync(L);
+<a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a>}
 </code></pre></div>
 <table>
 <thead>
@@ -3227,14 +3268,14 @@ view, a filter. A grid title Excel cannot use as a sheet name (more than 31 char
 <code>DateTimeOffset</code> is a date in UTC. The rows are those the grid holds; the file is built in memory.</p>
 <p><code>AsdamirGrid</code>'s Copy / Print / Download actions load the package's own ES module, <code>_content/Asdamir.Web/js/asdamir-grid.js</code>, on first use (an export click — never at render). A host therefore needs <strong>no script tag and no global functions</strong> for the grid; the module is a real file served under <code>script-src 'self'</code>, so it works under an enforced CSP. The other package scripts live beside it under <code>_content/Asdamir.Web/js/</code> — including <code>auth-guard.js</code>, the back-button guard imported by <code>AuthenticationGuard</code>.</p>
 <h3 id="signature-pad-asdamirsignaturepad">Signature pad (<code>AsdamirSignaturePad</code>)<a class="headerlink" href="#signature-pad-asdamirsignaturepad" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>&lt;AsdamirSignaturePad OnSignatureValidated=&quot;OnSigned&quot; /&gt;
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>@code {
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>    private void OnSigned(AsdamirSignaturePad.SignatureValidationResult r)
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>    {
-<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>        // r.SignerName, r.SignerTitle, r.SignerOrganization, r.SignatureDate, r.Purpose, r.StrokeCount
-<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>    }
-<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>&lt;AsdamirSignaturePad OnSignatureValidated=&quot;OnSigned&quot; /&gt;
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>@code {
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>    private void OnSigned(AsdamirSignaturePad.SignatureValidationResult r)
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>    {
+<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>        // r.SignerName, r.SignerTitle, r.SignerOrganization, r.SignatureDate, r.Purpose, r.StrokeCount
+<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a>    }
+<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a>}
 </code></pre></div>
 <p>The pad draws with mouse, pen or touch and keeps the signature as <strong>strokes</strong>, not pixels: undo and redo are exact, the SVG export is real vector paths, and the drawing survives the fullscreen toggle. <strong>PNG</strong> and <strong>SVG</strong> export the signature alone on a white background; <strong>PDF</strong> is a one-page A4 document with the signature and, when filled in, the signer / title / organization / date / purpose lines beneath it (rendered by the browser, so non-Latin names come out right). <em>Validate &amp; Save</em> asks for the signer's details, downloads that PDF and raises <code>OnSignatureValidated</code>. Templates are stored in the browser's <code>localStorage</code> — they are a per-browser convenience, not server data.</p>
 <p>Like the grid, the pad imports its own module — <code>_content/Asdamir.Web/js/asdamir-signature.js</code> — so a host needs <strong>no script tag</strong>, and it runs under an enforced <code>script-src 'self'</code>. <code>AsdamirRetryMonitor</code>'s and <code>SecurityDashboard</code>'s export buttons use the same mechanism (<code>asdamir-download.js</code>).</p>
@@ -3242,17 +3283,17 @@ view, a filter. A grid title Excel cannot use as a sheet name (more than 31 char
 <p>A drawn signature is an image of a gesture. It is <strong>not</strong> an electronic signature in the legal sense — nothing here binds it to a document or proves who drew it. Use it where a visual acknowledgement is enough.</p>
 </blockquote>
 <h3 id="charts-asdamirchart">Charts (<code>AsdamirChart</code>)<a class="headerlink" href="#charts-asdamirchart" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>&lt;AsdamirChart TItem=&quot;Sale&quot; Series=&quot;_series&quot; Title=&quot;Sales&quot; Height=&quot;320px&quot;
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>              Options=&quot;@(new AsdamirChart&lt;Sale&gt;.ChartOptions { DefaultType = AsdamirChart&lt;Sale&gt;.ChartType.Bar })&quot; /&gt;
-<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>
-<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>@code {
-<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>    private sealed record Sale(string Month, double Amount);
-<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>
-<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a>    private readonly List&lt;AsdamirChart&lt;Sale&gt;.ChartSeries&lt;Sale&gt;&gt; _series =
-<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a>    [
-<a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a>        new() { Name = &quot;Revenue&quot;, Data = [new(&quot;Jan&quot;, 120), new(&quot;Feb&quot;, 340)], XSelector = s =&gt; s.Month, YSelector = s =&gt; s.Amount },
-<a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a>    ];
-<a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>&lt;AsdamirChart TItem=&quot;Sale&quot; Series=&quot;_series&quot; Title=&quot;Sales&quot; Height=&quot;320px&quot;
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>              Options=&quot;@(new AsdamirChart&lt;Sale&gt;.ChartOptions { DefaultType = AsdamirChart&lt;Sale&gt;.ChartType.Bar })&quot; /&gt;
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>@code {
+<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>    private sealed record Sale(string Month, double Amount);
+<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a>
+<a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a>    private readonly List&lt;AsdamirChart&lt;Sale&gt;.ChartSeries&lt;Sale&gt;&gt; _series =
+<a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a>    [
+<a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a>        new() { Name = &quot;Revenue&quot;, Data = [new(&quot;Jan&quot;, 120), new(&quot;Feb&quot;, 340)], XSelector = s =&gt; s.Month, YSelector = s =&gt; s.Amount },
+<a id="__codelineno-17-10" name="__codelineno-17-10" href="#__codelineno-17-10"></a>    ];
+<a id="__codelineno-17-11" name="__codelineno-17-11" href="#__codelineno-17-11"></a>}
 </code></pre></div>
 <p>The package <strong>bundles Chart.js</strong> (v4.4.9, MIT — see <code>_content/Asdamir.Web/js/THIRD-PARTY-NOTICES.txt</code>) and the component loads it through its own module, <code>_content/Asdamir.Web/js/asdamir-chart.js</code>, from your application's origin. A host needs <strong>no script tag and no CDN allowance</strong>, and it works under an enforced <code>script-src 'self'</code>. If the library cannot be loaded the component shows an error note with a <em>Retry</em> button rather than an empty box.</p>
 <p><strong>Date axes.</strong> With <code>UseTimeScale = true</code> the X values are sent as labels formatted with <code>DateFormat</code> (default <code>MMM dd</code>, current culture) on a category axis — evenly spaced points, in the order given. A proportional time axis needs a Chart.js date-adapter library, which the package does not carry.</p>
@@ -3261,12 +3302,12 @@ view, a filter. A grid title Excel cannot use as a sheet name (more than 31 char
 application's language when the host registers a component localizer — <code>asdamir new app</code> does (Tools 2.1.5+) —
 and in English otherwise. See <a href="../fundamentals/localization/#text-of-the-frameworks-own-components">Localization → Text of the framework's own components</a>.</p>
 <h3 id="barcode-scanner-asdamirbarcodescanner">Barcode scanner (<code>AsdamirBarcodeScanner</code>)<a class="headerlink" href="#barcode-scanner-asdamirbarcodescanner" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>&lt;AsdamirBarcodeScanner OnDetected=&quot;OnCode&quot; OnError=&quot;OnScannerError&quot; /&gt;
-<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>
-<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>@code {
-<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>    private void OnCode(string code) { /* look the item up */ }
-<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>    private void OnScannerError(string reason) { /* denied | nocamera | unsupported | library | failed */ }
-<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>&lt;AsdamirBarcodeScanner OnDetected=&quot;OnCode&quot; OnError=&quot;OnScannerError&quot; /&gt;
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>@code {
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a>    private void OnCode(string code) { /* look the item up */ }
+<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a>    private void OnScannerError(string reason) { /* denied | nocamera | unsupported | library | failed */ }
+<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a>}
 </code></pre></div>
 <p>The package <strong>bundles the Quagga reader</strong> (v0.12.1, MIT — see <code>_content/Asdamir.Web/js/THIRD-PARTY-NOTICES.txt</code>) and the component loads it through its own module, <code>_content/Asdamir.Web/js/asdamir-barcode.js</code>, from your application's origin. A host needs <strong>no script tag</strong>, and it works under an enforced <code>script-src 'self'</code>.</p>
 <table>
@@ -3305,17 +3346,17 @@ and in English otherwise. See <a href="../fundamentals/localization/#text-of-the
 <li>1D barcodes only — no QR codes.</li>
 </ul>
 <h3 id="text-recognition-asdamirocrscanner">Text recognition (<code>AsdamirOcrScanner</code>)<a class="headerlink" href="#text-recognition-asdamirocrscanner" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>&lt;AsdamirOcrScanner Language=&quot;tur&quot; OnTextExtracted=&quot;OnText&quot; OnError=&quot;OnOcrError&quot; /&gt;
-<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>
-<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>@code {
-<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a>    private void OnText(string text) { /* use the recognised text */ }
-<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a>    private void OnOcrError(string reason) { /* policy | engine | filetype | filesize | upload | denied | nocamera | unsupported | failed */ }
-<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>&lt;AsdamirOcrScanner Language=&quot;tur&quot; OnTextExtracted=&quot;OnText&quot; OnError=&quot;OnOcrError&quot; /&gt;
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>
+<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>@code {
+<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>    private void OnText(string text) { /* use the recognised text */ }
+<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a>    private void OnOcrError(string reason) { /* policy | engine | filetype | filesize | upload | denied | nocamera | unsupported | failed */ }
+<a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a>}
 </code></pre></div>
 <p>The user picks an image (PNG, JPEG, BMP, GIF or WebP, up to 10 MB) or photographs a document with the device's camera, presses <em>Read text</em>, and gets the text, the lines with their confidence and position, and a JSON export.</p>
 <p><strong>Recognition runs in the browser.</strong> The package bundles Tesseract.js 7.0.0, its WebAssembly engine and the language data (Apache-2.0 — see <code>_content/Asdamir.Web/js/THIRD-PARTY-NOTICES.txt</code>) under <code>_content/Asdamir.Web/js/ocr/</code>, and the component loads them from your application's origin. Nothing is fetched from a CDN and <strong>the image is not sent to a recognition service</strong>. (Like any file chosen in a Blazor Server app, the image does travel to your own server — that is how <code>OnImageProcessed</code> can hand you its bytes.)</p>
 <p><strong>Your script policy must allow WebAssembly.</strong> The engine is a WebAssembly module, which a Content-Security-Policy has to permit explicitly: add <strong><code>'wasm-unsafe-eval'</code></strong> to <code>script-src</code>. Despite the name it allows compiling WebAssembly only — it does <strong>not</strong> allow <code>eval()</code> or running strings as script. Apps generated by <code>asdamir new app</code> (Tools 2.1.3 and later) carry it; in an app generated earlier, add it to the policy in the Server's <code>Program.cs</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>script-src &#39;self&#39; &#39;nonce-…&#39; &#39;wasm-unsafe-eval&#39;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>script-src &#39;self&#39; &#39;nonce-…&#39; &#39;wasm-unsafe-eval&#39;
 </code></pre></div>
 <p>Without it the component does not hang: it shows a message naming the missing directive and raises <code>OnError("policy")</code>.</p>
 <table>
@@ -3439,11 +3480,11 @@ and in English otherwise. See <a href="../fundamentals/localization/#text-of-the
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>&lt;AsdamirTextInput @bind-Value=&quot;model.Code&quot;
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>                  Label=&quot;@L[&quot;Field.Order.Code&quot;]&quot;
-<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>                  MaxLength=&quot;12&quot;
-<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a>                  AllowedCharacter=&quot;ch =&gt; char.IsLetterOrDigit(ch)&quot;
-<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a>                  autocomplete=&quot;off&quot; /&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>&lt;AsdamirTextInput @bind-Value=&quot;model.Code&quot;
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>                  Label=&quot;@L[&quot;Field.Order.Code&quot;]&quot;
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>                  MaxLength=&quot;12&quot;
+<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a>                  AllowedCharacter=&quot;ch =&gt; char.IsLetterOrDigit(ch)&quot;
+<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a>                  autocomplete=&quot;off&quot; /&gt;
 </code></pre></div>
 <h3 id="asdamirnumberinputtvalue"><code>AsdamirNumberInput&lt;TValue&gt;</code><a class="headerlink" href="#asdamirnumberinputtvalue" title="Permanent link">&para;</a></h3>
 <p><code>TValue</code> is constrained to <code>decimal</code> / <code>int</code> / <code>long</code> (nullable variants allowed). <strong><code>double</code>/<code>float</code> are rejected at runtime</strong> with a clear <code>NotSupportedException</code> — binary floating point cannot represent decimal money exactly, and exact decimal capture is the whole point of a numeric entry field.</p>
@@ -3531,9 +3572,9 @@ and in English otherwise. See <a href="../fundamentals/localization/#text-of-the
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>&lt;AsdamirNumberInput TValue=&quot;decimal&quot; @bind-Value=&quot;model.UnitPrice&quot;
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>                    Label=&quot;@L[&quot;Field.OrderItem.UnitPrice&quot;]&quot;
-<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>                    Decimals=&quot;2&quot; Min=&quot;0&quot; MaxIntegerDigits=&quot;9&quot; /&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>&lt;AsdamirNumberInput TValue=&quot;decimal&quot; @bind-Value=&quot;model.UnitPrice&quot;
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>                    Label=&quot;@L[&quot;Field.OrderItem.UnitPrice&quot;]&quot;
+<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>                    Decimals=&quot;2&quot; Min=&quot;0&quot; MaxIntegerDigits=&quot;9&quot; /&gt;
 </code></pre></div>
 <p><strong>Why <code>type="text"</code> + <code>inputmode="decimal"</code>, NOT <code>type="number"</code>.</strong> A native <code>type="number"</code> input (1) reinterprets the decimal separator per the <strong>browser's</strong> locale, not the app culture — a <code>tr-TR</code> user typing <code>1234,56</code> against an <code>en-US</code> browser silently loses the fraction; (2) ignores <code>maxlength</code>; (3) lets the <strong>mouse wheel</strong> change the value; (4) accepts <code>e</code>/<code>+</code>/<code>-</code> and scientific notation. <code>AsdamirNumberInput</code> instead uses <code>type="text"</code> + <code>inputmode="decimal"</code> (mobile numeric keypad) and a controlled, <strong>culture-aware</strong> parse/format we own: the decimal separator comes from <code>CultureInfo.CurrentCulture.NumberFormat</code>, the group separator is tolerated on parse, and the wheel is neutralized with Blazor's <code>@onwheel:preventDefault</code> (an attribute directive, not inline JS — no CSP concern). Filtering covers <strong>both</strong> typing and paste/IME so a pasted <code>$1,299.99</code> (or an IME commit) is sanitized the same as keystrokes.</p>
 <p><strong>Why these are not FluentUI wrappers (isolation).</strong> Both components carry <strong>zero</strong> <code>Microsoft.FluentUI.*</code> references — they render a native <code>&lt;input&gt;</code> and read only the shared <code>--asd-*</code> / Fluent-2 design tokens. The goal is to let consumer code (generated apps, AppManagement pages) bind to a framework field <strong>without</strong> taking a dependency on the FluentUI component API, so the FluentUI surface can evolve (or be swapped) behind the framework boundary without touching every page. Visually they sit alongside the FluentUI fields unchanged: same tokens, same focus ring/hover, same error treatment, same label alignment.</p>
