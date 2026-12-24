@@ -63,6 +63,11 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
   `AsdamirNumberInput`, `AsdamirTextArea`, `AsdamirSelect`, `AsdamirDatePicker`, `AsdamirCheckbox`,
   `AsdamirSwitch`, `AsdamirFilePicker`, `AsdamirFileUpload`, `AsdamirMessageBar`, `AsdamirSpinner`, `AsdamirChart`. A hand-written
   table, button or dialog where a component exists is a defect.
+- **A list gives the grid its columns** (`Columns="@_columns"`, built in `@code`): the columns are what the
+  grid sorts, searches and exports by. A field of a generated page is written twice, in the same order — its
+  cell in `<RowTemplate>` and its column in `BuildColumns()`; the actions column is `Exportable = false`.
+- **A row's icons come in one order** — look, edit, what only this page does, make passive / active, delete —
+  **and each has a `title`** beside its `aria-label`: an icon alone is a guess.
 - **CSS isolation only.** A component's styles live in its `<Component>.razor.css` (use `::deep` to reach child
   elements). **No inline `style` attribute** — `audit lint` fails on it (AUD013). The one allowed form passes a
   dynamic value as a CSS variable: `style="--x:@value"`.

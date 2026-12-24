@@ -57,7 +57,7 @@
          (Microsoft.* 10.0.15, OpenTelemetry 1.21.0, SqlClient 6.1.8, Microsoft.OpenApi 2.13.1). -->
     <!-- 2.35.1 (PATCH): a generated CRUD page marks its text and guid cells cell-long (the theme rule from
          Asdamir.Web 2.20.0, which new apps now pin), so one long value no longer widens the table past the window. -->
-    <Version>2.51.0</Version>
+    <Version>2.52.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Code generator and scaffolding tool for the Asdamir stack. Generates entity/DTO/repository/service/controller/test/migration sets that follow the framework's audited conventions out of the box.</Description>
     <PackageTags>cli;scaffolding;codegen;dotnet-tool;framework</PackageTags>
@@ -66,7 +66,9 @@
          until now, so a consumer reading the listing could not learn that the version they are pinned to has
          a known defect. It exists from 1.5.1 on; keep it to the CORRECTION a consumer must act on, not a
          feature list — the full entry lives in CHANGELOG.md. -->
-    <PackageReleaseNotes>2.51.0 — A generated app's audit trail says what an edit changed (field, before, after; hide a value with [AuditHidden] or all values with Audit:RecordChangedValues=false) and records every export a list makes (data.export, through Asdamir.Web 2.22.0's IGridExportObserver). Free mode: a menu under a passive menu is not offered; the sample plans are named Standard / Plus. New apps pin Asdamir.Web 2.22.0. Upgrade note in CHANGELOG.md.
+    <PackageReleaseNotes>2.52.0 — A generated page lists with the grid's column model: search over every column, sorting by a click on a heading, and an Export menu (copy, CSV, Excel, print, PDF) that the app's export observer records in the audit trail. The two row icons show what they do on hover. Existing pages are unchanged — docs/cli.md says how to give one the same.
+
+2.51.0 — A generated app's audit trail says what an edit changed (field, before, after; hide a value with [AuditHidden] or all values with Audit:RecordChangedValues=false) and records every export a list makes (data.export, through Asdamir.Web 2.22.0's IGridExportObserver). Free mode: a menu under a passive menu is not offered; the sample plans are named Standard / Plus. New apps pin Asdamir.Web 2.22.0. Upgrade note in CHANGELOG.md.
 
 2.50.0 — An installation may mix the two databases: AppManagement on Oracle with an app on SQL Server, or the other way round (new app --db … --vault-provider …), now run end to end in both directions. The registration script tells AppManagement which product the app's own data is on. Fixed: db apply kept its SQL Server lock for the life of the process (two commands in one process waited 60 seconds).
 
