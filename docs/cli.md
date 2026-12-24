@@ -823,7 +823,7 @@ asdamir new app Shop --vault-provider oracle     # sqlserver is the default
   (`rollback app` after the folder is gone, `localization verify --path` outside an app). For
   `localization verify` an Oracle vault is named by a full connection string (`--connection`, or
   `$ASDAMIR_VAULT_CONNECTION`); `--server` / `--database` / `--user` describe a SQL Server and are refused.
-- The app's **own** database is chosen separately, with [`--db`](#asdamir-new-app-the-apps-own-database-on-oracle---db-oracle).
+- The app's **own** database is chosen separately, with [`--db`](#asdamir-new-app-the-apps-own-database-on-oracle-db-oracle).
 - Refused before anything is written (exit `64`): `--vault-provider oracle` with `--mode free` (a free-mode app
   has no vault — its own database is chosen with `--db`); any other value.
 
@@ -1727,7 +1727,7 @@ Options: `--connection/-c` (full string, wins over the parts), `--server/-S`, `-
 ### Oracle (`--provider oracle`)
 
 The same runner for an Oracle schema (Oracle Database 23ai and later; Tools 2.39.0). **It is the runner:** apart from a
-commercial app's registration script ([`--vault-provider oracle`](#asdamir-new-app-an-asdamirvault-on-oracle---vault-provider),
+commercial app's registration script ([`--vault-provider oracle`](#asdamir-new-app-an-asdamirvault-on-oracle-vault-provider),
 Tools 2.40.0), the scripts of generated apps are SQL Server scripts today — an Oracle schema of your own is
 built from scripts you write.
 
