@@ -107,7 +107,9 @@
          <code>. AsdamirGridColumn.CssClass's doc says it reaches the cell only without a RowTemplate. Additive. -->
     <!-- PATCH 2.20.0 -> 2.20.1: an AsdamirTextInput inside .asd-toolbar is the size of the selects and date
          pickers beside it (its label stood higher than every other label in a filter bar). CSS only. -->
-    <Version>2.22.0</Version>
+    <!-- PATCH 2.22.0 -> 2.22.1: a row's icon buttons keep their disc on an alternate table row (the disc and
+         the row had the same colour, so every second row's buttons looked like another kind of button). CSS only. -->
+    <Version>2.22.1</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Web/UI for Asdamir: Blazor + FluentUI component library (DataGrid, dialogs, layout), API-backed localization (3 cultures), and admin pool security (JWT + DataProtection + cookie/bearer handler).</Description>
     <PackageTags>blazor;fluentui;localization;authorization;jwt;data-protection;ui-components</PackageTags>

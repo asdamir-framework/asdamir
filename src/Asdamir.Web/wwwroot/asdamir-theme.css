@@ -799,8 +799,12 @@ h1:focus { outline: none; }
     display: inline-grid; place-items: center; color: var(--asd-ink-soft);
     background: var(--asd-surface-muted); transition: background .12s, color .12s;
 }
+/* On an alternate table row the row's own background IS the muted surface: the button's disc would vanish
+   and its icon read as a different, bare button. There it takes the plain surface. */
 .asd-iconbtn:hover { background: var(--asd-accent-soft); color: var(--asd-accent); }
 .asd-iconbtn svg { width: 16px; height: 16px; }
+/* :where() keeps this as light as the base rule, so every hover / danger / disabled rule still wins. */
+:where(.asd-table tbody tr:nth-child(even)) .asd-iconbtn:not(:hover) { background: var(--asd-surface); }
 .asd-iconbtn.danger:hover { background: rgba(217,83,79,.14); color: #d9534f; }
 
 /* Styled hover hint for action icons — single, instant, theme-consistent. Driven by aria-label

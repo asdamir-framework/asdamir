@@ -20,7 +20,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data.Oracle` | `1.0.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.52.0` | — |
-| `Asdamir.Web` | `2.22.0` | — |
+| `Asdamir.Web` | `2.22.0` | `2.22.1` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -111,6 +111,13 @@ working and its trail stays as it was.
   migration of your own. The plan names are sample data: rename yours if you wish.
 - An entity added with `asdamir new entity` AFTER step 2 gets the call by itself; before step 2 the command
   writes the controller without it (the app's audit file has no `AuditNote` yet) so that it compiles.
+
+## [Web 2.22.1] — 2026-12-25 — a row's icon buttons look the same on every row
+
+- **Fixed: on every second row of a table the action buttons had no disc.** The button's background and the
+  alternate row's background were the same colour (`--asd-surface-muted`), so the edit / delete icons of an
+  even row read as a different, bare kind of button. On such a row the disc takes the plain surface colour.
+  CSS only; nothing to change in an app beyond the package version.
 
 ## [Web 2.22.0] — 2026-12-23 — a grid tells the host when its data leaves
 
