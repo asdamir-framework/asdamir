@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.52.0</strong> is the current release
+      <strong>Asdamir.Tools 2.53.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -848,6 +848,17 @@
     <span class="md-ellipsis">
       
         Database failures: database.error and database.connection.error
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-the-sentence-comes-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where the sentence comes from
       
     </span>
   </a>
@@ -1841,6 +1852,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#where-the-sentence-comes-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where the sentence comes from
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#a-request-the-caller-abandoned" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1988,6 +2010,39 @@ harmless, saying "connection" wrongly sends the search to the network.</p>
 seeded <code>error.database.connection.error</code>; without one the caller sees the generic sentence. Anything that
 filters or alerts on the key <code>database.connection.error</code> now sees only real connection failures. Rows already
 in a log keep the key they were written with.</p>
+<h3 id="where-the-sentence-comes-from">Where the sentence comes from<a class="headerlink" href="#where-the-sentence-comes-from" title="Permanent link">&para;</a></h3>
+<p>The title of an error answer is the text of <code>error.&lt;key&gt;</code> in the caller's language, then of
+<code>error.error.generic</code>, then one built-in English sentence. The handling reads texts through
+<code>ILocalizationService</code> — <strong>with none registered, every error is the built-in sentence</strong>. The keys it can
+name by itself: <code>error.generic</code>, <code>error.internal.server</code>, <code>error.bad.request</code>, <code>error.not.found</code>,
+<code>auth.unauthorized</code>, <code>auth.forbidden</code>, <code>validation.required</code>, <code>file.not.found</code>, <code>network.timeout</code>,
+<code>network.error</code>, <code>database.error</code>, <code>database.connection.error</code> (plus the code of any <code>DomainException</code> you throw).</p>
+<table>
+<thead>
+<tr>
+<th>App</th>
+<th>Reads texts through</th>
+<th>The twelve texts come from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Generated, commercial (Tools 2.53.0+)</td>
+<td><code>Http/CentralErrorTexts.cs</code> — from the control plane, once per language, kept five minutes</td>
+<td>the control plane, seeded once for every app</td>
+</tr>
+<tr>
+<td>Generated, free mode</td>
+<td><code>Auth/FreeLocalizationService.cs</code> — the app's own table</td>
+<td>the app's own seed</td>
+</tr>
+<tr>
+<td>Your own host</td>
+<td>whatever <code>ILocalizationService</code> you register</td>
+<td>your seed</td>
+</tr>
+</tbody>
+</table>
 <h3 id="a-request-the-caller-abandoned">A request the caller abandoned<a class="headerlink" href="#a-request-the-caller-abandoned" title="Permanent link">&para;</a></h3>
 <p>When the caller goes away mid-request — a closed tab, a navigation, a client process that stopped — the work
 waiting on the request's cancellation token ends in an <code>OperationCanceledException</code>. That is <strong>not an error</strong>:

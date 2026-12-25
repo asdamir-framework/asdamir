@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.52.0</strong> is the current release
+      <strong>Asdamir.Tools 2.53.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -1983,14 +1983,16 @@
 <p>The console reads with <code>AppId = SelfApp</code> and therefore does <strong>not</strong> inherit global rows: its own strings are
 always stored against the self-app explicitly. That asymmetry is deliberate — it is what stops a row left
 global by one application from silently becoming part of the operator console's vocabulary.</p>
-<p><strong><code>NULL</code> holds exactly one thing: the text of the framework's own UI components.</strong> <code>AsdamirVault_137</code> moved
+<p><strong><code>NULL</code> holds exactly two things, both the framework's own and identical in every application: the text of
+its UI components, and (since <code>AsdamirVault_258</code>) the twelve error texts its exception handling can name
+(<code>error.error.generic</code>, <code>error.database.error</code>, … — a managed app's Gateway words an unhandled error from them).</strong> <code>AsdamirVault_137</code> moved
 every stranded row onto the self-app; <code>AsdamirVault_160</code> then seeded, on purpose, the ~156 keys that the
 package's components ask for (<code>BarcodeScanner.*</code>, <code>Ocr.*</code>, <code>IntPhone.*</code>, <code>Country.*</code>; the data grid's <code>Grid.*</code>
 since <code>AsdamirVault_207</code>). They belong to the
 framework, are identical for every application, and so every managed app inherits them through
 <code>Localization_GetMapForApp</code> with no per-app rows — including apps registered long before. An app that wants
 its own wording upserts the same key under its own <code>AppId</code>; its row wins.</p>
-<p>Nothing else is global. A key that lands there <strong>by accident</strong> is invisible to the console and visible to
+<p>Nothing else is global (the list is those two). A key that lands there <strong>by accident</strong> is invisible to the console and visible to
 every app at once, which is exactly the defect 137 repaired. <strong>If you seed a global row, mean it.</strong></p>
 <h3 id="text-of-the-frameworks-own-components">Text of the framework's own components<a class="headerlink" href="#text-of-the-frameworks-own-components" title="Permanent link">&para;</a></h3>
 <p>Components shipped in <code>Asdamir.Web</code> do not use <code>L["…"]</code>; they ask the host for text by key through
