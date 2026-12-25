@@ -2997,7 +2997,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Web</code></td>
-<td><code>2.22.0</code></td>
+<td><code>2.22.1</code></td>
 <td>—</td>
 </tr>
 </tbody>
@@ -3952,7 +3952,7 @@ your AppManagement. That script is written for the database product the vault ru
   (<code>rollback app</code> after the folder is gone, <code>localization verify --path</code> outside an app). For
   <code>localization verify</code> an Oracle vault is named by a full connection string (<code>--connection</code>, or
   <code>$ASDAMIR_VAULT_CONNECTION</code>); <code>--server</code> / <code>--database</code> / <code>--user</code> describe a SQL Server and are refused.
-- The app's <strong>own</strong> database is chosen separately, with <a href="#asdamir-new-app-the-apps-own-database-on-oracle---db-oracle"><code>--db</code></a>.
+- The app's <strong>own</strong> database is chosen separately, with <a href="#asdamir-new-app-the-apps-own-database-on-oracle-db-oracle"><code>--db</code></a>.
 - Refused before anything is written (exit <code>64</code>): <code>--vault-provider oracle</code> with <code>--mode free</code> (a free-mode app
   has no vault — its own database is chosen with <code>--db</code>); any other value.</p>
 <h3 id="asdamir-new-app-the-servers-health-probes"><code>asdamir new app</code>: the Server's health probes<a class="headerlink" href="#asdamir-new-app-the-servers-health-probes" title="Permanent link">&para;</a></h3>
@@ -4924,7 +4924,7 @@ retried on the next run.</p>
 <strong>does not</strong> re-run it — add a new migration instead.</p>
 <h3 id="oracle-provider-oracle">Oracle (<code>--provider oracle</code>)<a class="headerlink" href="#oracle-provider-oracle" title="Permanent link">&para;</a></h3>
 <p>The same runner for an Oracle schema (Oracle Database 23ai and later; Tools 2.39.0). <strong>It is the runner:</strong> apart from a
-commercial app's registration script (<a href="#asdamir-new-app-an-asdamirvault-on-oracle---vault-provider"><code>--vault-provider oracle</code></a>,
+commercial app's registration script (<a href="#asdamir-new-app-an-asdamirvault-on-oracle-vault-provider"><code>--vault-provider oracle</code></a>,
 Tools 2.40.0), the scripts of generated apps are SQL Server scripts today — an Oracle schema of your own is
 built from scripts you write.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ConnectionStrings__Default</span><span class="o">=</span><span class="s1">&#39;User Id=&lt;user&gt;;Password=&lt;pwd&gt;;Data Source=//&lt;host&gt;:1521/&lt;service&gt;&#39;</span>
