@@ -128,15 +128,20 @@ public sealed class MailDispatcher : IOutboxDispatcher
         {
             try
             {
-                var attachments = JsonSerializer.Deserialize<List<AttachmentSpec>>(m.AttachmentsJson)
+                // Property names are read without regard to case: the documented form is camelCase, a caller
+                // that serializes a record writes PascalCase. Reading one spelling only dropped the files of
+                // the other with no error, and the mail went out without them.
+                var attachments = JsonSerializer.Deserialize<List<AttachmentSpec>>(m.AttachmentsJson, AttachmentJson)
                                   ?? new List<AttachmentSpec>();
                 foreach (var a in attachments)
                 {
-                    if (string.IsNullOrWhiteSpace(a.FileName) || string.IsNullOrWhiteSpace(a.ContentBase64)) continue;
+                    // An entry that cannot become a file is a refusal, never a skip: a mail that silently
+                    // lost its attachment is worse than one that was not sent.
+                    if (a is null || string.IsNullOrWhiteSpace(a.FileName) || string.IsNullOrWhiteSpace(a.ContentBase64))
+                        throw new PermanentDispatchException($"Outbox {m.Id} has an attachment without a file name or content.");
                     var bytes = Convert.FromBase64String(a.ContentBase64);
-                    var contentType = !string.IsNullOrWhiteSpace(a.ContentType)
-                        ? ContentType.Parse(a.ContentType)
-                        : new ContentType("application", "octet-stream");
+                    if (string.IsNullOrWhiteSpace(a.ContentType) || !ContentType.TryParse(a.ContentType, out var contentType))
+                        contentType = new ContentType("application", "octet-stream");
                     builder.Attachments.Add(a.FileName, bytes, contentType);
                 }
             }
@@ -172,5 +177,7 @@ public sealed class MailDispatcher : IOutboxDispatcher
         _               => SecureSocketOptions.Auto,
     };
 
-    private sealed record AttachmentSpec(string FileName, string ContentBase64, string? ContentType, long? SizeBytes);
+    private static readonly JsonSerializerOptions AttachmentJson = new() { PropertyNameCaseInsensitive = true };
+
+    private sealed record AttachmentSpec(string? FileName, string? ContentBase64, string? ContentType, long? SizeBytes);
 }

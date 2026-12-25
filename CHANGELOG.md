@@ -16,7 +16,7 @@ sentence that was, when this was written, three releases stale.
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
 | `Asdamir.Core` | `2.14.0` | — |
-| `Asdamir.Data` | `2.10.0` | — |
+| `Asdamir.Data` | `2.10.0` | `2.10.1` built, pending publish |
 | `Asdamir.Data.Oracle` | `1.0.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.53.0` | — |
@@ -31,6 +31,21 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Data 2.10.1] — 2026-12-26 — the mail dispatcher no longer drops an attachment it cannot read
+
+### Fixed
+- `MailDispatcher` read the attachment list (`AttachmentsJson`) with case-sensitive property names: only
+  `FileName` / `ContentBase64` were found. A list written in camelCase — the spelling the class's own comment
+  documented — gave entries without a name, each was skipped, and **the mail was sent without its files and
+  without an error**. Names are read without regard to case now.
+- An entry without a file name or content is a permanent failure of the message, not a skip; an unreadable
+  content type falls back to `application/octet-stream` instead of failing the build of the mail.
+- No test had ever sent a message with a file, a copy or a second recipient through the dispatcher; six do now.
+
+### Upgrade note
+Nothing to change. An app that writes `AttachmentsJson` itself and is still on Data 2.10.0 or earlier must
+use PascalCase names until it takes this package.
 
 ## [Tools 2.53.0] — 2026-12-25 — a generated app words an unhandled error in the user's language
 

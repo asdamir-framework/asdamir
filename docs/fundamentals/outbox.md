@@ -34,7 +34,7 @@ public interface IOutboxDispatcher
 }
 ```
 
-- `MailDispatcher` (MailKit) — multi-To/Cc/Bcc, ReplyTo, per-message From, HTML and attachments. Once the SMTP server has accepted a message, a failure while closing the session is logged and **not** surfaced as a dispatch failure — the message is sent, and reporting otherwise would make the worker retry it and deliver a duplicate.
+- `MailDispatcher` (MailKit) — multi-To/Cc/Bcc, ReplyTo, per-message From, HTML and attachments. The attachments are a JSON list in the message's `AttachmentsJson`: `[{ "fileName": "report.pdf", "contentType": "application/pdf", "contentBase64": "…" }]`. Since Data 2.10.1 the property names are read without regard to case, and an entry without a file name or content makes the message fail for good (it is not retried and not sent without the file). **Up to 2.10.0 only `FileName` / `ContentBase64` / `ContentType` (PascalCase) were read; a file written any other way — including the camelCase above — was left out of the mail with no error.** If you write this column yourself on an older package, use PascalCase. Once the SMTP server has accepted a message, a failure while closing the session is logged and **not** surfaced as a dispatch failure — the message is sent, and reporting otherwise would make the worker retry it and deliver a duplicate.
 - `SmsDispatcher` — a stub you replace with your provider; a Twilio dispatcher is provided in the management app.
 
 Throw a `PermanentDispatchException` to skip retries and dead-letter immediately (e.g. an unparseable address); throw anything else to schedule a retry.

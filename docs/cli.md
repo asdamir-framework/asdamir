@@ -20,7 +20,7 @@ dotnet tool install -g Asdamir.Tools
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
 | `Asdamir.Core` | `2.14.0` | — |
-| `Asdamir.Data` | `2.10.0` | — |
+| `Asdamir.Data` | `2.10.0` | `2.10.1` built, pending publish |
 | `Asdamir.Data.Oracle` | `1.0.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.53.0` | — |
