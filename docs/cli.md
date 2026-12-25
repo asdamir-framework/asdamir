@@ -23,7 +23,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `1.0.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.52.0` | — |
+| `Asdamir.Tools` | `2.52.0` | `2.53.0` built, pending publish |
 | `Asdamir.Web` | `2.22.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -353,6 +353,15 @@ makes for the user (`Http/ForwardCultureHandler.cs` on the `appmgmt` client — 
 Apps generated earlier get the control plane's default language (Turkish) for these messages; `asdamir app
 doctor` lists the file and the two registration lines to add. Add features exactly as in commercial mode with
 `asdamir new feature …` (see the free-mode note under it).
+
+**Its own error answers are in the user's language too (Tools 2.53.0).** An unhandled error in the Gateway is
+answered with a sentence for its error key (`error.<key>`), read from the app's texts: a commercial app's
+Gateway reads them from AppManagement (`Http/CentralErrorTexts.cs` — once per language, kept five minutes),
+where the twelve keys the exception handling can name are seeded once for every app; a free-mode app has
+them in its own seed. Give a key your own wording by saving it under your app in AppManagement's
+Localization screen (free mode: in a migration of your own). An app generated before 2.53.0 answered every
+unhandled error with one English sentence — `asdamir app doctor` lists the two steps that fix it (the file,
+and its registration in `Program.cs`).
 
 **Which settings a new app starts with (Tools 2.12.0+).** Only ones that are read. A **commercial** app gets
 nineteen rows in AsdamirVault under its `AppId` (fourteen before Tools 2.13.1). Fourteen are applied by the

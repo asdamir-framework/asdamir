@@ -57,6 +57,21 @@ seeded `error.database.connection.error`; without one the caller sees the generi
 filters or alerts on the key `database.connection.error` now sees only real connection failures. Rows already
 in a log keep the key they were written with.
 
+### Where the sentence comes from
+
+The title of an error answer is the text of `error.<key>` in the caller's language, then of
+`error.error.generic`, then one built-in English sentence. The handling reads texts through
+`ILocalizationService` — **with none registered, every error is the built-in sentence**. The keys it can
+name by itself: `error.generic`, `error.internal.server`, `error.bad.request`, `error.not.found`,
+`auth.unauthorized`, `auth.forbidden`, `validation.required`, `file.not.found`, `network.timeout`,
+`network.error`, `database.error`, `database.connection.error` (plus the code of any `DomainException` you throw).
+
+| App | Reads texts through | The twelve texts come from |
+| --- | --- | --- |
+| Generated, commercial (Tools 2.53.0+) | `Http/CentralErrorTexts.cs` — from the control plane, once per language, kept five minutes | the control plane, seeded once for every app |
+| Generated, free mode | `Auth/FreeLocalizationService.cs` — the app's own table | the app's own seed |
+| Your own host | whatever `ILocalizationService` you register | your seed |
+
 ### A request the caller abandoned
 
 When the caller goes away mid-request — a closed tab, a navigation, a client process that stopped — the work

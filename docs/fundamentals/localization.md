@@ -45,7 +45,9 @@ The console reads with `AppId = SelfApp` and therefore does **not** inherit glob
 always stored against the self-app explicitly. That asymmetry is deliberate — it is what stops a row left
 global by one application from silently becoming part of the operator console's vocabulary.
 
-**`NULL` holds exactly one thing: the text of the framework's own UI components.** `AsdamirVault_137` moved
+**`NULL` holds exactly two things, both the framework's own and identical in every application: the text of
+its UI components, and (since `AsdamirVault_258`) the twelve error texts its exception handling can name
+(`error.error.generic`, `error.database.error`, … — a managed app's Gateway words an unhandled error from them).** `AsdamirVault_137` moved
 every stranded row onto the self-app; `AsdamirVault_160` then seeded, on purpose, the ~156 keys that the
 package's components ask for (`BarcodeScanner.*`, `Ocr.*`, `IntPhone.*`, `Country.*`; the data grid's `Grid.*`
 since `AsdamirVault_207`). They belong to the
@@ -53,7 +55,7 @@ framework, are identical for every application, and so every managed app inherit
 `Localization_GetMapForApp` with no per-app rows — including apps registered long before. An app that wants
 its own wording upserts the same key under its own `AppId`; its row wins.
 
-Nothing else is global. A key that lands there **by accident** is invisible to the console and visible to
+Nothing else is global (the list is those two). A key that lands there **by accident** is invisible to the console and visible to
 every app at once, which is exactly the defect 137 repaired. **If you seed a global row, mean it.**
 
 ### Text of the framework's own components

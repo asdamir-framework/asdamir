@@ -102,7 +102,8 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
 
 {{ if !IsFreeMode ~}}
 /// <summary>
-/// Stands in for AppManagement in tests: every sign-in is refused, and the client settings it serves are
+/// Stands in for AppManagement in tests: every sign-in is refused, the app's texts are two marked error texts
+/// (<see cref="ErrorTexts"/>), and the client settings it serves are
 /// deliberately NOT the defaults (777 / 77), so a test can tell "relayed from AppManagement" from "fell back".
 /// Forwarded logs and audit entries are accepted (202) and recorded. Every answer carries
 /// <see cref="Header"/>, so a test can tell the stand-in's answer from a real network's.
@@ -120,6 +121,8 @@ public sealed class AppManagementStub(SessionCutoffsAnswer? cutoffs = null, AppS
         calls?.Add(path, body, request.Headers.AcceptLanguage.ToString());
         var (status, json) = path.EndsWith("/ingest", StringComparison.Ordinal)
             ? (System.Net.HttpStatusCode.Accepted, "{}")
+            : path.EndsWith("/app-localization", StringComparison.Ordinal)
+            ? (System.Net.HttpStatusCode.OK, ErrorTexts(request.RequestUri!.Query))
             : path.EndsWith("/app-client-settings", StringComparison.Ordinal)
             ? (System.Net.HttpStatusCode.OK, """{"idleSeconds":777,"countdownSeconds":77,"otpCodeLifetimeSeconds":120}""")
             : path.EndsWith("/app-session-cutoffs", StringComparison.Ordinal)
@@ -133,6 +136,17 @@ public sealed class AppManagementStub(SessionCutoffsAnswer? cutoffs = null, AppS
         };
         response.Headers.Add(Header, "AppManagement");
         return response;
+    }
+
+    /// <summary>
+    /// The app's texts as the stand-in serves them: two error keys, each saying which language was asked for
+    /// — deliberately not the wording of any real seed, so a test can tell "read from AppManagement" from
+    /// "the built-in sentence". <c>error.network.timeout</c> is left out on purpose: it falls back to the generic.
+    /// </summary>
+    public static string ErrorTexts(string query)
+    {
+        var culture = System.Web.HttpUtility.ParseQueryString(query)["culture"] ?? "";
+        return "{\"error.error.generic\":\"stand-in generic [" + culture + "]\",\"error.file.not.found\":\"stand-in file [" + culture + "]\"}";
     }
 }
 

@@ -443,6 +443,11 @@ builder.Services.AddHttpClient("appmgmt", c => c.BaseAddress = new Uri(adminCons
         return h;
     });
 
+// The texts of this Gateway's own error answers (error.<key>), read from AppManagement in the caller's
+// language. Without this the exception handling has nothing to resolve a key with, and every unhandled error
+// reaches the user as one English sentence.
+builder.Services.AddSingleton<Asdamir.Core.Contracts.ILocalizationService, {{ GatewayNamespace }}.Http.CentralErrorTexts>(); // asdamir:doctor require "Http.CentralErrorTexts>()"
+
 // The AppLogForwardSink's dedicated client (short timeout so central-log slowness never delays the app; a
 // failed/slow POST is swallowed and the local File keeps the line). Points at the same AppManagement API.
 builder.Services.AddHttpClient(AppLogForwardSink.HttpClientName, c =>

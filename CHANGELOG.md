@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `1.0.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.52.0` | — |
+| `Asdamir.Tools` | `2.52.0` | `2.53.0` built, pending publish |
 | `Asdamir.Web` | `2.22.1` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,6 +31,25 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.53.0] — 2026-12-25 — a generated app words an unhandled error in the user's language
+
+- **Fixed: every unhandled error in a generated app was one English sentence.** A commercial Gateway registered
+  nothing its exception handling could read a text with, and no generated app — commercial or free — had a text
+  for any error key the handling names. Whatever went wrong and whatever language the page showed, the user
+  read "An unexpected error occurred. Please try again."
+- **New (commercial apps): `Http/CentralErrorTexts.cs`.** The Gateway reads its app's texts from AppManagement
+  (the endpoint its pages are already served from), once per language, kept five minutes; a read that fails
+  or comes back empty is retried after thirty seconds and never delays an error answer by more than three.
+  The twelve texts are seeded in AppManagement once for every app (its migration `AsdamirVault_258`).
+- **New (free mode): the same twelve texts in the app's own seed**, SQL Server and Oracle.
+- **Upgrade note — an existing commercial app.** `asdamir app doctor` lists both steps:
+  1. copy `src/<App>.Gateway/Http/CentralErrorTexts.cs` from a freshly generated app (change the namespace);
+  2. in the Gateway's `Program.cs`, after the `appmgmt` client:
+     `builder.Services.AddSingleton<Asdamir.Core.Contracts.ILocalizationService, <App>.Gateway.Http.CentralErrorTexts>();`
+- **Upgrade note — an existing free-mode app.** Add the twelve `error.*` rows of a freshly generated app's
+  `*__freemode_management_seed.sql` as a new migration of your own (your Gateway already reads its texts).
+  `app doctor` does not list this step: the seed file's name is the same in both versions.
 
 ## [Core 2.14.0] — 2026-12-25 — a database failure is called "connection" only when it is one
 

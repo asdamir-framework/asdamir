@@ -83,7 +83,7 @@ public static class AppCommand
             description: "Skip auto-configuring the Gateway's dev user-secrets (CSPRNG Jwt:Key [free mode] / the app's service key App:ServiceKeyPem [commercial] + Security:EncryptionKey + ConnectionStrings:Default). By default `new app` writes them so the app is run-ready; pass this to manage secrets yourself.",
             getDefaultValue: () => false);
         var dbOpt = new Option<string>(new[] { "--db" },
-            description: "The database product of the app's OWN database: 'sqlserver' (default) or 'oracle' (Oracle Database 23ai and later; commercial mode). With oracle the app's schema, the background-run store and every `new entity` migration are written as PL/SQL, the Gateway uses Asdamir.Data.Oracle, and --vault-provider defaults to oracle too. An Oracle database is a schema that already exists: pass --connection-string \"User Id=…;Password=…;Data Source=//host:1521/service\" to have the migrations applied.",
+            description: "The database product of the app's OWN database: 'sqlserver' (default) or 'oracle' (Oracle Database 23ai and later; both modes). With oracle the app's schema, the background-run store and every `new entity` migration are written as PL/SQL, the Gateway uses Asdamir.Data.Oracle, and in commercial mode --vault-provider defaults to oracle too. An Oracle database is a schema that already exists: pass --connection-string \"User Id=…;Password=…;Data Source=//host:1521/service\" to have the migrations applied.",
             getDefaultValue: () => "sqlserver");
         var vaultProviderOpt = new Option<string>(new[] { "--vault-provider" },
             description: "Commercial mode: the database product the AsdamirVault of your AppManagement runs on — 'sqlserver' (default) or 'oracle'. It decides the form of db/admin-onboarding/register_<app>.sql, which is run against that vault (for Oracle: asdamir db apply --provider oracle). The app's own database is chosen with --db. Default: sqlserver, or oracle when --db is oracle.",
@@ -141,7 +141,7 @@ public static class AppCommand
     internal static readonly HashSet<string> FrameworkOwnedTemplates = new(StringComparer.Ordinal)
     {
         "GatewayAudit", "GatewayAuditExportsController", "ServerExportObserver", "GatewayAuditTrailController", "GatewayClientSettingsController", "FreeGatewayClientSettingsController",
-        "GatewayHealthController", "GatewayMenuController", "FreeGatewayMenuController", "GatewayForwardCultureHandler",
+        "GatewayHealthController", "GatewayMenuController", "FreeGatewayMenuController", "GatewayForwardCultureHandler", "GatewayErrorTexts",
         "GatewayLocalizationController", "FreeGatewayLocalizationController", "GatewayBackgroundRunsController",
         "ServerAppUserSessionStore", "ServerAuthEndpoints", "ServerGatewayTokenAuthStateProvider",
         "ServerSessionTimeout", "ServerCultureCircuitHandler", "ServerLocalizationWarmup", "ServerThemeEndpoints",
@@ -673,7 +673,9 @@ public static class AppCommand
             written += WriteRendered(appRoot, $"db/admin-onboarding/register_{model.AppNameLower}.sql", vaultIsOracle ? "AppAdminOnboardingOracle" : "AppAdminOnboarding", model);
             // Passes the caller's language on to AppManagement (sign-in, password change, billing refusals).
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Http/ForwardCultureHandler.cs", "GatewayForwardCultureHandler", model);
+            written += WriteRendered(appRoot, $"src/{gatewayProject}/Http/CentralErrorTexts.cs", "GatewayErrorTexts", model);
             written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/CultureForwardingTests.cs", "GatewayTestsCultureForwarding", model);
+            written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/ErrorTextsTests.cs", "GatewayTestsErrorTexts", model);
             // A session ended in AppManagement is refused by this app's Gateway (commercial only: a free app
             // has no control plane that could end one).
             written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/SessionCutoffTests.cs", "GatewayTestsSessionCutoffs", model);
