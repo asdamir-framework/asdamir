@@ -844,6 +844,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#database-failures-databaseerror-and-databaseconnectionerror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Database failures: database.error and database.connection.error
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#a-request-the-caller-abandoned" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1819,6 +1830,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#database-failures-databaseerror-and-databaseconnectionerror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Database failures: database.error and database.connection.error
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#a-request-the-caller-abandoned" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1937,6 +1959,35 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">throw</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="nf">DomainException</span><span class="p">(</span><span class="s">&quot;orders.not_found&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Order was not found.&quot;</span><span class="p">);</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="c1">// → 404 ProblemDetails { type, title (localized), extensions.code = &quot;orders.not_found&quot; }</span>
 </code></pre></div>
+<h3 id="database-failures-databaseerror-and-databaseconnectionerror">Database failures: <code>database.error</code> and <code>database.connection.error</code><a class="headerlink" href="#database-failures-databaseerror-and-databaseconnectionerror" title="Permanent link">&para;</a></h3>
+<p>An unhandled database exception (any <code>DbException</code>, also wrapped in another exception) gets one of two error
+keys:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>database.connection.error</code></td>
+<td>The driver's error number says the database could not be <strong>reached or signed in to</strong>: server or listener not found, connection refused or cut, database cannot be opened, sign-in refused, account locked.</td>
+</tr>
+<tr>
+<td><code>database.error</code></td>
+<td>Every other database failure: a missing procedure or table, a constraint, a conversion, a deadlock, a timeout (a slow query and a slow connect carry the same number), and any driver other than SQL Server's and Oracle's.</td>
+</tr>
+</tbody>
+</table>
+<p>Before Core 2.14.0 every database failure was <code>database.connection.error</code>, so an error list said "connection"
+for a stored procedure that did not exist. The number is read from the driver's exception (<code>SqlException</code>,
+<code>OracleException</code>); a number that is not on the connection list is a general failure — being vague is
+harmless, saying "connection" wrongly sends the search to the network.</p>
+<p><strong>Upgrading.</strong> Add a text for <code>error.database.error</code> (category <code>ERROR</code>, your three cultures) wherever you
+seeded <code>error.database.connection.error</code>; without one the caller sees the generic sentence. Anything that
+filters or alerts on the key <code>database.connection.error</code> now sees only real connection failures. Rows already
+in a log keep the key they were written with.</p>
 <h3 id="a-request-the-caller-abandoned">A request the caller abandoned<a class="headerlink" href="#a-request-the-caller-abandoned" title="Permanent link">&para;</a></h3>
 <p>When the caller goes away mid-request — a closed tab, a navigation, a client process that stopped — the work
 waiting on the request's cancellation token ends in an <code>OperationCanceledException</code>. That is <strong>not an error</strong>:
