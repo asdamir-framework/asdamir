@@ -232,7 +232,9 @@ public class GlobalExceptionMiddleware
                 case TimeoutException: return "network.timeout";
                 case TaskCanceledException: return "network.timeout";
                 case OperationCanceledException: return "network.timeout";
-                case DbException: return "database.connection.error";
+                // "Connection" only when the driver's number says the database could not be reached or
+                // signed in to; a missing procedure or a constraint is "database.error" (Core 2.14.0).
+                case DbException db: return DatabaseFailure.KeyOf(db);
                 case System.Net.Http.HttpRequestException: return "network.error";
             }
         }

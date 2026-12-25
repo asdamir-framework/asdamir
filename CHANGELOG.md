@@ -15,7 +15,7 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.13.0` | — |
+| `Asdamir.Core` | `2.14.0` | — |
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `1.0.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
@@ -31,6 +31,18 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Core 2.14.0] — 2026-12-25 — a database failure is called "connection" only when it is one
+
+- **Changed: the error key of an unhandled database exception.** Every `DbException` used to get
+  `database.connection.error` — also a stored procedure that did not exist. The key is now
+  `database.connection.error` only when the driver's error number says the database could not be reached or
+  signed in to (SQL Server and Oracle; measured with the real drivers: a refused sign-in, an address nothing
+  listens on), and **`database.error`** for everything else — a missing procedure, a constraint, a deadlock,
+  a timeout, any other driver.
+- **Upgrade note.** Seed a text for `error.database.error` wherever you seeded
+  `error.database.connection.error`; without one the caller sees the generic sentence. A filter or an alert
+  on `database.connection.error` now matches only real connection failures. Rows already logged keep their key.
 
 ## [Tools 2.52.0] — 2026-12-24 — a generated page sorts, searches and exports
 

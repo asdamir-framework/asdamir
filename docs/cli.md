@@ -19,7 +19,7 @@ dotnet tool install -g Asdamir.Tools
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.13.0` | — |
+| `Asdamir.Core` | `2.14.0` | — |
 | `Asdamir.Data` | `2.10.0` | — |
 | `Asdamir.Data.Oracle` | `1.0.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |

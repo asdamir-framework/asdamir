@@ -37,6 +37,26 @@ throw new DomainException("orders.not_found", "Order was not found.");
 // → 404 ProblemDetails { type, title (localized), extensions.code = "orders.not_found" }
 ```
 
+### Database failures: `database.error` and `database.connection.error`
+
+An unhandled database exception (any `DbException`, also wrapped in another exception) gets one of two error
+keys:
+
+| Key | When |
+| --- | --- |
+| `database.connection.error` | The driver's error number says the database could not be **reached or signed in to**: server or listener not found, connection refused or cut, database cannot be opened, sign-in refused, account locked. |
+| `database.error` | Every other database failure: a missing procedure or table, a constraint, a conversion, a deadlock, a timeout (a slow query and a slow connect carry the same number), and any driver other than SQL Server's and Oracle's. |
+
+Before Core 2.14.0 every database failure was `database.connection.error`, so an error list said "connection"
+for a stored procedure that did not exist. The number is read from the driver's exception (`SqlException`,
+`OracleException`); a number that is not on the connection list is a general failure — being vague is
+harmless, saying "connection" wrongly sends the search to the network.
+
+**Upgrading.** Add a text for `error.database.error` (category `ERROR`, your three cultures) wherever you
+seeded `error.database.connection.error`; without one the caller sees the generic sentence. Anything that
+filters or alerts on the key `database.connection.error` now sees only real connection failures. Rows already
+in a log keep the key they were written with.
+
 ### A request the caller abandoned
 
 When the caller goes away mid-request — a closed tab, a navigation, a client process that stopped — the work
