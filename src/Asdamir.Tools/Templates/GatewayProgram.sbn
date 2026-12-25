@@ -200,6 +200,10 @@ builder.Services.AddOpenApi();
 // MANDATORY (framework convention): global exception handling consumed from the framework — unhandled
 // exceptions become ProblemDetails and are logged via Serilog. Registers IProblemDetailsMapper.
 builder.Services.AddGlobalExceptionHandling();
+// A refusal a controller returns the ordinary way — NotFound(), Conflict(), ValidationProblem(ModelState), the
+// automatic validation answer — is worded from the same texts, in the caller's language. Without it such an
+// answer carries ASP.NET Core's English title ("Not Found") and a page shows that in every language.
+builder.Services.AddProblemDetailsTexts();
 
 // JWT validation: every request's bearer token is validated here (signature / issuer / audience / lifetime).
 var jwtIssuer = builder.Configuration["Jwt:Issuer"]

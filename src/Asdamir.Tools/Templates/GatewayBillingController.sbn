@@ -27,7 +27,11 @@ public sealed class BillingController : ControllerBase
     public Task<IActionResult> GetProxy(string path, CancellationToken ct) => ProxyAsync(HttpMethod.Get, path, ct);
 
     /// <summary>Proxy any POST under <c>gateway/billing/*</c> → <c>api/admin/billing/*</c>, bearer + body forwarded.</summary>
+    // In the audit trail a billing write is recorded against the operation it asked for — subscribe, checkout,
+    // cancel: the rest of the address, the one value this route carries. (Without it the entry named no target,
+    // and the generated audit tests said so in every commercial app with billing.)
     [HttpPost("{**path}")]
+    [{{ GatewayNamespace }}.Audit.AuditAction("billing.write", "Billing", TargetRoute = "path")] // asdamir:doctor require "billing.write"
     public Task<IActionResult> PostProxy(string path, CancellationToken ct) => ProxyAsync(HttpMethod.Post, path, ct);
 
     private async Task<IActionResult> ProxyAsync(HttpMethod method, string path, CancellationToken ct)

@@ -55,6 +55,22 @@ public static class ServiceCollectionExtensions
     }
     
     /// <summary>
+    /// Words the refusals MVC controllers return the ordinary way (<c>NotFound()</c>, <c>Conflict()</c>,
+    /// <c>ValidationProblem(ModelState)</c>, the automatic validation answer) in the caller's language: adds
+    /// <see cref="ProblemDetailsTextFilter"/> to every controller. The texts are the <c>error.&lt;key&gt;</c>
+    /// rows the registered <see cref="Asdamir.Core.Contracts.ILocalizationService"/> serves — the same ones
+    /// <see cref="GlobalExceptionMiddleware"/> reads. Without this call such an answer keeps ASP.NET Core's
+    /// English title ("Not Found") in every language.
+    /// </summary>
+    /// <param name="services">The service collection</param>
+    /// <returns>The service collection for chaining</returns>
+    public static IServiceCollection AddProblemDetailsTexts(this IServiceCollection services)
+    {
+        services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(o => o.Filters.Add<ProblemDetailsTextFilter>());
+        return services;
+    }
+
+    /// <summary>
     /// Uses the global exception handling middleware in the application pipeline
     /// </summary>
     /// <param name="app">The application builder</param>

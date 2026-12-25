@@ -97,7 +97,9 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
 - **Every menu row has an icon name**, and its label is the `Menu.<Slug>` key, not the raw name.
 - **An error reaches the screen as a sentence, never as a status code.** In the Gateway throw a
   `DomainException` with a code and seed `error.<code>` in three cultures; in a page show
-  `await response.ToUserMessageAsync(L)`.
+  `await response.ToUserMessageAsync(L)`. A controller's `NotFound()` / `Conflict()` / `ValidationProblem(ModelState)`
+  is worded in the user's language by `AddProblemDetailsTexts()` in the Gateway's `Program.cs` — keep that call,
+  and never write an English `Problem(title: "…")` of your own.
 
 ### Data
 - **Every schema object and every row a feature needs is in a migration**, written so that running it twice

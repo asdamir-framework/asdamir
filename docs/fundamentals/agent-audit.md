@@ -23,15 +23,16 @@ independent layers: a permission-level `DENY`, `INSTEAD OF UPDATE`/`DELETE` trig
 can disable a trigger and edit a row — nothing inside a single database can stop that. What they cannot do is
 make the chain agree afterwards. Never state the guarantee more strongly than that.
 
-**It does not prove WHO acted.** `AgentId` and `OnBehalfOfUserId` are the **application's assertion**, recorded
-tamper-evidently. No agent presents a cryptographic identity of its own in this version. The assurance level is
-therefore:
+**On an unsigned record it does not prove WHO acted.** `AgentId` and `OnBehalfOfUserId` are the **application's
+assertion**, recorded tamper-evidently. The assurance level of such a record is:
 
 > **application assertion + tamper-evident record** — *not* "the agent cryptographically proved its own
 > identity".
 
-Per-agent cryptographic identity, signatures and PKI are a later phase. The `HashVersion` column is live and in
-use; `SignatureAlgo` and `Signature` are reserved and always `NULL` today.
+An agent that holds a registered key can sign what it records; for a signed record the signature proves that
+the holder of that key sent the content — see [Per-agent signatures](#per-agent-signatures) for exactly what
+that does and does not prove. The ledger page says both in one sentence above the records, and each record's
+detail shows its signature state and hash version.
 
 ## Recording an action
 

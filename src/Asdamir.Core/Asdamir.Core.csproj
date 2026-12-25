@@ -64,7 +64,7 @@
     <!-- MINOR 2.10.0 -> 2.11.0: agent-audit HashVersion 2 (SHA-512, 64-byte hashes): AgentActionCanonicalizerV2,
          AgentLedgerArchiveManifest.FormatVersion2, IAgentActionCanonicalizer.RowHashLength / ComputeSegmentDigest
          (default members — v1 unchanged), AgentLedgerArchiveVerifier.Default reads v1 and v2. Additive. -->
-    <Version>2.14.0</Version>
+    <Version>2.15.0</Version>
     <Description>Core foundation for Asdamir: shared models, abstractions, modules, error handling, and Serilog/Polly wiring.</Description>
     <PackageTags>blazor;fluentui;shared;models;dtos;constants;utilities;abstractions;error-handling;modules</PackageTags>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>

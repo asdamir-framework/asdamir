@@ -145,33 +145,9 @@ public class GlobalExceptionMiddleware
         await context.Response.WriteAsync(json);
     }
 
-    private string GetUserLanguage(HttpContext context)
-    {
-        // First try to get from user claims (if authenticated)
-        var cultureClaim = context.User?.FindFirst("culture")?.Value 
-                        ?? context.User?.FindFirst("preferred_language")?.Value;
-        if (!string.IsNullOrEmpty(cultureClaim))
-        {
-            if (cultureClaim.StartsWith("en", StringComparison.OrdinalIgnoreCase))
-                return "en-US";
-            if (cultureClaim.StartsWith("ru", StringComparison.OrdinalIgnoreCase))
-                return "ru-RU";
-            if (cultureClaim.StartsWith("tr", StringComparison.OrdinalIgnoreCase))
-                return "tr-TR";
-        }
-        
-        // Fallback to Accept-Language header
-        var lang = context.Request.Headers["Accept-Language"].ToString();
-        if (string.IsNullOrWhiteSpace(lang))
-            return "tr-TR";
-        if (lang.StartsWith("en", StringComparison.OrdinalIgnoreCase))
-            return "en-US";
-        if (lang.StartsWith("ru", StringComparison.OrdinalIgnoreCase))
-            return "ru-RU";
-        if (lang.StartsWith("tr", StringComparison.OrdinalIgnoreCase))
-            return "tr-TR";
-        return "tr-TR";
-    }
+    // The language and the text lookup are ErrorTexts' — shared with ProblemDetailsTextFilter, so an unhandled
+    // exception and a refusal a controller returned are worded by one rule.
+    private static string GetUserLanguage(HttpContext context) => ErrorTexts.LanguageOf(context);
 
     // Translate the error to a localized, user-safe message. Tries the specific key first, then a
     // generic error message, then a neutral last resort — so the user never sees a raw key or code.
@@ -182,31 +158,9 @@ public class GlobalExceptionMiddleware
             return DefaultUserMessage;
         }
 
-        var specific = await TryLocalizeAsync(localizationService, userLanguage, $"error.{errorKey}");
-        if (!string.IsNullOrEmpty(specific))
-        {
-            return specific;
-        }
-
-        var generic = await TryLocalizeAsync(localizationService, userLanguage, GenericErrorKey);
-        return !string.IsNullOrEmpty(generic) ? generic : DefaultUserMessage;
+        return await ErrorTexts.FindAsync(localizationService, userLanguage, errorKey, _logger) ?? DefaultUserMessage;
     }
 
-    private async Task<string?> TryLocalizeAsync(ILocalizationService localizationService, string userLanguage, string key)
-    {
-        try
-        {
-            return await localizationService.GetAsync(userLanguage, key, CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Asdamir.Core.ErrorHandling.GlobalException: localization lookup failed - Key={Key}, Language={Language}", key, userLanguage);
-            return null;
-        }
-    }
-
-    // The generic error message key seeded in LocalizationResource (Category='ERROR') for all cultures.
-    private const string GenericErrorKey = "error.error.generic";
     // Absolute last resort if localization is entirely unavailable (never a raw status code or key).
     private const string DefaultUserMessage = "An unexpected error occurred. Please try again.";
 

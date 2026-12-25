@@ -72,6 +72,46 @@ name by itself: `error.generic`, `error.internal.server`, `error.bad.request`, `
 | Generated, free mode | `Auth/FreeLocalizationService.cs` — the app's own table | the app's own seed |
 | Your own host | whatever `ILocalizationService` you register | your seed |
 
+### A refusal a controller returns: `AddProblemDetailsTexts()`
+
+An unhandled exception is not the only error answer. A controller that returns `NotFound()`, `Conflict()`,
+`BadRequest()` or `ValidationProblem(ModelState)` — and the validation answer ASP.NET Core writes by itself
+before the action runs — never reaches the exception handling, and ASP.NET Core titles such an answer in
+English whatever the caller speaks: "Not Found", "One or more validation errors occurred.". A page that shows
+the answer's title (`ToUserMessageAsync`) then shows that sentence on a Turkish or Russian page.
+
+```csharp
+builder.Services.AddGlobalExceptionHandling();
+builder.Services.AddProblemDetailsTexts();   // words the refusals controllers return
+```
+
+`AddProblemDetailsTexts()` adds `ProblemDetailsTextFilter` to every MVC controller. It replaces the title
+with the text of `error.<key>` — same language rule, same texts, same fallback to `error.error.generic` as
+above — and adds `errorKey` and `userLanguage` to the answer. Status, `detail` and the per-field `errors` of a
+validation answer are left as they are.
+
+| Answer | Key | Text key |
+| --- | --- | --- |
+| a validation answer (also a 422) | `validation.failed` | `error.validation.failed` |
+| 400 | `error.bad.request` | `error.error.bad.request` |
+| 401 | `auth.unauthorized` | `error.auth.unauthorized` |
+| 403 | `auth.forbidden` | `error.auth.forbidden` |
+| 404 | `error.not.found` | `error.error.not.found` |
+| 409 | `error.conflict` | `error.error.conflict` |
+| 5xx | `error.internal.server` | `error.error.internal.server` |
+| any other refusal | `error.generic` | `error.error.generic` |
+
+What it does **not** touch: an answer that already carries an `errorKey`; a title you wrote yourself
+(`Problem(title: "…")`) — only a title the framework wrote is replaced; an answer that is not a problem
+document (`Conflict(new { error = "…" })`); anything a minimal-API endpoint writes (the filter reads MVC
+results). With no `ILocalizationService` registered, or when neither the key's text nor the generic one is
+found, the answer stays as the framework wrote it. To say something more specific than "Resource not found",
+throw a `DomainException` with your own code, or return a problem that carries your own `errorKey` and title.
+
+A generated Gateway registers it (both modes); the two texts beyond the exception handling's twelve —
+`error.validation.failed` and `error.error.conflict` — are seeded for every managed app in the control plane
+(`AsdamirVault_264`) and in a free-mode app's own seed.
+
 ### A request the caller abandoned
 
 When the caller goes away mid-request — a closed tab, a navigation, a client process that stopped — the work

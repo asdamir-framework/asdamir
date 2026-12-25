@@ -73,6 +73,43 @@ public sealed class ErrorTextsTests
         Assert.Equal("An unexpected error occurred. Please try again.", body.RootElement.GetProperty("title").GetString());
     }
 
+    /// <summary>
+    /// A refusal a controller RETURNS (nothing is thrown) is worded the same way: <c>NotFound()</c> and a
+    /// validation answer carry the app's text in the caller's language, not ASP.NET Core's English title.
+    /// </summary>
+    [Theory]
+    [InlineData("missing", "tr-TR", HttpStatusCode.NotFound, "error.not.found", "stand-in not found [tr-TR]")]
+    [InlineData("missing", "ru-RU", HttpStatusCode.NotFound, "error.not.found", "stand-in not found [ru-RU]")]
+    [InlineData("invalid", "tr-TR", HttpStatusCode.BadRequest, "validation.failed", "stand-in validation [tr-TR]")]
+    [InlineData("invalid", "ru-RU", HttpStatusCode.BadRequest, "validation.failed", "stand-in validation [ru-RU]")]
+    [InlineData("taken", "ru-RU", HttpStatusCode.Conflict, "error.conflict", "stand-in generic [ru-RU]")]
+    public async Task A_refusal_a_controller_returns_is_worded_from_the_apps_texts(string what, string language, HttpStatusCode expected, string expectedKey, string expectedTitle)
+    {
+        using var factory = new SmokeFactory();
+
+        var (status, title, key) = await ThrowAsync(factory, what, language);
+
+        Assert.Equal(expected, status);
+        Assert.Equal(expectedKey, key);
+        Assert.Equal(expectedTitle, title);
+    }
+
+    [Fact]
+    public async Task A_title_the_app_wrote_itself_is_left_alone()
+    {
+        // Control: only a title the framework wrote is replaced.
+        using var factory = new SmokeFactory();
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.AcceptLanguage.Add(new StringWithQualityHeaderValue("tr-TR"));
+
+        using var response = await client.GetAsync("__error-probe/own");
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("the app's own sentence", body.RootElement.GetProperty("title").GetString());
+        Assert.False(body.RootElement.TryGetProperty("errorKey", out _));
+    }
+
     private static async Task<(HttpStatusCode Status, string? Title, string? Key)> ThrowAsync(SmokeFactory factory, string what, string language)
     {
         var client = factory.CreateClient();
@@ -107,4 +144,24 @@ public sealed class ErrorProbeController : ControllerBase
     /// <summary>Throws what the exception handling names <c>network.timeout</c>.</summary>
     [HttpGet("timeout")]
     public IActionResult Timeout() => throw new TimeoutException("probe");
+
+    /// <summary>Returns the ordinary "not found" answer.</summary>
+    [HttpGet("missing")]
+    public IActionResult Missing() => NotFound();
+
+    /// <summary>Returns the ordinary validation answer.</summary>
+    [HttpGet("invalid")]
+    public IActionResult Invalid()
+    {
+        ModelState.AddModelError("Name", "Name is required.");
+        return ValidationProblem(ModelState);
+    }
+
+    /// <summary>Returns the ordinary "conflict" answer.</summary>
+    [HttpGet("taken")]
+    public IActionResult Taken() => Conflict();
+
+    /// <summary>Returns a refusal whose title the app wrote itself.</summary>
+    [HttpGet("own")]
+    public IActionResult Own() => Problem(title: "the app's own sentence", statusCode: 409);
 }

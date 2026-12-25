@@ -10,6 +10,7 @@ Deep reference: `docs/fundamentals/error-handling.md`, `CLAUDE.md` → "Error ha
 ## MANDATORY in every API / Gateway `Program.cs`
 ```csharp
 builder.Services.AddGlobalExceptionHandling();   // registers IProblemDetailsMapper (SINGLETON)
+builder.Services.AddProblemDetailsTexts();       // NotFound()/Conflict()/ValidationProblem() titles in the caller's language
 ...
 app.UseHttpsRedirection();
 app.UseGlobalExceptionHandling();                // EARLY: right after UseHttpsRedirection, BEFORE auth

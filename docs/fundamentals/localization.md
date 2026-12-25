@@ -47,7 +47,9 @@ global by one application from silently becoming part of the operator console's 
 
 **`NULL` holds exactly two things, both the framework's own and identical in every application: the text of
 its UI components, and (since `AsdamirVault_258`) the twelve error texts its exception handling can name
-(`error.error.generic`, `error.database.error`, … — a managed app's Gateway words an unhandled error from them).** `AsdamirVault_137` moved
+(`error.error.generic`, `error.database.error`, … — a managed app's Gateway words an unhandled error from them),
+plus the two more a refusal a controller returns can be given (`error.validation.failed`,
+`error.error.conflict`; `AsdamirVault_264`).** `AsdamirVault_137` moved
 every stranded row onto the self-app; `AsdamirVault_160` then seeded, on purpose, the ~156 keys that the
 package's components ask for (`BarcodeScanner.*`, `Ocr.*`, `IntPhone.*`, `Country.*`; the data grid's `Grid.*`
 since `AsdamirVault_207`). They belong to the

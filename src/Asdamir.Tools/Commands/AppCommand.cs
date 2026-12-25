@@ -132,6 +132,23 @@ public static class AppCommand
     }
 
     /// <summary>
+    /// The options of <c>new app</c> that take one of a fixed set of values, with those values — each one a
+    /// different app. The command refuses any other value from this list, and the test project reads the same
+    /// list to ask that every pair of values a user can type is generated, built and has the generated app's
+    /// own tests run by some test (<c>NewAppOptionPairsGateTests</c>): a value added here is uncovered until a
+    /// test claims it.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, string[]> Choices = new Dictionary<string, string[]>(StringComparer.Ordinal)
+    {
+        ["--mode"] = ["commercial", "free"],
+        ["--db"] = ["sqlserver", "oracle"],
+        ["--vault-provider"] = ["sqlserver", "oracle"],
+    };
+
+    private static bool IsChoice(string option, string value)
+        => Choices[option].Contains(value, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Templates whose output is the FRAMEWORK'S plumbing rather than the application's own code: a developer
     /// is not expected to edit these files, so when the template changes, an app generated earlier is simply
     /// behind. <c>asdamir app doctor</c> compares exactly these files with what the current tool generates.
@@ -223,7 +240,7 @@ public static class AppCommand
         // Tier mode: 'commercial' (default, unchanged behaviour) vs 'free' (self-contained — emit the
         // management schema into the app's own DB). Any other value is an error.
         var isFreeMode = string.Equals(raw.Mode, "free", StringComparison.OrdinalIgnoreCase);
-        if (!isFreeMode && !string.Equals(raw.Mode, "commercial", StringComparison.OrdinalIgnoreCase))
+        if (!IsChoice("--mode", raw.Mode))
         {
             Console.Error.WriteLine("--mode must be 'free' or 'commercial'.");
             return ExitCodes.Usage;
@@ -231,7 +248,7 @@ public static class AppCommand
 
         // The product of the app's OWN database.
         var dbIsOracle = string.Equals(raw.Db, "oracle", StringComparison.OrdinalIgnoreCase);
-        if (!dbIsOracle && !string.Equals(raw.Db, "sqlserver", StringComparison.OrdinalIgnoreCase))
+        if (!IsChoice("--db", raw.Db))
         {
             Console.Error.WriteLine("--db must be 'sqlserver' or 'oracle'.");
             return ExitCodes.Usage;
@@ -242,7 +259,7 @@ public static class AppCommand
         // A free-mode app has no vault: the default says nothing there, and naming one is refused below.
         var vaultProvider = string.IsNullOrWhiteSpace(raw.VaultProvider) ? (dbIsOracle && !isFreeMode ? "oracle" : "sqlserver") : raw.VaultProvider;
         var vaultIsOracle = string.Equals(vaultProvider, "oracle", StringComparison.OrdinalIgnoreCase);
-        if (!vaultIsOracle && !string.Equals(vaultProvider, "sqlserver", StringComparison.OrdinalIgnoreCase))
+        if (!IsChoice("--vault-provider", vaultProvider))
         {
             Console.Error.WriteLine("--vault-provider must be 'sqlserver' or 'oracle'.");
             return ExitCodes.Usage;
