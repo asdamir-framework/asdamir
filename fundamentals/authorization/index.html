@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.55.0</strong> is the current release
+      <strong>Asdamir.Tools 2.56.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -794,6 +794,34 @@
       
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#one-identity-per-person-access-granted-per-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One identity per person, access granted per app
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="One identity per person, access granted per app">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-an-apps-administrator-can-reach" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What an app's administrator can reach
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1857,6 +1885,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#one-identity-per-person-access-granted-per-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One identity per person, access granted per app
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="One identity per person, access granted per app">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-an-apps-administrator-can-reach" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What an app's administrator can reach
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#an-app-manages-its-own-users-and-roles" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1950,6 +2006,89 @@ not a refusal</strong> — a user who types the address, or calls the API, is re
 <li><strong>Managed-app RBAC</strong> — each managed app defines its own roles, permissions and role assignments for its end users.</li>
 </ol>
 <p>See <a href="../../ARCHITECTURE/#security-multi-tenancy">Architecture → Security &amp; multi-tenancy</a>.</p>
+<h2 id="one-identity-per-person-access-granted-per-app">One identity per person, access granted per app<a class="headerlink" href="#one-identity-per-person-access-granted-per-app" title="Permanent link">&para;</a></h2>
+<p>A person has <strong>one</strong> user in an installation — one e-mail, one password, one second step — and is given access
+to each app separately, with that app's own roles. The management console is one such app. Access to an app is
+a <strong>membership</strong>: the roles the person holds there. This is the same whether they sign in with a password or
+through single sign-on (the directory proves who the person is; the membership decides what they may enter).</p>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>No membership, no entry</strong></td>
+<td>Sign-in to an app — password, second step, token renewal, password change and reset, single sign-on — succeeds only with an <strong>active</strong> membership of <em>that</em> app. A super admin, a console role or a role in another app gives nothing there. The console takes only a super admin or the holder of an active console role, and asks again at every renewal. A refusal is the same answer as a wrong password; the audit trail records the real reason.</td>
+</tr>
+<tr>
+<td><strong>One app's permissions per token</strong></td>
+<td>A token carries the role and permission codes of the app it was issued for — the console's token the console's, an app's token that app's. What an operator may do in a managed app is asked per app.</td>
+</tr>
+<tr>
+<td><strong>A console role covers the installation through one permission</strong></td>
+<td><code>console.allapps</code>: the pages a console role opens cover every app, also one registered later. Seeded on the read-only <code>Watcher</code> role. A console role without it stays narrowed to the apps its holder has a role on. Covering an app is reading the console's pages about it — not a membership of the app.</td>
+</tr>
+<tr>
+<td><strong>An app's administrator manages membership, not the identity</strong></td>
+<td>See below.</td>
+</tr>
+<tr>
+<td><strong>A password an app's administrator chose opens that app only</strong></td>
+<td>Whoever chose a password knows it. It works in the app whose administrator set it and nowhere else — not in another app, not in the console — until the person sets their own through a mailed link, or a platform administrator sets one. Changing it with the current password does not lift this. A person who is given access elsewhere meanwhile receives the link with that access.</td>
+</tr>
+<tr>
+<td><strong>Whose lockout and password rules</strong></td>
+<td>A person who belongs to one app alone keeps that app's rules. Anyone else — a member of several apps, a console operator — gets the installation's rules at every door. The failed-attempt count is one per person: a lock holds everywhere.</td>
+</tr>
+<tr>
+<td><strong>Membership changes are their own audit kind</strong></td>
+<td><code>membership.grant</code>, <code>membership.roles</code>, <code>membership.revoke</code>, <code>membership.active</code>, <code>membership.remove</code>: who, whom, which app, the roles before and after. A super admin who gives themselves access to an app is recorded like anyone else.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="what-an-apps-administrator-can-reach">What an app's administrator can reach<a class="headerlink" href="#what-an-apps-administrator-can-reach" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Action in the app's <strong>Users</strong> page</th>
+<th>A person who belongs to this app alone</th>
+<th>A person who also has access elsewhere</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Add by e-mail, give and take this app's roles, make the membership passive / active, remove from the app</td>
+<td>yes</td>
+<td>yes — this app only</td>
+</tr>
+<tr>
+<td>End sessions</td>
+<td>every session</td>
+<td>this app's sessions only</td>
+</tr>
+<tr>
+<td>Change name or phone, set a password, send the reset mail, clear a lock</td>
+<td>yes</td>
+<td>refused (<code>identity.shared</code>): the person themselves or a platform administrator does it</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Adding a person</strong> is by their exact e-mail and at least one role. The answer is the same whether an account
+was created or an existing person became a member, and it tells nothing about an existing person (name, other
+apps, state); what the administrator typed as name, phone or first password is used only for a new account.
+The person receives a mail either way; a new account without a first password also receives the link to set
+one, and so does an existing person whose password another app's administrator chose (the administrator who
+adds them is not told). Making a membership passive or removing it ends the person's sessions <strong>in this app</strong>; their access to
+other apps is not touched.</p>
+<p>The platform administrator (a super admin) works on identities in the console: create a person, see their
+memberships per app, give or remove a membership in any app, make the identity passive — which ends every
+session in every app and in the console at once — set a password, clear a lock.</p>
+<p>A free-mode app is one app with its own users, so there is nothing to share. The first rule holds there too:
+an account needs at least one active role to sign in — with a password, a code, single sign-on or a renewed
+session — and an account whose last role was taken is refused with the ordinary "wrong e-mail or password".</p>
 <h2 id="an-app-manages-its-own-users-and-roles">An app manages its own users and roles<a class="headerlink" href="#an-app-manages-its-own-users-and-roles" title="Permanent link">&para;</a></h2>
 <p>Authority has two worlds, and they do not overlap. The management console is for the platform's super
 admin and the operators that person appoints. <strong>An app's administrator is fully authorized inside that app and
@@ -1967,7 +2106,7 @@ has nothing in the console</strong>: every app generated by Tools from this rele
 <tr>
 <td>Users</td>
 <td><code>users.manage</code></td>
-<td>list, add (with an initial password and roles), edit name and phone, make passive / active, set a temporary password, unlock, end sessions, give and take this app's roles</td>
+<td>list, add a person by e-mail (with roles; an initial password is optional), give and take this app's roles, make the membership passive / active, remove from the app, end sessions — and, for a person who belongs to this app alone, edit name and phone, set a temporary password, unlock</td>
 </tr>
 <tr>
 <td>Roles</td>
@@ -2020,16 +2159,18 @@ Asdamir.Core; each refusal is a <code>409</code> with a sentence in the user's l
 active again; a <strong>passive user</strong> cannot sign in, and their open sessions end at once.</p>
 <p><strong>What a page can reach.</strong> Only its own app. In a commercial app the app is taken from the caller's validated
 token — never from the request — so a user id of another app or of the console answers <code>404</code>
-(<code>user.not_found</code>), exactly like an id that does not exist. A person whose account belongs to another app or
-to the console and who holds a role in this app is listed (marked as external): this app gives and takes its
-own roles, and nothing else about that account can be changed from here (<code>appadmin.external_account</code>). No
-answer of these endpoints carries a password hash, a token or a reset link.</p>
+(<code>user.not_found</code>), exactly like an id that does not exist. A person who also has access to another app or
+to the console is listed (marked as external, without their phone number): this app manages its own
+membership of them, and nothing about the account can be changed from here (<code>identity.shared</code> — see
+<a href="#one-identity-per-person-access-granted-per-app">One identity per person</a>). No answer of these endpoints
+carries a password hash, a token or a reset link.</p>
 <p><strong>Where it is stored and enforced.</strong></p>
 <ul>
 <li><strong>Commercial:</strong> the page calls the app's Gateway, which checks the user's permission and hands the call on,
   under the user's own token, to the control plane (<code>api/admin/app-admin/users|roles</code>). The control plane
   checks the permission again from the database, applies the rules and writes the audit entry
-  (<code>appadmin.user.*</code>, <code>appadmin.role.*</code>) under the acting user and the app; the Gateway records only what it
+  (<code>membership.*</code> for who has access with which roles, <code>appadmin.user.*</code> for the account, <code>appadmin.role.*</code>)
+  under the acting user and the app; the Gateway records only what it
   refused itself.</li>
 <li><strong>Free:</strong> the Gateway serves the pages from the app's own tables and writes the app's own audit trail
   (<code>users.*</code>, <code>roles.*</code>). Sessions an administrator ended are remembered in the Gateway's memory: after a

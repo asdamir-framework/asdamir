@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.55.0</strong> is the current release
+      <strong>Asdamir.Tools 2.56.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -2261,6 +2261,13 @@ key is still read). The CLI writes under the SHA-256 key by default — <code>--
 <li><strong>Sign-in codes that are waiting to be entered</strong>: a two-factor code is stored as a digest keyed by
   <code>Security:EncryptionKey</code>, so the codes open at the moment the key changes stop verifying. Nothing needs
   re-encrypting — an affected user requests a new code.</li>
+<li><strong>Recovery codes</strong> are keyed digests too and cannot be carried to a new key. The authenticator keys themselves
+  (<code>UserSecondSteps</code>) <strong>are</strong> carried by <code>rotate-key</code>, so everyone still signs in with their app; tell them to make
+  new recovery codes on <em>My security</em>. An older CLI does not know the table: rotating with it locks out everyone who
+  uses an authenticator until an administrator resets their second step.</li>
+<li><strong>A free-mode app</strong> has no rotation command for its own database: after its <code>Security:EncryptionKey</code> changes, every
+  authenticator set up before stops working. Reset the affected users' second step on the Users page (keep one
+  administrator without one, or sign that administrator in and remove it first).</li>
 </ul>
 <hr />
 <h2 id="producing-an-encrypted-value-secrets-encrypt">Producing an encrypted value (<code>secrets encrypt</code>)<a class="headerlink" href="#producing-an-encrypted-value-secrets-encrypt" title="Permanent link">&para;</a></h2>

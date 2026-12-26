@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.55.0</strong> is the current release
+      <strong>Asdamir.Tools 2.56.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -2192,7 +2192,22 @@ secret or a password.</p>
 <tr>
 <td><code>POST gateway/auth/twofactor/verify</code></td>
 <td><code>auth.twofactor</code></td>
-<td>none (the request carries a token and a code)</td>
+<td>free mode: the account, and the method that was answered with; commercial: none here — the control plane records the person</td>
+</tr>
+<tr>
+<td><code>POST gateway/auth/twofactor/enrol/start</code>, <code>…/confirm</code></td>
+<td><code>auth.twofactor.enrol-start</code>, <code>auth.twofactor.enrol-confirm</code></td>
+<td>free mode: the account</td>
+</tr>
+<tr>
+<td><code>POST gateway/security/…</code></td>
+<td><code>security.totp-start</code>, <code>security.totp-confirm</code>, <code>security.totp-remove</code>, <code>security.recovery-regenerate</code></td>
+<td>the signed-in user (commercial: recorded by the control plane as <code>twofactor.*</code>)</td>
+</tr>
+<tr>
+<td><code>POST gateway/users/{id}/reset-second-step</code></td>
+<td><code>users.reset-second-step</code> (commercial: <code>appadmin.user.second-step</code>, by the control plane)</td>
+<td>the administrator; the entry names the user</td>
 </tr>
 <tr>
 <td><code>POST gateway/auth/change-password</code></td>

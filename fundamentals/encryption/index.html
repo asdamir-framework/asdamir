@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.55.0</strong> is the current release
+      <strong>Asdamir.Tools 2.56.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -1952,6 +1952,16 @@ in step with the code):</p>
 <td>SHA-256 / 384 / 512</td>
 <td>token and code digests; the agent-audit hash chain and segment digests (SHA-512 with 64-byte hashes when <code>AgentAudit:LedgerHashVersion</code> is 2 — Core 2.11.0)</td>
 <td>weakened (128-bit preimage resistance for SHA-256), enough</td>
+</tr>
+<tr>
+<td>HMAC-SHA1</td>
+<td><strong>authenticator codes only</strong> (RFC 6238 / RFC 4226): the variant the apps on people's phones support. HMAC does not depend on collision resistance, which is what SHA-1 lost; the gate allows it in one file</td>
+<td>weakened, enough for a code that lives half a minute</td>
+</tr>
+<tr>
+<td>HMAC-SHA512</td>
+<td>digests of recovery codes, keyed by <code>Security:EncryptionKey</code></td>
+<td>weakened, enough</td>
 </tr>
 <tr>
 <td>HMAC-SHA256 (HS256)</td>

@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.55.0</strong> is the current release
+      <strong>Asdamir.Tools 2.56.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -1919,7 +1919,10 @@ running the app's Gateway</strong>, reachable from the device — not <code>loca
   is required; credentials refused; too many attempts (<code>429</code>); the Gateway could not be reached (no answer,
   or <code>5xx</code>). Before, the last four were all "invalid username or password" — and an account with two-step
   sign-in could not sign in at all, because the Gateway answers it with a token for the second step and no
-  session tokens. The app now asks for the code and posts it to <code>gateway/auth/twofactor/verify</code>.</li>
+  session tokens. The app now asks for the code and posts it to <code>gateway/auth/twofactor/verify</code>.
+  The code may come from an authenticator app or an SMS — whichever the account's first method is. The phone app does
+  not offer the other methods (a recovery code, an e-mail) and cannot show the authenticator set-up: a person of whom
+  the app requires a second step sets it up once in the web application, then signs in on the phone.</li>
 <li><strong>iOS</strong> (Tools 2.28.0). <code>new mobile</code> writes an iOS head (<code>Platforms/iOS</code>: <code>AppDelegate</code>, the scene delegate,
   <code>Info.plist</code>, the keychain entitlement SecureStorage needs). It is opt-in — <code>-p:IncludeIos=true</code> — because
   with iOS in the target list a Mac without the iOS workload cannot even restore the app:

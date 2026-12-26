@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.55.0</strong> is the current release
+      <strong>Asdamir.Tools 2.56.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -1659,6 +1659,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#asdamir-new-app-the-second-sign-in-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        asdamir new app: the second sign-in step
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#asdamir-new-app-the-servers-health-probes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2482,6 +2493,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#asdamir-new-app-the-second-sign-in-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        asdamir new app: the second sign-in step
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#asdamir-new-app-the-servers-health-probes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2994,7 +3016,7 @@
 <tbody>
 <tr>
 <td><code>Asdamir.Core</code></td>
-<td><code>2.16.0</code></td>
+<td><code>2.17.0</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -3014,7 +3036,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.55.0</code></td>
+<td><code>2.56.0</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -3686,8 +3708,9 @@ calls <code>AddInMemoryCollection</code> with</p>
 Before restarting, check the table for a row you relied on that is now refused:
 <code>SELECT [Key] FROM dbo.AppConfigurations WHERE [Key] LIKE N'Jwt:%Key%' OR [Key] LIKE N'ConnectionStrings:%' OR [Key] = N'Security:EncryptionKey'</code>
 — move any such value to user-secrets or the environment.</p>
-<p><strong>Two-factor sign-in in free mode (Tools 2.8.3+).</strong> A user with <code>IsTwoFactorEnabled = 1</code> gets a challenge after
-the password step. The six-digit code is <strong>never stored</strong>: <code>dbo.TwoFactorCodes.Code</code> holds a keyed digest of it
+<p><strong>Two-factor sign-in in free mode (Tools 2.8.3+; the authenticator app and recovery codes are in
+<a href="#asdamir-new-app-the-second-sign-in-step">The second sign-in step</a>).</strong> This part is the <em>sent</em> code, method <code>sms</code>:
+a user with <code>IsTwoFactorEnabled = 1</code> gets a challenge after the password step. The six-digit code is <strong>never stored</strong>: <code>dbo.TwoFactorCodes.Code</code> holds a keyed digest of it
 (64 hex characters; the key is derived from <code>Security:EncryptionKey</code> and never reaches the database), and
 <code>dbo.TwoFactorChallenge_Redeem</code> decides each attempt in one statement — a match spends the challenge, anything
 else spends one of its attempts. The code leaves the app in exactly one place,
@@ -4059,6 +4082,20 @@ Users or Roles entry and its reset mail is not sent. Set <code>App:PublicUrl</co
 address users open the app at; it is seeded with the Server's development address.</p>
 <p>On Oracle (<code>--db oracle</code> for a free-mode app, <code>--vault-provider oracle</code> for a commercial one) the same files
 are written in their Oracle form.</p>
+<p><strong>Who may enter, and what the administrator manages.</strong> A person enters the app only with an active role in it.</p>
+<ul>
+<li><strong>Commercial:</strong> the person's account belongs to the installation and may be used in several apps; the Users
+  page manages who enters <em>this</em> app. <strong>New</strong> takes an exact e-mail and roles: an existing account becomes a
+  member, otherwise one is created — the answer is the same, and the person gets a mail either way. <strong>Remove
+  from the app</strong> takes the roles back and ends the person's sessions here. For a person who also has access
+  elsewhere the page shows a mark and offers roles, end sessions, passive and remove; their name, password and
+  lock are changed by themselves or by the platform's administrator. A super admin of the console does not
+  enter the app without a role in it. See
+  <a href="../fundamentals/authorization/#one-identity-per-person-access-granted-per-app">Authorization → One identity per person</a>.</li>
+<li><strong>Free:</strong> the app is the only one, so its administrator manages the accounts themselves. The migration
+  <code>V…__freemode_access_by_role.sql</code> makes sign-in, the second step, token renewal and single sign-on ask for
+  an active role; it prints the active accounts that hold none — they cannot sign in until they are given one.</li>
+</ul>
 <p><strong>An existing app (upgrade note).</strong> Run <code>asdamir app doctor</code>, then:</p>
 <ol>
 <li>Copy from a freshly generated app of the same name and mode the files doctor lists as missing — Server:
@@ -4084,8 +4121,101 @@ are written in their Oracle form.</p>
 <li><code>./restart-&lt;app&gt;.sh</code> (texts and menus are read at start), sign in as the administrator: Users and Roles
    are in the menu.</li>
 </ol>
+<p><strong>From an app that already has these pages (generated by Tools 2.55.0) to access by membership.</strong> Run
+<code>asdamir app doctor</code> and replace the files it lists as different (<code>Users.razor</code>; the Gateway's
+<code>AppAdministrationController.cs</code> or, in free mode, <code>Auth/AppAdministration.cs</code>). Then:</p>
+<ul>
+<li><strong>Commercial:</strong> the control plane first (it must carry <code>AsdamirVault_291</code>). Copy the fresh app's
+  <code>db/admin-onboarding/seed_app_administration.sql</code> into the app under a <strong>new</strong> name (for example
+  <code>seed_app_administration_memberships.sql</code> — a script that was applied is not applied again) and run
+  <code>asdamir db apply --migrations db/admin-onboarding</code>: the Users page has new texts. It writes the texts of
+  the Users and Roles pages again, also those you changed. An app generated before this release keeps its old
+  sentence for a person single sign-on does not let in; change <code>App.Login.Sso.NotLinked</code> on the console's
+  Localization screen if you want the new one.</li>
+<li><strong>Free:</strong> copy the migration doctor lists (<code>V…__freemode_access_by_role.sql</code>), <code>Auth/FreeIdentityRepository.cs</code>
+  and <code>Controllers/AuthController.cs</code> (or, if you changed that file, the four lines doctor lists), and the
+  tests <code>AppAdministrationTests.cs</code>, <code>PasswordPolicyTests.cs</code> and <code>TwoFactorSignInTests.cs</code>. Apply the migration
+  <strong>before</strong> the new Gateway starts, and read what it prints: an active user with no active role can no longer
+  sign in until one is given on the Users page.</li>
+</ul>
 <p>The control plane must be on the release that carries <code>AsdamirVault_281</code> for a commercial app's pages to
 work; an older one has no such endpoints and the pages show an error.</p>
+<h3 id="asdamir-new-app-the-second-sign-in-step"><code>asdamir new app</code>: the second sign-in step<a class="headerlink" href="#asdamir-new-app-the-second-sign-in-step" title="Permanent link">&para;</a></h3>
+<p>Every generated app — both modes, no option — can ask for a second step after the password: an authenticator app
+(QR set-up), recovery codes, and a sent code. What it is, the settings and the administrators' floor are in
+<a href="../fundamentals/authentication/#two-factor-authentication-2fa">Authentication → Two-factor authentication</a>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>--mode commercial</code></th>
+<th><code>--mode free</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Server</td>
+<td><code>Components/Pages/MySecurity.razor</code> (<code>/my-security</code>, in the profile menu); the second step, the set-up and the recovery codes on <code>Login.razor</code>; the reset action on <code>Users.razor</code></td>
+<td>the same</td>
+</tr>
+<tr>
+<td>Gateway</td>
+<td><code>Controllers/SecurityController.cs</code> and <code>AuthController</code> relay to the control plane</td>
+<td><code>Auth/SecondStep.cs</code> decides, <code>Controllers/SecurityController.cs</code> serves</td>
+</tr>
+<tr>
+<td>Where it is kept</td>
+<td>the vault, once per person: one set-up serves every app they use</td>
+<td>the app's own database (<code>UserSecondSteps</code>, <code>UserRecoveryCodes</code>)</td>
+</tr>
+<tr>
+<td>Settings</td>
+<td><code>TwoFactor:Required</code> = <code>none</code>, <code>TwoFactor:Methods</code> = <code>totp,recovery,sms,email</code> — App Config, under the app</td>
+<td><code>TwoFactor:Required</code> = <code>none</code>, <code>TwoFactor:Methods</code> = <code>totp,recovery,sms</code>, <code>TwoFactor:AdminFloor</code> = <code>remind</code>, <code>TwoFactor:Issuer</code> = <code>Asdamir</code> (set it to your app's name: it is what an authenticator app shows) — the app's own <code>AppConfigurations</code> rows, read with its other settings</td>
+</tr>
+<tr>
+<td>Seed</td>
+<td><code>db/admin-onboarding/seed_second_step.sql</code>, applied to <strong>the vault</strong> after <code>register_&lt;app&gt;.sql</code></td>
+<td><code>db/migrations/V…__freemode_second_step.sql</code></td>
+</tr>
+<tr>
+<td>Generated tests</td>
+<td>in <code>AppAdministrationTests.cs</code></td>
+<td><code>SecondStepTests.cs</code></td>
+</tr>
+</tbody>
+</table>
+<p>As shipped nobody's sign-in changes: a person is asked only after setting an authenticator up. An administrator who has
+not is taken to <em>My security</em> after signing in, and may go on without. Set <code>TwoFactor:Required</code> to <code>admins</code> or <code>all</code> to
+make the step a condition: whoever has none sets it up on the sign-in page.</p>
+<p>In free mode the starter administrator is the only one who can reset a lost second step. Keep the recovery codes, or
+make a second administrator: with neither, the way back is the database (delete the user's <code>UserSecondSteps</code> and
+<code>UserRecoveryCodes</code> rows).</p>
+<p><strong>An existing app (upgrade note).</strong> Raise the <code>Asdamir.*</code> pins to the ones this tool writes first — the free-mode
+Gateway does not compile on an older <code>Asdamir.Core</code> — and run <code>asdamir app doctor</code>. Then, from a freshly generated app
+of the same name and mode:</p>
+<ol>
+<li>Copy the files doctor lists as missing — Gateway: <code>Controllers/SecurityController.cs</code> (free also
+   <code>Auth/SecondStep.cs</code>); Server: <code>Components/Pages/MySecurity.razor</code>, <code>MySecurity.razor.css</code>.</li>
+<li>Replace the files it lists as different — <code>Users.razor</code>, and in the Gateway
+   <code>Controllers/AppAdministrationController.cs</code> (commercial) or <code>Auth/AppAdministration.cs</code> (free).</li>
+<li>Replace <code>Controllers/AuthController.cs</code>, <code>Components/Pages/Login.razor</code> <strong>and <code>Login.razor.css</code></strong> (free also
+   <code>Auth/FreeIdentityRepository.cs</code>). If you changed one of them, carry over the parts doctor names instead:
+   <code>method = req.Method</code> and the actions <code>SendSecondStepCode</code>, <code>StartEnrolment</code>, <code>ConfirmEnrolment</code> in the controller;
+   in the page everything from the code form on. <strong>Doctor does not list the style sheet or the repository.</strong></li>
+<li>In <code>Components/Layout/MainLayout.razor</code> add the profile-menu link with the class <code>user-item my-security</code>, copied
+   from the fresh app.</li>
+<li>The texts and settings. <strong>Commercial:</strong> copy <code>db/admin-onboarding/seed_second_step.sql</code> and apply it to the vault
+   (<code>asdamir db apply --migrations db/admin-onboarding</code>) — doctor does not compare that folder, and without it the new
+   pages show English fallbacks or keys. <strong>Free:</strong> copy <code>db/migrations/V…__freemode_second_step.sql</code>, keeping its name,
+   and run <code>asdamir db apply</code>. Neither writes over a setting or text the app already has.</li>
+<li>Tests: replace <code>AppAdministrationTests.cs</code> and <code>SmokeFactory.cs</code>; free also adds <code>SecondStepTests.cs</code>.</li>
+<li><code>./restart-&lt;app&gt;.sh</code>; open <em>My security</em> from the profile menu.</li>
+</ol>
+<p>The control plane must be on the release that carries <code>AsdamirVault_286</code> for a commercial app. In the other order —
+control plane first, app later — people keep signing in: the old page asks for "the code" and an authenticator's code is
+accepted there. It cannot show the set-up, so leave <code>TwoFactor:Required</code> at <code>none</code> for that app until its Server is
+upgraded.</p>
 <h3 id="asdamir-new-app-the-servers-health-probes"><code>asdamir new app</code>: the Server's health probes<a class="headerlink" href="#asdamir-new-app-the-servers-health-probes" title="Permanent link">&para;</a></h3>
 <p>The generated Server answers three anonymous probes. <code>/health</code> and <code>/health/live</code> answer 200 as soon as the
 process is up. <code>/health/ready</code> answers 200 once the Server has read its texts from the Gateway (Tools 2.38.0);
@@ -5422,8 +5552,9 @@ the keys, the dry-run, <code>--apply</code>, the single transaction, the exit co
   registration row — <code>(self-managed)</code>, which every vault has — is left alone. (Before Tools 2.31.0 that row
   stopped every rotation of a real vault: it was read as ciphertext no key could open.)
 Re-encrypts every at-rest secret in AsdamirVault from an OLD key to a NEW key — <code>Apps.EncryptedClientSecret</code>,
-<code>AppConfigurations</code> rows with <code>IsEncrypted=1</code>, and a secret setting's push still queued for retry
-(<code>FailedSyncOps</code>, since Tools 2.32.0) — so you can rotate <code>Security:EncryptionKey</code> without losing data.
+<code>AppConfigurations</code> rows with <code>IsEncrypted=1</code>, a secret setting's push still queued for retry
+(<code>FailedSyncOps</code>, since Tools 2.32.0) and people's authenticator keys (<code>UserSecondSteps</code>, Tools after 2.55.0; recovery
+codes are digests and have to be made anew) — so you can rotate <code>Security:EncryptionKey</code> without losing data.
 <strong>Dry-run by default</strong> (decrypt + re-encrypt + verify, no writes); <code>--apply</code> commits in a single
 transaction. Idempotent (rows already on the new key are skipped). If any value opens under neither key it
 refuses and rolls back, <strong>naming every such row</strong> (before Tools 2.32.0 it stopped at the first). Such a value
