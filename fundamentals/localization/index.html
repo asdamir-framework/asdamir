@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.53.0</strong> is the current release
+      <strong>Asdamir.Tools 2.54.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -1985,7 +1985,9 @@ always stored against the self-app explicitly. That asymmetry is deliberate — 
 global by one application from silently becoming part of the operator console's vocabulary.</p>
 <p><strong><code>NULL</code> holds exactly two things, both the framework's own and identical in every application: the text of
 its UI components, and (since <code>AsdamirVault_258</code>) the twelve error texts its exception handling can name
-(<code>error.error.generic</code>, <code>error.database.error</code>, … — a managed app's Gateway words an unhandled error from them).</strong> <code>AsdamirVault_137</code> moved
+(<code>error.error.generic</code>, <code>error.database.error</code>, … — a managed app's Gateway words an unhandled error from them),
+plus the two more a refusal a controller returns can be given (<code>error.validation.failed</code>,
+<code>error.error.conflict</code>; <code>AsdamirVault_264</code>).</strong> <code>AsdamirVault_137</code> moved
 every stranded row onto the self-app; <code>AsdamirVault_160</code> then seeded, on purpose, the ~156 keys that the
 package's components ask for (<code>BarcodeScanner.*</code>, <code>Ocr.*</code>, <code>IntPhone.*</code>, <code>Country.*</code>; the data grid's <code>Grid.*</code>
 since <code>AsdamirVault_207</code>). They belong to the

@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.53.0</strong> is the current release
+      <strong>Asdamir.Tools 2.54.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -2471,15 +2471,16 @@ independent layers: a permission-level <code>DENY</code>, <code>INSTEAD OF UPDAT
 <p><strong>What it does not give you.</strong> It is evidence, not prevention. A principal with <code>db_owner</code> or <code>sysadmin</code> rights
 can disable a trigger and edit a row — nothing inside a single database can stop that. What they cannot do is
 make the chain agree afterwards. Never state the guarantee more strongly than that.</p>
-<p><strong>It does not prove WHO acted.</strong> <code>AgentId</code> and <code>OnBehalfOfUserId</code> are the <strong>application's assertion</strong>, recorded
-tamper-evidently. No agent presents a cryptographic identity of its own in this version. The assurance level is
-therefore:</p>
+<p><strong>On an unsigned record it does not prove WHO acted.</strong> <code>AgentId</code> and <code>OnBehalfOfUserId</code> are the <strong>application's
+assertion</strong>, recorded tamper-evidently. The assurance level of such a record is:</p>
 <blockquote>
 <p><strong>application assertion + tamper-evident record</strong> — <em>not</em> "the agent cryptographically proved its own
 identity".</p>
 </blockquote>
-<p>Per-agent cryptographic identity, signatures and PKI are a later phase. The <code>HashVersion</code> column is live and in
-use; <code>SignatureAlgo</code> and <code>Signature</code> are reserved and always <code>NULL</code> today.</p>
+<p>An agent that holds a registered key can sign what it records; for a signed record the signature proves that
+the holder of that key sent the content — see <a href="#per-agent-signatures">Per-agent signatures</a> for exactly what
+that does and does not prove. The ledger page says both in one sentence above the records, and each record's
+detail shows its signature state and hash version.</p>
 <h2 id="recording-an-action">Recording an action<a class="headerlink" href="#recording-an-action" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddAgentAudit</span><span class="p">(</span><span class="n">builder</span><span class="p">.</span><span class="n">Configuration</span><span class="p">,</span><span class="w"> </span><span class="n">controlPlaneBaseAddress</span><span class="p">);</span>
 </code></pre></div>
