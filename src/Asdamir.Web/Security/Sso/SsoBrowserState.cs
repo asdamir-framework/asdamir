@@ -90,9 +90,16 @@ public sealed class SsoBrowserState
         return new SsoReturn(new SsoChallenge(kept.State, kept.Nonce, kept.Verifier), kept.ReturnUrl);
     }
 
-    // Only a path on this site may be returned to after sign-in: never another host (an open redirect).
+    // Only a path on this site may be returned to after sign-in: never another host (an open redirect). A browser
+    // drops tabs and line breaks from an address and reads "\" as "/", so "/<tab>/other.site" and "/\other.site"
+    // are both "//other.site" to it: neither character is accepted anywhere in the path.
     private static string? LocalOnly(string? url)
-        => url is { Length: > 0 } && url[0] == '/' && !url.StartsWith("//", StringComparison.Ordinal) && !url.StartsWith("/\\", StringComparison.Ordinal) ? url : null;
+    {
+        if (url is not { Length: > 0 } || url[0] != '/' || url.StartsWith("//", StringComparison.Ordinal)) return null;
+        foreach (var c in url)
+            if (c == '\\' || char.IsControl(c)) return null;
+        return url;
+    }
 
     private sealed record Kept(string State, string Nonce, string Verifier, long ExpiresUnix, string? ReturnUrl);
 }

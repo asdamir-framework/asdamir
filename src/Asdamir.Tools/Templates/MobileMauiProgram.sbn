@@ -39,6 +39,9 @@ public static class MauiProgram
         builder.Services.AddSingleton(SecureStorage.Default);
         builder.Services.AddSingleton(Preferences.Default);
         builder.Services.AddSingleton(Connectivity.Current);
+        // The second step's set-up: copying the key and opening it in an authenticator app on this phone.
+        builder.Services.AddSingleton(Clipboard.Default); // asdamir:doctor require "AddSingleton(Clipboard.Default)"
+        builder.Services.AddSingleton(Launcher.Default); // asdamir:doctor require "AddSingleton(Launcher.Default)"
 
         // ITokenStore over SecureStorage. AUD007-friendly: only short-prefix logs touch the value.
         builder.Services.AddSingleton<ITokenStore, SecureStorageTokenStore>();
@@ -72,7 +75,10 @@ public static class MauiProgram
 
         // Domain services.
         builder.Services.AddSingleton<MobileAuthService>();
-        builder.Services.AddSingleton<MobileApiClient>();
+        // Scoped, not a singleton: it sends the user to the sign-in screen, and the NavigationManager that can do that
+        // belongs to the web view. A singleton gets one that was never started, and "your session has ended" then
+        // throws and leaves an empty page.
+        builder.Services.AddScoped<MobileApiClient>(); // asdamir:doctor require "AddScoped<MobileApiClient>()"
         builder.Services.AddSingleton<MobileLocalizationService>();
 
 #if DEBUG

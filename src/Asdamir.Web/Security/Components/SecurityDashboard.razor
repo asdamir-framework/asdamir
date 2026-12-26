@@ -63,7 +63,7 @@
         <div class="analysis-details">
             <div class="analysis-info">
                 <span>📈 Analysis completed in @(((int)_result.AnalysisTime.TotalMilliseconds).ToString())ms</span>
-                <span>📅 Last updated: @DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")</span>
+                <span>📅 Last updated: @DisplayTime.Now.ToString("yyyy-MM-dd HH:mm:ss") <AsdamirTimeZoneNote /></span>
             </div>
 
             @if (_result.Violations.Any())
@@ -108,7 +108,7 @@
                                 <h4 class="violation-title">@violation.Title</h4>
                                 <p class="violation-description">@violation.Description</p>
                                 <div class="violation-meta">
-                                    <span>🕒 Detected: @violation.DetectedAt.ToString("HH:mm:ss")</span>
+                                    <span>🕒 Detected: @violation.DetectedAt.ToDisplayTime().ToString("HH:mm:ss")</span>
                                 </div>
                             </div>
                         }

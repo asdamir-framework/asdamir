@@ -24,6 +24,10 @@
     {
         <h1 class="asd-pagebar-title">@Title</h1>
     }
+    @if (ShowTimeZone)
+    {
+        <AsdamirTimeZoneNote />
+    }
     @if (Crumbs is { Count: > 0 })
     {
         <ol class="asd-crumbs">
@@ -57,6 +61,10 @@
     /// <summary>Optional subtitle (rendered as <c>.asd-pagebar-sub</c> beneath the title); omitted when null.
     /// When set, the title + subtitle are wrapped in a div (matching the AppManagement pagebar layout).</summary>
     [Parameter] public string? Subtitle { get; set; }
+
+    /// <summary>Says beside the title which zone the page's times are in (<see cref="AsdamirTimeZoneNote"/>). Set it
+    /// on every page that shows an instant.</summary>
+    [Parameter] public bool ShowTimeZone { get; set; }
 
     /// <summary>The breadcrumb trail, root → current. The last entry is the current page (no link); earlier
     /// entries link via <see cref="AsdamirCrumb.Href"/>. Null/empty → no breadcrumbs.</summary>

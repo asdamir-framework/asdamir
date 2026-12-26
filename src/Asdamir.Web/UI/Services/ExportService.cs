@@ -173,7 +173,7 @@ public sealed class ExportService : IExportService
             // DOCUMENT PROPERTIES
             workbook.Properties.Author = "Enterprise Framework";
             workbook.Properties.Company = "Your Company";
-            workbook.Properties.Created = DateTime.Now;
+            workbook.Properties.Created = DateTime.UtcNow;
             workbook.Properties.Title = sheetName;
 
             // Convert to byte array

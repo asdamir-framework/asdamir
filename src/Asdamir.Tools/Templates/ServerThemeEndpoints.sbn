@@ -53,6 +53,7 @@ public static class ThemeEndpoints
         Expires = DateTimeOffset.UtcNow.AddYears(1), IsEssential = true, SameSite = SameSiteMode.Lax,
     };
 
+    // Whoever wrote the link chose this address: one that leaves the site goes home (LocalRedirect throws → a 500).
     private static string Safe(string? redirectUri) =>
-        string.IsNullOrWhiteSpace(redirectUri) ? "/" : redirectUri;
+        Microsoft.AspNetCore.Http.HttpResults.RedirectHttpResult.IsLocalUrl(redirectUri) ? redirectUri! : "/";
 }

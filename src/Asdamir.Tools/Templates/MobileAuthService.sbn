@@ -35,11 +35,49 @@ public sealed class MobileAuthService
     public Task<SignInResult> LoginAsync(string email, string password)
         => SignInAsync("gateway/auth/login", new { Email = email, Password = password }, SignInOutcome.InvalidCredentials);
 
-    /// <summary>Completes a two-step sign-in with the code the user received.</summary>
+    /// <summary>Completes a two-step sign-in with the code the user typed.</summary>
     /// <param name="twoFactorToken">The token <see cref="LoginAsync"/> returned.</param>
-    /// <param name="code">The code the user typed.</param>
-    public Task<SignInResult> VerifyTwoFactorAsync(string twoFactorToken, string code)
-        => SignInAsync("gateway/auth/twofactor/verify", new { TwoFactorToken = twoFactorToken, Code = code }, SignInOutcome.InvalidCode);
+    /// <param name="code">The code the user typed (or the completion value of <see cref="ConfirmEnrolmentAsync"/>).</param>
+    /// <param name="method">Which method the code belongs to (<see cref="SecondStepInfo"/>); null = the one the sign-in started with.</param>
+    public Task<SignInResult> VerifyTwoFactorAsync(string twoFactorToken, string code, string? method = null)
+        => SignInAsync("gateway/auth/twofactor/verify", new { TwoFactorToken = twoFactorToken, Code = code, Method = method }, SignInOutcome.InvalidCode);
+
+    /// <summary>Asks for a code by SMS or e-mail for the sign-in in progress. The Gateway gives every caller the same answer.</summary>
+    public async Task<CallOutcome> SendCodeAsync(string twoFactorToken, string method)
+        => (await StepAsync<object>("gateway/auth/twofactor/send", new { TwoFactorToken = twoFactorToken, Method = method })).Outcome;
+
+    /// <summary>
+    /// Starts the authenticator set-up the sign-in requires (<see cref="SecondStepInfo.EnrolmentRequired"/>). The answer
+    /// is the one that carries the key: keep it in the screen only. <c>Refused</c> = the sign-in is no longer open.
+    /// </summary>
+    public Task<CallResult<TotpSetup>> StartEnrolmentAsync(string twoFactorToken)
+        => StepAsync<TotpSetup>("gateway/auth/twofactor/enrol/start", new { TwoFactorToken = twoFactorToken });
+
+    /// <summary>
+    /// Confirms the set-up with one code from the authenticator app. Nobody is signed in yet: show the recovery codes,
+    /// then call <see cref="CompleteEnrolmentAsync"/>.
+    /// </summary>
+    public Task<CallResult<EnrolmentConfirmed>> ConfirmEnrolmentAsync(string twoFactorToken, string code)
+        => StepAsync<EnrolmentConfirmed>("gateway/auth/twofactor/enrol/confirm", new { TwoFactorToken = twoFactorToken, Code = code });
+
+    /// <summary>Completes the sign-in a confirmed set-up belongs to; this is what stores the tokens.</summary>
+    public Task<SignInResult> CompleteEnrolmentAsync(string twoFactorToken, string completion)
+        => VerifyTwoFactorAsync(twoFactorToken, completion, "enrolment");
+
+    // One anonymous step of a sign-in in progress. Nothing of the body is logged: it carries the sign-in's token.
+    private async Task<CallResult<T>> StepAsync<T>(string path, object body) where T : class
+    {
+        try
+        {
+            using var resp = await _httpFactory.CreateClient("gateway").PostAsJsonAsync(path, body);
+            return await CallResult<T>.ReadAsync(resp);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Sign-in step {Path} failed", path);
+            return new CallResult<T>(CallOutcome.Unreachable);
+        }
+    }
 
     private async Task<SignInResult> SignInAsync(string path, object body, SignInOutcome refused)
     {
@@ -76,7 +114,7 @@ public sealed class MobileAuthService
             }
 
             if (answer is { RequiresTwoFactor: true, TwoFactorToken.Length: > 0 })
-                return new SignInResult(SignInOutcome.TwoFactorRequired, answer.TwoFactorToken);
+                return new SignInResult(SignInOutcome.TwoFactorRequired, answer.TwoFactorToken, answer.SecondStep);
 
             var tokens = answer?.Tokens;
             if (tokens is null || string.IsNullOrEmpty(tokens.AccessToken))
@@ -86,23 +124,37 @@ public sealed class MobileAuthService
             }
 
             await _tokens.SetTokensAsync(tokens.AccessToken, tokens.RefreshToken);
-            return new SignInResult(SignInOutcome.SignedIn);
+            return new SignInResult(SignInOutcome.SignedIn, SecondStep: answer!.SecondStep);
         }
     }
 
     /// <summary>
     /// Changes the signed-in user's password. On a refusal the Gateway's own sentence is returned (the app's
     /// password policy, worded in <paramref name="culture"/>); a wrong current password and an unreachable
-    /// Gateway are told apart, because the user does something different about each.
+    /// Gateway are told apart, because the user does something different about each. The change of someone with a second
+    /// step needs their live session beside the password, so a token that has run out is renewed and the call repeated.
     /// </summary>
     /// <param name="currentPassword">The password the user has now.</param>
     /// <param name="newPassword">The password they want.</param>
     /// <param name="culture">The language the screen is shown in (<c>tr-TR</c>…), sent as Accept-Language.</param>
     public async Task<ChangePasswordResult> ChangePasswordAsync(string currentPassword, string newPassword, string culture)
     {
+        var (result, token, sessionRefused) = await TryChangePasswordAsync(currentPassword, newPassword, culture);
+        if (!sessionRefused) return result;
+        // The access token ran out while the screen was open. Without this a right password read as a wrong one (free
+        // mode), or as "use Forgot password" (an account with a second step).
+        if (await RefreshAsync(token))
+            return (await TryChangePasswordAsync(currentPassword, newPassword, culture)).Result;
+        return result;
+    }
+
+    // One attempt. SessionRefused: the Gateway did not accept the token, whatever the password is.
+    private async Task<(ChangePasswordResult Result, string? Token, bool SessionRefused)> TryChangePasswordAsync(string currentPassword, string newPassword, string culture)
+    {
         var token = await _tokens.GetAccessTokenAsync();
         var user = await GetCurrentUserAsync();
-        if (string.IsNullOrEmpty(token) || user is null) return new ChangePasswordResult(ChangePasswordOutcome.NotSignedIn);
+        if (string.IsNullOrEmpty(token) || user is null) return (new ChangePasswordResult(ChangePasswordOutcome.NotSignedIn), token, false);
+        ChangePasswordResult Of(ChangePasswordOutcome outcome, string? reason = null) => new(outcome, reason);
 
         using var req = new HttpRequestMessage(HttpMethod.Post, "gateway/auth/change-password")
         {
@@ -116,7 +168,7 @@ public sealed class MobileAuthService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Change-password call failed");
-            return new ChangePasswordResult(ChangePasswordOutcome.Unreachable);
+            return (Of(ChangePasswordOutcome.Unreachable), token, false);
         }
 
         using (resp)
@@ -125,23 +177,28 @@ public sealed class MobileAuthService
             {
                 // Every session of the user was ended by the change, this one included: sign in again.
                 await _tokens.ClearAsync();
-                return new ChangePasswordResult(ChangePasswordOutcome.Changed);
+                return (Of(ChangePasswordOutcome.Changed), token, false);
             }
-            if ((int)resp.StatusCode == 429) return new ChangePasswordResult(ChangePasswordOutcome.TooManyAttempts);
-            if ((int)resp.StatusCode >= 500) return new ChangePasswordResult(ChangePasswordOutcome.Unreachable);
+            if ((int)resp.StatusCode == 429) return (Of(ChangePasswordOutcome.TooManyAttempts), token, false);
+            if ((int)resp.StatusCode >= 500) return (Of(ChangePasswordOutcome.Unreachable), token, false);
+            // Only the session is refused like this; a wrong current password is a 400.
+            if (resp.StatusCode == System.Net.HttpStatusCode.Unauthorized) return (Of(ChangePasswordOutcome.NotSignedIn), token, true);
             if ((int)resp.StatusCode == 422)
             {
-                // The password policy refused it and said why, in the caller's language (ProblemDetails.Title).
+                // Refused with the reason in the caller's language (ProblemDetails.Title): the password policy, or — for
+                // an account with a second step — a session the Gateway could not confirm.
                 string? reason = null;
+                var session = false;
                 try
                 {
                     using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
                     if (doc.RootElement.TryGetProperty("title", out var title)) reason = title.GetString();
+                    session = doc.RootElement.TryGetProperty("errorKey", out var key) && key.ToString() == "auth.change_password_session";
                 }
                 catch (JsonException) { /* no readable reason: the screen shows its own sentence */ }
-                return new ChangePasswordResult(ChangePasswordOutcome.RefusedByPolicy, reason);
+                return (Of(ChangePasswordOutcome.RefusedByPolicy, reason), token, session);
             }
-            return new ChangePasswordResult(ChangePasswordOutcome.WrongCurrentPassword);
+            return (Of(ChangePasswordOutcome.WrongCurrentPassword), token, false);
         }
     }
 
@@ -212,9 +269,8 @@ public sealed class MobileAuthService
     }
 
     /// <summary>
-    /// Signs out ON THIS DEVICE: the stored tokens are removed. The Gateway has no sign-out call, so the refresh
-    /// token is not revoked on the server — it stays usable until it expires or the user's sessions are ended
-    /// from the console (or by a password change).
+    /// Signs out: the Gateway is handed the refresh token, which ends the session there, and the stored tokens are
+    /// removed. With no connection only the device is emptied; the token then lives until it expires.
     /// </summary>
     public async Task LogoutAsync()
     {
@@ -284,7 +340,7 @@ public sealed class MobileAuthService
         }
     }
 
-    private sealed record LoginResponse(bool RequiresTwoFactor, string? TwoFactorToken, TokenPair? Tokens);
+    private sealed record LoginResponse(bool RequiresTwoFactor, string? TwoFactorToken, TokenPair? Tokens, SecondStepInfo? SecondStep = null);
     private sealed record TokenPair(string AccessToken, string? RefreshToken);
 }
 
@@ -309,8 +365,9 @@ public enum SignInOutcome
     Unreachable,
 }
 
-/// <summary>The result of a sign-in step; <see cref="TwoFactorToken"/> is set only for <see cref="SignInOutcome.TwoFactorRequired"/>.</summary>
-public sealed record SignInResult(SignInOutcome Outcome, string? TwoFactorToken = null);
+/// <summary>The result of a sign-in step; <see cref="TwoFactorToken"/> is set only for <see cref="SignInOutcome.TwoFactorRequired"/>.
+/// <see cref="SecondStep"/> says what the second step is (null from a Gateway older than it).</summary>
+public sealed record SignInResult(SignInOutcome Outcome, string? TwoFactorToken = null, SecondStepInfo? SecondStep = null);
 
 /// <summary>How a password change ended.</summary>
 public enum ChangePasswordOutcome
@@ -319,13 +376,14 @@ public enum ChangePasswordOutcome
     Changed,
     /// <summary>The current password was refused.</summary>
     WrongCurrentPassword,
-    /// <summary>The new password does not satisfy the app's password policy; <c>Reason</c> says why.</summary>
+    /// <summary>Refused for a reason the Gateway words (<c>Reason</c>): the app's password policy, or a session it could
+    /// not confirm for an account with a second step.</summary>
     RefusedByPolicy,
     /// <summary>Too many attempts; try again later.</summary>
     TooManyAttempts,
     /// <summary>The Gateway did not answer, or answered with a server error.</summary>
     Unreachable,
-    /// <summary>Nobody is signed in on this device.</summary>
+    /// <summary>Nobody is signed in on this device, or the session is over and could not be renewed.</summary>
     NotSignedIn,
 }
 

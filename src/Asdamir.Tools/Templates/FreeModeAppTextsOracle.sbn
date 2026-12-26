@@ -1,0 +1,7 @@
+-- Texts of the app's shell, for ORACLE: the theme, language and dark-mode buttons, the error bar, the "access denied" and
+-- "page not found" pages, "too many attempts" on the sign-in page (tr-TR / en-US / ru-RU).
+--
+-- A text the app already has is left as it is, so an app that translated its own keeps them.
+SET DEFINE OFF
+
+{{ TextBlocks }}

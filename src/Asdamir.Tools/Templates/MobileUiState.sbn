@@ -41,6 +41,7 @@ public sealed class UiState
 
     /// <summary>
     /// The text of one of the app's own screens in the current culture: the Gateway's <c>Mobile.&lt;key&gt;</c>
+    /// (a key with a dot in it — <c>Security.Title</c> — is a text shared with the web app and is kept as it is)
     /// when it has been received for this culture, else the copy compiled into the app (used offline, and before
     /// the first answer), else the key itself.
     /// </summary>
@@ -53,13 +54,15 @@ public sealed class UiState
 
     /// <summary>
     /// Takes the screen texts the Gateway answered for <paramref name="culture"/> (its whole text map; the
-    /// <c>Mobile.*</c> keys are used). Re-renders only when something changed, so a page that applies the same
+    /// <c>Mobile.*</c> keys and the ones shared with the web app are used). Re-renders only when something changed, so a page that applies the same
     /// answer twice does not loop. Returns true when it changed what the screens show.
     /// </summary>
     public bool ApplyCentral(string culture, IReadOnlyDictionary<string, string> texts)
     {
         var mine = texts.Where(t => t.Key.StartsWith("Mobile.", StringComparison.Ordinal))
             .ToDictionary(t => t.Key["Mobile.".Length..], t => t.Value, StringComparer.Ordinal);
+        foreach (var key in CompiledKeys)
+            if (key.Contains('.') && texts.TryGetValue(key, out var shared)) mine[key] = shared; // asdamir:doctor require "texts.TryGetValue(key, out var shared)"
         if (mine.Count == 0) return false;
         if (_central.TryGetValue(culture, out var had) && had.Count == mine.Count && had.All(h => mine.TryGetValue(h.Key, out var v) && v == h.Value))
             return false;
@@ -68,7 +71,8 @@ public sealed class UiState
         return true;
     }
 
-    /// <summary>The keys compiled into the app — what the Gateway is expected to have as <c>Mobile.&lt;key&gt;</c>.</summary>
+    /// <summary>The keys compiled into the app — what the Gateway is expected to have: <c>Mobile.&lt;key&gt;</c>, or the
+    /// key itself when it has a dot.</summary>
     public static IReadOnlyCollection<string> CompiledKeys => Strings["en-US"].Keys;
 
     private static readonly Dictionary<string, Dictionary<string, string>> Strings = new()
@@ -102,6 +106,62 @@ public sealed class UiState
             ["cpMismatch"] = "Yeni şifreler aynı değil.",
             ["cpWrongCurrent"] = "Mevcut şifre yanlış.",
             ["cpPolicy"] = "Yeni şifre şifre kurallarına uymuyor.",
+            // The second sign-in step.
+            ["enrolOnPhone"] = "Doğrulayıcı uygulama bu telefondaysa düğmeyle açın ya da anahtarı kopyalayıp uygulamaya yapıştırın.",
+            ["openApp"] = "Doğrulayıcı uygulamada aç",
+            ["openFailed"] = "Bu telefonda bağlantıyı açacak bir doğrulayıcı uygulama bulunamadı. Bir tane yükleyin ya da anahtarı kopyalayın.",
+            ["showQr"] = "Başka bir telefonla okut",
+            ["copyKey"] = "Anahtarı kopyala",
+            ["copyCodes"] = "Kodları kopyala",
+            ["copied"] = "Kopyalandı.",
+            ["copyFailed"] = "Kopyalanamadı. Metne basılı tutup elle kopyalayın.",
+            ["cantReach"] = "Doğrulayıcı uygulamaya ulaşamıyor musunuz?",
+            ["noCode"] = "Kod gelmedi mi?",
+            ["otherWay"] = "Başka bir yolla doğrulayın:",
+            ["expired"] = "Süre doldu. Yeniden giriş yapın.",
+            // Shared with the web app: kept centrally under these very keys.
+            ["SecondStep.Prompt.totp"] = "Telefonunuzdaki doğrulayıcı uygulamayı (Google Authenticator, Microsoft Authenticator vb.) açın ve bu hesap için görünen 6 haneli kodu girin.",
+            ["SecondStep.Prompt.sms"] = "Telefonunuza gönderilen kodu girin.",
+            ["SecondStep.Prompt.email"] = "E-posta adresinize gönderilen kodu girin.",
+            ["SecondStep.Prompt.recovery"] = "Kurtarma kodlarınızdan birini girin. Her kod bir kez çalışır.",
+            ["SecondStep.ProofPrompt"] = "Bu uygulama doğrulayıcı uygulama istiyor. Kurulumdan önce telefonunuza gönderilen kodu girin.",
+            ["SecondStep.CodeTotp"] = "Telefondaki 6 haneli kod",
+            ["SecondStep.RecoveryCode"] = "Kurtarma kodu",
+            ["SecondStep.Use.totp"] = "Doğrulayıcı uygulamayı kullan",
+            ["SecondStep.Use.sms"] = "SMS ile kod gönder",
+            ["SecondStep.Use.email"] = "E-posta ile kod gönder",
+            ["SecondStep.Use.recovery"] = "Kurtarma kodlarınızdan biriyle girin",
+            ["SecondStep.Sent"] = "Kod gönderildi.",
+            ["SecondStep.Enrol.Title"] = "Doğrulayıcı uygulama kurun",
+            ["SecondStep.Enrol.Why"] = "Bu hesap için ikinci adım zorunlu. Devam etmek için bir doğrulayıcı uygulama kurun.",
+            ["SecondStep.Enrol.Scan"] = "Bu kodu bir doğrulayıcı uygulamayla (Google Authenticator, Microsoft Authenticator, 1Password vb.) okutun.",
+            ["SecondStep.Enrol.Confirm"] = "Sonra uygulamanın gösterdiği 6 haneli kodu girin.",
+            ["SecondStep.Enrol.Submit"] = "Onayla",
+            ["SecondStep.Recovery.Title"] = "Kurtarma kodlarınız",
+            ["SecondStep.Recovery.Explain"] = "Bu kodları güvenli bir yerde saklayın. Telefonunuzu kaybederseniz her biri bir kez giriş yapmanızı sağlar. Bir daha gösterilmeyecek.",
+            ["SecondStep.Recovery.Saved"] = "Kodları kaydettim — devam et",
+            ["SecondStep.SetupDue"] = "Hesabınız yönetici yetkisi taşıyor ve ikinci adımı yok. Güvenliğim sayfasından bir doğrulayıcı uygulama kurun.",
+            ["Security.Title"] = "Güvenliğim",
+            ["Security.Authenticator"] = "Doğrulayıcı uygulama",
+            ["Security.On"] = "Kurulu ({0})",
+            ["Security.Off"] = "Kurulu değil",
+            ["Security.Required"] = "Hesabınız için ikinci adım zorunlu.",
+            ["Security.Optional"] = "Hesabınız için ikinci adım isteğe bağlı; kurmanızı öneririz.",
+            ["Security.Setup"] = "Kur",
+            ["Security.Remove"] = "Kaldır",
+            ["Security.RecoveryCodes"] = "Kurtarma kodları",
+            ["Security.RecoveryLeft"] = "{0} kullanılmamış kod",
+            ["Security.Regenerate"] = "Yeni kodlar üret",
+            ["Security.CurrentPassword"] = "Mevcut parola",
+            ["Security.ConfirmPassword"] = "Siz olduğunuzu doğrulayın: mevcut parolanızı girin.",
+            ["Security.ConfirmCode"] = "Devam etmek için doğrulayıcı uygulamanızdaki kodu ya da bir kurtarma kodunu girin.",
+            ["Security.AuthCode"] = "Doğrulayıcı kodu",
+            ["Security.ProofPrompt"] = "Hesabınızda SMS ile ikinci adım açık. Doğrulayıcı uygulama kurmak için önce telefonunuza bir kod gönderin ve onu girin.",
+            ["Security.SendCode"] = "Telefonuma kod gönder",
+            ["Security.Done"] = "Doğrulayıcı uygulama kuruldu.",
+            ["Security.Removed"] = "Doğrulayıcı uygulama kaldırıldı.",
+            ["Security.SmsOnFile"] = "Hesabınız için SMS ile kod bir yönetici tarafından açılmış.",
+            ["Security.Close"] = "Kapat",
         },
         ["en-US"] = new()
         {
@@ -132,6 +192,62 @@ public sealed class UiState
             ["cpMismatch"] = "The new passwords are not the same.",
             ["cpWrongCurrent"] = "The current password is wrong.",
             ["cpPolicy"] = "The new password does not meet the password rules.",
+            // The second sign-in step.
+            ["enrolOnPhone"] = "If the authenticator app is on this phone, open it with the button, or copy the key and paste it into the app.",
+            ["openApp"] = "Open in the authenticator app",
+            ["openFailed"] = "No authenticator app on this phone could open the link. Install one, or copy the key.",
+            ["showQr"] = "Scan with another phone",
+            ["copyKey"] = "Copy the key",
+            ["copyCodes"] = "Copy the codes",
+            ["copied"] = "Copied.",
+            ["copyFailed"] = "It could not be copied. Press and hold the text to copy it.",
+            ["cantReach"] = "Can't reach your authenticator app?",
+            ["noCode"] = "Didn't get the code?",
+            ["otherWay"] = "Verify another way:",
+            ["expired"] = "The time ran out. Sign in again.",
+            // Shared with the web app: kept centrally under these very keys.
+            ["SecondStep.Prompt.totp"] = "Open the authenticator app on your phone (Google Authenticator, Microsoft Authenticator or similar) and enter the 6-digit code shown for this account.",
+            ["SecondStep.Prompt.sms"] = "Enter the code sent to your phone.",
+            ["SecondStep.Prompt.email"] = "Enter the code sent to your e-mail address.",
+            ["SecondStep.Prompt.recovery"] = "Enter one of your recovery codes. Each code works once.",
+            ["SecondStep.ProofPrompt"] = "This app asks for an authenticator app. Before the set-up, enter the code sent to your phone.",
+            ["SecondStep.CodeTotp"] = "6-digit code on your phone",
+            ["SecondStep.RecoveryCode"] = "Recovery code",
+            ["SecondStep.Use.totp"] = "Use the authenticator app",
+            ["SecondStep.Use.sms"] = "Send a code by SMS",
+            ["SecondStep.Use.email"] = "Send a code by e-mail",
+            ["SecondStep.Use.recovery"] = "Sign in with one of your recovery codes",
+            ["SecondStep.Sent"] = "A code was sent.",
+            ["SecondStep.Enrol.Title"] = "Set up an authenticator app",
+            ["SecondStep.Enrol.Why"] = "This account must use a second step. Set up an authenticator app to continue.",
+            ["SecondStep.Enrol.Scan"] = "Scan this code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password and the like).",
+            ["SecondStep.Enrol.Confirm"] = "Then enter the 6-digit code the app shows.",
+            ["SecondStep.Enrol.Submit"] = "Confirm",
+            ["SecondStep.Recovery.Title"] = "Your recovery codes",
+            ["SecondStep.Recovery.Explain"] = "Keep these codes somewhere safe. If you lose your phone, each one signs you in once. They will not be shown again.",
+            ["SecondStep.Recovery.Saved"] = "I saved the codes — continue",
+            ["SecondStep.SetupDue"] = "Your account has administrator rights and no second step. Set up an authenticator app on the My security page.",
+            ["Security.Title"] = "My security",
+            ["Security.Authenticator"] = "Authenticator app",
+            ["Security.On"] = "Set up ({0})",
+            ["Security.Off"] = "Not set up",
+            ["Security.Required"] = "A second step is required of your account.",
+            ["Security.Optional"] = "A second step is optional for your account; we recommend setting one up.",
+            ["Security.Setup"] = "Set up",
+            ["Security.Remove"] = "Remove",
+            ["Security.RecoveryCodes"] = "Recovery codes",
+            ["Security.RecoveryLeft"] = "{0} unused",
+            ["Security.Regenerate"] = "New codes",
+            ["Security.CurrentPassword"] = "Current password",
+            ["Security.ConfirmPassword"] = "Confirm it is you: give your current password.",
+            ["Security.ConfirmCode"] = "To continue, enter a code from your authenticator app or one of your recovery codes.",
+            ["Security.AuthCode"] = "Authenticator code",
+            ["Security.ProofPrompt"] = "A second step by SMS is on for your account. To set up an authenticator app, first send a code to your phone and enter it.",
+            ["Security.SendCode"] = "Send a code to my phone",
+            ["Security.Done"] = "The authenticator app is set up.",
+            ["Security.Removed"] = "The authenticator app was removed.",
+            ["Security.SmsOnFile"] = "A code by SMS is switched on for your account by an administrator.",
+            ["Security.Close"] = "Close",
         },
         ["ru-RU"] = new()
         {
@@ -162,6 +278,62 @@ public sealed class UiState
             ["cpMismatch"] = "Новые пароли не совпадают.",
             ["cpWrongCurrent"] = "Текущий пароль неверный.",
             ["cpPolicy"] = "Новый пароль не соответствует правилам.",
+            // The second sign-in step.
+            ["enrolOnPhone"] = "Если приложение-аутентификатор на этом телефоне, откройте его кнопкой или скопируйте ключ и вставьте в приложение.",
+            ["openApp"] = "Открыть в приложении-аутентификаторе",
+            ["openFailed"] = "На этом телефоне нет приложения-аутентификатора, которое может открыть ссылку. Установите его или скопируйте ключ.",
+            ["showQr"] = "Сканировать другим телефоном",
+            ["copyKey"] = "Скопировать ключ",
+            ["copyCodes"] = "Скопировать коды",
+            ["copied"] = "Скопировано.",
+            ["copyFailed"] = "Не удалось скопировать. Нажмите на текст и удерживайте, чтобы скопировать его.",
+            ["cantReach"] = "Нет доступа к приложению-аутентификатору?",
+            ["noCode"] = "Не получили код?",
+            ["otherWay"] = "Подтвердить другим способом:",
+            ["expired"] = "Время истекло. Войдите ещё раз.",
+            // Shared with the web app: kept centrally under these very keys.
+            ["SecondStep.Prompt.totp"] = "Откройте на телефоне приложение-аутентификатор (Google Authenticator, Microsoft Authenticator и т. п.) и введите 6-значный код, показанный для этой учётной записи.",
+            ["SecondStep.Prompt.sms"] = "Введите код, отправленный на ваш телефон.",
+            ["SecondStep.Prompt.email"] = "Введите код, отправленный на вашу электронную почту.",
+            ["SecondStep.Prompt.recovery"] = "Введите один из резервных кодов. Каждый код действует один раз.",
+            ["SecondStep.ProofPrompt"] = "Это приложение требует приложение-аутентификатор. Перед настройкой введите код, отправленный на ваш телефон.",
+            ["SecondStep.CodeTotp"] = "6-значный код с телефона",
+            ["SecondStep.RecoveryCode"] = "Резервный код",
+            ["SecondStep.Use.totp"] = "Использовать приложение-аутентификатор",
+            ["SecondStep.Use.sms"] = "Отправить код по SMS",
+            ["SecondStep.Use.email"] = "Отправить код по электронной почте",
+            ["SecondStep.Use.recovery"] = "Войти с одним из резервных кодов",
+            ["SecondStep.Sent"] = "Код отправлен.",
+            ["SecondStep.Enrol.Title"] = "Настройте приложение-аутентификатор",
+            ["SecondStep.Enrol.Why"] = "Для этой учётной записи второй шаг обязателен. Чтобы продолжить, настройте приложение-аутентификатор.",
+            ["SecondStep.Enrol.Scan"] = "Отсканируйте этот код приложением-аутентификатором (Google Authenticator, Microsoft Authenticator, 1Password и т. п.).",
+            ["SecondStep.Enrol.Confirm"] = "Затем введите 6-значный код, который показывает приложение.",
+            ["SecondStep.Enrol.Submit"] = "Подтвердить",
+            ["SecondStep.Recovery.Title"] = "Ваши резервные коды",
+            ["SecondStep.Recovery.Explain"] = "Сохраните эти коды в надёжном месте. Если вы потеряете телефон, каждый из них позволит войти один раз. Больше они показаны не будут.",
+            ["SecondStep.Recovery.Saved"] = "Я сохранил коды — продолжить",
+            ["SecondStep.SetupDue"] = "У вашей учётной записи права администратора и нет второго шага. Настройте приложение-аутентификатор на странице «Моя безопасность».",
+            ["Security.Title"] = "Моя безопасность",
+            ["Security.Authenticator"] = "Приложение-аутентификатор",
+            ["Security.On"] = "Настроено ({0})",
+            ["Security.Off"] = "Не настроено",
+            ["Security.Required"] = "Для вашей учётной записи второй шаг обязателен.",
+            ["Security.Optional"] = "Второй шаг для вашей учётной записи необязателен; рекомендуем его настроить.",
+            ["Security.Setup"] = "Настроить",
+            ["Security.Remove"] = "Удалить",
+            ["Security.RecoveryCodes"] = "Резервные коды",
+            ["Security.RecoveryLeft"] = "Неиспользованных кодов: {0}",
+            ["Security.Regenerate"] = "Создать новые коды",
+            ["Security.CurrentPassword"] = "Текущий пароль",
+            ["Security.ConfirmPassword"] = "Подтвердите, что это вы: введите текущий пароль.",
+            ["Security.ConfirmCode"] = "Чтобы продолжить, введите код из приложения-аутентификатора или один из резервных кодов.",
+            ["Security.AuthCode"] = "Код из приложения",
+            ["Security.ProofPrompt"] = "Для вашей учётной записи включён второй шаг по SMS. Чтобы настроить приложение-аутентификатор, сначала отправьте код на телефон и введите его.",
+            ["Security.SendCode"] = "Отправить код на мой телефон",
+            ["Security.Done"] = "Приложение-аутентификатор настроено.",
+            ["Security.Removed"] = "Приложение-аутентификатор удалено.",
+            ["Security.SmsOnFile"] = "Код по SMS для вашей учётной записи включён администратором.",
+            ["Security.Close"] = "Закрыть",
         },
     };
 }

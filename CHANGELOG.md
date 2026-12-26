@@ -15,12 +15,12 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.17.0` | — |
-| `Asdamir.Data` | `2.11.0` | — |
-| `Asdamir.Data.Oracle` | `1.0.1` | — |
-| `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.56.0` | — |
-| `Asdamir.Web` | `2.22.2` | — |
+| `Asdamir.Core` | `2.17.0` | `2.18.0` built, pending publish |
+| `Asdamir.Data` | `2.11.0` | `2.12.0` built, pending publish |
+| `Asdamir.Data.Oracle` | `1.0.1` | `1.0.2` built, pending publish |
+| `Asdamir.Payments` | `1.3.2` | `1.3.3` built, pending publish |
+| `Asdamir.Tools` | `2.56.0` | `2.57.0` built, pending publish |
+| `Asdamir.Web` | `2.22.2` | `2.23.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -31,6 +31,67 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.57.0] — 2026-12-27 — attacked, and hardened where it gave way
+
+Needs Asdamir.Core 2.18.0, Asdamir.Data 2.12.0, Asdamir.Web 2.23.0, Asdamir.Payments 1.3.3 (and, for a commercial app, a
+control plane with `AsdamirVault_293` and later). A two-day attack on isolated copies of the control plane and of
+generated apps, both modes and both databases, is behind this release; what gave way is fixed below.
+
+- **A second step can only be added by someone who proves the one they have.** Knowing the password was enough to enrol an
+  authenticator over an SMS step; the code sent to the phone is asked first, at sign-in and on *My security*. New recovery
+  codes and removal ask for a code, not the password. A set-up made under a password an app's administrator chose is
+  removed when the owner takes the account back.
+- **Guesses sent at the same moment cannot pass the lock**, a refused sign-in spends no recovery code, and a changed or reset
+  password ends the sign-ins that wait for their second step. Changing the password inside an app needs a signed-in
+  session or a code when the person has a second step: **an app generated earlier must be upgraded for that** ("Forgot
+  password" works meanwhile).
+- **Free mode:** an ended session is not renewed, and a copied refresh token ends the access tokens too. A sign-out link on
+  another site does nothing.
+- **Separation of duties for an app's roles:** an app declares permissions that may not meet in one person (one does,
+  another approves); the database refuses it on every way in and the page says why. The app's `Admin` is not subject to it:
+  an Admin does everything in their app. No rule declared = nothing changes; access that already breaks a new rule is
+  listed, not taken.
+- **`db apply --provider oracle` no longer fails over a table that was dropped earlier:** its triggers wait in Oracle's
+  recycle bin and were reported as objects that do not compile.
+- **Nobody gives a permission they do not hold, or acts on the account of somebody who holds more.** Upgrade: a limited
+  helpdesk role can no longer give `Admin` or reset an Admin's password.
+- **What a hostile caller can send.** A form planted in a page posts to the app only (`form-action 'self'`); a return
+  address outside the site goes home, also through single sign-on; a checkout's return addresses must be the app's own;
+  a logged value or an exception's text cannot start a log line of its own; an audit entry with an over-long value is cut
+  instead of lost (Oracle refused the row, so the attempt left no trace); a billing webhook body over 1 MB is refused
+  unread; a free app's single sign-on follows no redirect with the code and the secret; `AllowedHosts: *` outside
+  Development is said at start.
+- **The mobile app has the whole second step** — authenticator, recovery code, SMS, set-up on the same phone. An app
+  generated before cannot show the set-up: upgrade it before a second step is required (`docs/mobile.md`).
+- **Times are shown in one zone, which you choose** (`Display:TimeZoneId`), not the zone of the machine the Server runs
+  on. An address that is no page answers 404 with the user's whole menu.
+- The second-step page says what to do: the code in the authenticator app on the phone; the other ways in stand under
+  the button.
+- `asdamir db apply --file` applies one script of a folder; a commercial app's texts have a script of their own
+  (`seed_app_texts.sql`) which adds what is missing and keeps what was translated.
+- **An app generated for Oracle:** its own tests use an Oracle address that never resolves (it was SQL Server's form).
+- Generated tests: `AuthorizationMatrixTests` (every endpoint without a sign-in and without the permission),
+  `BillingReturnAddressTests`.
+- Upgrade notes: `docs/cli.md`.
+
+## [Data.Oracle 1.0.2] — 2026-12-27 — an unreachable database is an error, not a wait without end
+
+- **When the Oracle server could not be reached, some of the requests that asked for a connection at the same moment
+  never got an answer** — whatever the connection timeout. The driver's asynchronous open leaves callers waiting when
+  several opens fail together (measured with 23.26.401: 20 callers, 46 of 100 opens answered on a refused port); its
+  synchronous one answers all. The adapter opens through that, on a pool thread; a caller that gives up is let go.
+  Applies to every app and control plane on Oracle. SQL Server is not affected.
+
+## [Core 2.18.0 · Data 2.12.0 · Web 2.23.0 · Payments 1.3.3] — 2026-12-27
+
+- **Core:** `WriteTo.SeparateEntries(…)`, `WarnWhenEveryHostIsAllowed()`, `CameThroughTrustedProxy()`; single sign-on
+  takes `https` providers only, follows no redirect, and an address the provider has not verified links nobody; the
+  business-hours rule reads the configured zone.
+- **Data:** a malformed sender address fails at once with its reason; an attachment's name is never a path.
+- **Web:** `DisplayTime` / `ToDisplayTime()`, `Display:TimeZoneId` (UTC when missing), `AsdamirGridColumn.IsInstant` (screen,
+  search and exported file), `AsdamirTimeZoneNote`, `AsdamirPageBar.ShowTimeZone`, `UseCompleteStatusPages()`.
+- **Payments:** the buyer's country header is believed only through a trusted proxy.
 
 ## [Tools 2.56.0] — 2026-12-26 — a second sign-in step with an authenticator app; access to an app is a membership
 

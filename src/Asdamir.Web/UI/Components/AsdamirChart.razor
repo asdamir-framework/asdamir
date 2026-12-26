@@ -479,7 +479,7 @@
 
     private async Task DownloadChart()
     {
-        await (await ModuleAsync()).InvokeVoidAsync("download", canvasRef, $"chart_{DateTime.Now:yyyyMMdd_HHmmss}.png");
+        await (await ModuleAsync()).InvokeVoidAsync("download", canvasRef, $"chart_{DisplayTime.Now:yyyyMMdd_HHmmss}.png");
     }
 
     private void ToggleFullscreen()

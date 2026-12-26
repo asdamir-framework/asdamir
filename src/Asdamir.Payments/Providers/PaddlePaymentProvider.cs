@@ -204,7 +204,7 @@ public sealed class PaddlePaymentProvider : IPaymentProvider
             return Invalid();
 
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        if (Math.Abs(now - tsVal) > ToleranceSeconds)
+        if (tsVal < now - ToleranceSeconds || tsVal > now + ToleranceSeconds)   // no Math.Abs(now - ts): the caller chooses ts, and it overflows
             return Invalid();
 
         using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(_options.WebhookSecret));

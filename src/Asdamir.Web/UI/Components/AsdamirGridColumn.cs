@@ -39,6 +39,18 @@ public sealed class AsdamirGridColumn<TItem>
     public Func<TItem, string>? Display { get; set; }
 
     /// <summary>
+    /// <see cref="Value"/> is an INSTANT (a <see cref="DateTime"/> in UTC). The cell, the search and every export,
+    /// copy and print then use its time in the display zone (<c>DisplayTime</c>), and the exported header names that
+    /// zone — a file has no page around it to say so. The cell is written with <see cref="InstantFormat"/> unless
+    /// <see cref="Display"/> or <see cref="Template"/> is set. Leave it off for a business date, which has no zone.
+    /// A file written by the server (<c>ExportProvider</c>) is the server's to label.
+    /// </summary>
+    public bool IsInstant { get; set; }
+
+    /// <summary>How the cell of an <see cref="IsInstant"/> column is written.</summary>
+    public string InstantFormat { get; set; } = "dd.MM.yyyy HH:mm:ss";
+
+    /// <summary>
     /// Optional cell markup (Web 2.16.0) — a status pill, a link to the row's detail page, a formatted amount.
     /// It decides only how the cell LOOKS: search, sorting, export, copy and print keep using
     /// <see cref="Value"/>, so a file carries the value and never the markup. When set, <see cref="Display"/>

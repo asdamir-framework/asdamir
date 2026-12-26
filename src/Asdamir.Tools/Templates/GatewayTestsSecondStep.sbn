@@ -160,6 +160,53 @@ public sealed class SecondStepTests
         store.Failures.Should().Be(0);
     }
 
+    [Fact]
+    public async Task Guessing_the_current_password_with_a_borrowed_session_locks_the_account()
+    {
+        var store = new FakeIdentity();
+        using var factory = Host(store, ("Security:MaxLoginAttempts", "3"));
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await LoginAsync(client)).Tokens!.AccessToken);
+
+        for (var i = 0; i < 3; i++)
+            (await ChangeAsync(client, "guess-" + i)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        store.LockedUntil.Should().NotBeNull("a wrong current password counts like a wrong sign-in");
+        (await ChangeAsync(client, Password)).StatusCode.Should().Be(HttpStatusCode.BadRequest, "while locked the right one is refused too, with the same answer");
+        store.PasswordChanges.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task A_changed_password_ends_the_access_token_and_a_renewal_that_ran_beside_it()
+    {
+        var store = new FakeIdentity();
+        using var factory = Host(store);
+        var client = factory.CreateClient();
+        var old = (await LoginAsync(client)).Tokens!;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", old.AccessToken);
+        (await client.GetAsync("gateway/security")).StatusCode.Should().Be(HttpStatusCode.OK, "control: the token works");
+        await Task.Delay(2100); // a token carries its moment in whole seconds
+
+        (await ChangeAsync(client, Password)).StatusCode.Should().Be(HttpStatusCode.OK);
+        store.PasswordChanges.Should().Be(1);
+
+        (await client.GetAsync("gateway/security")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        // A password change is made by a signed-in user, and that sign-in must not be over: the password is not enough.
+        (await ChangeAsync(client, Password)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        store.PasswordChanges.Should().Be(1);
+        // This store's "revoke all" does nothing: the refresh token stands for one stored by a renewal running at that moment.
+        client.DefaultRequestHeaders.Authorization = null;
+        (await client.PostAsJsonAsync("gateway/auth/refresh", new { refreshToken = old.RefreshToken })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        var own = (await LoginAsync(client)).Tokens!;
+        (await client.PostAsJsonAsync("gateway/auth/refresh", new { refreshToken = own.RefreshToken })).StatusCode.Should().Be(HttpStatusCode.OK, "control: the new session renews");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", own.AccessToken);
+        (await client.GetAsync("gateway/security")).StatusCode.Should().Be(HttpStatusCode.OK, "the sign-in that follows at once is not affected");
+    }
+
+    private static Task<HttpResponseMessage> ChangeAsync(HttpClient client, string current)
+        => client.PostAsJsonAsync("gateway/auth/change-password", new { currentPassword = current, newPassword = "Another-Horse-10" });
+
     [Theory]
     [InlineData("enforce", "Admin", true)]
     [InlineData("enforce", "users.manage", true)]   // whatever the role is called: who may give roles administers the app
@@ -209,11 +256,86 @@ public sealed class SecondStepTests
         codes!.RecoveryCodes.Should().HaveCount(10);
         store.Confirmed.Should().BeTrue();
 
-        // Not required of this user: removable, with the password.
-        (await client.PostAsJsonAsync("gateway/security/totp/remove", new { currentPassword = Password }))
+        // Not required of this user: removable, with a code of it. The password alone changes nothing: whoever holds
+        // it would remove the second step and set up their own.
+        foreach (var url in new[] { "gateway/security/totp/remove", "gateway/security/recovery/regenerate" })
+        {
+            var refused = await client.PostAsJsonAsync(url, new { currentPassword = Password });
+            refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await refused.Content.ReadAsStringAsync()).Should().Contain("second_step_code_needed");
+        }
+        store.Confirmed.Should().BeTrue();
+        store.RecoveryDigests.Should().HaveCount(10);
+        (await client.PostAsJsonAsync("gateway/security/totp/remove", new { code = codes.RecoveryCodes[0] }))
             .StatusCode.Should().Be(HttpStatusCode.NoContent);
         store.SecretEnc.Should().BeNull();
     }
+
+    [Fact]
+    public async Task Whoever_has_only_the_password_does_not_set_up_an_authenticator_for_someone_with_a_delivered_code()
+    {
+        // The user has the delivered code; the app accepts only an authenticator app for signing in.
+        var store = new FakeIdentity { DeliveredCode = true };
+        var sender = new RecordingSender();
+        using var factory = Host(store, sender, ("TwoFactor:Required", "all"), ("TwoFactor:Methods", "totp"));
+        var client = factory.CreateClient();
+
+        var login = await LoginAsync(client);
+        login.Tokens.Should().BeNull();
+        login.SecondStep!.EnrolmentRequired.Should().BeFalse("the code comes first");
+        login.SecondStep.ProofForEnrolment.Should().BeTrue();
+        sender.Codes.Should().ContainSingle("the code goes to the phone the account already has");
+
+        (await StartAsync(client, login)).StatusCode.Should().Be(HttpStatusCode.Unauthorized, "nothing was proved");
+        store.SecretEnc.Should().BeNull();
+        (await VerifyAsync(client, login, "sms", sender.Codes[0] == "000000" ? "000001" : "000000")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await StartAsync(client, login)).StatusCode.Should().Be(HttpStatusCode.Unauthorized, "a wrong code proves nothing");
+        store.SecretEnc.Should().BeNull();
+
+        // The right one proves it — and signs nobody in: this app does not accept a delivered code.
+        var proved = await (await VerifyAsync(client, login, "sms", sender.Codes[0])).Content.ReadFromJsonAsync<Login>();
+        proved!.Tokens.Should().BeNull();
+        proved.SecondStep!.EnrolmentRequired.Should().BeTrue();
+        (await VerifyAsync(client, login, "sms", sender.Codes[0])).StatusCode.Should().Be(HttpStatusCode.Unauthorized, "a code is used once");
+
+        var setup = await (await StartAsync(client, login)).Content.ReadFromJsonAsync<Setup>();
+        var done = await (await client.PostAsJsonAsync("gateway/auth/twofactor/enrol/confirm",
+            new { twoFactorToken = login.TwoFactorToken, code = Totp.Compute(setup!.Secret, Now()) })).Content.ReadFromJsonAsync<Enrolled>();
+        var finished = await (await VerifyAsync(client, login, "enrolment", done!.Completion)).Content.ReadFromJsonAsync<Login>();
+        finished!.Tokens.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task The_page_too_asks_for_the_delivered_code_before_a_set_up()
+    {
+        var store = new FakeIdentity { DeliveredCode = true };
+        var sender = new RecordingSender();
+        using var factory = Host(store, sender);
+        var client = factory.CreateClient();
+        var login = await LoginAsync(client);
+        var tokens = (await (await VerifyAsync(client, login, "sms", sender.Codes[0])).Content.ReadFromJsonAsync<Login>())!.Tokens!;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
+        (await client.GetStringAsync("gateway/security")).Should().Contain("\"proofRequired\":true");
+
+        var refused = await client.PostAsJsonAsync("gateway/security/totp/start", new { currentPassword = Password });
+        refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("second_step_proof_required");
+
+        var proof = await (await client.PostAsJsonAsync("gateway/security/totp/proof", new { currentPassword = Password })).Content.ReadFromJsonAsync<Proof>();
+        // The code of a sign-in is not this proof, and this proof completes no sign-in.
+        (await client.PostAsJsonAsync("gateway/security/totp/start", new { currentPassword = Password, proofToken = login.TwoFactorToken, code = sender.Codes[1] }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await client.PostAsJsonAsync("gateway/auth/twofactor/verify", new { twoFactorToken = proof!.ProofToken, method = "sms", code = sender.Codes[1] }))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        store.SecretEnc.Should().BeNull();
+
+        (await client.PostAsJsonAsync("gateway/security/totp/start", new { currentPassword = Password, proofToken = proof.ProofToken, code = sender.Codes[1] }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        store.SecretEnc.Should().NotBeNull();
+    }
+
+    private static Task<HttpResponseMessage> StartAsync(HttpClient client, Login login)
+        => client.PostAsJsonAsync("gateway/auth/twofactor/enrol/start", new { twoFactorToken = login.TwoFactorToken });
 
     private static long Now() => Totp.StepOf(DateTimeOffset.UtcNow);
 
@@ -228,19 +350,35 @@ public sealed class SecondStepTests
         => client.PostAsJsonAsync("gateway/auth/twofactor/verify", new { twoFactorToken = login.TwoFactorToken, method, code });
 
     private static WebApplicationFactory<Program> Host(FakeIdentity store, params (string Key, string Value)[] settings)
+        => Host(store, null, settings);
+
+    private static WebApplicationFactory<Program> Host(FakeIdentity store, RecordingSender? sender, params (string Key, string Value)[] settings)
         => new SmokeFactory().WithWebHostBuilder(b =>
         {
             b.UseSetting("RateLimiting:Auth:PermitLimit", "1000");
             foreach (var (key, value) in settings) b.UseSetting(key, value);
-            b.ConfigureTestServices(services => services.AddScoped<IFreeIdentityRepository>(_ => store));
+            b.ConfigureTestServices(services =>
+            {
+                services.AddScoped<IFreeIdentityRepository>(_ => store);
+                if (sender is null) return;
+                services.AddScoped<ITwoFactorCodeSender>(_ => sender);
+                services.AddScoped<ISecondStepRepository>(_ => store); // it keeps a proof, as the database does
+            });
         });
 
     private sealed record Login(bool RequiresTwoFactor, string? TwoFactorToken, Tokens? Tokens, StepInfo? SecondStep);
-    private sealed record Tokens(string AccessToken);
-    private sealed record StepInfo(IReadOnlyList<string> Methods, string? Method, bool EnrolmentRequired, bool SetupDue);
+    private sealed record Tokens(string AccessToken, string RefreshToken);
+    private sealed record StepInfo(IReadOnlyList<string> Methods, string? Method, bool EnrolmentRequired, bool SetupDue, bool ProofForEnrolment = false);
     private sealed record Setup(string Secret, string OtpAuthUri, string QrSvg);
     private sealed record Enrolled(IReadOnlyList<string> RecoveryCodes, string Completion);
     private sealed record Codes(IReadOnlyList<string> RecoveryCodes);
+    private sealed record Proof(string ProofToken);
+
+    private sealed class RecordingSender : ITwoFactorCodeSender
+    {
+        public List<string> Codes { get; } = [];
+        public Task<bool> SendAsync(UserAuth user, string code, TimeSpan validFor, CancellationToken ct) { Codes.Add(code); return Task.FromResult(true); }
+    }
 
     private sealed class StoredChallenge
     {
@@ -248,10 +386,11 @@ public sealed class SecondStepTests
         public required string CodeDigest { get; set; }
         public int AttemptsRemaining { get; set; }
         public bool Used { get; set; }
+        public bool Proved { get; set; }
     }
 
     /// <summary>One user, in memory. Mirrors what the procedures decide; proves nothing about SQL.</summary>
-    private sealed class FakeIdentity : IFreeIdentityRepository
+    private sealed class FakeIdentity : IFreeIdentityRepository, ISecondStepRepository
     {
         private readonly UserAuth _user = new()
         {
@@ -259,8 +398,10 @@ public sealed class SecondStepTests
             PasswordHash = new CryptographyService(Key).HashPassword(Password),
         };
         private readonly List<StoredChallenge> _challenges = [];
+        private readonly Dictionary<string, DateTime> _refresh = [];
         private long? _lastStep;
 
+        public bool DeliveredCode { init => _user.IsTwoFactorEnabled = value; }
         public IReadOnlyList<string> Permissions { get; init; } = [];
         public string? SecretEnc { get; private set; }
         public bool Confirmed { get; private set; }
@@ -291,14 +432,19 @@ public sealed class SecondStepTests
             return Task.CompletedTask;
         }
         public Task ResetFailedLoginsAsync(int userId, CancellationToken ct) { Failures = 0; return Task.CompletedTask; }
-        public Task ChangePasswordAsync(int userId, string newHash, CancellationToken ct) => Task.CompletedTask;
+        public int PasswordChanges { get; private set; }
+        public Task ChangePasswordAsync(int userId, string newHash, CancellationToken ct) { PasswordChanges++; return Task.CompletedTask; }
         public Task RehashPasswordAsync(int userId, string newHash, CancellationToken ct) => Task.CompletedTask;
         public Task RevokeAllRefreshTokensAsync(int userId, CancellationToken ct) => Task.CompletedTask;
         public Task<IReadOnlyList<string>> GetPermissionsAsync(int userId, CancellationToken ct) => Task.FromResult(Permissions);
-        public Task CreateRefreshTokenAsync(int userId, string tokenHash, DateTime expiresAtUtc, CancellationToken ct, DateTime? sessionStartedAtUtc = null) => Task.CompletedTask;
+        public Task CreateRefreshTokenAsync(int userId, string tokenHash, DateTime expiresAtUtc, CancellationToken ct, DateTime? sessionStartedAtUtc = null)
+        {
+            _refresh[tokenHash] = sessionStartedAtUtc ?? DateTime.UtcNow;
+            return Task.CompletedTask;
+        }
         public Task<int?> ValidateAndRotateRefreshAsync(string tokenHash, CancellationToken ct) => Task.FromResult<int?>(null);
         public Task<(int UserId, DateTime SessionStartedAtUtc)?> RotateRefreshAsync(string tokenHash, TimeSpan? maxSessionLifetime, CancellationToken ct)
-            => Task.FromResult<(int UserId, DateTime SessionStartedAtUtc)?>(null);
+            => Task.FromResult<(int UserId, DateTime SessionStartedAtUtc)?>(_refresh.Remove(tokenHash, out var started) ? (_user.Id, started) : null);
 
         public Task CreateTwoFactorChallengeAsync(string token, int userId, string codeDigest, int attempts, DateTime expiresAtUtc, CancellationToken ct)
         {
@@ -330,6 +476,37 @@ public sealed class SecondStepTests
             if (Live(token) is not { } challenge) return Task.FromResult(false);
             challenge.CodeDigest = codeDigest;
             return Task.FromResult(true);
+        }
+
+        // The decisions the database takes in one transaction (used where a test asks for a proof).
+        public Task<(int UserId, bool Proved)?> LookAsync(string token, CancellationToken ct)
+            => Task.FromResult(Live(token) is { } challenge ? (_user.Id, challenge.Proved) : ((int, bool)?)null);
+
+        public async Task<(int Outcome, int? UserId, bool Counted)> AnswerAsync(string token, SecondStepAnswer answer, int maxAttempts, int lockoutMinutes, CancellationToken ct)
+        {
+            if (LockedUntil is not null || Live(token) is not { } challenge) return (0, null, true);
+            var right = answer.CodeDigest is { } digest ? digest == challenge.CodeDigest
+                : answer.Step is { } step ? await AcceptTotpAsync(_user.Id, step, ct)
+                : answer.RecoveryDigest is { } recovery && RecoveryDigests.Remove(recovery);
+            if (!right)
+            {
+                challenge.AttemptsRemaining--;
+                await IncrementFailedLoginAsync(_user.Id, maxAttempts, lockoutMinutes, ct);
+                return (2, _user.Id, true);
+            }
+            if (answer.Prove) { challenge.Proved = true; challenge.CodeDigest = "-"; return (3, _user.Id, true); }
+            challenge.Used = true;
+            return (1, _user.Id, true);
+        }
+
+        public async Task<bool> ConfirmAsync(int userId, long step, string secretEnc, IReadOnlyList<string> digests, string? token, string? completionDigest, bool proofNeeded, CancellationToken ct)
+        {
+            var challenge = token is null ? null : Live(token);
+            if (token is not null && (challenge is null || (proofNeeded && !challenge.Proved))) return false;
+            if (secretEnc != SecretEnc || !await ConfirmTotpAsync(userId, step, ct)) return false;
+            await ReplaceRecoveryCodesAsync(userId, digests, ct);
+            if (challenge is not null) challenge.CodeDigest = completionDigest!;
+            return true;
         }
 
         public Task<TotpEnrolment?> GetTotpAsync(int userId, CancellationToken ct)

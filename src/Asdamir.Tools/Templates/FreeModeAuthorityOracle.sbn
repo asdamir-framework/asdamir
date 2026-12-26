@@ -1,0 +1,102 @@
+-- Nobody gives more than they hold, nobody acts on somebody who holds more - a FREE-MODE app, for ORACLE.
+--
+-- What the SQL Server form does (see it in the templates, or docs/fundamentals/authorization.md): the Gateway asks
+-- Authority_Require in the SAME transaction as the change, before it. The lock is the roles' own rows (FOR UPDATE,
+-- to the end of the caller's transaction). The refusals are ORA-20306 (authority.grant) and ORA-20307
+-- (authority.target). The starter role 'Admin' counts as every permission. Idempotent.
+SET DEFINE OFF
+
+-- What each role gives, as authority counts it: the starter Admin role stands for the whole catalogue.
+CREATE OR REPLACE VIEW AuthorityGrants AS
+SELECT r.Id AS RoleId, r.Name AS RoleCode, r.IsActive AS RoleIsActive, p.Name AS PermissionCode
+  FROM Roles r
+ CROSS JOIN Permissions p
+ WHERE r.Name = N'Admin' OR EXISTS (SELECT 1 FROM RolePermissions rp WHERE rp.RoleId = r.Id AND rp.PermissionId = p.Id);
+
+-- What each person holds; InForce = through an active role of an active account.
+CREATE OR REPLACE VIEW AuthorityHoldings AS
+SELECT u.UserId, g.PermissionCode, CASE WHEN x.IsActive = 1 AND g.RoleIsActive = 1 THEN 1 ELSE 0 END AS InForce
+  FROM UserRoles u
+  JOIN Users x           ON x.Id = u.UserId
+  JOIN AuthorityGrants g ON g.RoleId = u.RoleId;
+
+-- p_action, what it gives: roles.add (p_codesJson = role names) | role.permissions (p_codesJson = permission codes)
+-- | role.activate (p_roleId); whom it touches: person (p_targetId) | role.take (p_roleId: everybody who holds it).
+CREATE OR REPLACE PROCEDURE Authority_Require (
+  p_actorId   IN NUMBER,
+  p_action    IN NVARCHAR2,
+  p_targetId  IN NUMBER DEFAULT NULL,
+  p_roleId    IN NUMBER DEFAULT NULL,
+  p_codesJson IN NCLOB DEFAULT NULL) AS
+  v_n    NUMBER;
+  v_text NVARCHAR2(1800);
+BEGIN
+  IF p_action NOT IN (N'person', N'roles.add', N'role.permissions', N'role.activate', N'role.take') THEN
+    RAISE_APPLICATION_ERROR(-20308, 'authority.unknown_action: this change has no authority question.');
+  END IF;
+
+  BEGIN
+    FOR held IN (SELECT Id FROM Roles ORDER BY Id FOR UPDATE WAIT 15) LOOP
+      NULL;   -- reading the rows is what takes them
+    END LOOP;
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLCODE = -30006 THEN   -- somebody else kept the rows for the whole wait
+      RAISE_APPLICATION_ERROR(-20304, 'separation.busy: another change of the roles did not finish in time.');
+    END IF;
+    RAISE;
+  END;
+
+  SELECT LISTAGG(CASE WHEN x.Pos <= 8 THEN x.Code END, N', ') WITHIN GROUP (ORDER BY x.Pos), COUNT(*) INTO v_text, v_n
+    FROM (SELECT c.Code, ROW_NUMBER() OVER (ORDER BY c.Code) AS Pos
+            FROM (SELECT DISTINCT g.PermissionCode AS Code
+                    FROM AuthorityGrants g
+                   WHERE ((p_action = N'roles.add' AND EXISTS (SELECT 1 FROM JSON_TABLE(TO_CLOB(NVL(p_codesJson, TO_NCLOB('[]'))), '$[*]' COLUMNS (Code VARCHAR2(400) PATH '$')) j WHERE j.Code = g.RoleCode))
+                       OR (p_action = N'role.permissions' AND EXISTS (SELECT 1 FROM JSON_TABLE(TO_CLOB(NVL(p_codesJson, TO_NCLOB('[]'))), '$[*]' COLUMNS (Code VARCHAR2(400) PATH '$')) j WHERE j.Code = g.PermissionCode))
+                       OR (p_action = N'role.activate' AND g.RoleId = p_roleId))
+                     AND NOT EXISTS (SELECT 1 FROM AuthorityHoldings m WHERE m.UserId = p_actorId AND m.InForce = 1 AND m.PermissionCode = g.PermissionCode)) c) x;
+  IF v_n > 0 THEN
+    RAISE_APPLICATION_ERROR(-20306, 'authority.grant: ' || v_text || CASE WHEN v_n > 8 THEN ' (+' || (v_n - 8) || ')' END);
+  END IF;
+
+  SELECT LISTAGG(CASE WHEN x.Pos <= 8 THEN x.Code END, N', ') WITHIN GROUP (ORDER BY x.Pos), COUNT(*) INTO v_text, v_n
+    FROM (SELECT c.Code, ROW_NUMBER() OVER (ORDER BY c.Code) AS Pos
+            FROM (SELECT DISTINCT h.PermissionCode AS Code
+                    FROM AuthorityHoldings h
+                   WHERE h.UserId <> p_actorId
+                     AND ((p_action = N'person' AND h.UserId = p_targetId)
+                       OR (p_action = N'role.take' AND EXISTS (SELECT 1 FROM UserRoles u WHERE u.UserId = h.UserId AND u.RoleId = p_roleId)))
+                     AND NOT EXISTS (SELECT 1 FROM AuthorityHoldings m WHERE m.UserId = p_actorId AND m.InForce = 1 AND m.PermissionCode = h.PermissionCode)) c) x;
+  IF v_n > 0 THEN
+    RAISE_APPLICATION_ERROR(-20307, 'authority.target: ' || v_text || CASE WHEN v_n > 8 THEN ' (+' || (v_n - 8) || ')' END);
+  END IF;
+END;
+/
+
+-- What is out of the caller's reach, a line for each permission they are missing. Kind: person (Item = the
+-- user's id) | role (its name: giving it or making it active) | holder (a role's name: taking something from it,
+-- because of who holds it) | permission (its code: putting it into a role).
+CREATE OR REPLACE PROCEDURE Authority_ListReach (p_actorId IN NUMBER, p_result OUT SYS_REFCURSOR) AS
+BEGIN
+  OPEN p_result FOR
+    WITH beyond AS (
+      SELECT p.Name AS Code FROM Permissions p
+       WHERE NOT EXISTS (SELECT 1 FROM AuthorityHoldings h WHERE h.UserId = p_actorId AND h.InForce = 1 AND h.PermissionCode = p.Name))
+    SELECT N'permission' AS Kind, b.Code AS Item, b.Code AS PermissionCode FROM beyond b
+    UNION
+    SELECT N'role', g.RoleCode, g.PermissionCode FROM AuthorityGrants g JOIN beyond b ON b.Code = g.PermissionCode
+    UNION
+    SELECT N'person', TO_NCHAR(h.UserId), h.PermissionCode FROM AuthorityHoldings h JOIN beyond b ON b.Code = h.PermissionCode
+     WHERE h.UserId <> p_actorId
+    UNION
+    SELECT N'holder', r.Name, h.PermissionCode
+      FROM UserRoles u
+      JOIN Roles r             ON r.Id = u.RoleId
+      JOIN AuthorityHoldings h ON h.UserId = u.UserId
+      JOIN beyond b            ON b.Code = h.PermissionCode
+     WHERE u.UserId <> p_actorId
+     ORDER BY 1, 2, 3;
+END;
+/
+
+-- The two pages' texts and the refusals' sentences, through LocalizationResource_UpsertValue.
+{{ TextBlocks }}

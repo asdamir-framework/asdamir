@@ -105,7 +105,16 @@ public sealed class MailDispatcher : IOutboxDispatcher
         // From: per-message override, else SMTP default.
         var fromAddr = !string.IsNullOrWhiteSpace(m.FromAddress) ? m.FromAddress : _smtp.DefaultFromAddress;
         var fromName = !string.IsNullOrWhiteSpace(m.FromName) ? m.FromName : _smtp.DefaultFromName;
-        mime.From.Add(new MailboxAddress(fromName, fromAddr));
+        if (!MailboxAddress.TryParse(fromAddr, out var from))
+        {
+            // The message's own address can never become valid: it fails at once, with the reason on its row. The
+            // installation's default can be corrected while the message waits, so that one is retried.
+            throw string.IsNullOrWhiteSpace(m.FromAddress)
+                ? new InvalidOperationException($"The default sender address (Smtp:DefaultFromAddress) is not a mail address: {fromAddr}")
+                : new PermanentDispatchException($"Outbox {m.Id} has invalid From address: {fromAddr}");
+        }
+        from.Name = fromName;
+        mime.From.Add(from);
 
         AddRecipients(mime.To, m.ToAddresses, m.Id, "To");
         if (m.CcAddresses is { Length: > 0 })  AddRecipients(mime.Cc,  m.CcAddresses,  m.Id, "Cc");
@@ -142,7 +151,11 @@ public sealed class MailDispatcher : IOutboxDispatcher
                     var bytes = Convert.FromBase64String(a.ContentBase64);
                     if (string.IsNullOrWhiteSpace(a.ContentType) || !ContentType.TryParse(a.ContentType, out var contentType))
                         contentType = new ContentType("application", "octet-stream");
-                    builder.Attachments.Add(a.FileName, bytes, contentType);
+                    // A file's NAME, never a path: some mail programs save an attachment under the name it carries.
+                    var name = System.IO.Path.GetFileName(a.FileName.Replace('\\', '/').TrimEnd('/')).Trim();
+                    if (name.Length == 0 || name is "." or "..")
+                        throw new PermanentDispatchException($"Outbox {m.Id} has an attachment without a file name or content.");
+                    builder.Attachments.Add(name, bytes, contentType);
                 }
             }
             catch (Exception ex) when (ex is JsonException or FormatException)

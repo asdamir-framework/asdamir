@@ -89,14 +89,17 @@ internal static class OracleSeed
     /// <param name="perBlock">Calls per block.</param>
     /// <param name="category">The texts' category, as the SQL Server seed names it.</param>
     /// <param name="updatedBy">Who the rows say wrote them.</param>
-    public static string TextBlocks(IReadOnlyList<string[]> texts, int perBlock = 250, string category = "AppShell", string updatedBy = "onboarding")
+    /// <param name="onlyMissing">True: a text the app already has is left as it is.</param>
+    public static string TextBlocks(IReadOnlyList<string[]> texts, int perBlock = 250, string category = "AppShell", string updatedBy = "onboarding", bool onlyMissing = false)
     {
         var sb = new StringBuilder();
         for (var start = 0; start < texts.Count; start += perBlock)
         {
             sb.Append("DECLARE\n")
               .Append("  PROCEDURE text(p_key NVARCHAR2, p_culture NVARCHAR2, p_value NVARCHAR2) IS\n")
+              .Append(onlyMissing ? "    v_has NUMBER;\n" : "")
               .Append("  BEGIN\n")
+              .Append(onlyMissing ? "    SELECT COUNT(*) INTO v_has FROM LocalizationResource WHERE Key = p_key AND Culture = p_culture;\n    IF v_has > 0 THEN RETURN; END IF;\n" : "")
               .Append("    LocalizationResource_UpsertValue(p_key => p_key, p_category => ").Append(Literal(category)).Append(", p_culture => p_culture,\n")
               .Append("      p_value => TO_NCLOB(p_value), p_updatedBy => ").Append(Literal(updatedBy)).Append(");\n")
               .Append("  END;\n")

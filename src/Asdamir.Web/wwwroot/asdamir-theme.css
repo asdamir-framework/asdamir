@@ -205,6 +205,7 @@ html[data-bs-theme="dark"] {
 }
 
 html, body {
+    margin: 0;                      /* the browser's own 8px would frame every page of a host without bootstrap */
     font-family: var(--asd-font);
     font-size: 14px;
     line-height: 1.55;
@@ -869,6 +870,9 @@ h1:focus { outline: none; }
 /* Optional one-line description under a page title (normal case, muted) — e.g. Apps explaining that
    actions apply to the app selected in the top-bar. */
 .asd-pagebar-sub { margin: 3px 0 0; font-size: .76rem; font-weight: 400; line-height: 1.3; letter-spacing: 0; text-transform: none; color: var(--asd-ink-soft); }
+/* Which zone the page's times are in (AsdamirTimeZoneNote): beside the breadcrumbs, or after a dialog's time. */
+.asd-zone-note { font-size: .76rem; color: var(--asd-ink-soft); }
+.asd-pagebar > .asd-zone-note { margin-left: auto; }
 /* Lift the action group into its own stacking context ABOVE the sticky header (thead th is z-index:1).
    Without this, a first-row icon's UPWARD tooltip paints UNDER the header band. z-index here > 1 makes
    the whole group (and its tooltips) win over the header, so the top row's hint shows on top like every

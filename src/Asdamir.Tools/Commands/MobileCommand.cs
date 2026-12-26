@@ -173,9 +173,13 @@ public static class MobileCommand
             ($"src/{name}.Mobile.Shared/Pages/Login.razor",                        "MobileSharedLoginPage"),
             ($"src/{name}.Mobile.Shared/Pages/ForgotPassword.razor",               "MobileSharedForgotPasswordPage"),
             ($"src/{name}.Mobile.Shared/Pages/ChangePassword.razor",               "MobileSharedChangePasswordPage"),
+            ($"src/{name}.Mobile.Shared/Pages/MySecurity.razor",                   "MobileSharedMySecurityPage"),
+            ($"src/{name}.Mobile.Shared/Components/AuthenticatorSetup.razor",      "MobileSharedAuthenticatorSetup"),
+            ($"src/{name}.Mobile.Shared/Components/RecoveryCodes.razor",           "MobileSharedRecoveryCodes"),
             ($"src/{name}.Mobile.Shared/Pages/Home.razor",                         "MobileSharedHomePage"),
             ($"src/{name}.Mobile.Shared/Services/UiState.cs",                       "MobileUiState"),
             ($"src/{name}.Mobile.Shared/Services/MobileAuthService.cs",            "MobileAuthService"),
+            ($"src/{name}.Mobile.Shared/Services/SecondStep.cs",                   "MobileSecondStep"),
             ($"src/{name}.Mobile.Shared/Services/MobileApiClient.cs",              "MobileApiClient"),
             ($"src/{name}.Mobile.Shared/Services/MobileLocalizationService.cs",    "MobileLocalizationService"),
             ($"src/{name}.Mobile.Shared/Services/MobileMenu.cs",                   "MobileMenu"),
@@ -198,6 +202,7 @@ public static class MobileCommand
             ($"tests/{name}.Mobile.Shared.Tests/MobileMenuTests.cs",               "MobileMenuTests"),
             ($"tests/{name}.Mobile.Shared.Tests/ApiClientTests.cs",                "MobileApiClientTests"),
             ($"tests/{name}.Mobile.Shared.Tests/UiStateTests.cs",                  "MobileUiStateTests"),
+            ($"tests/{name}.Mobile.Shared.Tests/SecondStepScreenTests.cs",                  "MobileSecondStepTests"),
         };
 
         var written = 0;

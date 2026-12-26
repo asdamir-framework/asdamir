@@ -25,7 +25,7 @@ public sealed record LoginRequest([Required, EmailAddress] string Email, [Requir
 // Method: totp | sms | recovery | enrolment. Left out = the method the sign-in started with.
 public sealed record TwoFactorVerifyRequest([Required] string TwoFactorToken, [Required] string Code, string? Method = null);
 public sealed record SecondStepRequest([Required] string TwoFactorToken, string? Method = null, string? Code = null);
-public sealed record SecondStepInfo(IReadOnlyList<string> Methods, string? Method, bool EnrolmentRequired, bool SetupDue);
+public sealed record SecondStepInfo(IReadOnlyList<string> Methods, string? Method, bool EnrolmentRequired, bool SetupDue, bool ProofForEnrolment = false);
 public sealed record TotpSetupResponse(string Secret, string OtpAuthUri, string QrSvg);
 public sealed record EnrolConfirmedResponse(IReadOnlyList<string> RecoveryCodes, string Completion);
 public sealed record ForgotPasswordRequest([Required, EmailAddress] string Email);
@@ -116,7 +116,10 @@ public sealed class AuthController : ControllerBase
 
         var lockedUntil = await _identity.GetLockedUntilUtcAsync(user.Id, ct);
         if (lockedUntil is not null && lockedUntil > DateTime.UtcNow)
+        {
+            _crypto.VerifyPassword(req.Password, DummyHash); // constant-time: a locked account is not told apart by the clock
             return Unauthorized(new { error = Opaque });
+        }
 
         if (!_crypto.VerifyPassword(req.Password, user.PasswordHash))
         {
@@ -142,7 +145,9 @@ public sealed class AuthController : ControllerBase
         {
             _logger.LogInformation("Second step started for user {UserId}", user.Id);
             return Ok(new AppLoginResponse(true, token, null, null,
-                new SecondStepInfo(state.Offered, state.DefaultMethod, state.EnrolmentRequired, false)));
+                state.Proof is { } proof // the second step they have comes first; the set-up after it // asdamir:doctor require "state.Proof is { } proof"
+                    ? new SecondStepInfo([proof], proof, false, false, true)
+                    : new SecondStepInfo(state.Offered, state.DefaultMethod, state.EnrolmentRequired, false)));
         }
 
         // The wrong-attempt counter is cleared only when the sign-in is COMPLETE. Cleared at the password step it
@@ -159,13 +164,18 @@ public sealed class AuthController : ControllerBase
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
+        // Named before the attempt: a wrong answer is counted where it is decided, and may end the challenge.
+        await NameAccountAsync(await _secondStep.WhoseAsync(req.TwoFactorToken, ct), ct); // asdamir:doctor require "_secondStep.WhoseAsync(req.TwoFactorToken, ct)"
         // One call decides the attempt: a right answer spends the challenge, anything else one of its attempts.
         var (userId, failedUserId, method) = await _secondStep.VerifyAsync(req.TwoFactorToken, req.Method, req.Code, ct);
         // The trail says which method was used ("recovery" = a recovery code is spent) — never the code.
         AuditNote.Set(HttpContext, payload: new { method });
+        // The second step the user has is proved, for a set-up only: the authenticator app comes next, and nothing is
+        // issued before it.
+        if (method == SecondStepService.ProvedMethod) // asdamir:doctor require "method == SecondStepService.ProvedMethod"
+            return Ok(new AppLoginResponse(true, req.TwoFactorToken, null, null, new SecondStepInfo([], null, true, false)));
         if (userId is null)
         {
-            await NameAccountAsync(failedUserId, ct);
             await CountFailureAsync(failedUserId, ct);
             return Unauthorized(new { error = "Invalid or expired code" });
         }
@@ -213,8 +223,8 @@ public sealed class AuthController : ControllerBase
     public async Task<IActionResult> ConfirmEnrolment([FromBody] SecondStepRequest req, CancellationToken ct) // asdamir:doctor require "Task<IActionResult> ConfirmEnrolment("
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        await NameAccountAsync(await _secondStep.WhoseAsync(req.TwoFactorToken, ct), ct);
         var (codes, completion, userId) = await _secondStep.EnrolConfirmAsync(req.TwoFactorToken, req.Code, ct);
-        await NameAccountAsync(userId, ct);
         if (codes is null || completion is null)
         {
             await CountFailureAsync(userId, ct);
@@ -241,7 +251,7 @@ public sealed class AuthController : ControllerBase
     [HttpPost("refresh")]
     [AllowAnonymous]
     [SkipAudit]
-    public async Task<IActionResult> Refresh([FromBody] RefreshRequest req, CancellationToken ct)
+    public async Task<IActionResult> Refresh([FromBody] RefreshRequest req, [FromServices] AppAdminSessions sessions, CancellationToken ct)
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
@@ -250,6 +260,11 @@ public sealed class AuthController : ControllerBase
         var maxLifetime = MaxSessionLifetime(); // asdamir:doctor require "MaxSessionLifetime()"
         var spent = await _identity.RotateRefreshAsync(HashToken(req.RefreshToken), maxLifetime, ct);
         if (spent is null) return Unauthorized(new { error = "Invalid or expired refresh token" });
+
+        // The user's sessions were ended after this one started (a changed password, an administrator): a renewal
+        // that ran at that very moment does not carry the old session on.
+        if (sessions.IsEnded(spent.Value.UserId.ToString(CultureInfo.InvariantCulture), spent.Value.SessionStartedAtUtc)) // asdamir:doctor require "sessions.IsEnded(spent.Value.UserId"
+            return Unauthorized(new { error = "Invalid or expired refresh token" });
 
         var user = await _identity.FindByIdAsync(spent.Value.UserId, ct);
         // A session does not outlive the last role that opened it.
@@ -417,7 +432,7 @@ public sealed class AuthController : ControllerBase
     // PBKDF2 primitive as login, writes the new hash, then revokes every refresh token (other sessions die).
     [HttpPost("change-password")]
     [AuditAction("auth.change-password", "User")]
-    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest req, CancellationToken ct)
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest req, [FromServices] AppAdminSessions sessions, CancellationToken ct)
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
@@ -429,8 +444,14 @@ public sealed class AuthController : ControllerBase
         var user = await _identity.FindByIdAsync(userId, ct);
         if (user is null) return Unauthorized(new { error = Opaque });
 
-        if (!_crypto.VerifyPassword(req.CurrentPassword, user.PasswordHash))
+        // A wrong current password counts like a wrong sign-in and a locked account is refused — with the same
+        // answer. Otherwise a borrowed session could guess the password here without ever locking the account.
+        var locked = await _identity.GetLockedUntilUtcAsync(userId, ct) is { } until && until > DateTime.UtcNow;
+        if (!_crypto.VerifyPassword(req.CurrentPassword, user.PasswordHash) || locked)
+        {
+            if (!locked) await CountFailureAsync(userId, ct); // asdamir:doctor require "if (!locked) await CountFailureAsync(userId, ct)"
             return BadRequest(new { error = "current_password_incorrect" });
+        }
 
         // The app's password policy (Password:MinLength / RequireUppercase / RequireLowercase / RequireDigit /
         // RequireSymbol — this app's own settings rows, read now, so an edited row applies without a restart).
@@ -441,6 +462,8 @@ public sealed class AuthController : ControllerBase
 
         var newHash = _crypto.HashPassword(req.NewPassword);
         await _identity.ChangePasswordAsync(userId, newHash, ct);
+        // Every session ends now: the access tokens issued before this moment too, not only their renewal.
+        sessions.End(userId, signsInAgain: true); // asdamir:doctor require "sessions.End(userId, signsInAgain: true)"
         await _identity.RevokeAllRefreshTokensAsync(userId, ct);
         _logger.LogInformation("Password changed for user {UserId}; all refresh tokens revoked", userId);
         return Ok(new { message = "Password changed" });

@@ -146,9 +146,15 @@ public sealed class OidcSignIn
         var subject = claims.FindFirst("sub")?.Value;
         if (string.IsNullOrEmpty(subject)) throw new SsoException("sso.id_token_invalid", "The id_token names no subject.");
         var issuer = ((JsonWebToken)result.SecurityToken).Issuer;
+        // An address the provider itself says it has NOT verified names nobody: whoever typed it into their
+        // profile would be linked to the account of the person who owns it. A provider that does not send the
+        // claim (Entra ID, ADFS) makes no such statement and is read as before.
+        var unverified = string.Equals(claims.FindFirst("email_verified")?.Value, "false", StringComparison.OrdinalIgnoreCase);
+        var userName = unverified && string.Equals(settings.UserClaim, "email", StringComparison.OrdinalIgnoreCase)
+            ? null : claims.FindFirst(settings.UserClaim)?.Value;
         return new SsoIdentity(issuer, subject,
-            UserName: claims.FindFirst(settings.UserClaim)?.Value,
-            Email: claims.FindFirst("email")?.Value,
+            UserName: userName,
+            Email: unverified ? null : claims.FindFirst("email")?.Value,
             Name: claims.FindFirst("name")?.Value);
     }
 
@@ -216,12 +222,18 @@ public sealed class OidcSignIn
             if (cache.Config is { } known && (refresh ? age < MinimumForcedRead : age < MetadataLifetime)) return known;
             try
             {
-                cache.Config = await OpenIdConnectConfigurationRetriever.GetAsync(authority + "/.well-known/openid-configuration",
+                var read = await OpenIdConnectConfigurationRetriever.GetAsync(authority + "/.well-known/openid-configuration",
                     new HttpDocumentRetriever(_http) { RequireHttps = settings.RequireHttps }, ct);
+                // The document names the addresses the browser and the client secret are sent to. An https authority
+                // whose document names an http one would put both on the wire in the clear.
+                if (settings.RequireHttps && !(IsHttps(read.AuthorizationEndpoint) && IsHttps(read.TokenEndpoint)))
+                    throw new SsoException("sso.not_configured",
+                        "The provider's discovery document names an authorization or token endpoint that is not https.");
+                cache.Config = read;
                 cache.ReadUtc = _utcNow();
                 return cache.Config;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            catch (Exception ex) when (ex is not SsoException && (ex is not OperationCanceledException || !ct.IsCancellationRequested))
             {
                 // A provider that cannot be read now keeps its last known keys rather than stopping every sign-in.
                 if (cache.Config is { } stale) return stale;
@@ -230,6 +242,9 @@ public sealed class OidcSignIn
         }
         finally { cache.Gate.Release(); }
     }
+
+    private static bool IsHttps(string? address)
+        => Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
 }
 
 /// <summary>What one sign-in keeps between sending the browser to the provider and its return: never shown to the
@@ -259,7 +274,7 @@ public sealed record SsoAuthorizeRequest(string State, string Nonce, string Code
 /// <param name="Subject">The provider's stable id of the person (<c>sub</c>). Link an account by
 /// (<paramref name="Issuer"/>, <paramref name="Subject"/>) — a user name or an e-mail can change hands.</param>
 /// <param name="UserName">The claim named by <see cref="SsoSettings.UserClaim"/>, when present.</param>
-/// <param name="Email">The <c>email</c> claim, when present.</param>
+/// <param name="Email">The <c>email</c> claim, when present — null when the provider says <c>email_verified: false</c>.</param>
 /// <param name="Name">The <c>name</c> claim, when present.</param>
 public sealed record SsoIdentity(string Issuer, string Subject, string? UserName, string? Email, string? Name);
 

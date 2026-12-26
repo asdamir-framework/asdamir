@@ -54,6 +54,13 @@ dotnet run --project src/{{ ServerProject }}
 **Working on this app (with Claude Code or without):** read [`CLAUDE.md`](CLAUDE.md) first — the
 project rules — and leave a note in [`.claude/memory/`](.claude/memory/README.md) at the end of each session.
 
+## Before you deploy
+
+Set on both tiers, from the environment or `appsettings.Production.json`: `ASPNETCORE_ENVIRONMENT=Production`,
+`AllowedHosts` (the names you serve, e.g. `orders.example.com` — with the shipped `*` the host answers under any name
+and logs a warning at start), `ReverseProxy:KnownProxies` when a proxy stands in front, and the secrets as environment
+variables. The full list: https://docs.asdamir.com/web-security/#before-you-go-live
+
 ## Add your first real table + page
 
 ```bash

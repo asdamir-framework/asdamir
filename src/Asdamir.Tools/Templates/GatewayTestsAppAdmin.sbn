@@ -28,6 +28,9 @@ public sealed class AppAdministrationTests
     [InlineData("POST", "gateway/users/5/reset-second-step")]
     [InlineData("GET", "gateway/roles")]
     [InlineData("POST", "gateway/roles")]
+    [InlineData("GET", "gateway/roles/separation")]
+    [InlineData("GET", "gateway/roles/reach")]
+    [InlineData("GET", "gateway/users/reach")]
     [InlineData("DELETE", "gateway/roles/5")]
     public async Task Without_the_permission_nothing_is_reached(string method, string url)
     {
@@ -53,10 +56,14 @@ public sealed class AppAdministrationTests
         (await SendAsync(factory, "PUT", "gateway/users/5/active", token, new { isActive = false, appCode = "Other", appId = Guid.NewGuid() }))
             .StatusCode.Should().Be(HttpStatusCode.OK);
         (await SendAsync(factory, "GET", "gateway/roles", token)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await SendAsync(factory, "GET", "gateway/roles/separation", token)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await SendAsync(factory, "GET", "gateway/roles/reach", token)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await SendAsync(factory, "GET", "gateway/users/reach", token)).StatusCode.Should().Be(HttpStatusCode.OK);
 
         var relayed = factory.ControlPlaneCalls.Authorizations.Where(c => c.Path.Contains("/app-admin/")).ToList();
         relayed.Select(c => c.Path).Should().Equal(
-            "/api/admin/app-admin/users", "/api/admin/app-admin/users/5/active", "/api/admin/app-admin/roles");
+            "/api/admin/app-admin/users", "/api/admin/app-admin/users/5/active", "/api/admin/app-admin/roles", "/api/admin/app-admin/roles/separation",
+            "/api/admin/app-admin/roles/reach", "/api/admin/app-admin/users/reach");
         relayed.Should().OnlyContain(c => c.Authorization == "Bearer " + token,
             "AppManagement takes the app and the person from the caller's token");
 

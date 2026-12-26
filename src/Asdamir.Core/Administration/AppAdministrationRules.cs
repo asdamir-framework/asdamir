@@ -29,7 +29,7 @@ public sealed record AppAdminUser(int Id, bool IsActive, IReadOnlyCollection<str
 /// management permission (<see cref="UsersManage"/>, <see cref="RolesManage"/>) away from the person making
 /// it, (2) makes that person passive, (3) leaves the app without an active user who holds BOTH management
 /// permissions, or (4) weakens the starter role <see cref="AdminRole"/>: it cannot be deleted, made passive
-/// or lose a permission (it may gain one).</para>
+/// or lose a permission (it may gain one). An app's separation rules do not touch it (<see cref="SeparationOfDuties"/>).</para>
 /// <para>Every method answers <c>null</c> when the change is allowed, otherwise the stable key of the
 /// refusal (one of the constants below). The state passed in is the app's state BEFORE the change.</para>
 /// </summary>

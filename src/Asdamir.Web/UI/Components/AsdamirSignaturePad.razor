@@ -170,7 +170,7 @@
     private bool canUndo = false;
     private bool canRedo = false;
     private int strokeCount = 0;
-    private DateTime signatureTimestamp = DateTime.Now;
+    private DateTime signatureTimestamp = DisplayTime.Now;
     private bool isSignatureValid = false;
     private bool _templateOpen;
     private bool _validationOpen;
@@ -191,7 +191,7 @@
     private string signerName = string.Empty;
     private string signerTitle = string.Empty;
     private string signerOrganization = string.Empty;
-    private DateTime? signatureDate = DateTime.Today;
+    private DateTime? signatureDate = DisplayTime.Now.Date;
     private string signaturePurpose = string.Empty;
 
     // Drawing state
@@ -279,7 +279,7 @@
         canUndo = true;
         canRedo = false;   // a new stroke ends the redo history
         isSignatureValid = false;
-        signatureTimestamp = DateTime.Now;
+        signatureTimestamp = DisplayTime.Now;
         await InvokeAsync(StateHasChanged);
     }
 
@@ -305,7 +305,7 @@
     {
         Apply(await (await ModuleAsync()).InvokeAsync<PadState>("clear", CanvasId));
         isSignatureValid = false;
-        signatureTimestamp = DateTime.Now;
+        signatureTimestamp = DisplayTime.Now;
     }
 
     private void ToggleFullscreen()
@@ -330,7 +330,7 @@
 
         try
         {
-            var fileName = $"signature_{DateTime.Now:yyyyMMdd_HHmmss}";
+            var fileName = $"signature_{DisplayTime.Now:yyyyMMdd_HHmmss}";
             var module = await ModuleAsync();
 
             switch (format)
@@ -387,7 +387,7 @@
             SignerName = signerName,
             SignerTitle = signerTitle,
             SignerOrganization = signerOrganization,
-            SignatureDate = signatureDate ?? DateTime.Now,
+            SignatureDate = signatureDate ?? DisplayTime.Now,
             Purpose = signaturePurpose,
             Timestamp = DateTime.UtcNow,
             StrokeCount = strokeCount
@@ -404,7 +404,7 @@
         signerTitle = string.Empty;
         signerOrganization = string.Empty;
         signaturePurpose = string.Empty;
-        signatureDate = DateTime.Today;
+        signatureDate = DisplayTime.Now.Date;
     }
 
     private void SaveAsTemplate()
@@ -425,7 +425,7 @@
             Name = newTemplateName,
             Description = newTemplateDescription,
             SignatureData = signatureData,
-            CreatedDate = DateTime.Now
+            CreatedDate = DateTime.UtcNow
         };
 
         signatureTemplates.Add(template);
@@ -442,7 +442,7 @@
         {
             Apply(await (await ModuleAsync()).InvokeAsync<PadState>("loadData", CanvasId, selectedTemplate.SignatureData));
             isSignatureValid = false;
-            signatureTimestamp = DateTime.Now;
+            signatureTimestamp = DisplayTime.Now;
         }
     }
 

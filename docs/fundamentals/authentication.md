@@ -177,7 +177,7 @@ The management app demonstrates the recommended pattern (see `Asdamir.AdminConso
 
 - Refresh tokens are **SHA-256 hashed before storage** — the raw token never touches the database.
 - **Rotation on use:** every refresh issues a new token and invalidates the old one. The spend is **atomic** — when two requests present the same token at once, exactly one is rotated.
-- **Reuse detection:** presenting an already-rotated token revokes the user's entire token tree (theft response). The loser of a concurrent race is a second spend like any other and is handled the same way, so a client must serialize its own refreshes (one refresh in flight per session).
+- **Reuse detection:** presenting an already-rotated token revokes the user's entire token tree (theft response) — and, in the management app, ends the access tokens already issued to that person too (`AsdamirVault_293`): whoever holds a copy of the one may hold the other. A spent token of a session that was ended already is only refused, so one old copy cannot end the person's later sessions. The loser of a concurrent race is a second spend like any other and is handled the same way, so a client must serialize its own refreshes (one refresh in flight per session).
 - **A session has a maximum lifetime** (Tools 2.22.0, `AsdamirVault_217`). A refresh token is single-use and
   every renewal issues a new one, so without a limit a session that keeps renewing never ends. Each session
   carries the moment of its sign-in; a renewal hands that moment on to the next token, and a renewal is
@@ -196,6 +196,10 @@ The management app demonstrates the recommended pattern (see `Asdamir.AdminConso
   must work after it expired), accepts only a token of this app, and always answers 204. If the Gateway
   cannot be reached the user is still signed out locally and the failure is logged. An app generated before
   2.21.0 only forgets the tokens on its own side until it is upgraded (`asdamir app doctor` lists it).
+- **An ended session is not renewed** (`AsdamirVault_293`). Ending all of a person's sessions writes the moment
+  first and revokes the refresh tokens after it; a session that started before that moment is refused at its
+  next renewal, also when a renewal running at the same instant stored its new token after the revocation. A
+  free-mode Gateway asks the same of its own list of ended sessions.
 - **Context binding:** a refresh token is redeemable only where it was issued — a console token at the console refresh endpoint, an app token at that app's `app-refresh`.
 - Expiry is checked against `DateTime.UtcNow`.
 
@@ -203,7 +207,8 @@ The management app demonstrates the recommended pattern (see `Asdamir.AdminConso
 
 - `POST api/admin/auth/logout` takes an optional `{ "refreshToken": "…" }` body. **With** it, only that session's refresh token is revoked (the user's other browsers/devices stay signed in); **without** a body, every refresh token of the user is revoked ("sign out everywhere").
 - An administrator **resetting a user's password** or **deactivating a user** revokes all of that user's refresh tokens and ends their live console sessions immediately — the account stops working at once rather than when its tokens expire. Re-activating a user grants nothing back; they sign in again.
-- A self-service password reset (`reset-password`) and a password change also revoke every refresh token of the user.
+- A self-service password reset (`reset-password`) and a password change end every session of the user the same way: the refresh tokens are revoked and the access tokens issued before that moment are refused — by the console at once, by a managed app's Gateway within about 30 seconds, by a free-mode Gateway at once. The person signs in again with the new password.
+- Changing the password does not clear the count of failed attempts: the password alone is not a completed sign-in, so wrong second-step codes keep counting until a sign-in is finished. In a free-mode app a wrong *current* password counts like a wrong sign-in, and a locked account is refused with the same answer.
 
 ## Per-app login (mobile token flow)
 
@@ -237,11 +242,13 @@ A commercial app's reset mail names **the app** and its link opens **the app's o
 (`<App:PublicUrl>/reset-password?token=…`, generated into the Server) — an app's user is never sent to the
 management console, where they have no account. `App:PublicUrl` is a setting of the app (App Config; seeded by
 `new app` with the Server's development address — set it to the app's real address before it sends mail). With
-no usable address **no mail is sent** and nothing is issued; the request still answers 200. The link is good
+no usable address (it must be absolute `https`, without user name, query or fragment; `http` only for `localhost`)
+**no mail is sent**, a warning in the log names the setting, and nothing is issued; the request still answers 200. The link is good
 once and for an hour, a new request ends the previous link, the new password must meet the app's password
 policy (a refused password does not use the link up), and a successful reset ends every session of the user.
 Only an account that belongs to that app and may sign in to it gets a mail. The app's administrator can send
-the same mail from the Users page, or set a temporary password there.
+the same mail from the Users page (it then says that an administrator sent it), or set a temporary password there.
+Every mail names the app, repeats the link as text, says how long it is valid and what to do if it was not expected.
 
 A Gateway generated before this release relays `forgot-password` to the console's endpoint, whose link opens
 the console; it changes with the upgrade (`asdamir app doctor` lists it).
@@ -293,14 +300,23 @@ recovery codes always are, whatever the app's own settings say. And with `TwoFac
 set an authenticator up during the sign-in, and nothing is issued until it is confirmed. (An app that leaves `totp`
 out of its methods has no set-up to offer: there, someone with no phone number and no accepted method is refused —
 administrators excepted, for whom the authenticator always counts.) `remind` is the shipped
-value so that an upgrade changes nobody's sign-in; switch to `enforce` once your administrators are set up **and every app has the new sign-in page**: an app generated
-earlier, and the generated mobile app, can ask for a code but cannot show the set-up.
+value so that an upgrade changes nobody's sign-in. **`enforce` is safe once every app and every phone app is upgraded**:
+the generated web app's sign-in page shows the set-up since Tools 2.56.0, the generated mobile app's since Tools 2.57.0
+([how to upgrade it](../mobile.md#upgrading-an-existing-mobile-app)). An earlier one can ask for a code but cannot show
+the set-up, so an administrator without a second step could not sign in on it.
 
 **Setting one up** (*My security*, in the profile menu — in the console the shield in the header; or during a sign-in that requires it): the page shows a QR
 picture and the same key as text; the person scans it and types one code, which proves the phone has the key. Until
-then the set-up answers nothing. Ten recovery codes are then shown **once**. Starting a set-up asks for the current
-password; making new recovery codes or removing the authenticator asks for the password or a fresh code. It cannot
+then the set-up answers nothing. At the next sign-in the page names the application on the phone; the other ways in (a
+recovery code, a sent code) stand under the button, after "Can't reach your phone?". Ten recovery codes are then shown **once**. On a phone the set-up opens in the authenticator app of the same phone, or the key is copied. Starting a set-up asks for the current
+password; making new recovery codes or removing the authenticator asks for a fresh code (or a recovery code). It cannot
 be removed while any app the person uses requires a second step of them.
+
+**Another method is added only by someone who proves the one they have.** A person who already receives codes by SMS or
+e-mail types such a code before an authenticator is set up — on *My security*, and at a sign-in to an app that accepts
+only an authenticator: that sign-in sends the code for the set-up alone (`secondStep.proofForEnrolment`), then shows the
+set-up, and issues nothing until the authenticator is confirmed. The password by itself never replaces or adds a second step.
+Whoever can no longer receive the code needs an administrator's reset.
 
 **Someone lost the phone and the codes:** an administrator resets the second step on the Users page. The
 authenticator and the recovery codes are removed, the delivered-code switch goes off, every session of the person
@@ -321,6 +337,14 @@ the platform administrator's.
   to nothing else: a code for one can never complete another.
 - **A wrong answer counts toward account lockout** exactly like a wrong password — also one given on *My security* —
   and the counter is cleared only when authentication is complete.
+- **Every attempt is decided once.** The wrong answers counted on the challenge and on the account, the code, the recovery
+  code and the completed sign-in are settled in one database transaction: guesses sent at the same moment do not get
+  past the lock, and a recovery code is not spent by a sign-in that was refused.
+- **A changed or reset password, and ending someone's sessions, cancel sign-ins that are waiting for their second step.**
+- **A password an app's administrator chose does not leave a second step behind.** What was set up while the account
+  carried such a password is removed when the owner takes the account back (a mailed reset link, or a password set by the
+  platform administrator); it is audited (`twofactor.removed`, with the reason), and the person is told by e-mail. A
+  set-up made before that password stays.
 - Challenge tokens are CSPRNG values, a challenge accepts a limited number of answers, and a sent code lives **180
   seconds** by default (`Security.Otp.TtlMinutes`, clamped to 30 s – 30 min). A set-up during a sign-in gets ten
   minutes.
@@ -470,7 +494,7 @@ either mode from Tools 2.37.0 (see `docs/cli.md` → *single sign-on*); this sec
 | `Authentication:Sso:ClientSecret` | Its secret there (keep it encrypted); empty for a public client |
 | `Authentication:Sso:RedirectUri` | The return address registered at the provider, exactly |
 | `Authentication:Sso:Scopes` | Default `openid profile email` |
-| `Authentication:Sso:UserClaim` | The claim matched to an account on first sign-in — default `preferred_username`; `upn` or `email` |
+| `Authentication:Sso:UserClaim` | The claim matched to an account on first sign-in — default `preferred_username`; `upn` or `email`. An address the provider marks `email_verified: false` is not read: it names nobody (a provider that does not send the claim, such as Entra ID, is read as before) |
 
 `SignInModes.Read(configuration)` answers the mode. A mode that asks for single sign-on while the provider is not
 fully configured is answered as `Forms`, so a half-filled setting cannot lock everyone out.

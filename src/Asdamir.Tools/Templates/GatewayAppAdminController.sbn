@@ -7,8 +7,8 @@
 //   - here: the caller's validated token must carry `users.manage` / `roles.manage` (the policy below);
 //   - there: AppManagement takes the app from that token (never from this request), reads the caller's
 //     permission again at that moment, applies the rules (the app is never left without an administrator,
-//     nobody removes their own administration, the Admin role keeps every permission) and writes the audit
-//     entry under this app, by this user, with what changed.
+//     nobody removes their own administration, the Admin role keeps every permission, nobody gives more than
+//     they hold or acts on somebody who holds more) and writes the audit entry under this app, by this user, with what changed.
 // Nothing here names an app, and nothing here can reach another app's or the console's users.
 //
 // A person has ONE account and access to this app through the roles they hold here. So these endpoints manage
@@ -90,6 +90,10 @@ public sealed class UsersController : AppAdminRelayController
     [HttpGet("roles")]
     public Task<IActionResult> Roles(CancellationToken ct) => RelayAsync(HttpMethod.Get, "users/roles", null, ct);
 
+    /// <summary>What the caller cannot do here - whose account, which role - and the permissions they are missing for it.</summary>
+    [HttpGet("reach")]
+    public Task<IActionResult> Reach(CancellationToken ct) => RelayAsync(HttpMethod.Get, "users/reach", null, ct);
+
     [HttpPost]
     [AuditAction("users.create", "User")]
     public Task<IActionResult> Create([FromBody] AppUserCreateRequest req, CancellationToken ct)
@@ -146,6 +150,14 @@ public sealed class RolesController : AppAdminRelayController
 
     [HttpGet]
     public Task<IActionResult> List(CancellationToken ct) => RelayAsync(HttpMethod.Get, "roles", null, ct);
+
+    /// <summary>The app's separation rules (permissions one person may not hold together) and what breaks them.</summary>
+    [HttpGet("separation")]
+    public Task<IActionResult> Separation(CancellationToken ct) => RelayAsync(HttpMethod.Get, "roles/separation", null, ct);
+
+    /// <summary>What the caller cannot do here - which role, which permission - and the permissions they are missing for it.</summary>
+    [HttpGet("reach")]
+    public Task<IActionResult> Reach(CancellationToken ct) => RelayAsync(HttpMethod.Get, "roles/reach", null, ct);
 
     [HttpGet("permissions")]
     public Task<IActionResult> Permissions(CancellationToken ct) => RelayAsync(HttpMethod.Get, "roles/permissions", null, ct);

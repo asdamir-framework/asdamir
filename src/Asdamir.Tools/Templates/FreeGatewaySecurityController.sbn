@@ -12,20 +12,23 @@ using {{ GatewayNamespace }}.Auth;
 
 namespace {{ GatewayNamespace }}.Controllers;
 
-/// <summary>Who is asking again: the current password, or a code from the authenticator app.</summary>
-public sealed record SecurityRequest([StringLength(200)] string? CurrentPassword = null, [StringLength(64)] string? Code = null);
+/// <summary>Who is asking again: the current password, a code from the authenticator app (or a recovery code), or
+/// the code sent for <see cref="ProofToken"/>.</summary>
+public sealed record SecurityRequest([StringLength(200)] string? CurrentPassword = null, [StringLength(64)] string? Code = null, [StringLength(64)] string? ProofToken = null);
+/// <summary>A code was sent; it is given back with this value when the set-up starts.</summary>
+public sealed record SecurityProofResponse(string ProofToken);
 
 /// <summary>The caller's own second step, as the "My security" page shows it. Never a key, never a code.</summary>
 public sealed record SecurityStatus(bool TotpEnrolled, DateTime? ConfirmedAtUtc, DateTime? LastUsedAtUtc, int RecoveryRemaining,
-    bool Required, bool SetupDue, bool SmsOnFile, IReadOnlyList<string> AcceptedMethods);
+    bool Required, bool SetupDue, bool SmsOnFile, IReadOnlyList<string> AcceptedMethods, bool ProofRequired = false);
 
 /// <summary>The recovery codes — answered once, when they are made.</summary>
 public sealed record RecoveryCodesResponse(IReadOnlyList<string> RecoveryCodes);
 
 /// <summary>
 /// The signed-in user's own second step ("My security"): the authenticator app and the recovery codes, kept
-/// in this app's own database (free mode). A change asks for the current password (or a code from the app)
-/// again; the key of an authenticator is answered once, by the set-up call, and by nothing afterwards.
+/// in this app's own database (free mode). A set-up asks for the current password again — and for
+/// the delivered code, of someone who has that second step; what is set up changes only with a code of it. The key of an authenticator is answered once, by the set-up call, and by nothing afterwards.
 /// </summary>
 [ApiController]
 [Route("gateway/security")]
@@ -58,7 +61,24 @@ public sealed class SecurityController : ControllerBase
         var confirmed = enrolment is { IsConfirmed: true };
         // The stored key is not part of this answer, in any form.
         return Ok(new SecurityStatus(confirmed, confirmed ? enrolment!.ConfirmedAtUtc : null, confirmed ? enrolment!.LastUsedAtUtc : null,
-            state.RecoveryRemaining, state.Required, state.SetupDue, user.IsTwoFactorEnabled, state.AcceptedMethods));
+            state.RecoveryRemaining, state.Required, state.SetupDue, user.IsTwoFactorEnabled, state.AcceptedMethods,
+            ProofRequired: await _secondStep.ProofNeededAsync(user, ct)));
+    }
+
+    // Someone whose second step is the delivered code proves it before setting an authenticator app up: this sends it.
+    [HttpPost("totp/proof")]
+    [EnableRateLimiting("auth")]
+    [AuditAction("security.totp-proof", "User")]
+    public async Task<IActionResult> Proof([FromBody] SecurityRequest req, CancellationToken ct)
+    {
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        if (await CallerAsync(ct) is not { } user) return Unauthorized();
+        if (await PasswordAsync(user, req, ct) is { } refused) return refused;
+        if (!await _secondStep.ProofNeededAsync(user, ct))
+            return await RefusalAsync(StatusCodes.Status409Conflict, "auth.second_step_exists", "No code is needed, or an authenticator app is already set up.", ct);
+        return await _secondStep.SendProofAsync(user, ct) is { } token
+            ? Ok(new SecurityProofResponse(token))
+            : await RefusalAsync(StatusCodes.Status409Conflict, "auth.second_step_unreachable", "The code cannot be sent. An administrator can reset your second step.", ct);
     }
 
     [HttpPost("totp/start")]
@@ -68,7 +88,13 @@ public sealed class SecurityController : ControllerBase
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
         if (await CallerAsync(ct) is not { } user) return Unauthorized();
-        if (await ReauthAsync(user, req, passwordOnly: true, ct) is { } refused) return refused;
+        if (await PasswordAsync(user, req, ct) is { } refused) return refused;
+        if (await _secondStep.ProofNeededAsync(user, ct))
+        {
+            if (string.IsNullOrWhiteSpace(req.ProofToken))
+                return await RefusalAsync(StatusCodes.Status409Conflict, "auth.second_step_proof_required", "You already have a second step: ask for the code sent to your phone and enter it first.", ct);
+            if (!await _secondStep.CheckProofAsync(user, req.ProofToken, req.Code, ct)) return await NotAcceptedAsync(ct);
+        }
         var setup = await _secondStep.SetupAsync(user, ct);
         return setup is null
             ? await RefusalAsync(StatusCodes.Status409Conflict, "auth.second_step_exists", "An authenticator app is already set up. Remove it first to set up another.", ct)
@@ -95,9 +121,7 @@ public sealed class SecurityController : ControllerBase
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
         if (await CallerAsync(ct) is not { } user) return Unauthorized();
-        if (await ReauthAsync(user, req, passwordOnly: false, ct) is { } refused) return refused;
-        if (await _identity.GetTotpAsync(user.Id, ct) is not { IsConfirmed: true })
-            return await RefusalAsync(StatusCodes.Status409Conflict, "auth.second_step_missing", "No authenticator app is set up.", ct);
+        if (await CodeAsync(user, req, ct) is { } refused) return refused;
         return Ok(new RecoveryCodesResponse(await _secondStep.RegenerateAsync(user.Id, ct)));
     }
 
@@ -108,10 +132,11 @@ public sealed class SecurityController : ControllerBase
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
         if (await CallerAsync(ct) is not { } user) return Unauthorized();
-        if (await ReauthAsync(user, req, passwordOnly: false, ct) is { } refused) return refused;
-        // While this app requires a second step of the user, the authenticator stays.
+        // While this app requires a second step of the user, the authenticator stays. Asked first: a recovery
+        // code is not spent on a removal that is refused.
         if ((await _secondStep.StateAsync(user, ct)).Required)
             return await RefusalAsync(StatusCodes.Status409Conflict, "auth.second_step_required", "A second step is required of your account, so the authenticator app cannot be removed.", ct);
+        if (await CodeAsync(user, req, ct) is { } refused) return refused;
         if (!await _secondStep.RemoveAsync(user.Id, ct))
             return await RefusalAsync(StatusCodes.Status409Conflict, "auth.second_step_missing", "No authenticator app is set up.", ct);
         _logger.LogInformation("Authenticator removed by user {UserId}", user.Id);
@@ -125,17 +150,31 @@ public sealed class SecurityController : ControllerBase
         return int.TryParse(sub, out var userId) ? await _identity.FindByIdAsync(userId, ct) : null;
     }
 
-    // The current password, or a fresh authenticator code. A wrong one counts like a wrong sign-in.
-    private async Task<IActionResult?> ReauthAsync(UserAuth user, SecurityRequest req, bool passwordOnly, CancellationToken ct)
+    // The current password. A wrong one counts like a wrong sign-in.
+    private async Task<IActionResult?> PasswordAsync(UserAuth user, SecurityRequest req, CancellationToken ct)
     {
         var lockedUntil = await _identity.GetLockedUntilUtcAsync(user.Id, ct);
-        var ok = !(lockedUntil is { } until && until > DateTime.UtcNow)
-              && ((!passwordOnly && !string.IsNullOrWhiteSpace(req.Code) && await _secondStep.AcceptTotpAsync(user.Id, req.Code, ct))
-                  || (!string.IsNullOrEmpty(req.CurrentPassword) && _crypto.VerifyPassword(req.CurrentPassword, user.PasswordHash)));
-        if (ok) return null;
+        if (!(lockedUntil is { } until && until > DateTime.UtcNow)
+            && !string.IsNullOrEmpty(req.CurrentPassword) && _crypto.VerifyPassword(req.CurrentPassword, user.PasswordHash)) return null;
         await _identity.IncrementFailedLoginAsync(user.Id, Setting("Security:MaxLoginAttempts", 5, 1, 100), Setting("Security:LockoutMinutes", 15, 1, 24 * 60), ct);
-        return await RefusalAsync(StatusCodes.Status400BadRequest, "auth.reauth_failed", "The password or the code is not right.", ct);
+        return await NotAcceptedAsync(ct);
     }
+
+    // Before the authenticator is removed or its recovery codes are replaced: a code of it, or a recovery code.
+    // The password alone does not do — whoever holds it would remove the second step and set up their own.
+    private async Task<IActionResult?> CodeAsync(UserAuth user, SecurityRequest req, CancellationToken ct)
+    {
+        if (await _identity.GetTotpAsync(user.Id, ct) is not { IsConfirmed: true })
+            return await PasswordAsync(user, req, ct)
+                   ?? await RefusalAsync(StatusCodes.Status409Conflict, "auth.second_step_missing", "No authenticator app is set up.", ct);
+        if (!string.IsNullOrWhiteSpace(req.Code))
+            return await _secondStep.ProveAsync(user.Id, req.Code, ct) ? null : await NotAcceptedAsync(ct);
+        return await PasswordAsync(user, req, ct)
+               ?? await RefusalAsync(StatusCodes.Status409Conflict, "auth.second_step_code_needed", "Enter a code of your authenticator app, or a recovery code.", ct);
+    }
+
+    private Task<IActionResult> NotAcceptedAsync(CancellationToken ct)
+        => RefusalAsync(StatusCodes.Status400BadRequest, "auth.reauth_failed", "The password or the code is not right.", ct);
 
     // An answer the user caused and can act on, in their language (this app's error.<key> text).
     private async Task<IActionResult> RefusalAsync(int status, string key, string english, CancellationToken ct)

@@ -86,8 +86,10 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .86rem;
     border: 1px solid var(--asd-border-strong, #e3e8f1); border-radius: var(--asd-radius-sm, 8px);
 }
-.login-methods { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.login-methods { display: flex; flex-direction: column; gap: 6px; align-items: center; margin-top: 14px; }
+.login-methods-title { margin: 0; font-size: .8rem; color: var(--asd-ink-soft); }
 .login-method {
     background: transparent; border: 0; padding: 0; cursor: pointer;
-    font-size: .82rem; color: var(--asd-accent, #8e7fe0); text-decoration: underline;
+    font-size: .8rem; color: var(--asd-ink-soft); text-decoration: underline;
 }
+.login-method:hover { color: var(--asd-accent, #8e7fe0); }

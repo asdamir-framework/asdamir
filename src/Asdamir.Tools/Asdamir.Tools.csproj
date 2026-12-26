@@ -57,7 +57,7 @@
          (Microsoft.* 10.0.15, OpenTelemetry 1.21.0, SqlClient 6.1.8, Microsoft.OpenApi 2.13.1). -->
     <!-- 2.35.1 (PATCH): a generated CRUD page marks its text and guid cells cell-long (the theme rule from
          Asdamir.Web 2.20.0, which new apps now pin), so one long value no longer widens the table past the window. -->
-    <Version>2.56.0</Version>
+    <Version>2.57.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Code generator and scaffolding tool for the Asdamir stack. Generates entity/DTO/repository/service/controller/test/migration sets that follow the framework's audited conventions out of the box.</Description>
     <PackageTags>cli;scaffolding;codegen;dotnet-tool;framework</PackageTags>
@@ -66,7 +66,9 @@
          until now, so a consumer reading the listing could not learn that the version they are pinned to has
          a known defect. It exists from 1.5.1 on; keep it to the CORRECTION a consumer must act on, not a
          feature list — the full entry lives in CHANGELOG.md. -->
-    <PackageReleaseNotes>2.56.0 — A second sign-in step in every generated app (both modes, SQL Server and Oracle): authenticator app with a QR set-up, ten recovery codes, SMS, e-mail as a fallback; each app decides whether it asks. As shipped nobody's sign-in changes. Access to an app is an active role in it: in a commercial installation one person has one account for every app; in free mode a user with no active role no longer signs in (the migration prints them). Free mode: wrong second-step codes count toward the account lock. secrets rotate-key carries authenticator keys: rotate with this version or later. Needs Asdamir.Core 2.17.0. Upgrade: asdamir app doctor, then the two notes in docs/cli.md.
+    <PackageReleaseNotes>2.57.0 — Hardened after a two-day attack on isolated copies: hostile return addresses, planted forms, forged log lines, oversized webhook bodies and second-step bypasses are refused. The mobile app has the whole second step. Times are shown in one zone you choose. An app on Oracle answers with an error instead of waiting without end when its database is unreachable (Data.Oracle 1.0.2). Upgrade notes: docs/cli.md.
+
+2.56.0 — A second sign-in step in every generated app (both modes, SQL Server and Oracle): authenticator app with a QR set-up, ten recovery codes, SMS, e-mail as a fallback; each app decides whether it asks. As shipped nobody's sign-in changes. Access to an app is an active role in it: in a commercial installation one person has one account for every app; in free mode a user with no active role no longer signs in (the migration prints them). Free mode: wrong second-step codes count toward the account lock. secrets rotate-key carries authenticator keys: rotate with this version or later. Needs Asdamir.Core 2.17.0. Upgrade: asdamir app doctor, then the two notes in docs/cli.md.
 
 2.55.0 — Every generated app has its own Users and Roles pages (both modes, SQL Server and Oracle): the app's administrator manages its people inside the app; the app always keeps an active administrator and the Admin role stays full. A page's permission is enforced by the Gateway and the Server (AddPermissionPolicies, Asdamir.Core 2.16.0), not only hidden in the menu. A user's sign-out ends that session's access token (Asdamir.Data 2.11.0). A commercial app's password-reset mail opens the app's own reset page. Not-found page, sign-in and other first-use corrections. Upgrade: asdamir app doctor, then the note in docs/cli.md.
 

@@ -51,6 +51,8 @@ asdamir db apply --server <sql> --database AsdamirVault --user <login> --passwor
 # For a GENERATED APP's migrations (db/migrations under its Gateway), omit the connection entirely —
 #   `asdamir db apply --migrations db/migrations` resolves ConnectionStrings:Default from the Gateway
 #   user-secret (then the ConnectionStrings__Default env var), so no SQL password touches the CLI.
+# One script of a folder (a registered app's db/admin-onboarding, whose registration script must not run again):
+#   asdamir db apply --migrations db/admin-onboarding --file seed_app_texts.sql
 ```
 Before pushing, prove it on a throwaway DB: apply (N applied) → re-run (`Done. 0 new … N skipped`).
 

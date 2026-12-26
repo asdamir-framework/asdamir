@@ -21,7 +21,7 @@ else
                     <summary>@Text("ErrorBoundary.Details", "Technical details")</summary>
                     <div class="error-trace">
                         <strong>@Text("ErrorBoundary.ErrorId", "Error ID:")</strong> @_errorId<br />
-                        <strong>@Text("ErrorBoundary.Time", "Time:")</strong> @DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")<br />
+                        <strong>@Text("ErrorBoundary.Time", "Time:")</strong> @DisplayTime.Now.ToString("yyyy-MM-dd HH:mm:ss")<br />
                         <strong>@Text("ErrorBoundary.Error", "Error:")</strong> @CurrentException.Message
                     </div>
                 </details>

@@ -4,13 +4,16 @@
 // (RFC 6238), recovery codes, and the code the app's ITwoFactorCodeSender delivers. This app's settings
 // decide who must answer one (TwoFactor:Required = none | admins | all), what counts (TwoFactor:Methods)
 // and whether an administrator may sign in without one (TwoFactor:AdminFloor = remind | enforce).
-// The rows are read through IFreeIdentityRepository; ISecondStepService is registered by the Gateway's
-// DI-by-convention scan.
+// The rows are read through IFreeIdentityRepository; what must be decided in ONE statement (an answer, a
+// confirmation) goes through ISecondStepRepository below. Both it and ISecondStepService are registered by the
+// Gateway's DI-by-convention scan.
+using System.Data;
 using System.Security.Cryptography;
 using Asdamir.Core.Authentication.TwoFactor;
 using Asdamir.Core.Contracts;
 using Asdamir.Core.Models;
 using Asdamir.Core.Services;
+using Dapper;
 
 namespace {{ GatewayNamespace }}.Auth;
 
@@ -22,8 +25,11 @@ namespace {{ GatewayNamespace }}.Auth;
 /// <param name="EnrolmentRequired">Required and nothing to answer with: an authenticator is set up before a token is issued.</param>
 /// <param name="Unavailable">Asked, with nothing to answer with and no way to set one up: the sign-in is refused.</param>
 /// <param name="SetupDue">An administrator without a second step while the app only reminds.</param>
+/// <param name="Proof">With <paramref name="EnrolmentRequired"/>: the second step the user already has, which this
+/// app does not accept for signing in. It is proved before anything is set up; null = they have none.</param>
 public sealed record SecondStepState(bool IsAdministrator, bool Required, bool Asked, IReadOnlyList<string> Offered,
-    bool EnrolmentRequired, bool Unavailable, bool SetupDue, bool TotpEnrolled, int RecoveryRemaining, IReadOnlyList<string> AcceptedMethods)
+    bool EnrolmentRequired, bool Unavailable, bool SetupDue, bool TotpEnrolled, int RecoveryRemaining, IReadOnlyList<string> AcceptedMethods,
+    string? Proof = null)
 {
     public string? DefaultMethod => Offered.Count > 0 ? Offered[0] : null;
     public bool Offers(string method)
@@ -36,6 +42,86 @@ public sealed record SecondStepState(bool IsAdministrator, bool Required, bool A
 /// <summary>What the set-up screen shows — the one moment the key leaves this tier.</summary>
 public sealed record TotpSetup(string Secret, string OtpAuthUri, string QrSvg);
 
+/// <summary>What is given as an answer to a waiting sign-in: ONE of the three. None = a wrong answer.</summary>
+/// <param name="CodeDigest">The digest of a delivered code (or of a set-up's completion value).</param>
+/// <param name="Step">The time step of an authenticator code that was right.</param>
+/// <param name="RecoveryDigest">The digest of a recovery code.</param>
+/// <param name="Prove">A right answer does not end the sign-in: it only allows a set-up under it.</param>
+public readonly record struct SecondStepAnswer(string? CodeDigest = null, long? Step = null, string? RecoveryDigest = null, bool Prove = false);
+
+/// <summary>The decisions about a second step that are taken in one transaction, under the user's row.</summary>
+public interface ISecondStepRepository
+{
+    /// <summary>Whose live challenge this is, and whether the user's existing second step was proved under it.</summary>
+    Task<(int UserId, bool Proved)?> LookAsync(string token, CancellationToken ct);
+    /// <summary>One attempt. Outcome 1 = verified, 2 = wrong, 3 = proved, 0 = nothing known or the account is locked.
+    /// Counted = the failed attempt is already on the account (and has locked it when it was the last one).</summary>
+    Task<(int Outcome, int? UserId, bool Counted)> AnswerAsync(string token, SecondStepAnswer answer, int maxAttempts, int lockoutMinutes, CancellationToken ct);
+    /// <summary>Confirms the enrolment <paramref name="secretEnc"/> and stores its recovery codes together; with a
+    /// token, only while that sign-in is live (and proved, when asked), which then waits for the completion value.</summary>
+    Task<bool> ConfirmAsync(int userId, long step, string secretEnc, IReadOnlyList<string> digests, string? token, string? completionDigest, bool proofNeeded, CancellationToken ct);
+}
+
+/// <summary>
+/// Over this app's own database: one procedure per decision. An identity store that is not the generated one (a
+/// test double, a directory of your own) is answered through its own members instead, in the order they have.
+/// </summary>
+public sealed class SecondStepRepository(IDbConnectionFactory factory, IFreeIdentityRepository identity) : ISecondStepRepository
+{
+    private bool OwnDatabase => identity is FreeIdentityRepository;
+
+    public async Task<(int UserId, bool Proved)?> LookAsync(string token, CancellationToken ct)
+    {
+        if (!OwnDatabase) return await identity.PeekTwoFactorAsync(token, ct) is { } known ? (known, false) : null;
+        using var conn = await factory.CreateAsync(ct);
+        var row = await conn.QuerySingleOrDefaultAsync<LookRow>(new CommandDefinition("dbo.TwoFactorChallenge_Look",
+            new { token }, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        return row is null ? null : (row.UserId, row.Proved);
+    }
+
+    public async Task<(int Outcome, int? UserId, bool Counted)> AnswerAsync(string token, SecondStepAnswer answer, int maxAttempts, int lockoutMinutes, CancellationToken ct)
+    {
+        if (!OwnDatabase) return await ThroughStoreAsync(token, answer, ct);
+        using var conn = await factory.CreateAsync(ct);
+        var row = await conn.QuerySingleAsync<AnswerRow>(new CommandDefinition("dbo.TwoFactorChallenge_Answer",
+            new { token, code = answer.CodeDigest, step = answer.Step, codeHash = answer.RecoveryDigest, prove = answer.Prove, max = maxAttempts, lockoutMinutes },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        return (row.Outcome, row.UserId, true);
+    }
+
+    private async Task<(int Outcome, int? UserId, bool Counted)> ThroughStoreAsync(string token, SecondStepAnswer answer, CancellationToken ct)
+    {
+        if (answer.Prove) return (0, null, false); // such a store cannot keep a proof: nothing is set up under it
+        if (answer.CodeDigest is { } digest)
+        {
+            var known = await identity.PeekTwoFactorAsync(token, ct);
+            return await identity.RedeemTwoFactorAsync(token, digest, ct) is { } user ? (1, user, false) : (known is null ? 0 : 2, known, false);
+        }
+        if (await identity.PeekTwoFactorAsync(token, ct) is not { } userId) return (0, null, false);
+        var right = answer.Step is { } step ? await identity.AcceptTotpAsync(userId, step, ct)
+            : answer.RecoveryDigest is { } recovery && await identity.UseRecoveryCodeAsync(userId, recovery, ct);
+        var settled = await identity.SettleTwoFactorAsync(token, right, ct);
+        return (settled.Outcome, settled.UserId, false);
+    }
+
+    public async Task<bool> ConfirmAsync(int userId, long step, string secretEnc, IReadOnlyList<string> digests, string? token, string? completionDigest, bool proofNeeded, CancellationToken ct)
+    {
+        if (!OwnDatabase)
+        {
+            if (proofNeeded || !await identity.ConfirmTotpAsync(userId, step, ct)) return false;
+            await identity.ReplaceRecoveryCodesAsync(userId, digests, ct);
+            return token is null || await identity.SetTwoFactorCodeAsync(token, completionDigest!, ct);
+        }
+        using var conn = await factory.CreateAsync(ct);
+        return await conn.ExecuteScalarAsync<int>(new CommandDefinition("dbo.UserSecondStep_ConfirmTotp",
+            new { userId, step, secretEnc, hashes = System.Text.Json.JsonSerializer.Serialize(digests), token, completion = completionDigest, proofNeeded },
+            commandType: CommandType.StoredProcedure, cancellationToken: ct)) > 0;
+    }
+
+    private sealed class LookRow { public int UserId { get; set; } public bool Proved { get; set; } }
+    private sealed class AnswerRow { public int Outcome { get; set; } public int? UserId { get; set; } }
+}
+
 public interface ISecondStepService
 {
     Task<SecondStepState> StateAsync(UserAuth user, CancellationToken ct);
@@ -43,14 +129,25 @@ public interface ISecondStepService
     Task<(string? Token, bool Refused, SecondStepState State)> BeginAsync(UserAuth user, CancellationToken ct);
     /// <summary>The user asks for a delivered code during a sign-in.</summary>
     Task<bool> SendAsync(string token, string? method, CancellationToken ct);
-    /// <summary>Checks an answer. A method the user is not offered is a wrong answer, whatever was typed.</summary>
+    /// <summary>Whose live sign-in this is (the audit trail names the account), or null.</summary>
+    Task<int?> WhoseAsync(string token, CancellationToken ct);
+    /// <summary>Checks an answer. A method the user is not offered is a wrong answer, whatever was typed. FailedUserId is
+    /// the account a wrong answer must STILL be counted on — null when it is counted already. Method
+    /// <see cref="SecondStepService.ProvedMethod"/> = nobody is signed in; the set-up may start under this sign-in.</summary>
     Task<(int? UserId, int? FailedUserId, string? Method)> VerifyAsync(string token, string? method, string? code, CancellationToken ct);
     Task<(TotpSetup? Setup, int? UserId)> EnrolStartAsync(string token, CancellationToken ct);
     Task<(IReadOnlyList<string>? RecoveryCodes, string? Completion, int? UserId)> EnrolConfirmAsync(string token, string? code, CancellationToken ct);
     Task<TotpSetup?> SetupAsync(UserAuth user, CancellationToken ct);
     Task<IReadOnlyList<string>?> ConfirmAsync(int userId, string? code, CancellationToken ct);
     Task<IReadOnlyList<string>> RegenerateAsync(int userId, CancellationToken ct);
-    Task<bool> AcceptTotpAsync(int userId, string? code, CancellationToken ct);
+    /// <summary>An authenticator or a recovery code given now by a signed-in user: one attempt like any other.</summary>
+    Task<bool> ProveAsync(int userId, string? code, CancellationToken ct);
+    /// <summary>True when a set-up asks for the delivered code first: the user has that second step and no authenticator.</summary>
+    Task<bool> ProofNeededAsync(UserAuth user, CancellationToken ct);
+    /// <summary>Delivers that code. Null when it cannot be delivered.</summary>
+    Task<string?> SendProofAsync(UserAuth user, CancellationToken ct);
+    /// <summary>Checks that code: the user's own, once.</summary>
+    Task<bool> CheckProofAsync(UserAuth user, string? token, string? code, CancellationToken ct);
     Task<bool> RemoveAsync(int userId, CancellationToken ct);
 }
 
@@ -58,20 +155,25 @@ public sealed class SecondStepService : ISecondStepService
 {
     /// <summary>The verify-request method that carries a set-up's completion value.</summary>
     public const string EnrolmentMethod = "enrolment";
+    /// <summary>What <see cref="ISecondStepService.VerifyAsync"/> answers as the method when the code only proved the
+    /// second step the user already has.</summary>
+    public const string ProvedMethod = "proved";
+    // A proof asked for by "My security" is not a sign-in: its token starts with this and completes none.
+    private const string ProofPrefix = "proof.";
     private static readonly TimeSpan PendingLifetime = TimeSpan.FromMinutes(10);
 
-    private readonly IFreeIdentityRepository _store;
     private readonly IFreeIdentityRepository _identity;
+    private readonly ISecondStepRepository _decisions;
     private readonly IConfiguration _config;
     private readonly ITwoFactorCodeSender _sender;
     private readonly ILogger<SecondStepService> _logger;
     private readonly CryptographyService _crypto;
 
-    public SecondStepService(IFreeIdentityRepository identity, IConfiguration config,
+    public SecondStepService(IFreeIdentityRepository identity, ISecondStepRepository decisions, IConfiguration config,
         ITwoFactorCodeSender sender, ILogger<SecondStepService> logger)
     {
-        _store = identity;
         _identity = identity;
+        _decisions = decisions;
         _config = config;
         _sender = sender;
         _logger = logger;
@@ -82,7 +184,7 @@ public sealed class SecondStepService : ISecondStepService
     public async Task<SecondStepState> StateAsync(UserAuth user, CancellationToken ct)
     {
         // An administrator here has the Admin role or — whatever their role is called — may manage this app's
-        // users or roles: who can give a role can give themselves any. The one definition the floor is applied by.
+        // users or roles: they decide who gets in, though they give no more than they hold. The one definition the floor is applied by.
         var administrator = false;
         foreach (var code in await _identity.GetPermissionsAsync(user.Id, ct))
             if (string.Equals(code, "Admin", StringComparison.OrdinalIgnoreCase)
@@ -92,8 +194,8 @@ public sealed class SecondStepService : ISecondStepService
         var demand = SecondStepPolicy.Parse(_config[SecondStepPolicy.RequiredKey], _config[SecondStepPolicy.MethodsKey])
             .For(administrator, SecondStepPolicy.FloorEnforced(_config[SecondStepPolicy.AdminFloorKey])); // asdamir:doctor require "SecondStepPolicy.FloorEnforced("
 
-        var enrolled = (await _store.GetTotpAsync(user.Id, ct))?.IsConfirmed == true;
-        var recovery = enrolled ? await _store.CountRecoveryCodesAsync(user.Id, ct) : 0;
+        var enrolled = (await _identity.GetTotpAsync(user.Id, ct))?.IsConfirmed == true;
+        var recovery = enrolled ? await _identity.CountRecoveryCodesAsync(user.Id, ct) : 0;
         var asked = demand.Required || enrolled || user.IsTwoFactorEnabled;
 
         var offered = new List<string>();
@@ -108,8 +210,11 @@ public sealed class SecondStepService : ISecondStepService
             if (demand.Required && demand.Accepts(SecondStepMethods.Totp)) enrolmentRequired = true;
             else unavailable = true;
         }
+        // Someone who HAS a second step - the delivered code - proves it before setting another up: otherwise
+        // whoever holds the password alone puts THEIR phone on the account.
+        var proof = enrolmentRequired && user.IsTwoFactorEnabled ? SecondStepMethods.Sms : null;
         return new SecondStepState(administrator, demand.Required, asked, offered, enrolmentRequired, unavailable,
-            SetupDue: administrator && !asked, enrolled, recovery, demand.AcceptedMethods);
+            SetupDue: administrator && !asked, enrolled, recovery, demand.AcceptedMethods, proof);
     }
 
     public async Task<(string? Token, bool Refused, SecondStepState State)> BeginAsync(UserAuth user, CancellationToken ct)
@@ -118,52 +223,68 @@ public sealed class SecondStepService : ISecondStepService
         if (!state.Asked) return (null, false, state);
         if (state.Unavailable) return (null, true, state);
 
-        // CSPRNG: a challenge token nobody can guess.
-        Span<byte> bytes = stackalloc byte[16];
-        RandomNumberGenerator.Fill(bytes);
-        var token = Convert.ToBase64String(bytes).Replace('+', '-').Replace('/', '_').TrimEnd('=');
-        var attempts = Setting("Security.Otp.MaxAttempts", 3, 1, 10);
-        var ttl = TimeSpan.FromMinutes(Setting("Security.Otp.TtlMinutes", 3, 1, 30));
-        // Nothing was sent, so nothing in a mailbox or on a phone goes stale: the sign-in stays open long
-        // enough to install an authenticator app or to look a recovery code up.
-        var open = ttl < PendingLifetime ? PendingLifetime : ttl;
-
-        if (state.DefaultMethod == SecondStepMethods.Sms)
+        if (state.DefaultMethod == SecondStepMethods.Sms || state.Proof == SecondStepMethods.Sms)
         {
-            // A delivered code: the database receives a keyed digest of it, never the code.
-            var code = NewCode();
-            await _identity.CreateTwoFactorChallengeAsync(token, user.Id, TwoFactorCode.Digest(_config["Security:EncryptionKey"], token, code),
-                attempts, DateTime.UtcNow.Add(ttl), ct);
-            if (!await _sender.SendAsync(user, code, ttl, ct))
-            {
-                // A challenge nobody can answer is not handed out.
-                _logger.LogError("Two-factor is on for user {UserId} but the code could not be delivered; sign-in refused. Register an ITwoFactorCodeSender that delivers it (Auth/TwoFactorCodeSender.cs).", user.Id);
-                return (null, true, state);
-            }
-            return (token, false, state);
+            // A sign-in that goes on to a set-up stays open long enough to install an authenticator app.
+            var sent = await StartDeliveredAsync(user, NewToken(), state.Proof is null ? OtpLifetime : OpenLifetime, ct);
+            // A challenge nobody can answer is not handed out.
+            return (sent, sent is null, state);
         }
-
-        // An authenticator or recovery code is checked against the enrolment, not against the row: the row
-        // starts with a digest no code produces.
-        await _identity.CreateTwoFactorChallengeAsync(token, user.Id, Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant(),
-            attempts, DateTime.UtcNow.Add(open), ct);
-        return (token, false, state);
+        return (await StartPendingAsync(user.Id, NewToken(), ct), false, state);
     }
+
+    // CSPRNG: a challenge token nobody can guess.
+    private static string NewToken()
+        => Convert.ToBase64String(RandomNumberGenerator.GetBytes(16)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+
+    private int OtpAttempts => Setting("Security.Otp.MaxAttempts", 3, 1, 10);
+    private TimeSpan OtpLifetime => TimeSpan.FromMinutes(Setting("Security.Otp.TtlMinutes", 3, 1, 30));
+    // Nothing was sent, so nothing in a mailbox or on a phone goes stale: the sign-in stays open long
+    // enough to install an authenticator app or to look a recovery code up.
+    private TimeSpan OpenLifetime => OtpLifetime < PendingLifetime ? PendingLifetime : OtpLifetime;
+
+    // A delivered code: the database receives a keyed digest of it, never the code.
+    private async Task<string?> StartDeliveredAsync(UserAuth user, string token, TimeSpan lifetime, CancellationToken ct)
+    {
+        var code = NewCode();
+        await _identity.CreateTwoFactorChallengeAsync(token, user.Id, TwoFactorCode.Digest(_config["Security:EncryptionKey"], token, code),
+            OtpAttempts, DateTime.UtcNow.Add(lifetime), ct);
+        if (await _sender.SendAsync(user, code, lifetime, ct)) return token;
+        _logger.LogError("Two-factor is on for user {UserId} but the code could not be delivered; refused. Register an ITwoFactorCodeSender that delivers it (Auth/TwoFactorCodeSender.cs).", user.Id);
+        return null;
+    }
+
+    // An authenticator or recovery code is checked against the enrolment, not against the row: the row starts
+    // with a digest no code produces.
+    private async Task<string> StartPendingAsync(int userId, string token, CancellationToken ct)
+    {
+        await _identity.CreateTwoFactorChallengeAsync(token, userId, Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant(),
+            OtpAttempts, DateTime.UtcNow.Add(OpenLifetime), ct);
+        return token;
+    }
+
+    private static bool IsProof(string token) => token.StartsWith(ProofPrefix, StringComparison.Ordinal);
+
+    private Task<(int Outcome, int? UserId, bool Counted)> DecideAsync(string token, SecondStepAnswer answer, CancellationToken ct)
+        => _decisions.AnswerAsync(token, answer, Setting("Security:MaxLoginAttempts", 5, 1, 100), Setting("Security:LockoutMinutes", 15, 1, 24 * 60), ct);
+
+    public async Task<int?> WhoseAsync(string token, CancellationToken ct) => (await _decisions.LookAsync(token, ct))?.UserId;
 
     public async Task<bool> SendAsync(string token, string? method, CancellationToken ct)
     {
         if (method != SecondStepMethods.Sms) return false;
-        if (await _store.PeekTwoFactorAsync(token, ct) is not { } userId) return false;
-        if (await _identity.FindByIdAsync(userId, ct) is not { } user) return false;
-        if (!(await StateAsync(user, ct)).Offers(method)) return false;
+        if (IsProof(token) || await _decisions.LookAsync(token, ct) is not { Proved: false } look) return false;
+        if (await _identity.FindByIdAsync(look.UserId, ct) is not { } user) return false;
+        var state = await StateAsync(user, ct);
+        if (!state.Offers(method) && state.Proof != method) return false;
         return await DeliverAsync(token, user, ct);
     }
 
     private async Task<bool> DeliverAsync(string token, UserAuth user, CancellationToken ct)
     {
         var code = NewCode();
-        if (!await _store.SetTwoFactorCodeAsync(token, TwoFactorCode.Digest(_config["Security:EncryptionKey"], token, code), ct)) return false;
-        return await _sender.SendAsync(user, code, TimeSpan.FromMinutes(Setting("Security.Otp.TtlMinutes", 3, 1, 30)), ct);
+        if (!await _identity.SetTwoFactorCodeAsync(token, TwoFactorCode.Digest(_config["Security:EncryptionKey"], token, code), ct)) return false;
+        return await _sender.SendAsync(user, code, OtpLifetime, ct);
     }
 
     private string NewCode()
@@ -175,105 +296,145 @@ public sealed class SecondStepService : ISecondStepService
 
     public async Task<(int? UserId, int? FailedUserId, string? Method)> VerifyAsync(string token, string? method, string? code, CancellationToken ct)
     {
-        string Sent() => TwoFactorCode.Digest(_config["Security:EncryptionKey"], token, code ?? string.Empty);
+        if (IsProof(token)) return (null, null, null);
+        var sent = new SecondStepAnswer(CodeDigest: TwoFactorCode.Digest(_config["Security:EncryptionKey"], token, code ?? string.Empty));
 
         // A set-up just confirmed under this challenge: its completion value is behind the row.
-        if (method == EnrolmentMethod) return (await _identity.RedeemTwoFactorAsync(token, Sent(), ct), null, method);
+        if (method == EnrolmentMethod) return Outcome(await DecideAsync(token, sent, ct), method);
 
-        if (await _store.PeekTwoFactorAsync(token, ct) is not { } userId)
+        if (await _decisions.LookAsync(token, ct) is not { } look)
         {
             // No live challenge by this token. For a delivered code the row itself is asked once more: it
             // answers nothing for a dead challenge, and it keeps an identity store written before the second
             // step existed (it cannot say whose challenge this is) working as it did.
             return string.IsNullOrWhiteSpace(method) || method == SecondStepMethods.Sms
-                ? (await _identity.RedeemTwoFactorAsync(token, Sent(), ct), null, SecondStepMethods.Sms)
+                ? Outcome(await DecideAsync(token, sent, ct), SecondStepMethods.Sms)
                 : (null, null, null);
         }
-        if (await _identity.FindByIdAsync(userId, ct) is not { } user) return (null, null, null);
+        if (await _identity.FindByIdAsync(look.UserId, ct) is not { } user) return (null, null, null);
 
         var state = await StateAsync(user, ct);
-        method = string.IsNullOrWhiteSpace(method) ? state.DefaultMethod : method.Trim().ToLowerInvariant();
-        if (method is null || !state.Offers(method)) return Outcome(await _store.SettleTwoFactorAsync(token, false, ct), method);
+        method = string.IsNullOrWhiteSpace(method) ? state.Proof ?? state.DefaultMethod : method.Trim().ToLowerInvariant();
+        if (method is not null && method == state.Proof) return Outcome(await DecideAsync(token, sent with { Prove = true }, ct), method);
 
-        switch (method)
-        {
-            case SecondStepMethods.Totp:
-                return Outcome(await _store.SettleTwoFactorAsync(token, await AcceptTotpAsync(userId, code, ct), ct), method);
-            case SecondStepMethods.Recovery:
-                var used = await _store.UseRecoveryCodeAsync(userId,
-                    RecoveryCodes.Digest(_config["Security:EncryptionKey"], userId, code ?? string.Empty), ct);
-                return Outcome(await _store.SettleTwoFactorAsync(token, used, ct), method);
-            default: // the delivered code is behind the challenge row
-                var redeemed = await _identity.RedeemTwoFactorAsync(token, Sent(), ct);
-                return (redeemed, redeemed is null ? userId : null, method);
-        }
+        // Not offered here: a wrong answer, whatever was typed. One statement decides the rest: is the account
+        // locked, is the answer right, the use of the code, the end of the sign-in, the failed attempt.
+        var answer = method is null || !state.Offers(method) ? default
+            : method == SecondStepMethods.Sms ? sent
+            : await StoredAnswerAsync(user.Id, method, code, ct);
+        return Outcome(await DecideAsync(token, answer, ct), method);
     }
 
-    private static (int? UserId, int? FailedUserId, string? Method) Outcome((int Outcome, int? UserId) settled, string? method)
-        => settled.Outcome == 1 ? (settled.UserId, null, method) : (null, settled.Outcome == 2 ? settled.UserId : null, method);
-
-    public async Task<bool> AcceptTotpAsync(int userId, string? code, CancellationToken ct)
+    private static (int? UserId, int? FailedUserId, string? Method) Outcome((int Outcome, int? UserId, bool Counted) decided, string? method) => decided.Outcome switch
     {
-        var enrolment = await _store.GetTotpAsync(userId, ct);
-        if (enrolment is not { IsConfirmed: true }) return false; // asdamir:doctor require "enrolment is not { IsConfirmed: true }"
-        if (!Totp.Verify(_crypto.Decrypt(enrolment.SecretEnc), code, DateTimeOffset.UtcNow, enrolment.LastAcceptedStep, out var step)) return false;
-        // The store accepts a step once: two requests carrying the same code cannot both pass.
-        return await _store.AcceptTotpAsync(userId, step, ct);
+        1 => (decided.UserId, null, method),
+        3 => (null, null, ProvedMethod),
+        2 => (null, decided.Counted ? null : decided.UserId, method),
+        _ => (null, null, method),
+    };
+
+    private async Task<SecondStepAnswer> StoredAnswerAsync(int userId, string method, string? code, CancellationToken ct)
+    {
+        if (method != SecondStepMethods.Totp)
+            return new SecondStepAnswer(RecoveryDigest: RecoveryCodes.Digest(_config["Security:EncryptionKey"], userId, code ?? string.Empty));
+        // Nothing is spent here: the store accepts the step, once, with the answer it belongs to.
+        return await _identity.GetTotpAsync(userId, ct) is { IsConfirmed: true } enrolment
+               && Totp.Verify(_crypto.Decrypt(enrolment.SecretEnc), code, DateTimeOffset.UtcNow, enrolment.LastAcceptedStep, out var step)
+            ? new SecondStepAnswer(Step: step) : default;
+    }
+
+    public async Task<bool> ProveAsync(int userId, string? code, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(code)) return false;
+        code = code.Trim();
+        var method = code.Length == Totp.Digits && code.All(char.IsAsciiDigit) ? SecondStepMethods.Totp : SecondStepMethods.Recovery;
+        var token = await StartPendingAsync(userId, ProofPrefix + NewToken(), ct);
+        return await OwnAnswerAsync(token, await StoredAnswerAsync(userId, method, code, ct), ct);
+    }
+
+    public async Task<bool> ProofNeededAsync(UserAuth user, CancellationToken ct)
+        => user.IsTwoFactorEnabled && await _identity.GetTotpAsync(user.Id, ct) is not { IsConfirmed: true };
+
+    public Task<string?> SendProofAsync(UserAuth user, CancellationToken ct)
+        => StartDeliveredAsync(user, ProofPrefix + NewToken(), OtpLifetime, ct);
+
+    public async Task<bool> CheckProofAsync(UserAuth user, string? token, string? code, CancellationToken ct)
+        => token is not null && IsProof(token) && (await _decisions.LookAsync(token, ct))?.UserId == user.Id
+           && await OwnAnswerAsync(token, new SecondStepAnswer(CodeDigest: TwoFactorCode.Digest(_config["Security:EncryptionKey"], token, code ?? string.Empty)), ct);
+
+    private async Task<bool> OwnAnswerAsync(string token, SecondStepAnswer answer, CancellationToken ct)
+    {
+        var decided = await DecideAsync(token, answer, ct);
+        if (decided is { Outcome: 2, Counted: false, UserId: { } userId })
+            await _identity.IncrementFailedLoginAsync(userId, Setting("Security:MaxLoginAttempts", 5, 1, 100), Setting("Security:LockoutMinutes", 15, 1, 24 * 60), ct);
+        return decided.Outcome == 1;
     }
 
     public async Task<TotpSetup?> SetupAsync(UserAuth user, CancellationToken ct)
     {
         var secret = Totp.GenerateSecret();
-        if (!await _store.BeginTotpAsync(user.Id, _crypto.Encrypt(secret), ct)) return null;
+        if (!await _identity.BeginTotpAsync(user.Id, _crypto.Encrypt(secret), ct)) return null;
         var uri = Totp.ProvisioningUri(_config[Totp.IssuerKey], user.Email, secret);
         return new TotpSetup(secret, uri, QrCode.Encode(uri).ToSvg("QR"));
     }
 
     public async Task<IReadOnlyList<string>?> ConfirmAsync(int userId, string? code, CancellationToken ct)
     {
-        var enrolment = await _store.GetTotpAsync(userId, ct);
-        if (enrolment is null || enrolment.IsConfirmed) return null;
-        if (!Totp.Verify(_crypto.Decrypt(enrolment.SecretEnc), code, DateTimeOffset.UtcNow, null, out var step)) return null;
-        if (!await _store.ConfirmTotpAsync(userId, step, ct)) return null;
-        return await RegenerateAsync(userId, ct);
+        if (await PendingStepAsync(userId, code, ct) is not { } pending) return null;
+        var (codes, digests) = NewRecoveryCodes(userId);
+        return await _decisions.ConfirmAsync(userId, pending.Step, pending.SecretEnc, digests, null, null, proofNeeded: false, ct) ? codes : null;
     }
 
-    public async Task<IReadOnlyList<string>> RegenerateAsync(int userId, CancellationToken ct)
+    // The unconfirmed enrolment a code is right for, and the code's time step.
+    private async Task<(long Step, string SecretEnc)?> PendingStepAsync(int userId, string? code, CancellationToken ct)
+        => await _identity.GetTotpAsync(userId, ct) is { IsConfirmed: false } pending // asdamir:doctor require "is { IsConfirmed: false } pending"
+           && Totp.Verify(_crypto.Decrypt(pending.SecretEnc), code, DateTimeOffset.UtcNow, null, out var step) ? (step, pending.SecretEnc) : null;
+
+    private (IReadOnlyList<string> Codes, IReadOnlyList<string> Digests) NewRecoveryCodes(int userId)
     {
         var codes = RecoveryCodes.Generate();
         var digests = new List<string>(codes.Count);
         foreach (var c in codes) digests.Add(RecoveryCodes.Digest(_config["Security:EncryptionKey"], userId, c));
-        await _store.ReplaceRecoveryCodesAsync(userId, digests, ct);
+        return (codes, digests);
+    }
+
+    public async Task<IReadOnlyList<string>> RegenerateAsync(int userId, CancellationToken ct)
+    {
+        var (codes, digests) = NewRecoveryCodes(userId);
+        await _identity.ReplaceRecoveryCodesAsync(userId, digests, ct);
         return codes;
     }
 
+    // Only someone who MUST set one up, and - when they have a second step this app does not accept - only after
+    // proving it under this very sign-in: a password alone never adds to or replaces an existing second step.
+    private static bool MayEnrol(SecondStepState state, bool proved) => state.EnrolmentRequired && (state.Proof is null || proved);
+
     public async Task<(TotpSetup? Setup, int? UserId)> EnrolStartAsync(string token, CancellationToken ct)
     {
-        if (await _store.PeekTwoFactorAsync(token, ct) is not { } userId) return (null, null);
-        if (await _identity.FindByIdAsync(userId, ct) is not { } user) return (null, null);
-        // Only someone who MUST set one up and has nothing: a password alone never replaces an existing second step.
-        if (!(await StateAsync(user, ct)).EnrolmentRequired) return (null, userId);
-        return (await SetupAsync(user, ct), userId);
+        if (IsProof(token) || await _decisions.LookAsync(token, ct) is not { } look) return (null, null);
+        if (await _identity.FindByIdAsync(look.UserId, ct) is not { } user) return (null, null);
+        return (MayEnrol(await StateAsync(user, ct), look.Proved) ? await SetupAsync(user, ct) : null, look.UserId);
     }
 
     public async Task<(IReadOnlyList<string>? RecoveryCodes, string? Completion, int? UserId)> EnrolConfirmAsync(string token, string? code, CancellationToken ct)
     {
-        if (await _store.PeekTwoFactorAsync(token, ct) is not { } userId) return (null, null, null);
-        if (await _identity.FindByIdAsync(userId, ct) is not { } user) return (null, null, null);
-        var codes = (await StateAsync(user, ct)).EnrolmentRequired ? await ConfirmAsync(userId, code, ct) : null;
-        if (codes is null)
-        {
-            var settled = await _store.SettleTwoFactorAsync(token, false, ct);
-            return (null, null, settled.Outcome == 2 ? settled.UserId : null);
-        }
+        if (IsProof(token) || await _decisions.LookAsync(token, ct) is not { } look) return (null, null, null);
+        if (await _identity.FindByIdAsync(look.UserId, ct) is not { } user) return (null, null, null);
+        if (await _identity.GetLockedUntilUtcAsync(user.Id, ct) is { } until && until > DateTime.UtcNow) return (null, null, null);
+        var state = await StateAsync(user, ct);
+        if (!MayEnrol(state, look.Proved) || await PendingStepAsync(user.Id, code, ct) is not { } pending)
+            return (null, null, Outcome(await DecideAsync(token, default, ct), null).FailedUserId);
+
         // The sign-in is completed by the verify endpoint with this value — it stays the only issuer of tokens.
         var completion = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
-        return await _store.SetTwoFactorCodeAsync(token, TwoFactorCode.Digest(_config["Security:EncryptionKey"], token, completion), ct)
-            ? (codes, completion, userId)
+        var (codes, digests) = NewRecoveryCodes(user.Id);
+        return await _decisions.ConfirmAsync(user.Id, pending.Step, pending.SecretEnc, digests, token,
+                TwoFactorCode.Digest(_config["Security:EncryptionKey"], token, completion), state.Proof is not null, ct)
+            ? (codes, completion, user.Id)
             : (null, null, null);
     }
 
-    public Task<bool> RemoveAsync(int userId, CancellationToken ct) => _store.RemoveSecondStepAsync(userId, ct);
+    public Task<bool> RemoveAsync(int userId, CancellationToken ct) => _identity.RemoveSecondStepAsync(userId, ct);
 
     private int Setting(string key, int fallback, int min, int max)
         => int.TryParse(_config[key], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n) && n > 0

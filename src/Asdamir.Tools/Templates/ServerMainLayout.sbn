@@ -83,6 +83,7 @@
 <AsdamirNotificationHost />
 
 <div id="blazor-error-ui" data-nosnippet>
+    @* // asdamir:doctor require "App.Shell.Error" *@
     @L["App.Shell.Error"] <a href="" class="reload">@L["App.Shell.Reload"]</a>
     <a class="dismiss">🗙</a>
 </div>

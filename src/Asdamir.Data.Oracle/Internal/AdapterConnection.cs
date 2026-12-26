@@ -39,9 +39,27 @@ internal sealed class AdapterConnection(OracleConnection inner) : DbConnection
         cmd.ExecuteNonQuery();
     }
 
+    /// <summary>
+    /// Opens through the driver's synchronous call, on a pool thread. The driver's own <c>OpenAsync</c> never returns
+    /// for some callers when several opens fail at once — server stopped or unknown, 20 callers: 46 of 100 opens
+    /// answered, the rest waited for good, whatever the connection timeout (driver 23.26.401, measured
+    /// 2026-12-27) — so a request would hang where it must fail. <c>Open</c> answered all of them.
+    /// </summary>
     public override async Task OpenAsync(CancellationToken cancellationToken)
     {
-        await Inner.OpenAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        var opening = Task.Run(Inner.Open, CancellationToken.None);
+        try
+        {
+            await opening.WaitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (!opening.IsCompleted)
+        {
+            // The caller stopped waiting; whatever the driver still opens goes back instead of leaking from the pool.
+            _ = opening.ContinueWith(t => { _ = t.Exception; Inner.Dispose(); }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            throw;
+        }
+
         await using var cmd = Inner.CreateCommand();
         cmd.CommandText = TextRules;
         await cmd.ExecuteNonQueryAsync(cancellationToken);

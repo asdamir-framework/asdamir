@@ -2,6 +2,7 @@
 @inject NavigationManager Nav
 @inject IHttpContextAccessor Http
 @inject Asdamir.Web.Localization.ApiStringLocalizer L
+@* // asdamir:doctor require "App.Shell.Theme" *@
 
 @{
     var redirect = Uri.EscapeDataString(new Uri(Nav.Uri).PathAndQuery);

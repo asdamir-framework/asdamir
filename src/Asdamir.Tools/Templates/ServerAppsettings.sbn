@@ -9,6 +9,10 @@
   "Gateway": {
     "BaseUrl": "{{ GatewayBaseUrl }}"
   },
+  "Display": {
+    "_comment": "The time zone every time is shown in (IANA id, e.g. Europe/Berlin). Restart after changing it.",
+    "TimeZoneId": "Europe/Istanbul"
+  },
   "DataProtection": {
     "_comment": "Auth cookie + antiforgery keys. ApplicationName keeps the key ring stable across deployments; set KeyPath to a shared, durable volume for restart-safe / multi-instance auth (empty = ASP.NET default, fine for single-host dev).",
     "ApplicationName": "{{ AppName }}",

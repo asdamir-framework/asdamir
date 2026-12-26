@@ -114,6 +114,9 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
 ### Security
 - **No secret in `appsettings.json` or in the repository.** Development: `dotnet user-secrets`; production:
   environment variables. Never print a secret, a connection string or `dotnet user-secrets list` output.
+- **Outside Development, name the hosts you serve** in `AllowedHosts` of both tiers (`orders.example.com`; the shipped
+  `*` is warned about at start) and the proxies you trust in `ReverseProxy:KnownProxies`.
+- **Console and file logs are wired through `WriteTo.SeparateEntries(…)`**, or an exception's text can forge an entry.
 - **Every Gateway endpoint carries a policy** (`[Authorize(Policy = "…")]`); a bare `[Authorize]` means "any
   signed-in user, also one with no rights". A new policy's permission is seeded and granted in the same change.
 - **A menu entry that is not shown is not a refusal.** A page asks for its permission itself
@@ -127,6 +130,13 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
   adds a permission grants it to `Admin` in the same script (`new feature` / `new page` do). Nobody can make
   themselves passive or take a management permission from themselves, and the app is never left without an
   active administrator — a test or a script that needs such a state is wrong.
+- **Two permissions one person may not hold together** (who proposes never approves) are a separation rule: declare it in a
+  script with `SeparationRule_Declare`, never as a check in a controller. The database refuses every change that would
+  give one person or one role both sides, whoever writes it. The rules do not apply to `Admin`,
+  who can do everything in the app: a seed grants `Admin` such a permission like any other.
+- **Nobody gives a permission they do not hold, and nobody acts on the account of somebody who holds more** (`Admin` counts as
+  holding all). `users.manage` alone does not make an administrator: a helpdesk role needs the permissions it hands
+  out, one a separation rule names included.
 - **The second sign-in step** (authenticator app, recovery codes, a sent code) is the settings `TwoFactor:Required` and
   `TwoFactor:Methods`, never code: do not write a second sign-in path, and never log or store a code or an
   authenticator key. A user sets theirs up on `/my-security`; an administrator resets it on `/users`.
@@ -135,6 +145,11 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
   test user with a role, or they cannot sign in.
 - **A form says why it refused.** A check that stops a submit shows a sentence; a validator with nothing
   rendering its messages refuses in silence. A number typed into a field is never allowed to throw.
+- **A time is stored in UTC and shown with `ToDisplayTime()`** (`Asdamir.Web.Localization`; the zone is
+  `Display:TimeZoneId` in the Server's `appsettings.json`). Never `ToLocalTime()` or `DateTime.Now` in a page: that is
+  the zone of the machine the Server runs on, which in a container is UTC. The page says which zone it shows
+  (`<AsdamirTimeZoneNote />`); a grid column over a time sets `IsInstant = true`; a date filter sends
+  `DisplayTime.StartOfDayUtc(day)`.
 - **A permission grant names its codes** — never `LIKE` / `EndsWith` over the permission list.
 - **A decision about the user reads the validated `ctx.User`, after `UseAuthentication()`.**
 - **Every write is audited with its target.** The trail reads the target from the route's `id`, `code` or

@@ -17,11 +17,11 @@ internal static class MobileDoctor
 {
     /// <summary>The services a screen relies on and a developer is not meant to edit: compared whole.</summary>
     internal static readonly string[] OwnedServices =
-        ["MobileAuthService.cs", "MobileApiClient.cs", "MobileLocalizationService.cs", "MobileMenu.cs", "ITokenStore.cs"];
+        ["MobileAuthService.cs", "MobileApiClient.cs", "MobileLocalizationService.cs", "MobileMenu.cs", "ITokenStore.cs", "SecondStep.cs"];
 
     /// <summary>The generated tests that pin those services; an app without them has lost its safety net.</summary>
     internal static readonly string[] GeneratedTests =
-        ["TokenStoreContractTests.cs", "AuthServiceTests.cs", "MobileMenuTests.cs", "ApiClientTests.cs", "UiStateTests.cs"];
+        ["TokenStoreContractTests.cs", "AuthServiceTests.cs", "MobileMenuTests.cs", "ApiClientTests.cs", "UiStateTests.cs", "SecondStepScreenTests.cs"];
 
     /// <summary>The app's name when <paramref name="src"/> holds a mobile app (<c>&lt;Name&gt;.Mobile.Shared</c>), else null.</summary>
     internal static string? NameOf(string src)

@@ -12,7 +12,8 @@ identity/JWT model behind login see `asdamir-security`.
 
 ## Structure (`asdamir new mobile <Name>` → 4 projects)
 - **`<App>.Mobile`** — MAUI head: `MauiProgram` (DI bootstrap), platform glue, `App.xaml`. Target today is
-  **`net10.0-android`** only (iOS/maccatalyst/windows are commented-out in the csproj — not yet enabled).
+  **`net10.0-android`**; the iOS head is generated too and is opt-in (`-p:IncludeIos=true`). A template change is run on
+  both: `packaging/mobile-emulator-run.sh` and `packaging/mobile-ios-simulator-run.sh`.
 - **`<App>.Mobile.Shared`** — shared Razor UI + `Services/` (token store, api client, auth, localization,
   `UiState`). This is the Hybrid layer shared with the web app's component model.
 - **`<App>.Mobile.Data`** — offline SQLite cache (`ICacheStore`/`SqliteCacheStore`, entities). `sqlite-net-pcl`
@@ -45,17 +46,27 @@ and serves the cached copy when offline (`FromCache` flag).
 
 **Auth — `MobileAuthService`** (`MobileAuthService.sbn`). `LoginAsync` → `gateway/auth/login` and returns a
 `SignInResult` (Tools 2.20.0): `SignedIn`, `TwoFactorRequired` (+ the token for `VerifyTwoFactorAsync` →
-`gateway/auth/twofactor/verify`), `InvalidCredentials`, `InvalidCode`, `TooManyAttempts` (429), `Unreachable`
+`gateway/auth/twofactor/verify`; `SecondStep` names the methods and whether a set-up is required), `InvalidCredentials`, `InvalidCode`, `TooManyAttempts` (429), `Unreachable`
 (no answer or 5xx). **Never collapse these into one message** — an account with two-step sign-in gets no
 tokens from the first call. `ChangePasswordAsync(current, new, culture)` → `gateway/auth/change-password` as
 the signed-in user with `Accept-Language`; a 422 carries the password policy's own sentence.
-`RefreshAsync` → `gateway/auth/refresh` (rotates both tokens, one at a time); `LogoutAsync` clears the
-tokens ON THE DEVICE only (the Gateway has no sign-out call); `IsAuthenticatedAsync`; `GetCurrentUserAsync`
+`RefreshAsync` → `gateway/auth/refresh` (rotates both tokens, one at a time); `LogoutAsync` hands the
+refresh token to `gateway/auth/logout` and empties the device; `IsAuthenticatedAsync`; `GetCurrentUserAsync`
 decodes the JWT payload **locally** (no network).
 **AUD007:** never log a password, a code, an e-mail or a token.
 **Tests:** `tests/<Name>.Mobile.Shared.Tests/AuthServiceTests.cs` drives the service against a stand-in
 Gateway — add a case there when a new answer shape is handled. A `.sbn` file is rendered by the CLI's own
 engine: `{{ x }}` inside a C# raw string is read as a template member, so build such JSON by concatenation.
+
+**Second step** (Tools 2.57.0; `MobileSecondStep.sbn`, `MobileSharedLoginPage.sbn`, `MobileSharedAuthenticatorSetup.sbn`,
+`MobileSharedRecoveryCodes.sbn`, `MobileSharedMySecurityPage.sbn`). `SendCodeAsync`, `StartEnrolmentAsync` →
+`ConfirmEnrolmentAsync` → recovery codes on screen → `CompleteEnrolmentAsync` (only this stores tokens). Rules: the
+Verify button comes before the other methods, which sit under a question; a refused code never restarts the set-up (a
+new key would not match the entry already made); the key opens through `ILauncher` or is copied through `IClipboard`,
+the QR is for another phone; a recovery code's box has the letter keyboard and no auto-capital; the key, the codes and
+the challenge token stay in the page's fields. `MobileApiClient.AskAsync` is the call that returns the Gateway's own
+refusal sentence. Screens are tested with bUnit (`SecondStepScreenTests`); both device scripts do a set-up
+(`packaging/mobile-second-step-checks.sh`).
 
 **Localization — `MobileLocalizationService`** (`MobileLocalizationService.sbn`). Loads
 `gateway/localization/all?culture=…` and caches in-process; `SupportedCultures` = `tr-TR`/`en-US`/`ru-RU`,

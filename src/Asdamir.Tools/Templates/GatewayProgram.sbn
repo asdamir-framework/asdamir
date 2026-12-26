@@ -47,8 +47,9 @@ builder.Host.UseSerilog((ctx, services, lc) =>
         .MinimumLevel.Override("System", LogEventLevel.Warning)
         .Enrich.FromLogContext()
         .Enrich.With(new SecretRedactionEnricher())
-        .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}")
-        .WriteTo.File("logs/{{ AppNameLower }}-gateway-.log", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7);
+        .WriteTo.SeparateEntries(to => to.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}"))
+        // SeparateEntries: a line break in an exception's message (it often quotes what a caller sent) starts no entry.
+        .WriteTo.SeparateEntries(to => to.File("logs/{{ AppNameLower }}-gateway-.log", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7)); // asdamir:doctor require "WriteTo.SeparateEntries("
 {{ if IsFreeMode ~}}
     // Free mode: no control plane to forward to — Console + File only.
 {{ else ~}}
@@ -453,7 +454,10 @@ if (string.IsNullOrWhiteSpace(builder.Configuration["Security:EncryptionKey"]))
 builder.Services.AddSingleton<Asdamir.Core.Contracts.IJwtService, Asdamir.Core.Services.JwtService>();
 // Single sign-on (Authentication:Mode / Authentication:Sso:* in this app's own settings): one client per process —
 // it caches the identity provider's discovery document and keys.
-builder.Services.AddHttpClient("sso", c => c.Timeout = TimeSpan.FromSeconds(15));
+// It follows no redirect: the token request carries the sign-in's code and the client secret, and the keys that
+// decide every sign-in are read through it — a redirect would hand the one, and ask for the other, elsewhere.
+builder.Services.AddHttpClient("sso", c => c.Timeout = TimeSpan.FromSeconds(15))
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false }); // asdamir:doctor require "AllowAutoRedirect = false"
 builder.Services.AddSingleton(sp => new Asdamir.Core.Authentication.Sso.OidcSignIn( // asdamir:doctor require "Asdamir.Core.Authentication.Sso.OidcSignIn("
     sp.GetRequiredService<IHttpClientFactory>().CreateClient("sso")));
 {{ else ~}}
@@ -691,6 +695,8 @@ app.Configuration.AttachDatabaseConfigurationLogging(app.Services.GetRequiredSer
 
 // First in the pipeline: everything after it — the rate limiter's per-address bucket, the audit trail's address — must see the client, not the proxy.
 app.UseTrustedProxies();
+// One line at startup when AllowedHosts is still '*' outside Development: set it to the name(s) this host is reached at.
+app.WarnWhenEveryHostIsAllowed();
 // API security headers (Asdamir.Core 2.6.0): X-Content-Type-Options: nosniff on every answer, and
 // Cache-Control: no-store on a signed-in one unless the endpoint chose its own — exports carry a user's data and
 // a cache between caller and API must not keep them. Early, so refusals and error answers carry them too. An API

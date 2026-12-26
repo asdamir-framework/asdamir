@@ -128,7 +128,7 @@ Asdamir.Core; each refusal is a `409` with a sentence in the user's language):
 | Nobody takes a management permission (`users.manage`, `roles.manage`) from themselves — by changing their own roles, or by changing, making passive or deleting a role they hold | `appadmin.self_demotion` |
 | The app always keeps at least one **active** user who holds **both** management permissions through active roles | `appadmin.last_admin` |
 | The role `Admin` cannot be deleted or made passive | `appadmin.admin_role_protected` |
-| The role `Admin` cannot lose a permission (it may gain one) | `appadmin.admin_role_full` |
+| The role `Admin` cannot lose a permission (it may gain one), those a [separation rule](#separation-of-duties) names included | `appadmin.admin_role_full` |
 | A role somebody still holds is not deleted — take it from its holders first, or make it passive | `appadmin.role_in_use` |
 
 `Admin` stays full as the app grows: the seeds `new feature` and `new page` write grant each new permission to
@@ -162,9 +162,89 @@ administrator at the same instant are not serialized against each other.
 
 > **Upgrade note (an app generated before this release).** See
 > [`asdamir app doctor`](../cli.md#app-doctor-what-an-older-app-is-missing): it lists the files to copy from a
-> freshly generated app. A commercial app additionally applies `db/admin-onboarding/seed_app_administration.sql`
-> to the vault; a free-mode app applies the new `…__freemode_app_administration.sql` migration to its own
+> freshly generated app. A commercial app additionally applies `seed_app_texts.sql` and
+> `seed_app_administration.sql` of `db/admin-onboarding` to the vault, one file at a time (`db apply --file`); a free-mode app applies the new `…__freemode_app_administration.sql` migration to its own
 > database.
+
+## Separation of duties
+
+Some permissions must not meet in one person: who proposes a payment never approves one. An app can declare
+**separation rules**. A rule has a code and two sides, each a set of permission codes; one person may not hold a
+permission from both. A rule is part of the app's design: a script of the app declares it, no page edits it,
+and the app's Roles page shows it. An app that declares none behaves as if the feature were not there.
+
+```sql
+-- free mode: a migration of the app, on its own database
+EXEC dbo.SeparationRule_Declare @code = N'maker-checker', @description = N'Who proposes never approves',
+     @sideAJson = N'["order.propose"]', @sideBJson = N'["order.approve"]';
+
+-- commercial: a script under db/admin-onboarding, on the vault; @appId is the app's
+DECLARE @appId UNIQUEIDENTIFIER = (SELECT AppId FROM dbo.Apps WHERE Code = N'Shop');
+EXEC dbo.SeparationRule_Declare @appId = @appId, @code = N'maker-checker', @description = N'Who proposes never approves',
+     @sideAJson = N'["order.propose"]', @sideBJson = N'["order.approve"]';
+```
+
+On Oracle the procedure has the same name and arguments with the prefix `p_` (`p_code => N'maker-checker'`).
+Seed the texts `Duty.<code>`, `Duty.<code>.A` and `Duty.<code>.B` in the app's languages: they are the rule's and
+the sides' names on the page and in a refusal (without them the description and the codes are shown).
+Declaring again with other sides replaces the rule; `SeparationRule_Remove` ends it.
+
+**Where it is decided.** In the database, in the transaction of the change itself, so every way to end up with
+both sides meets the same rule: giving a role, changing a role's permissions while somebody holds it together with
+another, a role that would hold both sides on its own, making a passive role or a passive membership active, the
+console's screens, a seed or registration script, a statement typed by hand. Changes that could collide are
+put one after the other, so two at the same instant cannot slip through. The refusal is a `409`
+(`separation.conflict`) that names the rule, both sides and the permissions that collide, in the user's language;
+it is in the audit trail as a failure.
+
+**The rules do not apply to `Admin`.** The app's `Admin` can do everything in the app: the role holds every permission,
+those a rule names included, and a person who holds it may hold any other role beside it. Neither is refused or
+listed. That needs the role `Admin` to be active and actively held **in this app**; `Admin` of another app is an
+ordinary user here. So `Admin` is not a role to hand to somebody who works as maker or checker. Taking `Admin` away
+is never refused by a rule; if the roles the person keeps break one, the Roles page lists it from then on.
+
+**What already breaks a rule when it is declared stays.** Nothing is taken away silently: the declaring script
+prints each violation, the Roles page lists it, and no new one is accepted. Taking a permission or a role away is
+always possible, and so is a change that does not add to the conflict.
+
+**What the rule cannot see**
+
+- **One human with two accounts.** The rule compares accounts. Whether two accounts are one person is decided when
+  people are added, not here.
+- **An administrator who acts as somebody else.** Whoever holds `users.manage` can set a temporary password for a
+  person whose account belongs to this app and sign in as them. The trail has the entry
+  (`appadmin.user.password`; free mode `users.password`) with the administrator's name, but the sign-in that
+  follows is recorded under the other person's. The person is **not** made to change that password at the next
+  sign-in. Where it matters, send the reset mail instead of setting a password, require a
+  [second sign-in step](authentication.md), and read those entries.
+- **One duty after the other.** Taking the maker's role from a person and giving them the checker's is allowed; both
+  steps are in the trail. A check that the approver of one record is not its proposer is still the app's own.
+
+## Nobody gives more than they hold
+
+Inside an app, `users.manage` and `roles.manage` open the pages; they do not make their holder an administrator:
+
+| Change | Allowed when | Otherwise |
+|---|---|---|
+| give a role · create a role or add a permission to one · make a passive role active | the caller holds every permission it gives | `403` `authority.grant` |
+| take a role from a person · take a permission from a role, make it passive, delete it · name, phone, password, unlock, second step, end sessions, passive, active, remove from the app | nobody it touches holds a permission in the app that the caller does not | `403` `authority.target` |
+
+The sentence names the permissions the caller is missing, and the refused attempt is in the audit trail. The pages show
+the same beforehand: the reason is on the person's row and beside the role, and what would be refused cannot be
+clicked.
+
+- **What the caller holds** is read from the database inside the change's own transaction — active roles of an active
+  membership — not from their token. A passive role gives the caller nothing; the other person's passive roles do
+  count, because an activation would bring them back.
+- **Oneself is never "somebody who holds more"**: people may change their own account and end their own sessions. Nobody can
+  give *themselves* more either.
+- **The role `Admin` counts as holding every permission of the app**, also one that was never granted to it.
+  Every other role gives what it holds, whatever it is called: managing users and roles is not enough to hand out a duty.
+- **The console:** a super admin is not limited. Any other operator acts in an app with the rights they have through a
+  role **in that app**. An operator who holds the console's Users page and no role in the app that covers its roles can
+  look, and cannot give them: administering an app is done in the app, or by the super admin.
+- Ending somebody's sessions, resetting their second step and sending a reset mail through the control plane are asked
+  immediately before the change, not in one transaction with it.
 
 ## Authorization audit
 

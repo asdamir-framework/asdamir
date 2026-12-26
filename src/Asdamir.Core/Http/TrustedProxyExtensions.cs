@@ -38,6 +38,16 @@ public sealed class TrustedProxyOptions
 
     /// <summary>Whether any proxy is trusted at all. When not, forwarded headers are ignored.</summary>
     public bool Enabled => Proxies.Count > 0 || Networks.Count > 0;
+
+    /// <summary>Whether <paramref name="address"/> is a listed proxy; an IPv4 address in IPv6 form is the same address.</summary>
+    /// <param name="address">The address a connection came from.</param>
+    /// <returns><c>true</c> when it is one of <see cref="Proxies"/> or inside one of <see cref="Networks"/>.</returns>
+    public bool Lists(IPAddress? address)
+    {
+        if (address is null) return false;
+        var plain = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+        return Proxies.Any(p => (p.IsIPv4MappedToIPv6 ? p.MapToIPv4() : p).Equals(plain)) || Networks.Any(n => n.Contains(plain));
+    }
 }
 
 /// <summary>
@@ -116,6 +126,14 @@ public static class TrustedProxyExtensions
             logger.LogInformation(
                 "Forwarded headers are honoured from {Proxies} proxy address(es) and {Networks} network(s), forward limit {Limit}.",
                 options.Proxies.Count, options.Networks.Count, options.ForwardLimit);
+            // Remembered BEFORE the forwarded address replaces the connection's: what a proxy other than the
+            // address says (Cloudflare's CF-IPCountry) is worth something only from a listed one. X-Original-For
+            // cannot answer that — a caller can send it.
+            app.Use(async (context, next) =>
+            {
+                if (options.Lists(context.Connection.RemoteIpAddress)) context.Items[TrustedProxyKey] = true;
+                await next(context);
+            });
             app.UseForwardedHeaders();
         }
 
@@ -140,6 +158,21 @@ public static class TrustedProxyExtensions
             }
             await next(context);
         });
+    }
+
+    private static readonly object TrustedProxyKey = new();
+
+    /// <summary>
+    /// Whether this request's connection came from a listed reverse proxy (<c>ReverseProxy:KnownProxies</c> /
+    /// <c>KnownNetworks</c>) — the condition for believing any header only a proxy may set, such as Cloudflare's
+    /// <c>CF-IPCountry</c>. False when no proxy is listed or <see cref="UseTrustedProxies"/> did not run.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <returns><c>true</c> only for a connection from a listed proxy.</returns>
+    public static bool CameThroughTrustedProxy(this Microsoft.AspNetCore.Http.HttpContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return context.Items.ContainsKey(TrustedProxyKey);
     }
 
     // Remembers when each sender was last reported. Bounded: cleared rather than grown without limit.

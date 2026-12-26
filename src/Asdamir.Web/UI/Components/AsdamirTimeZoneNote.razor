@@ -1,0 +1,12 @@
+@inject IServiceProvider HostServices
+
+@* AsdamirTimeZoneNote — says which zone the times on this page are in ("Times: Europe/Berlin (UTC+01:00)"). A page
+   that shows an instant carries one, usually through <AsdamirPageBar ShowTimeZone="true" />: a time without its
+   zone is read as the reader's own. The zone is DisplayTime's (Display:TimeZoneId; UTC when not set). *@
+<span class="asd-zone-note" data-testid="time-zone">@string.Format(Text("TimeZone.Note", "Times: {0}"), Asdamir.Web.Localization.DisplayTime.Label)</span>
+
+@code {
+    private string Text(string key, string english)
+        => Asdamir.Web.UI.Services.ComponentText.Resolve(
+            HostServices.GetService(typeof(Asdamir.Web.UI.Services.IComponentLocalizer)) as Asdamir.Web.UI.Services.IComponentLocalizer, key, english);
+}

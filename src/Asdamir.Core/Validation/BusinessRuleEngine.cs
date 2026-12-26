@@ -354,9 +354,26 @@ public class InventoryAvailabilityRule : BusinessRuleBase<object>
     }
 }
 
-/// <summary>Sample rule enforcing that an operation runs during 9 AM–5 PM local server time; a working example (not a stub) of a non-critical rule.</summary>
+/// <summary>Sample rule enforcing that an operation runs during 9 AM–5 PM; a working example (not a stub) of a non-critical
+/// rule. The hours are read in the zone of <c>BusinessHours:TimeZoneId</c>, else of <c>Display:TimeZoneId</c>, else in
+/// UTC — never in the zone of the machine the process runs on. An unknown id counts as not set.</summary>
 public class BusinessHoursRule : BusinessRuleBase<object>
 {
+    private readonly TimeZoneInfo _zone;
+    private readonly TimeProvider _time;
+
+    /// <summary>Creates the rule.</summary>
+    /// <param name="configuration">Names the zone; null is UTC.</param>
+    /// <param name="time">The clock; null is the system's.</param>
+    public BusinessHoursRule(Microsoft.Extensions.Configuration.IConfiguration? configuration = null, TimeProvider? time = null)
+    {
+        _time = time ?? TimeProvider.System;
+        _zone = new[] { "BusinessHours:TimeZoneId", "Display:TimeZoneId" }
+            .Select(key => configuration?[key]?.Trim())
+            .Select(id => !string.IsNullOrEmpty(id) && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) ? zone : null)
+            .FirstOrDefault(zone => zone is not null) ?? TimeZoneInfo.Utc;
+    }
+
     /// <inheritdoc/>
     public override string Name => "BusinessHoursRule";
     /// <inheritdoc/>
@@ -365,7 +382,7 @@ public class BusinessHoursRule : BusinessRuleBase<object>
     /// <inheritdoc/>
     protected override Task<BusinessRuleResult> EvaluateTypedAsync(object entity, IValidationContext context, CancellationToken cancellationToken)
     {
-        var currentHour = DateTime.Now.Hour;
+        var currentHour = TimeZoneInfo.ConvertTime(_time.GetUtcNow(), _zone).Hour;
         if (currentHour < 9 || currentHour > 17)
         {
             return Task.FromResult(BusinessRuleResult.Failure("Operation can only be performed during business hours (9 AM - 5 PM)"));

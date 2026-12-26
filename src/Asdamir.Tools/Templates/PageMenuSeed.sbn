@@ -37,5 +37,5 @@ IF NOT EXISTS (SELECT 1 FROM dbo.Menus WHERE Url = N'{{ Route }}' AND AppId = @A
     VALUES (N'{{ EntityPlural }}', N'{{ EntityPlural }} page', N'{{ Icon }}', N'{{ Route }}',
             (SELECT ISNULL(MAX([Order]), 0) + 1 FROM dbo.Menus WHERE AppId = @AppId),
             1, 1, @PermId, @AppId, N'asdamir');
-PRINT 'Page menu + permission seeded for {{ EntityName }} ({{ Route }}) — Admin role granted {{ EntityPluralLower }}.view.';
+PRINT 'Page menu + permission seeded for {{ EntityName }} ({{ Route }}) — Admin role: {{ EntityPluralLower }}.view.';
 GO

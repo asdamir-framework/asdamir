@@ -112,28 +112,33 @@
         }
         else
         {
-            <p class="login-sub" data-testid="second-step-prompt" data-method="@TwoFactor!.Method">@L["SecondStep.Prompt." + TwoFactor!.Method]</p>
+            <p class="login-sub" data-testid="second-step-prompt" data-method="@TwoFactor!.Method">@(TwoFactor!.Proof == "1" ? L["SecondStep.ProofPrompt"] : L["SecondStep.Prompt." + TwoFactor!.Method])</p>
             <EditForm Model="TwoFactor" FormName="twofactor" OnValidSubmit="HandleTwoFactorAsync">
                 <DataAnnotationsValidator />
                 <input type="hidden" name="TwoFactor.Token" value="@TwoFactor!.Token" />
                 <input type="hidden" name="TwoFactor.Method" value="@TwoFactor!.Method" />
                 <input type="hidden" name="TwoFactor.Methods" value="@TwoFactor!.Methods" />
+                <input type="hidden" name="TwoFactor.Proof" value="@TwoFactor!.Proof" />
                 <div class="login-field">
-                    <label for="code">@(TwoFactor!.Method == "recovery" ? L["SecondStep.RecoveryCode"] : L["SecondStep.Code"])</label>
+                    <label for="code">@(TwoFactor!.Method == "recovery" ? L["SecondStep.RecoveryCode"] : TwoFactor!.Method == "totp" ? L["SecondStep.CodeTotp"] : L["SecondStep.Code"])</label>
                     <InputText id="code" required @bind-Value="TwoFactor!.Code" autocomplete="one-time-code" />
                 </div>
                 <button type="submit" class="asd-btn asd-btn-primary login-submit">@L["SecondStep.Verify"]</button>
             </EditForm>
             @if (OtherMethods.Count > 0)
             {
-                @* Another method this app accepts from this person. One form, one button per method. *@
-                <EditForm Model="Switch" FormName="usemethod" OnSubmit="HandleSwitchAsync" class="login-methods">
+                @* Another method this app accepts from this person, after the button and under a question of its own:
+                   beside the code box it would read as the thing to do now. One form, one button per method. *@
+                <EditForm Model="Switch" FormName="usemethod" OnSubmit="HandleSwitchAsync">
                     <input type="hidden" name="Switch.Token" value="@TwoFactor!.Token" />
                     <input type="hidden" name="Switch.Methods" value="@TwoFactor!.Methods" />
-                    @foreach (var other in OtherMethods)
-                    {
-                        <button type="submit" class="login-method" name="Switch.Method" value="@other" data-testid="@("use-" + other)">@L["SecondStep.Use." + other]</button>
-                    }
+                    <div class="login-methods" data-testid="second-step-others">
+                        <p class="login-methods-title">@(TwoFactor!.Method == "totp" ? L["SecondStep.Others.totp"] : L["SecondStep.Others"])</p>
+                        @foreach (var other in OtherMethods)
+                        {
+                            <button type="submit" class="login-method" name="Switch.Method" value="@other" data-testid="@("use-" + other)">@L["SecondStep.Use." + other]</button>
+                        }
+                    </div>
                 </EditForm>
             }
         }
@@ -255,6 +260,7 @@
                 Token = token,
                 Method = Known(body.SecondStep?.Method) ?? "sms",
                 Methods = string.Join(',', body.SecondStep?.Methods ?? []),
+                Proof = body.SecondStep?.ProofForEnrolment == true ? "1" : "",
             };
             return;
         }
@@ -274,6 +280,14 @@
 
         if (!resp.IsSuccessStatusCode) { _error = Refusal(resp); TwoFactor.Code = ""; return; }
         var body = await resp.Content.ReadFromJsonAsync<LoginResponse>();
+        // This app wants an authenticator app and the person had another second step: that one is proved now, so
+        // the set-up may start under the same sign-in. Nobody is signed in by it.
+        if (body is { Tokens: null, SecondStep.EnrolmentRequired: true }) // asdamir:doctor require "body is { Tokens: null, SecondStep.EnrolmentRequired: true }"
+        {
+            Enrol = new TwoFactorModel { Token = TwoFactor.Token };
+            await StartSetupAsync(TwoFactor.Token);
+            return;
+        }
         if (body?.Tokens is null) { _error = L["App.Login.Failed"]; return; }
         await EstablishSessionAsync(body);
     }
@@ -366,6 +380,7 @@
         public string Token { get; set; } = "";
         public string Method { get; set; } = "";
         public string Methods { get; set; } = "";
+        public string? Proof { get; set; }   // "1": the code proves the second step the person has, before a set-up
         [Required] public string Code { get; set; } = "";
     }
 
@@ -376,7 +391,7 @@
     }
 
     public sealed record TokenPair(string AccessToken, string RefreshToken, DateTime ExpiresAtUtc, DateTime RefreshExpiresAtUtc);
-    public sealed record SecondStepInfo(IReadOnlyList<string>? Methods, string? Method, bool EnrolmentRequired, bool SetupDue);
+    public sealed record SecondStepInfo(IReadOnlyList<string>? Methods, string? Method, bool EnrolmentRequired, bool SetupDue, bool ProofForEnrolment = false);
     public sealed record LoginResponse(bool RequiresTwoFactor, string? TwoFactorToken, TokenPair? Tokens, SecondStepInfo? SecondStep = null);
     public sealed record TotpSetup(string Secret, string OtpAuthUri, string QrSvg);
     public sealed record EnrolConfirmed(IReadOnlyList<string> RecoveryCodes, string Completion);

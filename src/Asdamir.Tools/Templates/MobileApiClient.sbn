@@ -74,11 +74,32 @@ public sealed class MobileApiClient
         return resp?.IsSuccessStatusCode ?? false;
     }
 
+    /// <summary>
+    /// A call whose refusal the user can act on: returns the Gateway's own sentence (in <paramref name="culture"/>)
+    /// beside the outcome. For a list, use <see cref="GetCachedAsync"/>; for a plain write, <see cref="PostAsync"/>.
+    /// </summary>
+    /// <param name="method">GET or POST.</param>
+    /// <param name="path">The Gateway path.</param>
+    /// <param name="body">The request body, or null.</param>
+    /// <param name="culture">The language the screen is shown in, sent as Accept-Language.</param>
+    /// <param name="ct">Cancellation.</param>
+    public async Task<CallResult<T>> AskAsync<T>(HttpMethod method, string path, object? body, string culture, CancellationToken ct = default) where T : class
+    {
+        using var resp = await SendAsync(method, path, body, ct, culture);
+        if (resp is null) return new CallResult<T>(CallOutcome.Unreachable);
+        try { return await CallResult<T>.ReadAsync(resp, ct); }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "{Method} {Path}: the answer could not be read", method, path);
+            return new CallResult<T>(CallOutcome.Unreachable);
+        }
+    }
+
     // Send with the Bearer token; on 401 refresh once and retry, else clear + go to /login.
     // A null response means a transport failure (offline) OR a sign-out after a failed refresh.
-    private async Task<HttpResponseMessage?> SendAsync(HttpMethod method, string path, object? body, CancellationToken ct)
+    private async Task<HttpResponseMessage?> SendAsync(HttpMethod method, string path, object? body, CancellationToken ct, string? culture = null)
     {
-        var (resp, usedToken) = await SendOnceAsync(method, path, body, ct);
+        var (resp, usedToken) = await SendOnceAsync(method, path, body, ct, culture);
         if (resp is null) return null;                                   // transport failure — caller falls back to cache
         if (resp.StatusCode != HttpStatusCode.Unauthorized) return resp;
 
@@ -87,7 +108,7 @@ public sealed class MobileApiClient
         // several calls 401 at once only the first one actually exchanges the (single-use) refresh token and
         // the rest retry with the token it obtained.
         if (await _auth.RefreshAsync(usedToken ?? string.Empty))
-            return (await SendOnceAsync(method, path, body, ct)).Response;
+            return (await SendOnceAsync(method, path, body, ct, culture)).Response;
 
         _logger.LogInformation("Refresh failed after 401 — signing out");
         await _auth.LogoutAsync();
@@ -95,10 +116,11 @@ public sealed class MobileApiClient
         return null;
     }
 
-    private async Task<(HttpResponseMessage? Response, string? Token)> SendOnceAsync(HttpMethod method, string path, object? body, CancellationToken ct)
+    private async Task<(HttpResponseMessage? Response, string? Token)> SendOnceAsync(HttpMethod method, string path, object? body, CancellationToken ct, string? culture)
     {
         using var req = new HttpRequestMessage(method, path);
         if (body is not null) req.Content = JsonContent.Create(body);   // fresh content each attempt (retry-safe)
+        if (!string.IsNullOrWhiteSpace(culture)) req.Headers.AcceptLanguage.ParseAdd(culture);
         var token = await _tokens.GetAccessTokenAsync();
         if (!string.IsNullOrEmpty(token))
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);

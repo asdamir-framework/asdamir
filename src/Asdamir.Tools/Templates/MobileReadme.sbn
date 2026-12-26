@@ -59,12 +59,10 @@ This scaffold ships with several audit-pattern guard rails baked in:
 - **Localization**: tr-TR default, en-US + ru-RU supported; values come from the
   Gateway, matching the web app's wiring.
 
-## Running on iOS / Windows later
+## Running on iOS
 
-Both are commented out in `{{ MobileProject }}.csproj`. Uncomment the relevant
-`TargetFrameworks` line, install the matching workload (`maui-ios`, `maui-windows`),
-and add a `Platforms/iOS/` or `Platforms/Windows/` folder mirroring the Android
-one. The Razor pages don't need any changes.
+The iOS head is generated (`Platforms/iOS`) and opt-in, because it needs a Mac with Xcode and the `maui-ios`
+workload: add `-p:IncludeIos=true` and `-f net10.0-ios` to the build. `CLAUDE.md` has the commands.
 
 ## Audit lint
 

@@ -111,6 +111,9 @@ public static class AuthEndpoints
         app.MapGet("/logout", async (HttpContext http, {{ ServerNamespace }}.Auth.AppUserSessionStore sessions,
             IHttpClientFactory clients, ILoggerFactory logs) =>
         {
+            // A link or a page of another site does not sign anybody out: the browser says where the request came from.
+            if (http.Request.Headers["Sec-Fetch-Site"] == "cross-site") return Results.Redirect("/");
+
             var sid = http.User.FindFirst(SessionIdClaim)?.Value;
             var tokens = sessions.TokensOf(sid);
             sessions.Remove(sid);

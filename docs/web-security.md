@@ -55,6 +55,28 @@ interactive render mode would add a second `Content-Security-Policy` header of i
 o.ContentSecurityFrameAncestorsPolicy = null)`) — the policy lives in one header (Tools 2.14.0). An app that does
 need to frame its own pages sets `XFrameOptionsValue = "SAMEORIGIN"` and `frame-ancestors 'self'` together.
 
+### What the policy stops, measured
+
+With markup already inside a page, a browser test (`HostileInput…E2eTests`) plants an inline script, an `onerror` and an
+`onload` handler, a `javascript:` link, a script from another host, a script inside a frame, and a form that posts to
+another host. None runs or leaves; a script carrying the page's own nonce, planted the same way, does run. The form is
+stopped by **`form-action 'self'`** — `default-src` does not cover forms, so a policy without it lets a planted form
+send what a person types to another site. An app generated before it adds it to the policy line in the Server's
+`Program.cs`; `asdamir app doctor` lists it. If a page of yours posts a form to another host, name that host there.
+
+### Addresses a caller chooses
+
+- **The address mailed links open** (`App:PublicUrl`) is an absolute `https` address with no user name, query or
+  fragment; `http` only for `localhost`. App Config refuses another value; a stored one mails no link, and the log says
+  that the setting has to be corrected.
+- **Single sign-on** sends the code and the client secret to the endpoints the provider's discovery document names, over
+  `https` only, and follows no redirect: configure the provider at its final address.
+
+- **A return address** (`redirectUri` of the language / theme links) is followed only inside the site; anything else
+  goes to `/`.
+- **A menu entry's address** is a page of the app (`/orders`) or a full `http(s)` address. `javascript:`, `data:` and
+  `//host` are refused when the entry is saved: every app's navigation, the mobile one included, renders it as a link.
+
 ## The API tier's headers (`UseApiSecurityHeaders`, Core 2.6.0)
 
 An API answers JSON and files, not pages, so it needs no CSP or `X-Frame-Options`. It does need:
@@ -193,6 +215,21 @@ breaks antiforgery, and separate instances can't read each other's cookies (scal
 The generated app's Server and AppManagement's AdminConsole already call it; set `KeyPath` to a shared
 volume for restart-safe, multi-instance auth. (To encrypt the keys at rest or use a DB/Redis ring,
 swap the provider in `AddFrameworkDataProtection`.)
+
+## Before you go live
+
+A host that runs outside Development expects these from its environment or its `appsettings.Production.json`:
+
+| Setting | Why |
+|---|---|
+| `AllowedHosts` | The host names you serve, separated by `;` (`orders.example.com`). The shipped `*` answers under any name a request claims; outside Development the host then logs a warning at start. |
+| `ReverseProxy:KnownProxies` / `KnownNetworks` | The proxies whose `X-Forwarded-*` headers are believed ([above](#behind-a-reverse-proxy-the-clients-real-address)). Without it every visitor shares one address, and one rate limit. |
+| `DataProtection:KeyPath` | A durable folder, or a redeploy signs everyone out ([above](#data-protection-keys-cookies-antiforgery)). |
+| `Cors:AllowedOrigins` | Only origins that call the API from a browser; leave it empty when only your own UI host does. |
+| Secrets | Environment variables, never a file in the repository ([rotation](secret-rotation.md)). |
+
+HTTPS redirection and HSTS are on outside Development; error answers carry no exception detail and the API description
+pages are not served.
 
 ## See also
 

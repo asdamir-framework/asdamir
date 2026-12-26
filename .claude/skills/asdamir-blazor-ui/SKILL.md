@@ -134,6 +134,19 @@ silently:
 User-facing strings are DB-backed — use `@L["Key"]`; see the `asdamir-localization` skill. Theme / dark
 mode / culture are held in cookies / `UiState`; don't reinvent the selectors.
 
+## Showing a time
+- `row.CreatedUtc.ToDisplayTime()` (`Asdamir.Web.Localization.DisplayTime`), in a generated app, the console and package
+  components alike. Never `ToLocalTime()` / `DateTime.Now` in a page: that is the server's zone (UTC in a container).
+  The zone is `Display:TimeZoneId` in the Server's `appsettings.json`; without it, UTC.
+- The page says which zone: `<AsdamirPageBar ShowTimeZone="true" …>` or `<AsdamirTimeZoneNote />`.
+- A grid column over a time sets `IsInstant = true` (cell, search and exported file; the file's header names the zone).
+- A date filter sends `DisplayTime.StartOfDayUtc(from)` and `DisplayTime.StartOfDayUtc(to.AddDays(1))`, never `from.Date`.
+- Evidence (the agent ledger) shows the UTC value beside the zone's. Gate for all of this: `DisplayTimeTests`.
+
+## A page shown for a status code
+- `UseStatusCodePagesWithReExecute(…, createScopeForStatusCodePages: true)` is followed by `UseCompleteStatusPages()`
+  whenever that page's layout loads data (a menu): without it the response is sent before the components have loaded.
+
 ## DON'T
 - No inline `style=`; no `z-index` on a wrapper containing a select; no `using Asdamir.Web.UI;` in a host.
 - Don't render more than one `<AsdamirNotificationHost />` (global overlays would collide).

@@ -15,6 +15,7 @@ DECLARE
   v_permId NUMBER(10);
   v_roleId NUMBER(10);
   v_n      NUMBER;
+
 BEGIN
   -- Never a row without an app: when the app is not registered, stop here.
   BEGIN
@@ -46,6 +47,6 @@ BEGIN
     SELECT N'{{ EntityPlural }}', N'{{ EntityPlural }} page', N'{{ Icon }}', N'{{ Route }}', NVL(MAX("Order"), 0) + 1, 1, 1, v_permId, v_appId, N'asdamir'
       FROM Menus WHERE AppId = v_appId;
   END IF;
-  DBMS_OUTPUT.PUT_LINE('Page menu + permission seeded for {{ EntityName }} ({{ Route }}) - Admin role granted {{ EntityPluralLower }}.view.');
+  DBMS_OUTPUT.PUT_LINE('Page menu + permission seeded for {{ EntityName }} ({{ Route }}) - Admin role: {{ EntityPluralLower }}.view.');
 END;
 /

@@ -2,6 +2,7 @@
 @using System.Globalization
 @inject NavigationManager Nav
 @inject Asdamir.Web.Localization.ApiStringLocalizer L
+@* // asdamir:doctor require "App.Shell.Language" *@
 
 @{
     var twoLetter = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant();

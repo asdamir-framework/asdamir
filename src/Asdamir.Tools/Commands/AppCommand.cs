@@ -451,19 +451,23 @@ public static class AppCommand
             MigrationStamp = now.AddSeconds(1).ToString("yyyyMMddHHmmss"),
             SeedStamp = now.AddSeconds(2).ToString("yyyyMMddHHmmss"),
             // Free-mode management schema applies before the business schema (earliest stamp); its
-            // stored procs apply right after the tables exist (-5s), then the management seed (-4s) —
+            // stored procs apply right after the tables exist, then the management seed —
             // all still before the business schema.
-            FreeModeSchemaStamp = now.AddSeconds(-7).ToString("yyyyMMddHHmmss"),
-            FreeModeProcsStamp = now.AddSeconds(-6).ToString("yyyyMMddHHmmss"),
-            FreeModeSeedStamp = now.AddSeconds(-5).ToString("yyyyMMddHHmmss"),
+            FreeModeSchemaStamp = now.AddSeconds(-8).ToString("yyyyMMddHHmmss"),
+            FreeModeProcsStamp = now.AddSeconds(-7).ToString("yyyyMMddHHmmss"),
+            FreeModeSeedStamp = now.AddSeconds(-6).ToString("yyyyMMddHHmmss"),
             // Single sign-on (Tools 2.37.0): after the management seed (its tables and the localization proc exist).
-            FreeModeSsoStamp = now.AddSeconds(-4).ToString("yyyyMMddHHmmss"),
+            FreeModeSsoStamp = now.AddSeconds(-5).ToString("yyyyMMddHHmmss"),
             // App administration (the Users and Roles pages): after the seed (the Admin role and the text procedure exist).
-            FreeModeAppAdminStamp = now.AddSeconds(-3).ToString("yyyyMMddHHmmss"),
+            FreeModeAppAdminStamp = now.AddSeconds(-4).ToString("yyyyMMddHHmmss"),
             // The second step (authenticator app, recovery codes): after app administration, before the business schema.
-            FreeModeSecondStepStamp = now.AddSeconds(-2).ToString("yyyyMMddHHmmss"),
+            FreeModeSecondStepStamp = now.AddSeconds(-3).ToString("yyyyMMddHHmmss"),
             // Access by role: after App administration (it reads Roles.IsActive).
-            FreeModeAccessStamp = now.AddSeconds(-1).ToString("yyyyMMddHHmmss"),
+            FreeModeAccessStamp = now.AddSeconds(-2).ToString("yyyyMMddHHmmss"),
+            // The shell's texts, on their own (an app generated earlier copies this one file). Last: nothing reads them.
+            FreeModeAppTextsStamp = now.AddSeconds(9).ToString("yyyyMMddHHmmss"),
+            // The proof of an existing second step, and sessions that stay ended: restates procedures of the files above.
+            FreeModeProofStamp = now.AddSeconds(-1).ToString("yyyyMMddHHmmss"),
             // Free-mode (Model B) billing migrations — self-contained billing tables/procs/seed in THIS app's
             // OWN DB. Placed AFTER the business schema (+3/+4/+5): billing is independent of the demo/business
             // tables, and the free-management schema/procs it depends on (dbo.Menus/Permissions +
@@ -475,6 +479,11 @@ public static class AppCommand
             // operational state, emitted in BOTH modes. Applied last (+6s): the table is standalone (no FK),
             // so ordering only needs to be unique, and last keeps it out of the way of every other migration.
             BackgroundRunsStamp = now.AddSeconds(6).ToString("yyyyMMddHHmmss"),
+            // Separation of duties: after everything that seeds a role or a permission, before the app's own
+            // migrations (one of which declares its rules).
+            FreeModeSeparationStamp = now.AddSeconds(7).ToString("yyyyMMddHHmmss"),
+            // Nobody gives more than they hold: beside the separation rules, whose lock it shares.
+            FreeModeAuthorityStamp = now.AddSeconds(8).ToString("yyyyMMddHHmmss"),
             LocalFeedPath = string.IsNullOrWhiteSpace(raw.LocalFeed) ? "" : raw.LocalFeed.Replace('\\', '/'),
             HasLocalFeed = !string.IsNullOrWhiteSpace(raw.LocalFeed),
             // Asdamir.* pins. --framework-version overrides all four with one value (smoke uses this to pin the
@@ -606,6 +615,7 @@ public static class AppCommand
             ($"tests/{gatewayProject}.Tests/SignInRateLimitTests.cs",     "GatewayTestsSignInLimit"),
             ($"tests/{gatewayProject}.Tests/TrustedProxyTests.cs",        "GatewayTestsTrustedProxy"),
             ($"tests/{gatewayProject}.Tests/ApiSecurityHeadersTests.cs",  "GatewayTestsSecurityHeaders"),
+            ($"tests/{gatewayProject}.Tests/AuthorizationMatrixTests.cs", "GatewayTestsAuthorizationMatrix"),
             ($"tests/{gatewayProject}.Tests/Usings.cs",                   "GatewayTestsUsings"),
 
             // NOTE: the AppManagement onboarding script (register_<app>.sql) is emitted below, COMMERCIAL
@@ -616,6 +626,10 @@ public static class AppCommand
         // It is T-SQL and does nothing, so an app whose own database is Oracle does not get it.
         if (!dbIsOracle)
             outputs = [.. outputs, ($"db/migrations/V{model.MigrationStamp}__bootstrap.sql", "AppMigrationBootstrap")];
+
+        // Free mode with billing: the Gateway itself decides where a payer may be sent back to.
+        if (hasLocalBilling)
+            outputs = [.. outputs, ($"tests/{gatewayProject}.Tests/BillingReturnAddressTests.cs", "GatewayTestsBillingReturnAddress")];
 
         // Free mode keeps its audit trail locally, so it also gets the endpoint that reads it.
         if (isFreeMode)
@@ -684,6 +698,22 @@ public static class AppCommand
                 {
                     TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeAccessByRole.sql")))),
                 });
+                written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeProofStamp}__freemode_second_step_proof.sql", "FreeModeSecondStepProofOracle", new
+                {
+                    TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeSecondStepProof.sql")))),
+                });
+                written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeAppTextsStamp}__freemode_app_texts.sql", "FreeModeAppTextsOracle", new
+                {
+                    TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeAppTexts.sql"))), onlyMissing: true),
+                });
+                written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeSeparationStamp}__freemode_separation_of_duties.sql", "FreeModeSeparationOfDutiesOracle", new
+                {
+                    TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeSeparationOfDuties.sql")))),
+                });
+                written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeAuthorityStamp}__freemode_authority.sql", "FreeModeAuthorityOracle", new
+                {
+                    TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeAuthority.sql")))),
+                });
             }
             else
             {
@@ -701,6 +731,14 @@ public static class AppCommand
             written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeSecondStepStamp}__freemode_second_step.sql", "FreeModeSecondStep.sql");
             // Access by role: a user with no active role does not sign in (User_HasActiveRole), and its texts.
             written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeAccessStamp}__freemode_access_by_role.sql", "FreeModeAccessByRole.sql");
+            // An existing second step is proved before another is set up; one decision per attempt; sessions that stay ended.
+            written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeProofStamp}__freemode_second_step_proof.sql", "FreeModeSecondStepProof.sql");
+            // The shell's texts, on their own: an app generated earlier copies this file and no other seed.
+            written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeAppTextsStamp}__freemode_app_texts.sql", "FreeModeAppTexts.sql");
+            // Separation of duties: the rules' tables, the triggers that decide, and the texts.
+            written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeSeparationStamp}__freemode_separation_of_duties.sql", "FreeModeSeparationOfDuties.sql");
+            // Nobody gives more than they hold, nobody acts on somebody who holds more.
+            written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeAuthorityStamp}__freemode_authority.sql", "FreeModeAuthority.sql");
             }
             // The Gateway half of the Users and Roles pages, over this app's own tables.
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/AppAdministration.cs", "FreeGatewayAppAdmin", model);
@@ -738,13 +776,20 @@ public static class AppCommand
             written += WriteRendered(appRoot, $"db/admin-onboarding/register_{model.AppNameLower}.sql", vaultIsOracle ? "AppAdminOnboardingOracle" : "AppAdminOnboarding", model);
             // "Forgot password" exists where a reset mail can be sent: the control plane sends it. A free-mode
             // app has no mail transport, so it gets neither the page nor the link on its sign-in page.
-            // The app's own administration: the two permissions, the menus, App:PublicUrl and the pages' texts
-            // (applied to the vault after the registration script), and the Gateway half — a relay to
+            // The app's own administration: the two permissions, the menus and App:PublicUrl (applied to the
+            // vault after the registration script), the pages' texts in a script of their own, and the Gateway half — a relay to
             // AppManagement's app-administration API under the caller's own token.
             written += WriteRendered(appRoot, "db/admin-onboarding/seed_app_administration.sql", vaultIsOracle ? "AppAdministrationSeedOracle" : "AppAdministrationSeed", model);
+            // Texts only. The Oracle form's calls are the rows of the SQL Server form: one list for both products.
+            written += WriteRendered(appRoot, "db/admin-onboarding/seed_app_texts.sql", vaultIsOracle ? "AppTextsSeedOracle" : "AppTextsSeed", new
+            {
+                model.AppName, model.AppNameLower,
+                TextCalls = vaultIsOracle ? OracleSeed.Calls("text", OracleSeed.Texts(OracleSeed.Rows(TemplateRenderer.Render("AppTextsSeed", model)))) : "",
+            });
             // The second step: the app's two settings and its pages' texts. The texts are the rows of the free-mode
             // migration (one list for both modes and both products); a refusal's sentence is AppManagement's own.
-            var secondStepTexts = OracleSeed.Texts(OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeSecondStep.sql")))
+            var secondStepTexts = OracleSeed.Texts(OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeSecondStep.sql"))
+                    .Concat(OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeSecondStepProof.sql"))))
                 .Where(r => !r[0].StartsWith("error.", StringComparison.Ordinal)).ToList();
             written += WriteRendered(appRoot, "db/admin-onboarding/seed_second_step.sql", vaultIsOracle ? "SecondStepSeedOracle" : "SecondStepSeed", new
             {
@@ -976,8 +1021,8 @@ public static class AppCommand
         Console.WriteLine($"       asdamir secrets encrypt --value \"<a raw client secret, 20+ chars>\" --key \"<AppManagement's Security:EncryptionKey>\"");
         Console.WriteLine($"  {step++}. Register + seed in AppManagement: run db/admin-onboarding/register_{model.AppNameLower}.sql");
         Console.WriteLine($"     against AsdamirVault — registers the app + seeds its users/roles/permissions/menus/config/localization (AppId-scoped).");
-        Console.WriteLine($"     Then run db/admin-onboarding/seed_app_administration.sql the same way: the Users and Roles pages' permissions, menus and texts,");
-        Console.WriteLine($"     and App:PublicUrl (where a password-reset mail links to) — and seed_second_step.sql: the second step's settings and texts.");
+        Console.WriteLine($"     Then run db/admin-onboarding/seed_app_administration.sql the same way: the Users and Roles pages' permissions and menus,");
+        Console.WriteLine($"     and App:PublicUrl (where a password-reset mail links to) — seed_app_texts.sql: the pages' texts — and seed_second_step.sql: the second step's settings and texts.");
         Console.WriteLine($"     `asdamir db apply --migrations db/admin-onboarding` runs them all, in order.");
         if (vaultIsOracle)
             Console.WriteLine($"     The vault is Oracle: asdamir db apply --provider oracle --migrations db/admin-onboarding   (connection in the ASDAMIR_VAULT_CONNECTION environment variable — this app's own connection is not used for that folder)");

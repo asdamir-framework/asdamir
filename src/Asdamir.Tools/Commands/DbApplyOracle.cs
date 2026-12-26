@@ -287,7 +287,8 @@ internal static class DbApplyOracle
         var errors = new List<string>();
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
-        cmd.CommandText = "SELECT type, name, line, position, text FROM user_errors WHERE attribute = 'ERROR' ORDER BY name, type, sequence";
+        // A dropped table waits in the recycle bin with its triggers, and Oracle lists those here as well.
+        cmd.CommandText = "SELECT type, name, line, position, text FROM user_errors WHERE attribute = 'ERROR' AND name NOT LIKE 'BIN$%' ORDER BY name, type, sequence";
         await using var reader = await cmd.ExecuteReaderAsync();
         while (await reader.ReadAsync())
             errors.Add($"{reader.GetString(0)} {reader.GetString(1)}, line {reader.GetValue(2)}:{reader.GetValue(3)} — {reader.GetString(4).Trim()}");

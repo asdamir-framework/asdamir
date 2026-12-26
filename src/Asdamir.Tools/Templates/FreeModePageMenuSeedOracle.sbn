@@ -9,6 +9,7 @@ SET DEFINE OFF
 DECLARE
   v_permId NUMBER(10);
   v_roleId NUMBER(10);
+
 BEGIN
   -- 1) The page's view permission.
   MERGE INTO Permissions t

@@ -100,8 +100,10 @@ public sealed class TotpEnrolment
 public sealed class FreeIdentityRepository : IFreeIdentityRepository
 {
     private readonly IDbConnectionFactory _factory;
+    private readonly AppAdminSessions? _sessions;
 
-    public FreeIdentityRepository(IDbConnectionFactory factory) => _factory = factory;
+    public FreeIdentityRepository(IDbConnectionFactory factory, AppAdminSessions? sessions = null)
+        => (_factory, _sessions) = (factory, sessions);
 
     public async Task<UserAuth?> FindByEmailAsync(string email, CancellationToken ct)
     {
@@ -194,10 +196,12 @@ public sealed class FreeIdentityRepository : IFreeIdentityRepository
 
         // ONE statement decides who spends the token (RefreshToken_ValidateAndRotate): of two requests that
         // present the same token together, exactly one is given a new pair. A token presented again after it
-        // was spent means it was copied — the procedure revokes every token of that user, and this refuses.
+        // was spent means it was copied — the procedure ends every session of that user, and this refuses.
         var row = await conn.QuerySingleOrDefaultAsync<RotateRow>("dbo.RefreshToken_ValidateAndRotate",
             new { hash = tokenHash, maxSessionSeconds }, commandType: CommandType.StoredProcedure);
-        // unknown / reused / expired / session past its maximum lifetime → refused
+        // Whoever holds a copy also holds the access token it was renewed into: those end now too.
+        if (row is { Outcome: 2, UserId: { } copied }) _sessions?.End(copied); // asdamir:doctor require "Outcome: 2, UserId: { } copied }) _sessions?.End(copied)"
+        // unknown / reused / expired / ended / session past its maximum lifetime → refused
         return row is { Outcome: 1, UserId: { } userId }
             ? (userId, DateTime.SpecifyKind(row.SessionStartedAtUtc ?? DateTime.UtcNow, DateTimeKind.Utc))
             : null;

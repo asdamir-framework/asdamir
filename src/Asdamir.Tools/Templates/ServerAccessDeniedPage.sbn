@@ -2,6 +2,7 @@
 @page "/access-denied"
 @attribute [AllowAnonymous]
 @inject Asdamir.Web.Localization.ApiStringLocalizer L
+@* // asdamir:doctor require "App.Denied.Body" *@
 
 <PageTitle>@L["App.Denied.Title"] — {{ AppName }}</PageTitle>
 

@@ -36,7 +36,7 @@ public static class CsvCell
 
     /// <summary>
     /// Defuses CSV / formula injection: a cell whose text starts with <c>=</c>, <c>+</c>, <c>-</c>,
-    /// <c>@</c>, TAB or CR is evaluated as a FORMULA by Excel, LibreOffice and Google Sheets when the file is
+    /// <c>@</c> (or their full-width forms), TAB, CR or LF is evaluated as a FORMULA by Excel, LibreOffice and Google Sheets when the file is
     /// opened — exported user input such as <c>=HYPERLINK(...)</c> or a DDE payload then runs on the
     /// reader's machine. Such a cell is prefixed with a single quote (the OWASP mitigation), which makes the
     /// spreadsheet treat it as text.
@@ -51,7 +51,8 @@ public static class CsvCell
     public static string NeutralizeFormula(string text)
     {
         if (string.IsNullOrEmpty(text)) return text;
-        if (text[0] is not ('=' or '+' or '-' or '@' or '\t' or '\r')) return text;
+        if (text[0] is not ('=' or '+' or '-' or '@' or '\t' or '\r' or '\n'
+                or '\uFF1D' or '\uFF0B' or '\uFF0D' or '\uFF20')) return text;   // the full-width = + - @
 
         if (text[0] is '+' or '-')
         {

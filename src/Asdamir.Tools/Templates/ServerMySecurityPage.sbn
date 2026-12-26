@@ -7,6 +7,7 @@
 @inject Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider AuthState
 @using System.Net.Http.Headers
 @using Asdamir.Web.Http
+@using Asdamir.Web.Localization
 @using Microsoft.AspNetCore.Authorization
 
 <PageTitle>@L["Security.Title"] — {{ AppName }}</PageTitle>
@@ -66,7 +67,11 @@
             }
             <h2 class="sec-head">@L["Security.Authenticator"]</h2>
             <p class="login-sub" data-testid="security-state" data-enrolled="@(_status.TotpEnrolled ? "yes" : "no")">
-                @(_status.TotpEnrolled ? string.Format(L["Security.On"], _status.ConfirmedAtUtc?.ToLocalTime().ToString("d")) : L["Security.Off"])
+                @(_status.TotpEnrolled ? string.Format(L["Security.On"], _status.ConfirmedAtUtc?.ToDisplayTime().ToString("d")) : L["Security.Off"])
+                @if (_status.TotpEnrolled)
+                {
+                    <AsdamirTimeZoneNote />
+                }
             </p>
             @if (_status.TotpEnrolled)
             {
@@ -82,17 +87,34 @@
             }
 
             <EditForm Model="Act" FormName="secact" OnSubmit="HandleActAsync">
-                <p class="login-sub">@L["Security.ConfirmPassword"]</p>
-                <div class="login-field">
-                    <label for="secpw">@L["Security.CurrentPassword"]</label>
-                    <InputText id="secpw" type="password" @bind-Value="Act!.Password" autocomplete="current-password" data-testid="security-password" />
-                </div>
+                @* What is set up changes only with a code of it; setting up asks for the password — and, from someone
+                   whose second step is a code by SMS, for that code first. The password alone does neither. *@
+                <p class="login-sub" data-testid="security-ask">@(_status.TotpEnrolled ? L["Security.ConfirmCode"] : _status.ProofRequired ? L["Security.ProofPrompt"] : L["Security.ConfirmPassword"])</p>
+                @if (!_status.TotpEnrolled)
+                {
+                    <div class="login-field">
+                        <label for="secpw">@L["Security.CurrentPassword"]</label>
+                        <InputText id="secpw" type="password" @bind-Value="Act!.Password" autocomplete="current-password" data-testid="security-password" />
+                    </div>
+                }
+                @if (_status.TotpEnrolled || _proofToken is not null)
+                {
+                    <input type="hidden" name="Act.ProofToken" value="@_proofToken" />
+                    <div class="login-field">
+                        <label for="secnow">@(_status.TotpEnrolled ? L["Security.AuthCode"] : L["SecondStep.Code"])</label>
+                        <InputText id="secnow" @bind-Value="Act!.Code" autocomplete="one-time-code" data-testid="security-code" />
+                    </div>
+                }
                 @if (_status.TotpEnrolled)
                 {
                     <div class="sec-actions">
                         <button type="submit" class="asd-btn asd-btn-primary" name="Act.Action" value="regenerate" data-testid="security-regenerate">@L["Security.Regenerate"]</button>
                         <button type="submit" class="asd-btn asd-btn-danger" name="Act.Action" value="remove" data-testid="security-remove">@L["Security.Remove"]</button>
                     </div>
+                }
+                else if (_status.ProofRequired && _proofToken is null)
+                {
+                    <button type="submit" class="asd-btn asd-btn-primary login-submit" name="Act.Action" value="proof" data-testid="security-proof">@L["Security.SendCode"]</button>
                 }
                 else
                 {
@@ -113,7 +135,7 @@
     private Status? _status;
     private Setup? _setup;
     private IReadOnlyList<string>? _codes;
-    private string? _error, _notice;
+    private string? _error, _notice, _proofToken;
     private string _user = "";
 
     // A set-up in progress, kept between this page's posts under the signed-in person: the key is shown
@@ -161,15 +183,23 @@
     {
         _error = _notice = null;
         if (await GatewayAsync() is not { } gateway) return;
-        var body = new { currentPassword = Act!.Password };
+        var code = string.IsNullOrWhiteSpace(Act!.Code) ? null : Act.Code.Trim();
+        var body = new { currentPassword = string.IsNullOrEmpty(Act.Password) ? null : Act.Password, code, proofToken = Act.ProofToken };
         var action = Act.Action;
         Act = new ActModel();
         switch (action)
         {
+            case "proof":
+            {
+                using var resp = await gateway.PostAsJsonAsync("gateway/security/totp/proof", new { body.currentPassword });
+                if (!resp.IsSuccessStatusCode) { _error = await resp.ToUserMessageAsync(L); return; }
+                _proofToken = (await resp.Content.ReadFromJsonAsync<Proof>())?.ProofToken;
+                return;
+            }
             case "setup":
             {
                 using var resp = await gateway.PostAsJsonAsync("gateway/security/totp/start", body);
-                if (!resp.IsSuccessStatusCode) { _error = await resp.ToUserMessageAsync(L); return; }
+                if (!resp.IsSuccessStatusCode) { _error = await resp.ToUserMessageAsync(L); _proofToken = body.proofToken; return; }
                 _setup = await resp.Content.ReadFromJsonAsync<Setup>();
                 if (_setup is null) return;
                 foreach (var old in PendingSetups.Where(p => p.Value.At < DateTime.UtcNow.AddMinutes(-15)).Select(p => p.Key).ToList())
@@ -215,7 +245,9 @@
 
     public sealed class ActModel
     {
-        public string Password { get; set; } = "";
+        public string? Password { get; set; } = "";
+        public string? Code { get; set; }
+        public string? ProofToken { get; set; }
         public string Action { get; set; } = "";
     }
 
@@ -224,7 +256,8 @@
         public string? Code { get; set; }
     }
 
-    public sealed record Status(bool TotpEnrolled, DateTime? ConfirmedAtUtc, DateTime? LastUsedAtUtc, int RecoveryRemaining, bool Required, bool SetupDue, bool SmsOnFile);
+    public sealed record Status(bool TotpEnrolled, DateTime? ConfirmedAtUtc, DateTime? LastUsedAtUtc, int RecoveryRemaining, bool Required, bool SetupDue, bool SmsOnFile, bool ProofRequired = false);
+    public sealed record Proof(string? ProofToken);
     public sealed record Setup(string Secret, string OtpAuthUri, string QrSvg);
     public sealed record Codes(IReadOnlyList<string> RecoveryCodes);
 }

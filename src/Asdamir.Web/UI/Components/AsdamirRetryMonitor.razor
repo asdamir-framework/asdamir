@@ -76,7 +76,7 @@
                     {
                         <Virtualize Items="@pagedEvents" Context="eventItem">
                             <div class="rt-row @GetRowClass(eventItem)" @onclick="() => SelectEvent(eventItem)">
-                                <div class="rt-cell">@eventItem.TimestampUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss.fff")</div>
+                                <div class="rt-cell">@eventItem.TimestampUtc.ToDisplayTime().ToString("yyyy-MM-dd HH:mm:ss.fff")</div>
                                 <div class="rt-cell"><span class="asd-pill @MethodPill(eventItem.Method)">@eventItem.Method</span></div>
                                 <div class="rt-cell url" title="@eventItem.Url"><span class="rt-ellip">@GetHighlightedText(eventItem.Url, searchQuery)</span></div>
                                 <div class="rt-cell">
@@ -150,7 +150,7 @@
         @if (selectedEvent != null)
         {
             <div class="asd-form-grid">
-                <div><div class="asd-section-label">Timestamp</div><input class="asd-input asd-form-w" value="@selectedEvent.TimestampUtc.ToString("yyyy-MM-dd HH:mm:ss.fff")" readonly /></div>
+                <div><div class="asd-section-label">Timestamp</div><input class="asd-input asd-form-w" value="@selectedEvent.TimestampUtc.ToDisplayTime().ToString("yyyy-MM-dd HH:mm:ss.fff")" readonly /></div>
                 <div><div class="asd-section-label">Method</div><input class="asd-input asd-form-w" value="@selectedEvent.Method" readonly /></div>
                 <div><div class="asd-section-label">URL</div><input class="asd-input asd-form-w" value="@selectedEvent.Url" readonly /></div>
                 <div><div class="asd-section-label">Attempts</div><input class="asd-input asd-form-w" value="@($"{selectedEvent.Attempt}/{selectedEvent.MaxAttempts}")" readonly /></div>
@@ -357,7 +357,7 @@
             // The package's own download module: imported on the click, so a host adds no script tag.
             await using var module = await JS.InvokeAsync<IJSObjectReference>("import", DownloadModulePath);
             await module.InvokeVoidAsync("downloadText",
-                $"retry-events-{DateTime.Now:yyyyMMdd-HHmmss}.json",
+                $"retry-events-{DisplayTime.Now:yyyyMMdd-HHmmss}.json",
                 jsonData,
                 "application/json");
         }

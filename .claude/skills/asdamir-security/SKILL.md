@@ -120,6 +120,14 @@ In a **free-mode** app the same check is an active role (`HasActiveRoleAsync`).
    (`UserRoles → RolePermissions → Permissions`) — never granted directly to users.
 2. **Managed-app** (each Gateway): the end-user's permissions are their role codes on that app (from the
    app-scoped JWT above). Gate UI/actions by those permission claims.
+3. **Two duties that must not meet in one person** (maker / checker) are a **separation rule**, declared by a script of the
+   app with `SeparationRule_Declare` — never a check in a controller. The database refuses every change that would give one
+   person or one role both sides (`separation.conflict`). The app's `Admin` role and whoever
+   actively holds it are outside the rules: a seed grants `Admin` every permission. Seed the texts `Duty.<code>`, `.A`, `.B`.
+4. **Nobody gives a permission they do not hold, nobody acts on somebody who holds more** (`Authority_Require`, asked in the
+   change's transaction). A new write that gives rights or touches an account asks it too: in a control-plane store
+   through `IAuthorityStore` / `AuthorityWrites.GuardAsync`, in a free-mode repository through `RequireAsync`. The starter
+   `Admin` role counts as holding everything; every other role hands out only what it holds; a super admin of the console is exempt.
 
 **Wiring** — `AddBasicAuthorization()` / `AddEnterpriseAuthorization()`. A generated Gateway is
 **fail-closed**: a `FallbackPolicy` requires auth, so every endpoint needs it unless it carries explicit

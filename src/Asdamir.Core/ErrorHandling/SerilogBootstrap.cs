@@ -151,19 +151,19 @@ public static class SerilogBootstrap
 
         if (target is "console" or "both" or "all")
         {
-            config.WriteTo.Console(minimumSinkLevel, outputTemplate: DefaultConsoleTemplate);
+            config.WriteTo.SeparateEntries(to => to.Console(minimumSinkLevel, outputTemplate: DefaultConsoleTemplate));
         }
 
         if (target is "file" or "both" or "all")
         {
-            config.WriteTo.File(
+            config.WriteTo.SeparateEntries(to => to.File(
                 path: logPath,
                 restrictedToMinimumLevel: minimumSinkLevel,
                 rollingInterval: RollingInterval.Day,
                 retainedFileCountLimit: 7,
                 rollOnFileSizeLimit: true,
                 fileSizeLimitBytes: 10 * 1024 * 1024,
-                outputTemplate: DefaultFileTemplate);
+                outputTemplate: DefaultFileTemplate));
         }
     }
 
@@ -219,7 +219,9 @@ public sealed class SecretRedactionEnricher : ILogEventEnricher
 
     /// <summary>
     /// Replaces the value of every property whose name matches a secret pattern with <c>***REDACTED***</c>,
-    /// snapshotting the keys first so the event's property collection isn't mutated mid-enumeration.
+    /// snapshotting the keys first so the event's property collection isn't mutated mid-enumeration, and writes
+    /// line breaks and control characters in text values as escapes (<c>\n</c>, <c>\u001B</c>), so a value a
+    /// caller chose cannot add a line of its own to a text log.
     /// </summary>
     /// <param name="logEvent">The event being enriched; matching properties are overwritten in place.</param>
     /// <param name="propertyFactory">Factory used to create the redacted replacement properties.</param>
@@ -240,5 +242,34 @@ public sealed class SecretRedactionEnricher : ILogEventEnricher
         {
             logEvent.AddOrUpdateProperty(propertyFactory.CreateProperty(key, "***REDACTED***"));
         }
+
+        // A value a caller sent must not start a line of its own in a text log, nor drive the terminal it is
+        // read in: line breaks and control characters are written as visible escapes. (An exception's own text
+        // is not a property: SeparateEntriesExtensions keeps its lines apart from the entries.)
+        List<LogEventProperty>? escaped = null;
+        foreach (var kv in logEvent.Properties)
+        {
+            if (kv.Value is ScalarValue { Value: string text } && text.AsSpan().IndexOfAny(LineBreakers) >= 0)
+                (escaped ??= []).Add(new LogEventProperty(kv.Key, new ScalarValue(OnOneLine(text))));
+        }
+        if (escaped is null) return;
+        foreach (var property in escaped) logEvent.AddOrUpdateProperty(property);
+    }
+
+    // Every control character except TAB, and the two Unicode line separators.
+    private static readonly System.Buffers.SearchValues<char> LineBreakers = System.Buffers.SearchValues.Create(
+        [.. Enumerable.Range(0, 0xA0).Select(c => (char)c).Where(c => char.IsControl(c) && c != '\t'), '\u2028', '\u2029']);
+
+    private static string OnOneLine(string text)
+    {
+        var sb = new System.Text.StringBuilder(text.Length + 16);
+        foreach (var c in text)
+        {
+            if (!LineBreakers.Contains(c)) sb.Append(c);
+            else if (c == '\n') sb.Append("\\n");
+            else if (c == '\r') sb.Append("\\r");
+            else sb.Append("\\u").Append(((int)c).ToString("X4", System.Globalization.CultureInfo.InvariantCulture));
+        }
+        return sb.ToString();
     }
 }

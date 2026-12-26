@@ -114,14 +114,16 @@ public sealed class AuthController : ControllerBase
 
     // Self-service password change (the profile menu's page posts here). The credential is CENTRAL, so
     // this proxies to AppManagement's app-change-password with the appCode injected — the same pattern as
-    // login. Anonymous by design (like app-login: the CURRENT password IS the authentication); failures
-    // come back as ONE opaque localized ProblemDetails (error.auth.change_password_invalid), and success
-    // revokes every refresh token centrally.
+    // login. The CURRENT password is the authentication; for someone with a second step it is not enough, so
+    // the session the change is made from goes along — the caller's own token, which AppManagement checks
+    // (without it such a person is refused: error.auth.change_password_session). Any other failure comes back
+    // as ONE opaque localized ProblemDetails, and success ends every session centrally.
     [HttpPost("change-password")]
     [AuditAction("auth.change-password", "User")]
     public Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest req, CancellationToken ct)
         => ProxyAsync(req.Email, "api/admin/auth/app-change-password",
-            new { email = req.Email, currentPassword = req.CurrentPassword, newPassword = req.NewPassword, appCode = AppCode }, ct);
+            new { email = req.Email, currentPassword = req.CurrentPassword, newPassword = req.NewPassword, appCode = AppCode }, ct,
+            Request.Headers.Authorization.ToString()); // asdamir:doctor require "Request.Headers.Authorization.ToString()"
 
     // Identity (and thus password reset) is central — forward to AppManagement, which always answers
     // generically so callers can't probe which emails exist.
@@ -179,7 +181,7 @@ public sealed class AuthController : ControllerBase
             new { token = req.Token, newPassword = req.NewPassword, appCode = AppCode }, ct);
 
     /// <summary>Forwards the request to AppManagement and relays its JSON response verbatim.</summary>
-    private async Task<IActionResult> ProxyAsync(string? account, string path, object body, CancellationToken ct)
+    private async Task<IActionResult> ProxyAsync(string? account, string path, object body, CancellationToken ct, string? bearer = null)
     {
         AuditRequest.NameSubmittedUser(HttpContext, account);
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
@@ -188,7 +190,9 @@ public sealed class AuthController : ControllerBase
         HttpResponseMessage resp;
         try
         {
-            resp = await client.PostAsJsonAsync(path, body, ct);
+            using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
+            if (!string.IsNullOrEmpty(bearer)) request.Headers.TryAddWithoutValidation("Authorization", bearer);
+            resp = await client.SendAsync(request, ct);
         }
         catch (Exception ex)
         {

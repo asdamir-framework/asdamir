@@ -92,7 +92,11 @@ public sealed class CryptoPaymentProvider : IPaymentProvider
         // client-sent value). The client-supplied X-Buyer-Country is spoofable, so it may only BLOCK a
         // self-declared blocked country — it can NEVER let a checkout through. So a TR buyer sending
         // "X-Buyer-Country: US" does not pass: with no trusted geo we fail-closed to region_unknown.
-        var trusted = HeaderCountry("CF-IPCountry");
+        // And CF-IPCountry itself is the edge's only when the connection came from a proxy the deployment listed
+        // (ReverseProxy:KnownProxies / KnownNetworks): anyone who reaches the application directly can send it.
+        var trusted = _httpContext.HttpContext is { } http && Asdamir.Core.Http.TrustedProxyExtensions.CameThroughTrustedProxy(http)
+            ? HeaderCountry("CF-IPCountry")
+            : null;
         if (trusted is not null)
         {
             if (IsBlocked(trusted))
@@ -104,7 +108,7 @@ public sealed class CryptoPaymentProvider : IPaymentProvider
         }
         else
         {
-            var claimed = HeaderCountry("X-Buyer-Country");
+            var claimed = HeaderCountry("X-Buyer-Country") ?? HeaderCountry("CF-IPCountry");
             if (claimed is not null && IsBlocked(claimed))
             {
                 _logger.LogWarning("Crypto checkout blocked by self-declared country {Country} (no trusted geo).", claimed);

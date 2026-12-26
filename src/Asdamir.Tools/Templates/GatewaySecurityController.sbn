@@ -7,14 +7,16 @@ using {{ GatewayNamespace }}.Audit;
 
 namespace {{ GatewayNamespace }}.Controllers;
 
-/// <summary>Who is asking again: the current password, or a code from the authenticator app.</summary>
-public sealed record SecurityRequest([StringLength(200)] string? CurrentPassword = null, [StringLength(64)] string? Code = null);
+/// <summary>Who is asking again: the current password, a code from the authenticator app (or a recovery code), or
+/// the code sent for <see cref="ProofToken"/>.</summary>
+public sealed record SecurityRequest([StringLength(200)] string? CurrentPassword = null, [StringLength(64)] string? Code = null, [StringLength(64)] string? ProofToken = null);
 
 /// <summary>
 /// The signed-in person's own second step ("My security"): the authenticator app and the recovery codes.
 /// The second step belongs to the PERSON and is kept centrally, so every call is passed to AppManagement
-/// with the caller's own token; this Gateway stores nothing of it. A change asks for the current password
-/// (or a code from the app) again, and the key of an authenticator is answered once, by the set-up call.
+/// with the caller's own token; this Gateway stores nothing of it. A set-up asks for the current password
+/// again (and for the code by SMS, of someone who has that second step), a change of what is set up for a code
+/// of it, and the key of an authenticator is answered once, by the set-up call.
 /// </summary>
 [ApiController]
 [Route("gateway/security")]
@@ -32,6 +34,13 @@ public sealed class SecurityController : ControllerBase
 
     [HttpGet]
     public Task<IActionResult> Status(CancellationToken ct) => RelayAsync(HttpMethod.Get, "api/admin/auth/app-security", null, ct);
+
+    // Someone whose second step is a code by SMS proves it before setting an authenticator app up: this sends it.
+    [HttpPost("totp/proof")]
+    [EnableRateLimiting("auth")]
+    [AuditAction("security.totp-proof", "User")]
+    public Task<IActionResult> Proof([FromBody] SecurityRequest req, CancellationToken ct)
+        => RelayAsync(HttpMethod.Post, "api/admin/auth/app-security/totp/proof", req, ct);
 
     [HttpPost("totp/start")]
     [EnableRateLimiting("auth")]
@@ -64,7 +73,7 @@ public sealed class SecurityController : ControllerBase
         using var request = new HttpRequestMessage(method, path);
         var bearer = Request.Headers.Authorization.ToString();
         if (!string.IsNullOrEmpty(bearer)) request.Headers.TryAddWithoutValidation("Authorization", bearer);
-        if (body is not null) request.Content = JsonContent.Create(new { currentPassword = body.CurrentPassword, code = body.Code });
+        if (body is not null) request.Content = JsonContent.Create(new { currentPassword = body.CurrentPassword, code = body.Code, proofToken = body.ProofToken });
 
         HttpResponseMessage answer;
         try

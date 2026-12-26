@@ -47,6 +47,20 @@ public sealed class ApiSecurityHeadersTests : IClassFixture<SmokeFactory>
         resp.Headers.CacheControl!.NoStore.Should().BeTrue();
     }
 
+{{ if HasLocalBilling ~}}
+    [Fact]
+    public async Task A_billing_webhook_larger_than_any_provider_sends_is_refused_before_it_is_read()
+    {
+        // Anyone can post to this address: the signature is checked on the body, so the body is bounded first.
+        using var big = new StringContent(new string('x', 2 * 1024 * 1024), Encoding.UTF8, "application/json");
+        (await _factory.CreateClient().PostAsync("gateway/billing/webhooks/paddle", big)).StatusCode.Should().Be(HttpStatusCode.RequestEntityTooLarge);
+
+        // Control: an ordinary body is read, and refused for its missing signature.
+        using var small = new StringContent("{}", Encoding.UTF8, "application/json");
+        (await _factory.CreateClient().PostAsync("gateway/billing/webhooks/paddle", small)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+{{ end ~}}
     private static string UserToken()
     {
         var claims = new List<Claim>

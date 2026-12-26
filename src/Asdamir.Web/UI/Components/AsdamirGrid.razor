@@ -442,7 +442,7 @@
             {
                 var q = _search.Trim();
                 return Items.Where(i => Columns.Any(c =>
-                    (c.Value(i)?.ToString() ?? "").Contains(q, StringComparison.CurrentCultureIgnoreCase))).ToList();
+                    SearchText(c, i).Contains(q, StringComparison.CurrentCultureIgnoreCase))).ToList();
             }
             return Items.ToList();
         }
@@ -537,7 +537,17 @@
     }
 
     private static string CellText(AsdamirGridColumn<TItem> c, TItem item)
-        => c.Display?.Invoke(item) ?? c.Value(item)?.ToString() ?? "";
+        => c.Display?.Invoke(item) ?? SearchText(c, item);
+
+    // An instant is found by the time on screen, not by its UTC value.
+    private static string SearchText(AsdamirGridColumn<TItem> c, TItem item)
+        => FileValue(c, item) is var v && c.IsInstant && v is DateTime shown ? shown.ToString(c.InstantFormat) : v?.ToString() ?? "";
+
+    // What leaves in a file, a copy or a print: the value — an instant as its time in the display zone.
+    private static object? FileValue(AsdamirGridColumn<TItem> c, TItem item)
+        => c.Value(item) is var v && c.IsInstant && v is DateTime instant ? instant.ToDisplayTime() : v;
+
+    private static string FileHeader(AsdamirGridColumn<TItem> c) => c.IsInstant ? $"{c.Title} ({DisplayTime.ZoneName})" : c.Title;
 
     private string SortGlyph(int idx) => _sortIndex == idx ? (_sortDesc ? "↓" : "↑") : "⇅";
 
@@ -606,7 +616,7 @@
         try
         {
             var cols = Columns.Where(c => c.Exportable).ToList();
-            var headers = cols.Select(c => c.Title).ToList();
+            var headers = cols.Select(FileHeader).ToList();
 
             if (ServerMode)
             {
@@ -669,7 +679,7 @@
     }
 
     private static List<IReadOnlyList<object?>> ToRows(IEnumerable<TItem> items, List<AsdamirGridColumn<TItem>> cols)
-        => items.Select(item => (IReadOnlyList<object?>)cols.Select(c => c.Value(item)).ToList()).ToList();
+        => items.Select(item => (IReadOnlyList<object?>)cols.Select(c => FileValue(c, item)).ToList()).ToList();
 
     private async Task CopyOrPrintAsync(ExportFormat format, IReadOnlyList<string> headers, List<IReadOnlyList<object?>> rows)
     {
@@ -805,10 +815,19 @@
     private static string BuildTsv(IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<object?>> rows)
     {
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine(string.Join("\t", headers));
+        sb.AppendLine(string.Join("\t", headers.Select(TsvCell)));
         foreach (var r in rows)
-            sb.AppendLine(string.Join("\t", r.Select(v => CellString(v).Replace("\t", " ").Replace("\n", " "))));
+            sb.AppendLine(string.Join("\t", r.Select(TsvCell)));
         return sb.ToString();
+    }
+
+    // What is copied is pasted into a spreadsheet: a text cell it would run as a formula is defused exactly as in
+    // the CSV export, and a cell never breaks the row or the column it is in.
+    private static string TsvCell(object? v)
+    {
+        // A number, a date or an enum cannot be a formula; "-1E-05" would only be defaced.
+        var text = v is IFormattable ? CellString(v) : Asdamir.Core.Export.CsvCell.NeutralizeFormula(CellString(v));
+        return text.Replace("\r\n", " ").Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' ');
     }
 
     // Null-safe comparer for sort selectors: nulls first, IComparable when types match, else string compare.

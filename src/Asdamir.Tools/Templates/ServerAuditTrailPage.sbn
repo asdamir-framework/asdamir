@@ -7,6 +7,7 @@
 @using Microsoft.AspNetCore.Authorization
 @using Asdamir.Web.UI.Components
 @using Asdamir.Web.Http
+@using Asdamir.Web.Localization
 @using Microsoft.AspNetCore.Components.Authorization
 @attribute [Authorize(Policy = "perm:audit.view")]
 
@@ -20,6 +21,7 @@
 
 <div class="asd-pagebar">
     <h1 class="asd-pagebar-title">@L["Audit.Page.Title"]</h1>
+    <AsdamirTimeZoneNote />
     <ol class="asd-crumbs">
         <li><a href="/">@L["App.Nav.Dashboard"]</a></li>
         <li class="sep">›</li>
@@ -61,7 +63,8 @@
                 <th>@L["Audit.Col.Address"]</th>
             </HeaderTemplate>
             <RowTemplate Context="row">
-                <td>@row.TimestampUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
+                @* // asdamir:doctor require "row.TimestampUtc.ToDisplayTime()" *@
+                <td>@row.TimestampUtc.ToDisplayTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
                 <td class="audit-wrap">@row.Actor</td>
                 <td>@row.Action</td>
                 <td class="audit-wrap">@Target(row)</td>

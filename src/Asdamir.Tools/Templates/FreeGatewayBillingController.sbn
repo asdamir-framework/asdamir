@@ -31,9 +31,11 @@ public sealed class BillingController : ControllerBase
 {
     private readonly IBillingStore _store;
     private readonly IPaymentService _payments;
+    private readonly IConfiguration _configuration;
 
-    public BillingController(IBillingStore store, IPaymentService payments)
+    public BillingController(IBillingStore store, IPaymentService payments, IConfiguration configuration)
     {
+        _configuration = configuration;
         _store = store;
         _payments = payments;
     }
@@ -128,6 +130,10 @@ public sealed class BillingController : ControllerBase
         if (!TryGetUserId(out var userId))
             return Forbid();
 
+        // The payment provider's page links to these under its own name: only this app's own address (App:PublicUrl).
+        if (!IsOwnAddress(request.SuccessUrl) || !IsOwnAddress(request.CancelUrl)) // asdamir:doctor require "!IsOwnAddress(request.SuccessUrl) || !IsOwnAddress(request.CancelUrl)"
+            throw new DomainException("billing.return_address_not_allowed", "successUrl and cancelUrl must be on this app's own address (App:PublicUrl).");
+
         var plan = await _store.GetPlanByCodeAsync(request.PlanCode, ct)
             ?? throw new DomainException("billing.plan_not_found", $"Plan '{request.PlanCode}' not found.");
 
@@ -164,6 +170,18 @@ public sealed class BillingController : ControllerBase
         await _store.LinkSubscriptionToProviderAsync(subscriptionId, provider.Name, result.Value.SessionId, ct);
 
         return Ok(new CheckoutResult(result.Value.SessionId, result.Value.CheckoutUrl, result.Value.ClientToken, provider.Name));
+    }
+
+    // No address, or an absolute one with the scheme, host and port of App:PublicUrl. A text two readers may read
+    // differently (a backslash, a space, a user name before the host) is refused.
+    private bool IsOwnAddress(string? wanted)
+    {
+        if (string.IsNullOrEmpty(wanted)) return true;
+        foreach (var c in wanted) if (c == '\\' || char.IsControl(c) || char.IsWhiteSpace(c)) return false;
+        return Uri.TryCreate(wanted, UriKind.Absolute, out var url) && url.UserInfo.Length == 0
+            && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp)
+            && Uri.TryCreate(_configuration["App:PublicUrl"]?.Trim(), UriKind.Absolute, out var own)
+            && Uri.Compare(url, own, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0;
     }
 
     /// <summary>

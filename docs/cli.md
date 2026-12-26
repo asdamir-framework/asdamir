@@ -19,12 +19,12 @@ dotnet tool install -g Asdamir.Tools
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.17.0` | — |
-| `Asdamir.Data` | `2.11.0` | — |
-| `Asdamir.Data.Oracle` | `1.0.1` | — |
-| `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.56.0` | — |
-| `Asdamir.Web` | `2.22.2` | — |
+| `Asdamir.Core` | `2.17.0` | `2.18.0` built, pending publish |
+| `Asdamir.Data` | `2.11.0` | `2.12.0` built, pending publish |
+| `Asdamir.Data.Oracle` | `1.0.1` | `1.0.2` built, pending publish |
+| `Asdamir.Payments` | `1.3.2` | `1.3.3` built, pending publish |
+| `Asdamir.Tools` | `2.56.0` | `2.57.0` built, pending publish |
+| `Asdamir.Web` | `2.22.2` | `2.23.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -203,7 +203,7 @@ setup — see [free vs commercial mode](#asdamir-new-app-free-vs-commercial-mode
 | `new page <Name>` | A Blazor CRUD page (DataGrid + edit dialog + delete confirm) **plus** its localization seed (`localize_<plural>.sql`) and an idempotent, role-based **menu + permission seed** (`seed_menu_<plural>.sql`, AppId-scoped). `--icon` sets the nav icon. See [below](#asdamir-new-page-localization-menu-permission-seeds). |
 | `new feature <Name>` | **The one-command path for a complete CRUD feature** — an entity slice (Gateway) + a CRUD page (Server) + the menu/permission & localization seeds, in one go. Runs from the app root and **applies the entity migration automatically** (`--no-db` to skip); `--vault-connection` also applies the AsdamirVault menu/permission seed. See [below](#asdamir-new-feature). |
 | `new module <Name>` | A self-registering [module](fundamentals/modules.md) project |
-| `new mobile <Name>` | A .NET MAUI **Blazor Hybrid** app — `.Mobile` (Android host) + `.Mobile.Shared` (UI) + `.Mobile.Data` (SQLite) + tests. Login (with two-step sign-in and distinct failure messages, Tools 2.20.0+), change password, left nav drawer, dashboard; talks to the app's Gateway. The generated tests cover sign-in, token renewal and password change against a stand-in Gateway. See [Mobile App](mobile.md). |
+| `new mobile <Name>` | A .NET MAUI **Blazor Hybrid** app — `.Mobile` (Android host) + `.Mobile.Shared` (UI) + `.Mobile.Data` (SQLite) + tests. Login (with distinct failure messages; the whole second step — choice of method, authenticator set-up, recovery codes — Tools 2.57.0+), *My security*, change password, left nav drawer, dashboard; talks to the app's Gateway. The generated tests cover sign-in, the second step, token renewal and password change against a stand-in Gateway. See [Mobile App](mobile.md). |
 | `add field <Name>` | Adds **one column**: patches the entity + DTO and writes + applies an **idempotent** `ALTER TABLE` (`--no-db` to skip). **A partial operation** — the stored procedures, repository, service, validator, page and localization are **not** updated, and until they are the new value is dropped on save. See [below](#asdamir-add-field-a-partial-operation). |
 
 **A generated app starts with its rules written down (Tools 2.16.0).** `new app` writes a `CLAUDE.md` at the
@@ -230,6 +230,16 @@ AppManagement (Tools 2.13.0+): its control-plane address is `https://appmanageme
 client answers from a stand-in that records what it was sent, and `AppManagementIsolationTests` pins both —
 plus that two test hosts in one process keep their own logs (the generated hosts call `UseSerilog` with
 `preserveStaticLogger: true`).
+
+**Every endpoint, every stranger (`AuthorizationMatrixTests`).** A generated Gateway test reads the endpoints from
+the running application — yours included, as you add them — and calls each one with no token, another app's token,
+an operator's, a service token, and an expired, unsigned or wrongly signed one: all must answer 401. An endpoint
+with a permission policy must answer 403 to a signed-in user without that permission, and an anonymous one must be
+in the test's `OpenToEveryone` list, so opening something to everyone is a line somebody wrote on purpose.
+
+*An existing app:* copy `tests/<App>.Gateway.Tests/AuthorizationMatrixTests.cs` from a freshly generated app of the
+same name and mode, and run the tests. If `Only_the_listed_endpoints_answer_without_a_sign_in` names one of your own
+endpoints, either remove its `[AllowAnonymous]` or add it to the list. No other step.
 
 > The verb comes first: **`asdamir new app|entity|page|feature|module|mobile`**, **`asdamir add field`**, **`asdamir rollback`** (the inverse of `new feature`), and **`asdamir rollback app`** (the inverse of `new app` — whole-app teardown).
 
@@ -872,13 +882,16 @@ inside the app. The rules they enforce are in
 | Server | `Components/Pages/Users.razor`, `Roles.razor`, `ResetPassword.razor` | `Users.razor`, `Roles.razor` |
 | Gateway | `Controllers/AppAdministrationController.cs` — relays `gateway/users/*`, `gateway/roles/*` to the control plane under the user's token | `Auth/AppAdministration.cs` — serves them from the app's own tables |
 | Seed | `db/admin-onboarding/seed_app_administration.sql`, applied to **the vault** after `register_<app>.sql` | `db/migrations/V…__freemode_app_administration.sql`, applied to the app's own database with the others |
-| What the seed holds | the two permissions and their grant to `Admin`, the two menu entries, the pages' texts in three languages, the app's `App:PublicUrl` setting | the same (no `App:PublicUrl`), plus `Roles.IsActive` and the `AppAdmin_*` procedures |
+| What the seed holds | the two permissions and their grant to `Admin`, the two menu entries, the app's `App:PublicUrl` setting | the two permissions, their grant, the menu entries, the pages' texts, `Roles.IsActive` and the `AppAdmin_*` procedures |
+| Texts | `db/admin-onboarding/seed_app_texts.sql` — texts only, in three languages: these pages, the reset page and the shell (theme / language / dark-mode controls, "access denied", "not found", "too many attempts") | the shell's: `db/migrations/V…__freemode_app_texts.sql` |
 | Password reset | a mail that names the app and opens the app's `/reset-password` page; or a temporary password set by the administrator | a temporary password set by the administrator (no mail) |
 | Generated tests | `tests/<App>.Gateway.Tests/AppAdministrationTests.cs` | the same file, against an in-memory repository |
 
-Commercial: `asdamir db apply --migrations db/admin-onboarding` runs both scripts in order. If you run the
-scripts by hand, run `seed_app_administration.sql` after `register_<app>.sql` — without it the app has no
-Users or Roles entry and its reset mail is not sent. Set `App:PublicUrl` (App Config, under the app) to the
+Commercial, a **new** app: `asdamir db apply --migrations db/admin-onboarding` runs all its scripts in order. If you
+run them by hand, run `seed_app_administration.sql` and `seed_app_texts.sql` after `register_<app>.sql` — without the
+first the app has no Users or Roles entry and its reset mail is not sent, without the second its pages show text keys.
+Both add only what is missing. In an app that is registered already apply **one file at a time** with
+[`--file`](#db-apply-one-script-file). Set `App:PublicUrl` (App Config, under the app) to the
 address users open the app at; it is seeded with the Server's development address.
 
 On Oracle (`--db oracle` for a free-mode app, `--vault-provider oracle` for a commercial one) the same files
@@ -898,40 +911,118 @@ are written in their Oracle form.
   `V…__freemode_access_by_role.sql` makes sign-in, the second step, token renewal and single sign-on ask for
   an active role; it prints the active accounts that hold none — they cannot sign in until they are given one.
 
-**An existing app (upgrade note).** Run `asdamir app doctor`, then:
+**An app generated by Tools 2.54.0 or older (upgrade note).** Raise the `Asdamir.*` pins to the ones this tool writes,
+generate a fresh app of the same name and mode in another folder, and run `asdamir app doctor` in yours. "Copy" and
+"replace" below mean: from the fresh app. Do the [second sign-in step](#asdamir-new-app-the-second-sign-in-step)'s note
+in the same go; the two share files.
 
-1. Copy from a freshly generated app of the same name and mode the files doctor lists as missing — Server:
-   `Components/Pages/Users.razor`, `Users.razor.css`, `Roles.razor`, `Roles.razor.css` (commercial also
-   `ResetPassword.razor`, `ResetPassword.razor.css`), and `Components/Pages/NotFound.razor`, which the
-   `UseStatusCodePagesWithReExecute` line doctor lists for the Server's `Program.cs` needs; Gateway: `Controllers/AppAdministrationController.cs`
-   (commercial) or `Auth/AppAdministration.cs` (free); the test file `AppAdministrationTests.cs`.
-2. Replace the files doctor lists as different: the Gateway's `Audit/` files (commercial: a relayed change is
-   recorded once, by the control plane) and the test project's `SmokeFactory.cs`.
-3. **Free mode:** add to the Gateway's `Program.cs` the two lines doctor lists
-   (`AddSingleton<…AppAdminSessions>()` and the `IsEnded(` check in `OnTokenValidated`), copy the new
-   `…__freemode_app_administration.sql` migration into `db/migrations` and run `asdamir db apply`.
-   **Commercial:** in the Gateway's `AuthController` point `forgot-password` at `app-forgot-password` and add
-   the `reset-password` action with its request record (doctor lists both values; copy them from the fresh
-   app). Then copy `db/admin-onboarding/seed_app_administration.sql` and apply it to the vault — **doctor does
-   not compare that folder, so this step is on you**: without it the pages exist and nobody holds their
-   permissions.
-4. **Twelve texts the new pages use are not in an app generated before 2.55.0.** Before you apply the script of
-   step 3, copy into its list of texts the lines from `App.Shell.DarkMode` to `App.Login.TooMany` of the fresh
-   app's `db/admin-onboarding/register_<app>.sql` (commercial) or `db/migrations/V…__freemode_management_seed.sql`
-   (free). Do not run the fresh `register_<app>.sql` itself: it writes every shell text again, over the ones you
-   translated. `asdamir audit localization --path src --path db` is clean when nothing is missing.
-5. `./restart-<app>.sh` (texts and menus are read at start), sign in as the administrator: Users and Roles
-   are in the menu.
+1. **Copy the files doctor lists as missing.** Server, `Components/Pages/`: `Users.razor`, `Roles.razor`,
+   `NotFound.razor`; commercial also `ResetPassword.razor`. Each with its `.razor.css` where it has one — **doctor does
+   not list `ResetPassword.razor.css`.** Gateway: `Controllers/AppAdministrationController.cs` (commercial) or
+   `Auth/AppAdministration.cs` (free).
+2. **Replace the files doctor lists as different:** the Gateway's `Audit/` files (commercial: a relayed change is
+   recorded once, by the control plane).
+3. **`Program.cs`, by hand.** Both tiers: `builder.Services.AddPermissionPolicies();` with
+   `using Asdamir.Core.Authorization;` — without it a page or controller that asks for `perm:<code>` fails with "policy
+   not found". Gateway: `builder.Services.AddProblemDetailsTexts();` directly after `AddControllers(…)` if the app is
+   older than 2.54.0 — without it a refusal is shown as "Not Found" in English; commercial, the `IsSessionEnded(` check
+   in `OnTokenValidated`; free, the `IsEnded(` check there and `AddSingleton<…AppAdminSessions>()`. Server: the block
+   `UseStatusCodePagesWithReExecute(…)` + `UseCompleteStatusPages()` and the line `DisplayTime.Configure(…)`, after `builder.Build()`
+   ([below](#asdamir-new-app-times-and-the-not-found-page)).
+4. **Commercial, the Gateway's `AuthController`:** point `forgot-password` at `app-forgot-password` and add the
+   `reset-password` action with its request record. (Replacing the file, as the second step's note says, does both.)
+5. **The pages that were English or silent.** Replace each, or carry the named part over if you changed the file;
+   doctor lists all but the last:
+
+   | File (`src/<App>.Server/Components/…`) | What is new |
+   |---|---|
+   | `Layout/DarkModeToggle.razor`, `Layout/LanguageSelector.razor`, `Layout/ThemeSelector.razor` | the label is `L["App.Shell.DarkMode"]`, `…Language`, `…Theme` |
+   | `Layout/MainLayout.razor` | the error bar reads `App.Shell.Error` / `Reload`; the profile menu's *My security* link |
+   | `Layout/NavMenu.razor` | the `payment` icon (the `"payment" => …` line) — without it a menu with that icon shows three dots |
+   | `Pages/AccessDenied.razor` | the page's texts (`App.Denied.*`, `App.Shell.BackHome`) |
+   | `Pages/ChangePassword.razor` | `OnSubmit=` in place of `OnValidSubmit=`: an empty or mismatched password says so |
+   | `Pages/Login.razor` | a refused sign-in after too many attempts reads `App.Login.TooMany`, not "wrong password" |
+   | `Pages/Home.razor` — **doctor does not list it** (an app writes its own) | the title: `<PageTitle>@L["App.Nav.Dashboard"] — …</PageTitle>` |
+
+   Copy the style sheets `Pages/ChangePassword.razor.css` and (commercial) `Pages/ForgotPassword.razor.css` too (doctor
+   does not compare them): the fields' borders were too faint to see. **Free mode:** replace `Pages/AuditTrail.razor`
+   (it asks for `perm:audit.view` itself), and delete `Pages/ForgotPassword.razor` and its style sheet — a free-mode app
+   sends no reset mail, and the page said it had.
+6. **The texts.** Commercial: copy `db/admin-onboarding/seed_app_texts.sql` and apply that one file to the vault:
+
+   ```bash
+   export ASDAMIR_VAULT_CONNECTION="<connection string of the vault, read from a secret store>"
+   asdamir db apply --migrations db/admin-onboarding --file seed_app_texts.sql        # Oracle vault: --provider oracle
+   ```
+
+   Free: copy the migration `V…__freemode_app_texts.sql` doctor lists. Both add only missing texts; one you translated
+   stays. `asdamir audit localization --path src --path db` is clean when nothing is missing.
+7. **The permissions and menus.** Commercial: copy `db/admin-onboarding/seed_app_administration.sql` and apply it the
+   same way (`--file seed_app_administration.sql`). **Doctor does not compare that folder, so steps 6 and 7 are on
+   you**: without them the pages exist, show keys, and nobody holds their permissions. **Do not run the whole folder
+   and do not copy the fresh `register_<app>.sql`**: the vault may not have your registration script in its journal, and
+   then it runs again with its placeholder secret and the starter administrator. Free: copy
+   `V…__freemode_app_administration.sql` and `V…__freemode_access_by_role.sql`, then `asdamir db apply`.
+8. **Tests.** Copy `tests/<App>.Gateway.Tests/AppAdministrationTests.cs` and replace `SmokeFactory.cs`. If your app has
+   its own `SmokeFactory`, keep it and add what the generated tests use:
+   - commercial — `ControlPlaneCalls` with `All` (method + path of each call to AppManagement) and
+     `Authorizations` (path + the `Authorization` header it carried), `AuditEntries`, `SessionCutoffs`, all three
+     registered as singletons the stand-in writes to; and in the stand-in's answers: a path containing `/app-admin/`
+     answers `[]`, except with `/999` in it: `404` with `"errorKey":"user.not_found"`; a path containing
+     `/app-security`, or ending in `/app-forgot-password` or `/app-reset-password`, answers `{}`; `/app-localization`
+     answers the list of texts your tests expect;
+   - free — nothing: that `SmokeFactory` did not change.
+9. **The project rules.** `CLAUDE.md` is your file and doctor does not compare it. The fresh one has six new
+   rules; copy those you want people and assistants to keep: *a menu entry that is not shown is not a
+   refusal*, *users and roles are managed on `/users` and `/roles`*, *the second sign-in step is a setting*, *an account
+   is not access*, *a form says why it refused*, *a time is shown with `ToDisplayTime()`*.
+10. `./restart-<app>.sh` (texts and menus are read at start), sign in as the administrator: Users and Roles are in the
+    menu.
+
+**Sign-in fixes for a free-mode app (Tools 2.57.0).** Run `asdamir app doctor`; replace `Auth/AppAdministration.cs`
+if it lists it as different, and carry the three lines it lists for `Controllers/AuthController.cs` over from a fresh
+app (or replace the file, if you never changed it): `Refresh` takes `[FromServices] AppAdminSessions sessions` and refuses a session that was ended after it began;
+`ChangePassword` takes it too, counts a wrong current password like a wrong sign-in, refuses while the account is
+locked, and ends every session (`sessions.End(userId, signsInAgain: true)`) before it revokes the refresh tokens. In
+`Login`, the branch for a locked account pays for a password check as the branch for an unknown one does. The second
+step's part of the same release is the next note; do both, then copy the test file `SecondStepTests.cs`.
+
+**The second step is proved before another is added (Tools 2.57.0; both modes).** Run `asdamir app doctor` and
+take the files below from a freshly generated app of the same name and mode.
+
+*Commercial* — after the control plane is on the release that carries `AsdamirVault_294`:
+
+1. Replace the files doctor lists as different: the Gateway's `SecurityController.cs`, the Server's
+   `Auth/AuthEndpoints.cs` and `MySecurity.razor`.
+2. Replace `Controllers/AuthController.cs` and `Login.razor`, or carry over the parts doctor names: `ChangePassword`
+   sends the caller's `Authorization` header on to the control plane; the sign-in page shows the set-up when the answer to
+   a code is `secondStep.enrolmentRequired`.
+3. Copy `db/admin-onboarding/seed_second_step.sql` over the old one and apply it to the vault (it adds the new texts and
+   changes none that exist), then `./restart-<app>.sh`.
+
+Until then the app keeps working, with two readable refusals: someone **with** a second step cannot change the password in
+the app (their old page sends no evidence of the session; *Forgot password* works), and someone who receives codes by
+SMS cannot set an authenticator up in an app that accepts only an authenticator.
+
+*Free mode:*
+
+1. Copy `db/migrations/V…__freemode_second_step_proof.sql`, keeping its name — it must sort after the app's
+   `V…__freemode_second_step.sql` and `V…__freemode_app_administration.sql` — and run `asdamir db apply` **before** the
+   new Gateway starts: the new code calls procedures this file creates.
+2. Replace the files doctor lists as different: `Auth/SecondStep.cs`, `Auth/AppAdministration.cs`,
+   `Controllers/SecurityController.cs`, the Server's `Auth/AuthEndpoints.cs` and `MySecurity.razor`.
+3. Replace `Controllers/AuthController.cs`, `Auth/FreeIdentityRepository.cs` and `Login.razor`, or carry over the lines
+   doctor names. In the repository that is the optional `AppAdminSessions` constructor argument and the line that ends
+   the person's sessions when a spent refresh token comes back.
+4. Copy the test file `SecondStepTests.cs`, run the tests, `./restart-<app>.sh`.
 
 **From an app that already has these pages (generated by Tools 2.55.0) to access by membership.** Run
 `asdamir app doctor` and replace the files it lists as different (`Users.razor`; the Gateway's
 `AppAdministrationController.cs` or, in free mode, `Auth/AppAdministration.cs`). Then:
 
-- **Commercial:** the control plane first (it must carry `AsdamirVault_291`). Copy the fresh app's
-  `db/admin-onboarding/seed_app_administration.sql` into the app under a **new** name (for example
-  `seed_app_administration_memberships.sql` — a script that was applied is not applied again) and run
-  `asdamir db apply --migrations db/admin-onboarding`: the Users page has new texts. It writes the texts of
-  the Users and Roles pages again, also those you changed. An app generated before this release keeps its old
+- **Commercial:** the control plane first (it must carry `AsdamirVault_291`). The Users page has new texts: copy the
+  fresh app's `db/admin-onboarding/seed_app_texts.sql` and run `asdamir db apply --migrations db/admin-onboarding
+  --file seed_app_texts.sql`. It adds the texts the app lacks and leaves the others. An app generated before this release keeps its old
   sentence for a person single sign-on does not let in; change `App.Login.Sso.NotLinked` on the console's
   Localization screen if you want the new one.
 - **Free:** copy the migration doctor lists (`V…__freemode_access_by_role.sql`), `Auth/FreeIdentityRepository.cs`
@@ -942,6 +1033,30 @@ are written in their Oracle form.
 
 The control plane must be on the release that carries `AsdamirVault_281` for a commercial app's pages to
 work; an older one has no such endpoints and the pages show an error.
+
+**Separation of duties and "nobody gives more than they hold" (Tools 2.57.0).** Two rules on the same
+pages; what they mean is in
+[Authorization → Separation of duties](fundamentals/authorization.md#separation-of-duties) and
+[Nobody gives more than they hold](fundamentals/authorization.md#nobody-gives-more-than-they-hold).
+
+**What changes for people, before you upgrade:** a user who has `users.manage` but is not an `Admin` can no longer
+give `Admin` or any role that gives more than they hold themselves, nor change the password, second step, name or access of somebody who
+holds more; the same goes for `roles.manage` and a role's permissions, and for a console operator who is not a super
+admin (they need a role **in the app** that holds what they give). If your helpdesk works that way, give its role the
+permissions it hands out, or leave those changes to an `Admin`. The separation rules change nothing until the app declares
+one, and they never apply to the role `Admin` or to whoever holds it.
+
+- **Commercial:** the control plane first (`AsdamirVault_303`, `_304`, `_305`): from then on both rules hold for the app,
+  whatever version it is. For the pages to show them, replace `Users.razor`, `Users.razor.css`, `Roles.razor`, `Roles.razor.css`,
+  the Gateway's `AppAdministrationController.cs` and the test `AppAdministrationTests.cs` with a fresh app's, and
+  apply a fresh app's `db/admin-onboarding/seed_app_texts.sql` with `--file` (a text you already have is left as it is).
+- **Free:** raise the `Asdamir.*` pins in `Directory.Packages.props` to a fresh app's first (the new files need the newer
+  `Asdamir.Core`); then replace the same page files, `Auth/AppAdministration.cs`, `Auth/SecondStep.cs` and `AppAdministrationTests.cs`, and copy the two
+  migrations doctor lists (`V…__freemode_separation_of_duties.sql`, `V…__freemode_authority.sql`). Apply them
+  **before** the new Gateway starts: it asks both on every change.
+- **To declare a rule:** a script of your own with `SeparationRule_Declare`, after the scripts that grant the permissions.
+  Read what it prints; put existing violations right on the Roles page or in the same script, by name. A later run of an old
+  seed that grants both sides to one role other than `Admin` is refused — correct that seed.
 
 ### `asdamir new app`: the second sign-in step
 
@@ -980,17 +1095,102 @@ of the same name and mode:
    in the page everything from the code form on. **Doctor does not list the style sheet or the repository.**
 4. In `Components/Layout/MainLayout.razor` add the profile-menu link with the class `user-item my-security`, copied
    from the fresh app.
-5. The texts and settings. **Commercial:** copy `db/admin-onboarding/seed_second_step.sql` and apply it to the vault
-   (`asdamir db apply --migrations db/admin-onboarding`) — doctor does not compare that folder, and without it the new
-   pages show English fallbacks or keys. **Free:** copy `db/migrations/V…__freemode_second_step.sql`, keeping its name,
-   and run `asdamir db apply`. Neither writes over a setting or text the app already has.
-6. Tests: replace `AppAdministrationTests.cs` and `SmokeFactory.cs`; free also adds `SecondStepTests.cs`.
+5. The texts and settings. **Commercial:** copy `db/admin-onboarding/seed_second_step.sql` and apply that file to the
+   vault (`asdamir db apply --migrations db/admin-onboarding --file seed_second_step.sql`) — doctor does not compare
+   that folder, and without it the new pages show English fallbacks or keys. **Free:** copy
+   `db/migrations/V…__freemode_second_step.sql`, keeping its name, and run `asdamir db apply`. A setting the app already
+   has stays; the texts of the second step (`SecondStep.*`, `Security.*`) take the seeded words.
+6. Tests: replace `AppAdministrationTests.cs` and `SmokeFactory.cs` (one of your own: add the members named
+   [above](#asdamir-new-app-the-apps-own-users-and-roles-pages), step 8); free also adds `SecondStepTests.cs` and
+   replaces `TwoFactorSignInTests.cs` and `PasswordPolicyTests.cs`.
 7. `./restart-<app>.sh`; open *My security* from the profile menu.
+
+**The code page says where the code is (upgrade note, Tools 2.57.0).** The page used to put "Use a
+recovery code" between the code box and the button, so it read as the thing to do. It now names the authenticator
+application on the phone, labels the box "6-digit code on your phone", and keeps the other ways under the button after
+the question "Can't reach your phone?". An existing app, from a freshly generated one of the same name and mode:
+
+1. Replace `Components/Pages/Login.razor` and `Login.razor.css` (`asdamir app doctor` lists neither). If you changed
+   the page, carry over two things: the code box's label (`SecondStep.CodeTotp` when the method is `totp`) and the
+   `<div class="login-methods" data-testid="second-step-others">` block after the button.
+2. The texts. **Commercial:** nothing to do — `AsdamirVault_300` gives them to every app and replaces the two changed
+   sentences where nobody had edited them. **Free:** the journal does not run `V…__freemode_second_step.sql` again, so
+   copy the five keys `SecondStep.CodeTotp`, `SecondStep.Others`, `SecondStep.Others.totp`, `SecondStep.Prompt.totp`
+   and `SecondStep.Use.recovery` from the fresh app's file into a migration of your own (15 rows, the same procedure
+   call) and run `asdamir db apply`.
+3. `./restart-<app>.sh`: the texts are read at start.
 
 The control plane must be on the release that carries `AsdamirVault_286` for a commercial app. In the other order —
 control plane first, app later — people keep signing in: the old page asks for "the code" and an authenticator's code is
 accepted there. It cannot show the set-up, so leave `TwoFactor:Required` at `none` for that app until its Server is
 upgraded.
+
+**The app has a phone app?** It needs its own upgrade before a second step is required of its users:
+[Mobile App → Upgrading an existing mobile app](mobile.md#upgrading-an-existing-mobile-app).
+
+### `asdamir new app`: what a hostile caller can send (Tools 2.57.0)
+
+A generated app refuses or neutralises input a caller chose: a form planted in a page posts to the app only
+(`form-action 'self'`), a return address outside the site goes home, a logged value cannot start a log line of its own,
+an audit entry with an over-long value is cut instead of lost (on Oracle the database refused the row, so a sign-in
+attempt with a very long `User-Agent` left no trace), and a billing webhook body over 1 MB is refused unread. An
+exception's text cannot start a log line that reads like an entry; a free app's single sign-on follows no redirect with
+the code and the secret; and a host that answers under every name (`AllowedHosts: *`) says so at start outside
+Development.
+
+**An existing app (upgrade note).** Raise the `Asdamir.*` pins, run `asdamir app doctor`, then:
+
+1. Replace the files it lists as different: `Auth/ThemeEndpoints.cs` in the Server; in a free app also the Gateway's
+   file `Audit/Audit.cs`.
+2. In the Server's **and** the Gateway's `Program.cs`: add `using Asdamir.Core.ErrorHandling.Logging;` when it is
+   missing, change `.WriteTo.Console(…)` to `.WriteTo.SeparateEntries(to => to.Console(…))` and `.WriteTo.File(…)`
+   likewise, and add `app.WarnWhenEveryHostIsAllowed();` after `app.UseTrustedProxies();`. Then set `AllowedHosts` to
+   the names you serve ([Before you go live](web-security.md#before-you-go-live)).
+3. In the Server's `Program.cs`: end the policy with `base-uri 'self'; form-action 'self'`, and add
+   `.Enrich.With(new Asdamir.Core.ErrorHandling.Logging.SecretRedactionEnricher())` after the
+   `.Enrich.WithProperty("App", …)` line.
+4. **Free mode:** in the Gateway's `Program.cs`, the `AddHttpClient("sso")` registration ends with
+   `.ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })`. A provider
+   configured at an address that redirects must be configured at the final one.
+5. **Free mode with billing:** in `Controllers/BillingWebhookController.cs` take over `MaxBodyBytes`, `ReadBodyAsync` and
+   the two lines that use them from a freshly generated app, and replace the test `ApiSecurityHeadersTests.cs`.
+
+The app needs no migration and no new text. **AppManagement:** apply `AsdamirVault_297` (texts), then restart. An
+operator still on the password of the installation guide sets their own at the next sign-in. Correct any
+`App:PublicUrl` that is not a plain `https` address, or that app mails no links. **Mail:** a message to a malformed address
+fails at once, with the reason on the Outbox page, instead of being tried again.
+
+### `asdamir new app`: times and the not-found page
+
+- **Times are shown in one zone, which you choose** — `Display:TimeZoneId` in the Server's `appsettings.json` (an IANA id;
+  generated as `Europe/Istanbul` — set your own), not the zone of the machine the Server runs on. A container runs in UTC, so
+  `ToLocalTime()` showed a time three hours off there. In a page of your own write `row.CreatedUtc.ToDisplayTime()`
+  (`@using Asdamir.Web.Localization`); the package's own components use the same zone. Without the setting the
+  zone is UTC, and with an id the machine does not know it is UTC with a warning in the log at start. Stored values stay
+  UTC. A page that shows times says which zone they are in: `<AsdamirTimeZoneNote />`, or
+  `<AsdamirPageBar ShowTimeZone="true" …>`; a grid column over a time sets `IsInstant = true` and is converted on screen, in
+  the search and in the exported file, whose header names the zone
+  ([UI components](ui-components.md#a-column-of-times-asdamirgridcolumnisinstant)).
+- **An address that is no page** answers the app's own page with status 404 and the user's whole menu. The two lines
+  belong together in `Program.cs`, in this order:
+
+  ```csharp
+  app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+  app.UseCompleteStatusPages();
+  ```
+
+  Without the second ASP.NET Core sends the page before its components have loaded their data, and the menu holds the
+  Dashboard entry alone. Without `createScopeForStatusCodePages` a page that calls `NavigationManager.NotFound()` itself
+  ends in an error.
+
+**An existing app (upgrade note, from Tools 2.56.0 or older).** Needs the `Asdamir.Web` this tool pins. `asdamir app
+doctor` lists the `Program.cs` lines above; copy them from a fresh app, with the `Display` section of
+`src/<App>.Server/appsettings.json` (without it the zone is UTC). Replace `Components/Pages/MySecurity.razor`,
+which doctor lists as different; free also the time column of `AuditTrail.razor`, which it lists as a required text. Doctor does not compare these three: copy
+`ChangePassword.razor.css`, `ForgotPassword.razor.css` and `ResetPassword.razor.css` (visible field borders, space between
+the fields and the button). A commercial app gets the text
+of the zone line from the control plane once `AsdamirVault_302` is applied there; a free app from the text script of this
+release (it is in English until then). Then look for the old call in your own pages: `grep -rn "ToLocalTime()" src/<App>.Server`.
 
 ### `asdamir new app`: the Server's health probes
 
@@ -1081,6 +1281,19 @@ generated with `--billing`. **An app generated earlier:** add
 | **Payment page** | `src/<App>.Server/Components/Pages/Payment.razor` (+ `.razor.css`) | The same end-user page at `/billing` — here its `gateway/billing/*` calls are served **locally** by the Gateway (not proxied). |
 | **Local billing API** | `src/<App>.Gateway/Controllers/BillingController.cs` + `BillingWebhookController.cs` | Serve plans/subscription/checkout/cancel + the Paddle webhook **locally**, backed by `Asdamir.Payments` (`LocalDbBillingStore` over the app's own DB, single-tenant). |
 | **App-DB billing migrations** | `db/migrations/V*__freemode_billing_{schema,procs,seed}.sql` | The single-tenant billing tables + procs + a starter plan seed, applied by the app's own `asdamir db apply`. |
+
+**Where a payer comes back to (`--mode free --billing`).** The Gateway accepts a checkout's `successUrl` and
+`cancelUrl` only on the app's own address, the `App:PublicUrl` setting (scheme, host and port); anything else is
+refused with `billing.return_address_not_allowed`. The generated Payment page sends neither. In a commercial app
+the control plane makes the same check. Set `App:PublicUrl` to the public address when you deploy.
+
+*An existing free app with billing (upgrade note):* `asdamir app doctor` lists the missing check. From a freshly
+generated app of the same name and options copy `src/<App>.Gateway/Controllers/BillingController.cs` (or, if you
+changed yours, the check at the top of `Checkout`, the `IsOwnAddress` method and the `IConfiguration` in the
+constructor) and `tests/<App>.Gateway.Tests/BillingReturnAddressTests.cs`. If your page does send return
+addresses, add the setting `App:PublicUrl` to `dbo.AppConfigurations` first — without it only a checkout without
+addresses is accepted — and the text `error.billing.return_address_not_allowed` (three languages) from the fresh
+app's `V…__freemode_billing_seed.sql`, in a new migration.
 
 The free app reads its **own** `Payment:Paddle:*` config (user-secrets / env) — it never holds a central
 secret. The Gateway pins `Asdamir.Payments` (published on nuget alongside Core/Data/Web).
@@ -1922,8 +2135,24 @@ asdamir db apply --connection "<connstr>" --migrations db/migrations
 
 Options: `--connection/-c` (full string, wins over the parts), `--server/-S`, `--database/-d`,
 `--user/-U` + `--password/-P` (SQL auth — omit for Windows integrated), `--migrations/-m`,
-`--create-database`, `--provider` (`sqlserver`, the default, or `oracle` — see below). If an already-applied migration's file content later changes, the runner warns and
+`--create-database`, `--provider` (`sqlserver`, the default, or `oracle` — see below), `--file` (one script — see
+next). If an already-applied migration's file content later changes, the runner warns and
 **does not** re-run it — add a new migration instead.
+
+### `db apply`: one script (`--file`)
+
+`--file <name>` applies one script of the directory and leaves the others alone — not run, not journaled:
+
+```bash
+asdamir db apply --migrations db/admin-onboarding --file seed_app_texts.sql
+```
+
+It is for `db/admin-onboarding` of an app that is registered already. The runner knows only the scripts in the
+database's journal, so a registration script that was run another way (`sqlcmd`, SSMS) is new to it, and applying the
+folder would run it again, with its placeholder secret and the starter administrator. Give the file's name exactly as
+the folder spells it, not a path. A name the folder does not have, or an empty value, ends with exit `64` and the list
+of scripts, before connecting. The script is journaled as usual: a second run skips it, and so does a later run of the
+folder. Both providers. For an app's own `db/migrations` run the folder: its scripts depend on their order.
 
 ### Oracle (`--provider oracle`)
 
@@ -2191,8 +2420,9 @@ Pointed at an app from `asdamir new mobile` (a `src/<Name>.Mobile.Shared` projec
 |---|---|
 | **SECURITY ADVISORIES SILENCED** | A `NuGetAuditSuppress` the app carries and the current template does not. An accepted risk has a reason that can expire — the mobile template suppressed the SQLite advisory GHSA-2m69-gcr7-jv3q until a fixed version shipped, and it did. |
 | **PACKAGE PINS MISSING OR BEHIND** | Every package pin of the current template — not only `Asdamir.*` — that the app lacks or holds lower (the SQLitePCLRaw pins that close CVE-2025-6965). |
-| **MISSING FILES** | A service the screens rely on (`MobileAuthService`, `MobileApiClient`, `MobileLocalizationService`, `MobileMenu`, `ITokenStore`) or a generated test file the app does not have. A test file is the app's to extend: only its absence is reported. |
+| **MISSING FILES** | A service the screens rely on (`MobileAuthService`, `MobileApiClient`, `MobileLocalizationService`, `MobileMenu`, `ITokenStore`, `SecondStep`) or a generated test file the app does not have. A test file is the app's to extend: only its absence is reported. |
 | **DIFFERENT FROM THE CURRENT TEMPLATE** | One of those services that is not what the tool generates today (not a failure without `--strict`). |
+| **MISSING VALUES** | A line the current template marks as required, or a whole page that carries one — the second step's set-up on the login page, *My security*, the clipboard registration (Tools 2.57.0). |
 | **NO PROJECT RULES** | No `CLAUDE.md`. |
 
 The same exit codes and the same `.asdamir/doctor-accepted.txt` apply. Measured on a mobile app generated by

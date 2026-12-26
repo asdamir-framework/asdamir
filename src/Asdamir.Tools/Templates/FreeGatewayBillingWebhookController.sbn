@@ -46,9 +46,8 @@ public sealed class BillingWebhookController : ControllerBase
             return NotFound();
 
         // Read the raw body (signature is computed over the untouched bytes) + headers.
-        string body;
-        using (var reader = new StreamReader(Request.Body))
-            body = await reader.ReadToEndAsync(ct);
+        if (await ReadBodyAsync(ct) is not { } body)
+            return StatusCode(StatusCodes.Status413PayloadTooLarge);
         var headers = Request.Headers.ToDictionary(h => h.Key, h => h.Value.ToString(), StringComparer.OrdinalIgnoreCase);
 
         var verified = await gateway.VerifyWebhookAsync(new WebhookVerificationRequest(body, headers), ct);
@@ -72,5 +71,25 @@ public sealed class BillingWebhookController : ControllerBase
         await _processor.ProcessAsync(gateway.Name, evt, ct);
         await _store.MarkWebhookProcessedAsync(gateway.Name, evt.ProviderEventId, ct);
         return Ok();
+    }
+
+    // Anyone can post here before a signature is checked, so what is read into memory is bounded. A provider's
+    // event is a few kilobytes.
+    private const int MaxBodyBytes = 1024 * 1024; // asdamir:doctor require "MaxBodyBytes"
+
+    private async Task<string?> ReadBodyAsync(CancellationToken ct)
+    {
+        if (Request.ContentLength > MaxBodyBytes) return null;
+        using var body = new MemoryStream();
+        var chunk = new byte[16 * 1024];
+        int read;
+        while ((read = await Request.Body.ReadAsync(chunk, ct)) > 0)
+        {
+            if (body.Length + read > MaxBodyBytes) return null;
+            body.Write(chunk, 0, read);
+        }
+        body.Position = 0;
+        using var reader = new StreamReader(body);
+        return await reader.ReadToEndAsync(ct);
     }
 }

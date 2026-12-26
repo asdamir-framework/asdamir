@@ -7,11 +7,16 @@
 // whoever asks (Asdamir.Core's AppAdministrationRules — the same rules a commercial app gets from AppManagement):
 //   - making your own account passive, or removing your own administration;
 //   - leaving the app without an active administrator;
-//   - deleting the Admin role, making it passive, or taking a permission from it.
+//   - deleting the Admin role, making it passive, or taking a permission from it;
+//   - giving one person, or one role, both sides of a separation rule the app declared
+//     (dbo.SeparationRule_Declare) - the Admin role and whoever holds it excepted. The DATABASE decides that one, in the write's own transaction;
+//   - giving a permission the caller does not hold, or acting on somebody who holds one the caller does not
+//     (dbo.Authority_Require, asked in the write's transaction, before it). Admin counts as holding everything.
 // No answer carries a password hash, a token or a reset value. Every change is written to this app's audit
 // trail by the Gateway's audit filter, with what changed (AuditNote).
 using System.ComponentModel.DataAnnotations;
 using System.Data;
+using System.Data.Common;
 using System.Globalization;
 using System.Security.Claims;
 using Asdamir.Core.Administration;
@@ -30,6 +35,11 @@ public sealed record AppRoleChoiceView(string Code, bool IsActive);
 public sealed record AppRoleView(int Id, string Code, string? Description, bool IsActive, int Holders,
     IReadOnlyList<string> Permissions, bool IsProtected);
 public sealed record AppPermissionView(string Code, string? Description);
+public sealed record AppSeparationRuleView(string Code, string Name, string SideA, string SideB,
+    IReadOnlyCollection<string> PermissionsA, IReadOnlyCollection<string> PermissionsB);
+public sealed record AppSeparationViolationView(string RuleCode, string RuleName, string HolderKind, string Holder, string Side, string Permission, string Role);
+/// <summary>The app's rules and what breaks them already.</summary>
+public sealed record AppSeparationView(IReadOnlyList<AppSeparationRuleView> Rules, IReadOnlyList<AppSeparationViolationView> Violations);
 
 public sealed record AppUserCreateRequest(
     [Required, EmailAddress, StringLength(256)] string Email,
@@ -57,10 +67,16 @@ public sealed class AppAdminSessions
 {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<int, DateTime> _ended = new();
 
-    public void End(int userId)
+    /// <param name="userId">Whose sessions end.</param>
+    /// <param name="signsInAgain">The user ended them (a changed password) and signs in again at once: a token issued
+    /// in this very second is the new session's and is accepted.</param>
+    public void End(int userId, bool signsInAgain = false)
     {
         var now = DateTime.UtcNow;
-        _ended[userId] = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, now.Second, DateTimeKind.Utc);
+        var second = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, now.Second, DateTimeKind.Utc);
+        if (signsInAgain) second = second.AddSeconds(-1);
+        // Never back before a moment an administrator set.
+        _ended.AddOrUpdate(userId, second, (_, earlier) => earlier > second ? earlier : second);
     }
 
     public bool IsEnded(string? subject, DateTime issuedAtUtc)
@@ -91,10 +107,31 @@ public interface IAppAdminRepository
     Task<int> UpdateRoleAsync(int roleId, string? description, IReadOnlyCollection<string> add, IReadOnlyCollection<string> remove, CancellationToken ct);
     Task<int> SetRoleActiveAsync(int roleId, bool active, CancellationToken ct);
     Task<int> DeleteRoleAsync(int roleId, CancellationToken ct);
+    /// <summary>The permissions one person may not hold together, as the app's migrations declare them.</summary>
+    Task<IReadOnlyList<SeparationRule>> SeparationRulesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<SeparationRule>>([]);
+    /// <summary>What was there when a rule was declared and still breaks it.</summary>
+    Task<IReadOnlyList<AppAdminRepository.ViolationRow>> SeparationViolationsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<AppAdminRepository.ViolationRow>>([]);
+    /// <summary>What the caller cannot do on these pages, for showing only: every write is decided again by the database.</summary>
+    Task<AuthorityReach> ReachAsync(CancellationToken ct) => Task.FromResult(AuthorityReach.None);
+}
+
+/// <summary>
+/// The database refused a change: one person (or one role) would hold both sides of a separation rule
+/// (<see cref="Conflict"/>), the caller holds less than the change needs (<see cref="Authority"/>) — or, with
+/// neither, another change of the roles did not finish in time.
+/// </summary>
+public sealed class RoleChangeRefusedException(string message, Exception inner) : Exception(message, inner)
+{
+    public SeparationConflict? Conflict { get; } = SeparationOfDuties.Parse(message);
+    public AuthorityRefusal? Authority { get; } = Asdamir.Core.Administration.Authority.Parse(message);
+
+    /// <summary>Whether a database error is one of these answers, and not a fault.</summary>
+    public static bool Is(string message) => SeparationOfDuties.Parse(message) is not null
+        || Asdamir.Core.Administration.Authority.Parse(message) is not null || message.Contains("separation.busy", StringComparison.Ordinal);
 }
 
 /// <summary>The app's own management tables, through the AppAdmin_* procedures (SQL Server and Oracle alike).</summary>
-public sealed class AppAdminRepository(IDbConnectionFactory factory) : IAppAdminRepository
+public sealed class AppAdminRepository(IDbConnectionFactory factory, IHttpContextAccessor http) : IAppAdminRepository
 {
     // Settable properties, not positional records: each is filled from a procedure's result by name.
     public sealed class UserRow
@@ -118,18 +155,80 @@ public sealed class AppAdminRepository(IDbConnectionFactory factory) : IAppAdmin
     public sealed class RolePermissionRow { public int RoleId { get; set; } public string PermissionName { get; set; } = ""; }
     public sealed class PermissionRow { public string Name { get; set; } = ""; public string? Description { get; set; } }
 
+    public sealed class RuleRow
+    {
+        public string RuleCode { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string Side { get; set; } = "";
+        public string PermissionCode { get; set; } = "";
+    }
+    public sealed class ViolationRow
+    {
+        public string RuleCode { get; set; } = "";
+        public string HolderKind { get; set; } = "";
+        public string Holder { get; set; } = "";
+        public string Side { get; set; } = "";
+        public string PermissionCode { get; set; } = "";
+        public string RoleCode { get; set; } = "";
+    }
+
     private const CommandType Proc = CommandType.StoredProcedure;
+
+    // What the database refuses for a reason, whichever product raised it, is an answer and not a fault.
+    private static async Task<T> GuardedAsync<T>(Func<Task<T>> write)
+    {
+        try { return await write(); }
+        catch (DbException ex) when (RoleChangeRefusedException.Is(ex.Message)) { throw new RoleChangeRefusedException(ex.Message, ex); }
+    }
+
+    // The signed-in user, from the token the Gateway validated. Work nobody asked for (a job) is not asked about.
+    private int? Caller => http.HttpContext?.User is { Identity.IsAuthenticated: true } user
+        && int.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub"), NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
+
+    // May the caller do this? Asked inside the change's transaction, before it, on the rights in the database now.
+    private async Task RequireAsync(IDbConnection conn, IDbTransaction tx, string action, int? targetId = null, int? roleId = null, IReadOnlyCollection<string>? codes = null)
+    {
+        if (Caller is not { } actorId) return;
+        await conn.ExecuteAsync("dbo.Authority_Require",
+            new { actorId, action, targetId, roleId, codesJson = codes is null ? null : System.Text.Json.JsonSerializer.Serialize(codes) }, tx, commandType: Proc);
+    }
+
+    // One procedure on a person or a role, in one transaction with the question.
+    private Task<int> AskedAsync(string action, int? targetId, int? roleId, string procedure, object args, CancellationToken ct) => GuardedAsync(async () =>
+    {
+        using var conn = await factory.CreateAsync(ct);
+        using var tx = conn.BeginTransaction();
+        await RequireAsync(conn, tx, action, targetId, roleId);
+        var number = await conn.ExecuteScalarAsync<int>(procedure, args, tx, commandType: Proc);
+        tx.Commit();
+        return number;
+    });
+
+    public async Task<AuthorityReach> ReachAsync(CancellationToken ct)
+    {
+        if (Caller is not { } actorId) return AuthorityReach.None;
+        using var conn = await factory.CreateAsync(ct);
+        return AuthorityReach.From(await conn.QueryAsync<AuthorityReachRow>("dbo.Authority_ListReach", new { actorId }, commandType: Proc));
+    }
+
+    public async Task<IReadOnlyList<SeparationRule>> SeparationRulesAsync(CancellationToken ct)
+    {
+        var rules = new List<SeparationRule>();
+        foreach (var rule in (await ListAsync<RuleRow>("dbo.SeparationRule_List", ct)).GroupBy(r => r.RuleCode, StringComparer.OrdinalIgnoreCase))
+        {
+            List<string> a = [], b = [];
+            foreach (var row in rule) (row.Side == "A" ? a : b).Add(row.PermissionCode);
+            rules.Add(new SeparationRule(rule.Key, rule.First().Description, a, b));
+        }
+        return rules;
+    }
+
+    public Task<IReadOnlyList<ViolationRow>> SeparationViolationsAsync(CancellationToken ct) => ListAsync<ViolationRow>("dbo.Separation_ListViolations", ct);
 
     private async Task<IReadOnlyList<T>> ListAsync<T>(string procedure, CancellationToken ct)
     {
         using var conn = await factory.CreateAsync(ct);
         return (await conn.QueryAsync<T>(procedure, commandType: Proc)).ToList();
-    }
-
-    private async Task<int> NumberAsync(string procedure, object args, CancellationToken ct)
-    {
-        using var conn = await factory.CreateAsync(ct);
-        return await conn.ExecuteScalarAsync<int>(procedure, args, commandType: Proc);
     }
 
     public Task<IReadOnlyList<UserRow>> UsersAsync(CancellationToken ct) => ListAsync<UserRow>("dbo.AppAdmin_User_List", ct);
@@ -138,80 +237,88 @@ public sealed class AppAdminRepository(IDbConnectionFactory factory) : IAppAdmin
     public Task<IReadOnlyList<RolePermissionRow>> RolePermissionsAsync(CancellationToken ct) => ListAsync<RolePermissionRow>("dbo.AppAdmin_RolePermission_List", ct);
     public Task<IReadOnlyList<PermissionRow>> PermissionsAsync(CancellationToken ct) => ListAsync<PermissionRow>("dbo.AppAdmin_Permission_List", ct);
 
-    public async Task<int> CreateUserAsync(string email, string name, string passwordHash, string? phoneNumber, IReadOnlyCollection<string> roles, CancellationToken ct)
+    public Task<int> CreateUserAsync(string email, string name, string passwordHash, string? phoneNumber, IReadOnlyCollection<string> roles, CancellationToken ct) => GuardedAsync(async () =>
     {
         // The user and their roles in ONE transaction: a user is never left behind without the roles asked for.
         using var conn = await factory.CreateAsync(ct);
         using var tx = conn.BeginTransaction();
+        await RequireAsync(conn, tx, AuthorityAction.RolesAdd, codes: roles);
         var id = await conn.ExecuteScalarAsync<int>("dbo.AppAdmin_User_Create",
             new { email, name, passwordHash, phoneNumber }, tx, commandType: Proc);
         if (id == 0) { tx.Rollback(); return 0; }
-        foreach (var role in roles)
+        foreach (var role in SeparationOfDuties.InGivingOrder(roles))
             await conn.ExecuteScalarAsync<int>("dbo.AppAdmin_UserRole_Set", new { userId = id, roleName = role, granted = 1 }, tx, commandType: Proc);
         tx.Commit();
         return id;
-    }
+    });
 
     public Task<int> UpdateUserAsync(int userId, string name, string? phoneNumber, CancellationToken ct)
-        => NumberAsync("dbo.AppAdmin_User_Update", new { userId, name, phoneNumber }, ct);
+        => AskedAsync(AuthorityAction.Person, userId, null, "dbo.AppAdmin_User_Update", new { userId, name, phoneNumber }, ct);
 
     public Task<int> SetUserActiveAsync(int userId, bool active, CancellationToken ct)
-        => NumberAsync("dbo.AppAdmin_User_SetActive", new { userId, isActive = active ? 1 : 0 }, ct);
+        => AskedAsync(AuthorityAction.Person, userId, null, "dbo.AppAdmin_User_SetActive", new { userId, isActive = active ? 1 : 0 }, ct);
 
     public Task<int> SetUserPasswordAsync(int userId, string newHash, CancellationToken ct)
-        => NumberAsync("dbo.AppAdmin_User_SetPassword", new { userId, newHash }, ct);
+        => AskedAsync(AuthorityAction.Person, userId, null, "dbo.AppAdmin_User_SetPassword", new { userId, newHash }, ct);
 
     public Task<int> UnlockUserAsync(int userId, CancellationToken ct)
-        => NumberAsync("dbo.AppAdmin_User_Unlock", new { userId }, ct);
+        => AskedAsync(AuthorityAction.Person, userId, null, "dbo.AppAdmin_User_Unlock", new { userId }, ct);
 
     public Task<int> EndSessionsAsync(int userId, CancellationToken ct)
-        => NumberAsync("dbo.AppAdmin_User_EndSessions", new { userId }, ct);
+        => AskedAsync(AuthorityAction.Person, userId, null, "dbo.AppAdmin_User_EndSessions", new { userId }, ct);
 
     public Task<int> ResetSecondStepAsync(int userId, CancellationToken ct)
-        => NumberAsync("dbo.AppAdmin_User_ResetSecondStep", new { userId }, ct);
+        => AskedAsync(AuthorityAction.Person, userId, null, "dbo.AppAdmin_User_ResetSecondStep", new { userId }, ct);
 
-    public async Task SetUserRolesAsync(int userId, IReadOnlyCollection<string> add, IReadOnlyCollection<string> remove, CancellationToken ct)
+    // Taken first, given second: a person moved from one side of a separation rule to the other holds both for no moment.
+    public Task SetUserRolesAsync(int userId, IReadOnlyCollection<string> add, IReadOnlyCollection<string> remove, CancellationToken ct) => GuardedAsync(async () =>
     {
         using var conn = await factory.CreateAsync(ct);
         using var tx = conn.BeginTransaction();
-        foreach (var role in add)
-            await conn.ExecuteScalarAsync<int>("dbo.AppAdmin_UserRole_Set", new { userId, roleName = role, granted = 1 }, tx, commandType: Proc);
+        if (add.Count > 0) await RequireAsync(conn, tx, AuthorityAction.RolesAdd, codes: add);
+        if (remove.Count > 0) await RequireAsync(conn, tx, AuthorityAction.Person, userId);
         foreach (var role in remove)
             await conn.ExecuteScalarAsync<int>("dbo.AppAdmin_UserRole_Set", new { userId, roleName = role, granted = 0 }, tx, commandType: Proc);
+        foreach (var role in SeparationOfDuties.InGivingOrder(add))
+            await conn.ExecuteScalarAsync<int>("dbo.AppAdmin_UserRole_Set", new { userId, roleName = role, granted = 1 }, tx, commandType: Proc);
         tx.Commit();
-    }
+        return 0;
+    });
 
-    public async Task<int> CreateRoleAsync(string name, string? description, IReadOnlyCollection<string> permissions, CancellationToken ct)
+    public Task<int> CreateRoleAsync(string name, string? description, IReadOnlyCollection<string> permissions, CancellationToken ct) => GuardedAsync(async () =>
     {
         using var conn = await factory.CreateAsync(ct);
         using var tx = conn.BeginTransaction();
+        await RequireAsync(conn, tx, AuthorityAction.RolePermissions, codes: permissions);
         var id = await conn.ExecuteScalarAsync<int>("dbo.AppAdmin_Role_Create", new { name, description }, tx, commandType: Proc);
         if (id == 0) { tx.Rollback(); return 0; }
         foreach (var permission in permissions)
             await conn.ExecuteScalarAsync<int>("dbo.AppAdmin_RolePermission_Set", new { roleId = id, permissionName = permission, granted = 1 }, tx, commandType: Proc);
         tx.Commit();
         return id;
-    }
+    });
 
-    public async Task<int> UpdateRoleAsync(int roleId, string? description, IReadOnlyCollection<string> add, IReadOnlyCollection<string> remove, CancellationToken ct)
+    public Task<int> UpdateRoleAsync(int roleId, string? description, IReadOnlyCollection<string> add, IReadOnlyCollection<string> remove, CancellationToken ct) => GuardedAsync(async () =>
     {
         using var conn = await factory.CreateAsync(ct);
         using var tx = conn.BeginTransaction();
+        if (add.Count > 0) await RequireAsync(conn, tx, AuthorityAction.RolePermissions, roleId: roleId, codes: add);
+        if (remove.Count > 0) await RequireAsync(conn, tx, AuthorityAction.RoleTake, roleId: roleId);
         var rows = await conn.ExecuteScalarAsync<int>("dbo.AppAdmin_Role_Update", new { roleId, description }, tx, commandType: Proc);
         if (rows == 0) { tx.Rollback(); return 0; }
-        foreach (var permission in add)
-            await conn.ExecuteScalarAsync<int>("dbo.AppAdmin_RolePermission_Set", new { roleId, permissionName = permission, granted = 1 }, tx, commandType: Proc);
         foreach (var permission in remove)
             await conn.ExecuteScalarAsync<int>("dbo.AppAdmin_RolePermission_Set", new { roleId, permissionName = permission, granted = 0 }, tx, commandType: Proc);
+        foreach (var permission in add)
+            await conn.ExecuteScalarAsync<int>("dbo.AppAdmin_RolePermission_Set", new { roleId, permissionName = permission, granted = 1 }, tx, commandType: Proc);
         tx.Commit();
         return rows;
-    }
+    });
 
     public Task<int> SetRoleActiveAsync(int roleId, bool active, CancellationToken ct)
-        => NumberAsync("dbo.AppAdmin_Role_SetActive", new { roleId, isActive = active ? 1 : 0 }, ct);
+        => AskedAsync(active ? AuthorityAction.RoleActivate : AuthorityAction.RoleTake, null, roleId, "dbo.AppAdmin_Role_SetActive", new { roleId, isActive = active ? 1 : 0 }, ct);
 
     public Task<int> DeleteRoleAsync(int roleId, CancellationToken ct)
-        => NumberAsync("dbo.AppAdmin_Role_Delete", new { roleId }, ct);
+        => AskedAsync(AuthorityAction.RoleTake, null, roleId, "dbo.AppAdmin_Role_Delete", new { roleId }, ct);
 }
 
 /// <summary>What both administration controllers share: who is asking, the state the rules read, a refusal.</summary>
@@ -241,6 +348,48 @@ public abstract class AppAdminControllerBase(IAppAdminRepository repository, ILo
         return new State(users, roles, userRows, roleRows);
     }
 
+    // An app's own text (its migrations seed it), or null when there is none or it cannot be read.
+    private async Task<string?> TextAsync(string key, CancellationToken ct)
+    {
+        if (HttpContext.RequestServices.GetService(typeof(ILocalizationService)) is not ILocalizationService texts) return null;
+        try
+        {
+            var text = await texts.GetAsync(RequestCulture(), key, ct);
+            return string.IsNullOrWhiteSpace(text) || text == key ? null : text;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not read the text for {Key}", key);
+            return null;
+        }
+    }
+
+    /// <summary>A rule in the caller's language: the texts Duty.&lt;code&gt;, .A and .B — else its description and its permission codes, never a raw key.</summary>
+    protected async Task<(string Name, string SideA, string SideB)> NamesAsync(SeparationRule rule, CancellationToken ct) => (
+        await TextAsync("Duty." + rule.Code, ct) ?? (string.IsNullOrWhiteSpace(rule.Description) ? rule.Code : rule.Description),
+        await TextAsync("Duty." + rule.Code + ".A", ct) ?? string.Join(", ", rule.SideA),
+        await TextAsync("Duty." + rule.Code + ".B", ct) ?? string.Join(", ", rule.SideB));
+
+    /// <summary>
+    /// The database refused a change: 403 naming the permissions the caller is missing, or 409 naming the
+    /// separation rule, both sides and what collides.
+    /// </summary>
+    protected async Task<IActionResult> ChangeRefusedAsync(RoleChangeRefusedException refused, CancellationToken ct)
+    {
+        if (refused.Authority is { IsTarget: true } target)
+            return await RefuseAsync(403, Authority.TargetKey, "This affects a person who holds more than you do. You are missing: {0}.", ct, target.Missing);
+        if (refused.Authority is { } grant)
+            return await RefuseAsync(403, Authority.GrantKey, "You cannot give a permission you do not hold. You are missing: {0}.", ct, grant.Missing);
+        if (refused.Conflict is not { } conflict)
+            return await RefuseAsync(409, "separation.busy", "Another change of this app's roles is still running. Try again in a few seconds.", ct);
+        var names = (Name: conflict.RuleCode, SideA: conflict.GivenPermission, SideB: conflict.HeldPermission);
+        foreach (var rule in await Repository.SeparationRulesAsync(ct))
+            if (string.Equals(rule.Code, conflict.RuleCode, StringComparison.OrdinalIgnoreCase)) names = await NamesAsync(rule, ct);
+        return await RefuseAsync(409, SeparationOfDuties.ConflictKey,
+            "Separation of duties: \"{0}\". One person may not hold both \"{1}\" and \"{2}\". What collides: {3}.", ct,
+            names.Name, names.SideA, names.SideB, $"{conflict.GivenPermission} ({conflict.GivenRole}) + {conflict.HeldPermission} ({conflict.HeldRole})");
+    }
+
     private string RequestCulture()
     {
         var lang = Request.Headers.AcceptLanguage.ToString();
@@ -255,15 +404,7 @@ public abstract class AppAdminControllerBase(IAppAdminRepository repository, ILo
     /// </summary>
     protected async Task<IActionResult> RefuseAsync(int status, string key, string english, CancellationToken ct, params object[] args)
     {
-        string? text = null;
-        if (HttpContext.RequestServices.GetService(typeof(ILocalizationService)) is ILocalizationService texts)
-        {
-            try { text = await texts.GetAsync(RequestCulture(), "error." + key, ct); }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogWarning(ex, "Could not read the text for error.{Key}; answering in English", key);
-            }
-        }
+        var text = await TextAsync("error." + key, ct);
 
         string Fill(string format)
         {
@@ -332,6 +473,10 @@ public sealed class UsersController(IAppAdminRepository repository, IConfigurati
     public async Task<IReadOnlyList<AppRoleChoiceView>> Roles(CancellationToken ct)
         => (await Repository.RolesAsync(ct)).Select(r => new AppRoleChoiceView(r.Name, r.IsActive)).ToList();
 
+    /// <summary>What the caller cannot do on this page, and the permissions they are missing for it.</summary>
+    [HttpGet("reach")]
+    public Task<AuthorityReach> Reach(CancellationToken ct) => Repository.ReachAsync(ct);
+
     [HttpPost]
     [AuditAction("users.create", "User")]
     public async Task<IActionResult> Create([FromBody] AppUserCreateRequest req, CancellationToken ct)
@@ -347,8 +492,13 @@ public sealed class UsersController(IAppAdminRepository repository, IConfigurati
         if (refusal is not null) return refusal;
 
         var email = req.Email.Trim();
-        var id = await Repository.CreateUserAsync(email, req.Name.Trim(), _crypto.HashPassword(req.Password),
-            string.IsNullOrWhiteSpace(req.PhoneNumber) ? null : req.PhoneNumber.Trim(), roles, ct);
+        int id;
+        try
+        {
+            id = await Repository.CreateUserAsync(email, req.Name.Trim(), _crypto.HashPassword(req.Password),
+                string.IsNullOrWhiteSpace(req.PhoneNumber) ? null : req.PhoneNumber.Trim(), roles, ct);
+        }
+        catch (RoleChangeRefusedException ex) { return await ChangeRefusedAsync(ex, ct); }
         if (id == 0) return await RefuseAsync(409, "user.email_in_use", "This e-mail address is already in use.", ct);
 
         AuditNote.Set(HttpContext, id.ToString(CultureInfo.InvariantCulture), new { email, roles });
@@ -363,7 +513,8 @@ public sealed class UsersController(IAppAdminRepository repository, IConfigurati
         if (before is null) return await UserNotFoundAsync(ct);
         var name = req.Name.Trim();
         var phone = string.IsNullOrWhiteSpace(req.PhoneNumber) ? null : req.PhoneNumber.Trim();
-        if (await Repository.UpdateUserAsync(id, name, phone, ct) == 0) return await UserNotFoundAsync(ct);
+        try { if (await Repository.UpdateUserAsync(id, name, phone, ct) == 0) return await UserNotFoundAsync(ct); }
+        catch (RoleChangeRefusedException ex) { return await ChangeRefusedAsync(ex, ct); }
         AuditNote.Set(HttpContext, payload: new { user = before.Email, name = new { before = before.Name, after = name }, phoneChanged = before.PhoneNumber != phone });
         return NoContent();
     }
@@ -378,7 +529,8 @@ public sealed class UsersController(IAppAdminRepository repository, IConfigurati
         if (AppAdministrationRules.RefuseUserActive(state.Users, state.Roles, CallerId, id, req.IsActive) is { } rule)
             return await RuleRefusedAsync(rule, ct);
 
-        if (await Repository.SetUserActiveAsync(id, req.IsActive, ct) == 0) return await UserNotFoundAsync(ct);
+        try { if (await Repository.SetUserActiveAsync(id, req.IsActive, ct) == 0) return await UserNotFoundAsync(ct); }
+        catch (RoleChangeRefusedException ex) { return await ChangeRefusedAsync(ex, ct); }
         if (!req.IsActive) sessions.End(id);
         AuditNote.Set(HttpContext, payload: new { user = target.Email, active = new { before = target.IsActive, after = req.IsActive } });
         return NoContent();
@@ -399,9 +551,10 @@ public sealed class UsersController(IAppAdminRepository repository, IConfigurati
         var before = state.Users.First(u => u.Id == id).RoleCodes;
         var add = roles.Except(before, StringComparer.OrdinalIgnoreCase).ToArray();
         var remove = before.Except(roles, StringComparer.OrdinalIgnoreCase).ToArray();
-        await Repository.SetUserRolesAsync(id, add, remove, ct);
+        try { await Repository.SetUserRolesAsync(id, add, remove, ct); }
+        catch (RoleChangeRefusedException ex) { return await ChangeRefusedAsync(ex, ct); }
         // No active role left: no way in, so the sessions already open end now.
-        if (!state.RoleRows.Any(r => r.IsActive && roles.Contains(r.Name, StringComparer.OrdinalIgnoreCase)))
+        if (remove.Length > 0 && !state.RoleRows.Any(r => r.IsActive && roles.Contains(r.Name, StringComparer.OrdinalIgnoreCase)))
         {
             await Repository.EndSessionsAsync(id, ct);
             sessions.End(id);
@@ -413,7 +566,10 @@ public sealed class UsersController(IAppAdminRepository repository, IConfigurati
     [HttpPost("{id:int}/unlock")]
     [AuditAction("users.unlock", "User")]
     public async Task<IActionResult> Unlock(int id, CancellationToken ct)
-        => await Repository.UnlockUserAsync(id, ct) == 0 ? await UserNotFoundAsync(ct) : NoContent();
+    {
+        try { return await Repository.UnlockUserAsync(id, ct) == 0 ? await UserNotFoundAsync(ct) : NoContent(); }
+        catch (RoleChangeRefusedException ex) { return await ChangeRefusedAsync(ex, ct); }
+    }
 
     // A temporary password, set by the administrator and told to the user: this app sends no mail, so this IS
     // its password reset. The app's password policy applies; the user's sessions end.
@@ -423,7 +579,8 @@ public sealed class UsersController(IAppAdminRepository repository, IConfigurati
     {
         var refusal = await PasswordRefusalAsync(req.NewPassword, ct);
         if (refusal is not null) return refusal;
-        if (await Repository.SetUserPasswordAsync(id, _crypto.HashPassword(req.NewPassword), ct) == 0) return await UserNotFoundAsync(ct);
+        try { if (await Repository.SetUserPasswordAsync(id, _crypto.HashPassword(req.NewPassword), ct) == 0) return await UserNotFoundAsync(ct); }
+        catch (RoleChangeRefusedException ex) { return await ChangeRefusedAsync(ex, ct); }
         sessions.End(id);
         return NoContent();
     }
@@ -432,7 +589,8 @@ public sealed class UsersController(IAppAdminRepository repository, IConfigurati
     [AuditAction("users.end-sessions", "User")]
     public async Task<IActionResult> EndSessions(int id, CancellationToken ct)
     {
-        if (await Repository.EndSessionsAsync(id, ct) == 0) return await UserNotFoundAsync(ct);
+        try { if (await Repository.EndSessionsAsync(id, ct) == 0) return await UserNotFoundAsync(ct); }
+        catch (RoleChangeRefusedException ex) { return await ChangeRefusedAsync(ex, ct); }
         sessions.End(id);
         return NoContent();
     }
@@ -445,7 +603,8 @@ public sealed class UsersController(IAppAdminRepository repository, IConfigurati
     {
         if (id == CallerId)
             return await RefuseAsync(409, "user.second_step_reset_self", "Your own second step is changed on the My security page.", ct);
-        if (await Repository.ResetSecondStepAsync(id, ct) == 0) return await UserNotFoundAsync(ct);
+        try { if (await Repository.ResetSecondStepAsync(id, ct) == 0) return await UserNotFoundAsync(ct); }
+        catch (RoleChangeRefusedException ex) { return await ChangeRefusedAsync(ex, ct); }
         sessions.End(id);
         return NoContent();
     }
@@ -488,6 +647,30 @@ public sealed class RolesController(IAppAdminRepository repository, ILogger<Role
         return list;
     }
 
+    // The rules a migration of the app declares, in the caller's language. Read only: no page changes a rule.
+    [HttpGet("separation")]
+    public async Task<AppSeparationView> Separation(CancellationToken ct)
+    {
+        var declared = await Repository.SeparationRulesAsync(ct);
+        var rules = new List<AppSeparationRuleView>(declared.Count);
+        var nameOf = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rule in declared)
+        {
+            var names = await NamesAsync(rule, ct);
+            nameOf[rule.Code] = names.Name;
+            rules.Add(new AppSeparationRuleView(rule.Code, names.Name, names.SideA, names.SideB, rule.SideA, rule.SideB));
+        }
+        var broken = new List<AppSeparationViolationView>();
+        if (declared.Count > 0)
+            foreach (var v in await Repository.SeparationViolationsAsync(ct))
+                broken.Add(new AppSeparationViolationView(v.RuleCode, nameOf.GetValueOrDefault(v.RuleCode, v.RuleCode), v.HolderKind, v.Holder, v.Side, v.PermissionCode, v.RoleCode));
+        return new AppSeparationView(rules, broken);
+    }
+
+    /// <summary>What the caller cannot do on this page, and the permissions they are missing for it.</summary>
+    [HttpGet("reach")]
+    public Task<AuthorityReach> Reach(CancellationToken ct) => Repository.ReachAsync(ct);
+
     [HttpGet("permissions")]
     public async Task<IReadOnlyList<AppPermissionView>> Permissions(CancellationToken ct)
         => (await Repository.PermissionsAsync(ct)).Select(p => new AppPermissionView(p.Name, p.Description)).ToList();
@@ -499,7 +682,9 @@ public sealed class RolesController(IAppAdminRepository repository, ILogger<Role
         var permissions = Known(req.Permissions, (await Repository.PermissionsAsync(ct)).Select(p => p.Name));
         if (permissions is null) return await RefuseAsync(400, "appadmin.unknown_permission", "This app has no such permission.", ct);
         var code = req.Code.Trim();
-        var id = await Repository.CreateRoleAsync(code, string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim(), permissions, ct);
+        int id;
+        try { id = await Repository.CreateRoleAsync(code, string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim(), permissions, ct); }
+        catch (RoleChangeRefusedException ex) { return await ChangeRefusedAsync(ex, ct); }
         if (id == 0) return await RefuseAsync(409, "role.code_in_use", "A role with this name already exists.", ct);
         AuditNote.Set(HttpContext, id.ToString(CultureInfo.InvariantCulture), new { role = code, permissions });
         return Ok(new { id });
@@ -524,7 +709,11 @@ public sealed class RolesController(IAppAdminRepository repository, ILogger<Role
         var add = permissions.Except(before, StringComparer.OrdinalIgnoreCase).ToArray();
         var remove = before.Except(permissions, StringComparer.OrdinalIgnoreCase).ToArray();
         var description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim();
-        if (await Repository.UpdateRoleAsync(id, description, add, remove, ct) == 0) return await RoleNotFoundAsync(ct);
+        try
+        {
+            if (await Repository.UpdateRoleAsync(id, description, add, remove, ct) == 0) return await RoleNotFoundAsync(ct);
+        }
+        catch (RoleChangeRefusedException ex) { return await ChangeRefusedAsync(ex, ct); }
         AuditNote.Set(HttpContext, payload: new { role = row.Name, added = add, removed = remove, descriptionChanged = row.Description != description });
         return NoContent();
     }
@@ -538,7 +727,11 @@ public sealed class RolesController(IAppAdminRepository repository, ILogger<Role
         if (row is null) return await RoleNotFoundAsync(ct);
         if (AppAdministrationRules.RefuseRoleChange(state.Users, state.Roles, CallerId, row.Name, req.IsActive, null) is { } rule)
             return await RuleRefusedAsync(rule, ct);
-        if (await Repository.SetRoleActiveAsync(id, req.IsActive, ct) == 0) return await RoleNotFoundAsync(ct);
+        try
+        {
+            if (await Repository.SetRoleActiveAsync(id, req.IsActive, ct) == 0) return await RoleNotFoundAsync(ct);
+        }
+        catch (RoleChangeRefusedException ex) { return await ChangeRefusedAsync(ex, ct); }
         AuditNote.Set(HttpContext, payload: new { role = row.Name, active = new { before = row.IsActive, after = req.IsActive } });
         return NoContent();
     }
@@ -553,7 +746,9 @@ public sealed class RolesController(IAppAdminRepository repository, ILogger<Role
         if (row is null) return await RoleNotFoundAsync(ct);
         if (AppAdministrationRules.RefuseRoleDelete(state.Users, state.Roles, CallerId, row.Name) is { } rule)
             return await RuleRefusedAsync(rule, ct);
-        var result = await Repository.DeleteRoleAsync(id, ct);
+        int result;
+        try { result = await Repository.DeleteRoleAsync(id, ct); }
+        catch (RoleChangeRefusedException ex) { return await ChangeRefusedAsync(ex, ct); }
         if (result < 0) return await RefuseAsync(409, "appadmin.role_in_use", "The role is assigned to {0} user(s); remove it from them first.", ct, -result);
         if (result == 0) return await RoleNotFoundAsync(ct);
         AuditNote.Set(HttpContext, payload: new { role = row.Name });

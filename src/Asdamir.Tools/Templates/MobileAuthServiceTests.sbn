@@ -146,6 +146,7 @@ public sealed class AuthServiceTests
 
         result.Outcome.Should().Be(ChangePasswordOutcome.RefusedByPolicy);
         result.Reason.Should().Be("Şifre en az 12 karakter olmalı.");
+        gateway.Requests.Should().ContainSingle("a refusal about the new password renews nothing and is not repeated");
         (await tokens.GetAccessTokenAsync()).Should().NotBeNull("a refused change ends nothing");
     }
 
@@ -160,6 +161,50 @@ public sealed class AuthServiceTests
         gateway.Answer("gateway/auth/change-password", status, "{}");
 
         (await auth.ChangePasswordAsync("a", "b", "en-US")).Outcome.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "{}")]   // free mode: the endpoint wants a live session
+    [InlineData((HttpStatusCode)422, """{"title":"Use Forgot password.","errorKey":"auth.change_password_session"}""")]   // an account with a second step
+    public async Task A_change_refused_for_a_run_out_session_renews_it_and_is_sent_again(HttpStatusCode status, string body)
+    {
+        // The screen was open longer than the access token lives; the password typed is right.
+        var (auth, gateway, tokens) = Service();
+        await tokens.SetTokensAsync(Jwt("ada@example.test"), "ref-1");
+        gateway.Answer("gateway/auth/refresh", HttpStatusCode.OK, "{\"tokens\":{\"accessToken\":\"" + Jwt("ada@example.test", "\"renewed\"") + "\",\"refreshToken\":\"ref-2\"}}");
+        gateway.AnswerOnce("gateway/auth/change-password", status, body);
+        gateway.Answer("gateway/auth/change-password", HttpStatusCode.OK, "{}");
+
+        var result = await auth.ChangePasswordAsync("old-password", "new-password-9!", "en-US");
+
+        result.Outcome.Should().Be(ChangePasswordOutcome.Changed);
+        gateway.Requests.Select(r => r.Path).Should().Equal("gateway/auth/change-password", "gateway/auth/refresh", "gateway/auth/change-password");
+        gateway.Requests[2].Authorization.Should().NotBe(gateway.Requests[0].Authorization, "the second attempt carries the renewed session");
+    }
+
+    [Fact]
+    public async Task A_session_that_cannot_be_renewed_is_over_and_the_password_is_not_called_wrong()
+    {
+        var (auth, gateway, tokens) = Service();
+        await tokens.SetTokensAsync(Jwt("ada@example.test"), "ref-1");
+        gateway.Answer("gateway/auth/change-password", HttpStatusCode.Unauthorized, "{}");
+        gateway.Answer("gateway/auth/refresh", HttpStatusCode.Unauthorized, "{}");
+
+        (await auth.ChangePasswordAsync("old-password", "new-password-9!", "en-US")).Outcome.Should().Be(ChangePasswordOutcome.NotSignedIn);
+    }
+
+    [Fact]
+    public async Task A_refusal_that_a_new_session_does_not_change_is_shown_in_the_gateways_words_after_one_repeat()
+    {
+        var (auth, gateway, tokens) = Service();
+        await tokens.SetTokensAsync(Jwt("ada@example.test"), "ref-1");
+        gateway.Answer("gateway/auth/change-password", (HttpStatusCode)422, """{"title":"Use Forgot password.","errorKey":"auth.change_password_session"}""");
+        gateway.Answer("gateway/auth/refresh", HttpStatusCode.OK, """{"tokens":{"accessToken":"a.e30.c","refreshToken":"ref-2"}}""");
+
+        var result = await auth.ChangePasswordAsync("old-password", "new-password-9!", "en-US");
+
+        (result.Outcome, result.Reason).Should().Be((ChangePasswordOutcome.RefusedByPolicy, "Use Forgot password."));
+        gateway.Requests.Should().HaveCount(3);
     }
 
     [Fact]
@@ -249,11 +294,13 @@ public sealed class AuthServiceTests
     private sealed class Gateway : HttpMessageHandler
     {
         private readonly Dictionary<string, (HttpStatusCode Status, string Body)> _answers = new();
+        private readonly Dictionary<string, (HttpStatusCode Status, string Body)> _once = new();
         private readonly HashSet<string> _failing = new();
         private readonly List<(string Path, string Body, string Authorization, string Language)> _requests = new();
 
         public IReadOnlyList<(string Path, string Body, string Authorization, string Language)> Requests { get { lock (_requests) return _requests.ToList(); } }
         public void Answer(string path, HttpStatusCode status, string body) => _answers[path] = (status, body);
+        public void AnswerOnce(string path, HttpStatusCode status, string body) => _once[path] = (status, body);
         public void Fail(string path) => _failing.Add(path);
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -263,7 +310,7 @@ public sealed class AuthServiceTests
             var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct);
             lock (_requests) _requests.Add((path, body, request.Headers.Authorization?.ToString() ?? "", request.Headers.AcceptLanguage.ToString()));
             await Task.Delay(20, ct); // long enough for concurrent callers to queue behind the first
-            var (status, answer) = _answers.TryGetValue(path, out var a) ? a : (HttpStatusCode.NotFound, "{}");
+            var (status, answer) = _once.Remove(path, out var first) ? first : _answers.TryGetValue(path, out var a) ? a : (HttpStatusCode.NotFound, "{}");
             return new HttpResponseMessage(status) { Content = new StringContent(answer, Encoding.UTF8, "application/json") };
         }
     }

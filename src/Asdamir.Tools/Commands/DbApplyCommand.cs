@@ -78,9 +78,13 @@ public static class DbApplyCommand
             description: "The database the migrations are for: sqlserver (default) or oracle. Oracle takes a full --connection (User Id=…;Password=…;Data Source=//host:1521/service) or the ConnectionStrings__Default environment variable; --server/--database/--user/--password and --create-database are SQL Server's.",
             getDefaultValue: () => "sqlserver");
 
+        var fileOpt = new Option<string?>(
+            "--file",
+            description: "Apply this ONE script of the --migrations folder and leave every other script alone (a file name, not a path). Journaled like any other: a script that was applied is not applied again. For example: --migrations db/admin-onboarding --file seed_app_texts.sql.");
+
         var cmd = new Command("apply", "Create the database (optional, SQL Server) and apply *.sql migrations once each (journaled) against SQL Server or Oracle (--provider oracle).")
         {
-            connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, migrationsOpt, createDbOpt, providerOpt,
+            connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, migrationsOpt, createDbOpt, providerOpt, fileOpt,
         };
 
         cmd.SetHandler(async ctx =>
@@ -93,7 +97,9 @@ public static class DbApplyCommand
                 ctx.ParseResult.GetValueForOption(passwordOpt) ?? "",
                 ctx.ParseResult.GetValueForOption(migrationsOpt)!,
                 ctx.ParseResult.GetValueForOption(createDbOpt),
-                ctx.ParseResult.GetValueForOption(providerOpt) ?? "sqlserver");
+                ctx.ParseResult.GetValueForOption(providerOpt) ?? "sqlserver",
+                // null = the option was not given. Given and EMPTY (an unset shell variable) must not become "the whole folder".
+                ctx.ParseResult.GetValueForOption(fileOpt));
         });
         return cmd;
     }
@@ -102,7 +108,7 @@ public static class DbApplyCommand
     /// <c>new entity --apply</c> — can reuse the exact same apply path instead of re-implementing it.</summary>
     internal static async Task<int> RunAsync(
         string connection, string server, string database, string user, string password,
-        DirectoryInfo migrations, bool createDatabase, string provider = "sqlserver")
+        DirectoryInfo migrations, bool createDatabase, string provider = "sqlserver", string? file = null)
     {
         var oracle = string.Equals(provider, "oracle", StringComparison.OrdinalIgnoreCase);
         if (!oracle && !string.Equals(provider, "sqlserver", StringComparison.OrdinalIgnoreCase))
@@ -130,6 +136,13 @@ public static class DbApplyCommand
             Console.Error.WriteLine($"Migrations directory not found: {migrations.FullName}");
             Console.Error.WriteLine(
                 "Run this from an app root (it defaults to ./db/migrations), or pass --migrations <dir>.");
+            return ExitCodes.Usage;
+        }
+
+        // One named script, or the whole folder. Decided before anything is connected to.
+        if (!TrySelectFiles(migrations, file, out var files, out var selectionError))
+        {
+            Console.Error.WriteLine(selectionError);
             return ExitCodes.Usage;
         }
 
@@ -185,13 +198,12 @@ public static class DbApplyCommand
                 Console.Error.WriteLine("Provide --connection for Oracle, or set the ConnectionStrings__Default environment variable to keep the password off the command line.");
                 return ExitCodes.Usage;
             }
-            var oracleFiles = migrations.GetFiles("*.sql").OrderBy(f => f.Name, StringComparer.Ordinal).ToList();
-            if (oracleFiles.Count == 0)
+            if (files.Count == 0)
             {
                 Console.Error.WriteLine(DescribeEmptyMigrationsDirectory(migrations));
                 return ExitCodes.Usage;
             }
-            return await DbApplyOracle.RunAsync(connection, connectionSource, migrations, oracleFiles);
+            return await DbApplyOracle.RunAsync(connection, connectionSource, migrations, files);
         }
 
         SqlConnectionStringBuilder builder;
@@ -249,9 +261,6 @@ public static class DbApplyCommand
             return ExitCodes.Usage;
         }
 
-        var files = migrations.GetFiles("*.sql")
-            .OrderBy(f => f.Name, StringComparer.Ordinal)
-            .ToList();
         if (files.Count == 0)
         {
             Console.Error.WriteLine(DescribeEmptyMigrationsDirectory(migrations));
@@ -312,19 +321,19 @@ public static class DbApplyCommand
 
             var ran = 0;
             var skipped = 0;
-            foreach (var file in files)
+            foreach (var script in files)
             {
-                var checksum = Sha256(await File.ReadAllTextAsync(file.FullName));
-                if (applied.TryGetValue(file.Name, out var priorChecksum))
+                var checksum = Sha256(await File.ReadAllTextAsync(script.FullName));
+                if (applied.TryGetValue(script.Name, out var priorChecksum))
                 {
                     if (priorChecksum is not null && !string.Equals(priorChecksum, checksum, StringComparison.OrdinalIgnoreCase))
-                        Console.WriteLine($"  ~ {file.Name} (already applied, but its content CHANGED since — not re-run; add a NEW migration instead)");
+                        Console.WriteLine($"  ~ {script.Name} (already applied, but its content CHANGED since — not re-run; add a NEW migration instead)");
                     skipped++;
                     continue;
                 }
 
-                Console.WriteLine($"  + {file.Name}");
-                var batches = SplitBatches(await File.ReadAllTextAsync(file.FullName));
+                Console.WriteLine($"  + {script.Name}");
+                var batches = SplitBatches(await File.ReadAllTextAsync(script.FullName));
                 var n = 0;
                 foreach (var batch in batches)
                 {
@@ -338,7 +347,7 @@ public static class DbApplyCommand
                     }
                     catch (SqlException ex)
                     {
-                        Console.Error.WriteLine($"\nFailed in {file.Name}, batch #{n}: {ex.Message}");
+                        Console.Error.WriteLine($"\nFailed in {script.Name}, batch #{n}: {ex.Message}");
 
                         // A batch that failed AFTER its own BEGIN TRAN leaves that transaction open on this
                         // session. Roll it back explicitly rather than relying on the connection teardown, so
@@ -356,12 +365,12 @@ public static class DbApplyCommand
                 // reported it applied. Refuse to journal it instead.
                 if (await RollbackOpenTransactionAsync(conn))
                 {
-                    Console.Error.WriteLine($"\nFailed in {file.Name}: the script finished with a transaction still OPEN (a BEGIN TRAN without a matching COMMIT).");
+                    Console.Error.WriteLine($"\nFailed in {script.Name}: the script finished with a transaction still OPEN (a BEGIN TRAN without a matching COMMIT).");
                     Console.Error.WriteLine("(it was rolled back and NOT journaled — add the missing COMMIT and re-run.)");
                     return 1;
                 }
 
-                await RecordAppliedAsync(conn, file.Name, checksum);
+                await RecordAppliedAsync(conn, script.Name, checksum);
                 ran++;
             }
 
@@ -373,6 +382,26 @@ public static class DbApplyCommand
             Console.Error.WriteLine($"SQL error: {ex.Message}");
             return 1;
         }
+    }
+
+    /// <summary>The scripts one run applies: every <c>*.sql</c> of the folder by name, or the ONE <paramref name="file"/> names.</summary>
+    /// <param name="migrations">The folder.</param>
+    /// <param name="file">The value of <c>--file</c>; null when it was not given.</param>
+    /// <param name="files">The scripts, in the order they are applied.</param>
+    /// <param name="error">What is wrong with <paramref name="file"/>, naming the scripts there are.</param>
+    /// <returns>False when <paramref name="file"/> names no script of the folder: nothing may be applied then.</returns>
+    internal static bool TrySelectFiles(DirectoryInfo migrations, string? file, out List<FileInfo> files, out string error)
+    {
+        files = migrations.GetFiles("*.sql").OrderBy(f => f.Name, StringComparer.Ordinal).ToList();
+        error = "";
+        if (file is null) return true;
+
+        var there = string.Join(", ", files.Select(f => f.Name));
+        // By the exact name: the journal keys a script by its name, and a second spelling would be a second script.
+        files = files.Where(f => string.Equals(f.Name, file, StringComparison.Ordinal)).ToList();
+        if (files.Count == 1) return true;
+        error = $"--file '{file}' names no script in {migrations.FullName}. Give the file's name only, as it is spelled there: {(there.Length == 0 ? "(no *.sql file)" : there)}";
+        return false;
     }
 
     /// <summary>
@@ -534,8 +563,9 @@ public static class DbApplyCommand
     /// <summary>Reads ConnectionStrings:Default from a project's dotnet user-secrets store (secrets.json).</summary>
     private static string? ReadUserSecretDefaultConnection(string userSecretsId)
     {
-        var root = OperatingSystem.IsWindows()
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Microsoft", "UserSecrets")
+        // The rule of `dotnet user-secrets` itself, on every platform: APPDATA when it is set, else the home folder.
+        var root = Environment.GetEnvironmentVariable("APPDATA") is { Length: > 0 } appData
+            ? Path.Combine(appData, "Microsoft", "UserSecrets")
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".microsoft", "usersecrets");
         var file = Path.Combine(root, userSecretsId, "secrets.json");
         if (!File.Exists(file)) return null;

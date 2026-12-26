@@ -1,0 +1,326 @@
+-- The second step a user has is proved before another one is set up, and a session that was ended stays ended, for
+-- ORACLE. The Oracle form of the SQL Server migration of the same name (its header says what each object is). Free
+-- mode: everything is in this app's OWN schema. A call is one transaction (nothing here commits), and
+-- SELECT ... FOR UPDATE on the user's row makes every attempt of one user take its turn.
+SET DEFINE OFF
+
+DECLARE
+  PROCEDURE add_column(p_table IN VARCHAR2, p_column IN VARCHAR2, p_type IN VARCHAR2) IS
+    v_count NUMBER;
+  BEGIN
+    SELECT COUNT(*) INTO v_count FROM USER_TAB_COLUMNS WHERE TABLE_NAME = UPPER(p_table) AND COLUMN_NAME = UPPER(p_column);
+    IF v_count = 0 THEN
+      EXECUTE IMMEDIATE 'ALTER TABLE ' || p_table || ' ADD (' || p_column || ' ' || p_type || ')';
+    END IF;
+  END;
+BEGIN
+  add_column('TwoFactorCodes', 'ProvedAtUtc', 'TIMESTAMP(7)');
+  add_column('Users', 'SessionsEndedAtUtc', 'TIMESTAMP(7)');
+END;
+/
+
+CREATE OR REPLACE PROCEDURE UserSecondStep_BeginTotp (
+  p_userId    IN NUMBER,
+  p_secretEnc IN NVARCHAR2,
+  p_result    OUT SYS_REFCURSOR) AS
+  v_confirmed NUMBER(10);
+  v_affected  NUMBER(10) := 0;
+BEGIN
+  FOR u IN (SELECT Id FROM Users WHERE Id = p_userId FOR UPDATE) LOOP NULL; END LOOP;
+  SELECT COUNT(*) INTO v_confirmed FROM UserSecondSteps
+   WHERE UserId = p_userId AND Method = N'totp' AND IsConfirmed = 1;
+  IF v_confirmed = 0 THEN
+    DELETE FROM UserSecondSteps WHERE UserId = p_userId AND Method = N'totp' AND IsConfirmed = 0;
+    INSERT INTO UserSecondSteps (UserId, Method, SecretEnc, IsConfirmed) VALUES (p_userId, N'totp', p_secretEnc, 0);
+    v_affected := 1;
+  END IF;
+  OPEN p_result FOR SELECT CAST(v_affected AS NUMBER(10)) AS Affected FROM dual;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE UserSecondStep_ConfirmTotp (
+  p_userId      IN NUMBER,
+  p_step        IN NUMBER,
+  p_secretEnc   IN NVARCHAR2 DEFAULT NULL,
+  p_hashes      IN NCLOB DEFAULT NULL,
+  p_token       IN NVARCHAR2 DEFAULT NULL,
+  p_completion  IN NVARCHAR2 DEFAULT NULL,
+  p_proofNeeded IN NUMBER DEFAULT 0,
+  p_result      OUT SYS_REFCURSOR) AS
+  v_now      TIMESTAMP(7);
+  v_live     NUMBER(10) := 1;
+  v_affected NUMBER(10) := 0;
+BEGIN
+  FOR u IN (SELECT Id FROM Users WHERE Id = p_userId FOR UPDATE) LOOP NULL; END LOOP;
+  v_now := SYS_EXTRACT_UTC(SYSTIMESTAMP);
+  IF p_token IS NOT NULL THEN
+    SELECT COUNT(*) INTO v_live FROM TwoFactorCodes
+     WHERE TwoFactorToken = p_token AND UserId = p_userId
+       AND IsUsed = 0 AND ExpiresAtUtc > v_now AND AttemptsRemaining > 0
+       AND (p_proofNeeded = 0 OR ProvedAtUtc IS NOT NULL);
+  END IF;
+  IF v_live > 0 THEN
+    UPDATE UserSecondSteps
+       SET IsConfirmed = 1, ConfirmedAtUtc = v_now, LastAcceptedStep = p_step, LastUsedAtUtc = v_now
+     WHERE UserId = p_userId AND Method = N'totp' AND IsConfirmed = 0
+       AND CreatedAtUtc > v_now - NUMTODSINTERVAL(1, 'HOUR')
+       AND (p_secretEnc IS NULL OR RAWTOHEX(NLSSORT(SecretEnc, 'NLS_SORT=BINARY')) = RAWTOHEX(NLSSORT(p_secretEnc, 'NLS_SORT=BINARY')));
+    v_affected := SQL%ROWCOUNT;
+  END IF;
+  IF v_affected > 0 AND p_hashes IS NOT NULL THEN
+    DELETE FROM UserRecoveryCodes WHERE UserId = p_userId;
+    INSERT INTO UserRecoveryCodes (UserId, CodeHash)
+    SELECT p_userId, j.v
+      FROM JSON_TABLE(TO_CLOB(p_hashes), '$[*]' COLUMNS (v NVARCHAR2(64) PATH '$')) j
+     WHERE LENGTH(j.v) = 64;
+  END IF;
+  IF v_affected > 0 AND p_token IS NOT NULL THEN
+    UPDATE TwoFactorCodes SET Code = p_completion WHERE TwoFactorToken = p_token AND UserId = p_userId;
+  END IF;
+  OPEN p_result FOR SELECT CAST(v_affected AS NUMBER(10)) AS Affected FROM dual;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE TwoFactorChallenge_Look (
+  p_token  IN NVARCHAR2,
+  p_result OUT SYS_REFCURSOR) AS
+BEGIN
+  OPEN p_result FOR
+    SELECT UserId, CAST(CASE WHEN ProvedAtUtc IS NULL THEN 0 ELSE 1 END AS NUMBER(1)) AS Proved
+      FROM TwoFactorCodes
+     WHERE TwoFactorToken = p_token
+       AND IsUsed = 0 AND ExpiresAtUtc > SYS_EXTRACT_UTC(SYSTIMESTAMP) AND AttemptsRemaining > 0
+     FETCH FIRST 1 ROWS ONLY;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE TwoFactorChallenge_Answer (
+  p_token          IN NVARCHAR2,
+  p_code           IN NVARCHAR2 DEFAULT NULL,
+  p_step           IN NUMBER DEFAULT NULL,
+  p_codeHash       IN NVARCHAR2 DEFAULT NULL,
+  p_prove          IN NUMBER DEFAULT 0,
+  p_max            IN NUMBER DEFAULT 5,
+  p_lockoutMinutes IN NUMBER DEFAULT 15,
+  p_result         OUT SYS_REFCURSOR) AS
+  v_now     TIMESTAMP(7);
+  v_userId  NUMBER(10);
+  v_locked  TIMESTAMP(7);
+  v_live    NUMBER(10);
+  v_right   NUMBER(10) := 0;
+  v_outcome NUMBER(10) := 0;
+BEGIN
+  SELECT MAX(UserId) INTO v_userId FROM TwoFactorCodes WHERE TwoFactorToken = p_token;
+
+  IF v_userId IS NOT NULL THEN
+    FOR u IN (SELECT LockedUntilUtc FROM Users WHERE Id = v_userId FOR UPDATE) LOOP
+      v_locked := u.LockedUntilUtc;
+    END LOOP;
+    v_now := SYS_EXTRACT_UTC(SYSTIMESTAMP);
+    SELECT COUNT(*) INTO v_live FROM TwoFactorCodes
+     WHERE TwoFactorToken = p_token AND IsUsed = 0 AND ExpiresAtUtc > v_now AND AttemptsRemaining > 0;
+
+    IF (v_locked IS NULL OR v_locked <= v_now) AND v_live > 0 THEN
+      IF p_code IS NOT NULL THEN
+        SELECT COUNT(*) INTO v_right FROM TwoFactorCodes
+         WHERE TwoFactorToken = p_token AND LENGTH(Code) = 64
+           AND NLSSORT(Code, 'NLS_SORT=BINARY') = NLSSORT(p_code, 'NLS_SORT=BINARY');
+      ELSIF p_step IS NOT NULL THEN
+        UPDATE UserSecondSteps
+           SET LastAcceptedStep = p_step, LastUsedAtUtc = v_now
+         WHERE UserId = v_userId AND Method = N'totp' AND IsConfirmed = 1
+           AND (LastAcceptedStep IS NULL OR LastAcceptedStep < p_step);
+        v_right := SQL%ROWCOUNT;
+      ELSIF p_codeHash IS NOT NULL THEN
+        UPDATE UserRecoveryCodes
+           SET UsedAtUtc = v_now
+         WHERE Id = (SELECT MIN(c.Id) FROM UserRecoveryCodes c
+                      WHERE c.UserId = v_userId AND c.UsedAtUtc IS NULL
+                        AND NLSSORT(c.CodeHash, 'NLS_SORT=BINARY') = NLSSORT(p_codeHash, 'NLS_SORT=BINARY'));
+        v_right := SQL%ROWCOUNT;
+      END IF;
+
+      IF v_right > 0 AND p_prove = 1 THEN
+        UPDATE TwoFactorCodes SET ProvedAtUtc = v_now, Code = N'-' WHERE TwoFactorToken = p_token;
+        v_outcome := 3;
+      ELSIF v_right > 0 THEN
+        UPDATE TwoFactorCodes SET IsUsed = 1, UsedAtUtc = v_now WHERE TwoFactorToken = p_token;
+        v_outcome := 1;
+      ELSE
+        UPDATE TwoFactorCodes
+           SET AttemptsRemaining = AttemptsRemaining - 1, AttemptCount = AttemptCount + 1
+         WHERE TwoFactorToken = p_token;
+        -- A wrong answer counts like a wrong password (as User_IncrementFailedLogin).
+        UPDATE Users
+           SET FailedLoginCount = FailedLoginCount + 1,
+               LockedUntilUtc = CASE WHEN FailedLoginCount + 1 >= p_max THEN v_now + NUMTODSINTERVAL(p_lockoutMinutes, 'MINUTE') ELSE LockedUntilUtc END
+         WHERE Id = v_userId;
+        v_outcome := 2;
+      END IF;
+    END IF;
+  END IF;
+  OPEN p_result FOR
+    SELECT CAST(v_outcome AS NUMBER(10)) AS Outcome,
+           CAST(CASE WHEN v_outcome = 0 THEN NULL ELSE v_userId END AS NUMBER(10)) AS UserId FROM dual;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE User_EndSessions (p_userId IN NUMBER) AS
+  v_now TIMESTAMP(7) := SYS_EXTRACT_UTC(SYSTIMESTAMP);
+BEGIN
+  UPDATE Users SET SessionsEndedAtUtc = v_now WHERE Id = p_userId;
+  UPDATE RefreshTokens SET RevokedAtUtc = v_now WHERE UserId = p_userId AND RevokedAtUtc IS NULL;
+  UPDATE TwoFactorCodes SET IsUsed = 1, UsedAtUtc = v_now WHERE UserId = p_userId AND IsUsed = 0;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE RefreshToken_RevokeAllByUser (p_userId IN NUMBER) AS
+BEGIN
+  User_EndSessions(p_userId);
+END;
+/
+
+CREATE OR REPLACE PROCEDURE AppAdmin_User_EndSessions (
+  p_userId IN NUMBER,
+  p_result OUT SYS_REFCURSOR) AS
+  v_n NUMBER;
+BEGIN
+  User_EndSessions(p_userId);
+  SELECT COUNT(*) INTO v_n FROM Users WHERE Id = p_userId;
+  OPEN p_result FOR SELECT v_n AS Found FROM dual;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE AppAdmin_User_SetActive (
+  p_userId   IN NUMBER,
+  p_isActive IN NUMBER,
+  p_result   OUT SYS_REFCURSOR) AS
+  v_rows NUMBER;
+BEGIN
+  UPDATE Users SET IsActive = p_isActive, UpdatedAt = SYS_EXTRACT_UTC(SYSTIMESTAMP) WHERE Id = p_userId;
+  v_rows := SQL%ROWCOUNT;
+  IF p_isActive = 0 THEN User_EndSessions(p_userId); END IF;
+  OPEN p_result FOR SELECT v_rows AS Affected FROM dual;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE AppAdmin_User_SetPassword (
+  p_userId  IN NUMBER,
+  p_newHash IN NVARCHAR2,
+  p_result  OUT SYS_REFCURSOR) AS
+  v_rows NUMBER;
+BEGIN
+  UPDATE Users
+     SET PasswordHash = p_newHash, FailedLoginCount = 0, LockedUntilUtc = NULL, UpdatedAt = SYS_EXTRACT_UTC(SYSTIMESTAMP)
+   WHERE Id = p_userId;
+  v_rows := SQL%ROWCOUNT;
+  User_EndSessions(p_userId);
+  OPEN p_result FOR SELECT v_rows AS Affected FROM dual;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE AppAdmin_User_ResetSecondStep (
+  p_userId IN NUMBER,
+  p_result OUT SYS_REFCURSOR) AS
+  v_n NUMBER;
+BEGIN
+  DELETE FROM UserSecondSteps WHERE UserId = p_userId;
+  DELETE FROM UserRecoveryCodes WHERE UserId = p_userId;
+  UPDATE Users SET IsTwoFactorEnabled = 0 WHERE Id = p_userId AND IsTwoFactorEnabled = 1;
+  User_EndSessions(p_userId);
+  SELECT COUNT(*) INTO v_n FROM Users WHERE Id = p_userId;
+  OPEN p_result FOR SELECT v_n AS Found FROM dual;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE RefreshToken_ValidateAndRotate (
+  p_hash              IN NVARCHAR2,
+  p_maxSessionSeconds IN NUMBER DEFAULT NULL,           -- NULL or 0 = no maximum
+  p_result            OUT SYS_REFCURSOR) AS
+  TYPE t_ids IS TABLE OF NUMBER(10);
+  TYPE t_times IS TABLE OF TIMESTAMP(7);
+  v_users     t_ids;
+  v_starts    t_times;
+  v_now       TIMESTAMP(7) := SYS_EXTRACT_UTC(SYSTIMESTAMP);
+  v_limit     NUMBER := NULLIF(p_maxSessionSeconds, 0);
+  v_outcome   NUMBER(10) := 0;
+  v_userId    NUMBER(10);
+  v_revokedAt TIMESTAMP(7);
+  v_expiresAt TIMESTAMP(7);
+  v_startedAt TIMESTAMP(7);
+  v_outStart  TIMESTAMP(7);
+  v_ended     NUMBER(10);
+BEGIN
+  -- The atomic spend. Every condition that makes a token redeemable is in this one predicate.
+  UPDATE RefreshTokens
+     SET RevokedAtUtc = v_now
+   WHERE TokenHash = p_hash
+     AND RevokedAtUtc IS NULL
+     AND ExpiresAtUtc > v_now
+     AND (v_limit IS NULL
+          OR Asdamir_SecondsBetween(NVL(SessionStartedAtUtc, CreatedAtUtc), v_now) < v_limit)
+     AND NOT EXISTS (SELECT 1 FROM Users u
+                      WHERE u.Id = RefreshTokens.UserId
+                        AND u.SessionsEndedAtUtc > NVL(RefreshTokens.SessionStartedAtUtc, RefreshTokens.CreatedAtUtc))
+  RETURNING UserId, NVL(SessionStartedAtUtc, CreatedAtUtc) BULK COLLECT INTO v_users, v_starts;
+
+  IF v_users.COUNT > 0 THEN
+    v_outcome := 1;
+    v_userId := v_users(1);
+    v_outStart := v_starts(1);
+  ELSE
+    -- Not spent by this call: say why (and act on reuse). A revoked row wins over any other row with the
+    -- same hash. A token of a session that was ended already is not reuse, and changes nothing.
+    BEGIN
+      SELECT UserId, RevokedAtUtc, ExpiresAtUtc, StartedAt
+        INTO v_userId, v_revokedAt, v_expiresAt, v_startedAt
+        FROM (SELECT UserId, RevokedAtUtc, ExpiresAtUtc, NVL(SessionStartedAtUtc, CreatedAtUtc) AS StartedAt
+                FROM RefreshTokens
+               WHERE TokenHash = p_hash
+               ORDER BY CASE WHEN RevokedAtUtc IS NOT NULL THEN 0 ELSE 1 END, Id DESC)
+       WHERE ROWNUM = 1;
+
+      SELECT COUNT(*) INTO v_ended FROM Users WHERE Id = v_userId AND SessionsEndedAtUtc > v_startedAt;
+      IF v_ended > 0 THEN
+        v_outcome := 6;
+        v_outStart := v_startedAt;
+      ELSIF v_revokedAt IS NOT NULL THEN
+        User_EndSessions(v_userId);
+        v_outcome := 2;
+      ELSIF v_expiresAt <= v_now THEN
+        v_outcome := 3;
+      ELSE
+        v_outcome := 5;
+        v_outStart := v_startedAt;
+      END IF;
+    EXCEPTION
+      WHEN NO_DATA_FOUND THEN
+        v_outcome := 0;
+        v_userId := NULL;
+    END;
+  END IF;
+
+  OPEN p_result FOR
+    SELECT CAST(v_outcome AS NUMBER(10)) AS Outcome, CAST(v_userId AS NUMBER(10)) AS UserId,
+           CAST(v_outStart AS TIMESTAMP(7)) AS SessionStartedAtUtc
+      FROM dual;
+END;
+/
+
+-- Adding a column marks every procedure that reads the table for recompilation: done now, not at their next call.
+DECLARE
+  not_compiled EXCEPTION;   -- the procedure is broken for a reason of its own: "db apply" names it
+  PRAGMA EXCEPTION_INIT(not_compiled, -24344);
+BEGIN
+  FOR p IN (SELECT DISTINCT o.OBJECT_NAME
+              FROM USER_OBJECTS o JOIN USER_DEPENDENCIES d ON d.NAME = o.OBJECT_NAME AND d.TYPE = o.OBJECT_TYPE
+             WHERE o.OBJECT_TYPE = 'PROCEDURE' AND o.STATUS = 'INVALID' AND d.REFERENCED_NAME IN ('USERS', 'TWOFACTORCODES')) LOOP
+    BEGIN
+      EXECUTE IMMEDIATE 'ALTER PROCEDURE "' || p.OBJECT_NAME || '" COMPILE';
+    EXCEPTION WHEN not_compiled THEN NULL;
+    END;
+  END LOOP;
+END;
+/
+
+{{ TextBlocks }}

@@ -101,10 +101,16 @@ public sealed class DapperAuditLogStore(IDbConnectionFactory factory) : IAuditLo
         using var conn = factory.Create();
         await conn.ExecuteAsync(new CommandDefinition("dbo.AuditLog_Insert", new
         {
-            e.Action, e.UserId, e.UserName, e.TargetType, e.TargetId, e.Result,
-            e.IpAddress, e.UserAgent, e.PayloadJson, e.ErrorMessage, e.CorrelationId,
+            Action = Cut(e.Action, 128), e.UserId, UserName = Cut(e.UserName, 256), TargetType = Cut(e.TargetType, 128),
+            TargetId = Cut(e.TargetId, 128), Result = Cut(e.Result, 32), IpAddress = Cut(e.IpAddress, 45),
+            UserAgent = Cut(e.UserAgent, 500), e.PayloadJson, e.ErrorMessage, CorrelationId = Cut(e.CorrelationId, 64),
         }, commandType: CommandType.StoredProcedure, cancellationToken: ct));
     }
+
+    // The table's column widths. A value the caller chose (a user agent, a typed address) is cut, never in the
+    // middle of a character: a database that refuses the row instead would lose the record of the attempt.
+    private static string? Cut(string? value, int max)
+        => value is not { Length: var n } || n <= max ? value : value[..(char.IsHighSurrogate(value[max - 1]) ? max - 1 : max)];
 
     public async Task<IReadOnlyList<AuditEntryView>> ListAsync(
         DateTime? fromUtc, DateTime? toUtc, string? actor, string? action, int limit, CancellationToken ct = default)

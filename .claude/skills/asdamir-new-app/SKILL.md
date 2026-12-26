@@ -98,10 +98,12 @@ Notes:
   inside the app** on `/users` (`users.manage`) and `/roles` (`roles.manage`). Do not send an app's
   administrator to the console, and do not create an app's users by SQL.
 - **Commercial:** apply `db/admin-onboarding/seed_app_administration.sql` to AsdamirVault **after**
-  `register_<app>.sql` (`asdamir db apply --migrations db/admin-onboarding` runs both in order). It seeds the
-  two permissions (granted to `Admin`), the two menu entries, the texts and the app's `App:PublicUrl` setting —
+  `register_<app>.sql` (a new app: `asdamir db apply --migrations db/admin-onboarding` runs the folder in order). It
+  seeds the two permissions (granted to `Admin`), the two menu entries and the app's `App:PublicUrl` setting —
   set that to the app's real address: the reset mail links to `<App:PublicUrl>/reset-password`, and with no
-  usable address no mail is sent.
+  usable address no mail is sent. The pages' texts, and the shell's, are in `seed_app_texts.sql` beside it.
+- **An app that is registered already: one file at a time** — `asdamir db apply --migrations db/admin-onboarding --file
+  seed_app_texts.sql`. Without `--file` the folder's registration script may run again with its placeholder secret.
 - **Free:** nothing to do — the `…__freemode_app_administration.sql` migration is applied with the others. No
   mail: the administrator sets a temporary password on the Users page.
 - Rules the pages enforce (do not work around them in a script or a test): nobody makes themselves passive or

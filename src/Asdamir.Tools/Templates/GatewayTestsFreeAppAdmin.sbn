@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
+using Asdamir.Core.Administration;
 using {{ GatewayNamespace }}.Auth;
 
 namespace {{ GatewayNamespace }}.Tests;
@@ -201,10 +202,102 @@ public sealed class AppAdministrationTests
         (await SendAsync(factory, "POST", "gateway/users/999/reset-second-step", AdminToken())).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    private static async Task RefusedAsync(HttpResponseMessage response, string key)
+    /// <summary>
+    /// Separation of duties: the database decides (its refusal is a trigger's message); the answer names the
+    /// rule and what collides, and the trail has the refused attempt.
+    /// </summary>
+    [Fact]
+    public async Task One_person_never_gets_both_sides_of_a_rule_and_the_page_can_read_the_rules()
+    {
+        var store = new InMemoryAppAdmin();
+        using var factory = Host(store);
+
+        // Control: with no rule the same change is an ordinary one, and the page has nothing to show.
+        using (var none = JsonDocument.Parse(await (await SendAsync(factory, "GET", "gateway/roles/separation", AdminToken())).Content.ReadAsStringAsync()))
+            none.RootElement.GetProperty("rules").GetArrayLength().Should().Be(0);
+        (await SendAsync(factory, "PUT", $"gateway/users/{Clerk}/roles", AdminToken(), new { roles = new[] { "Helpdesk" } })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        store.Rule = new SeparationRule("maker-checker", "Who proposes never approves", ["order.propose"], ["order.approve"]);
+        using (var doc = JsonDocument.Parse(await (await SendAsync(factory, "GET", "gateway/roles/separation", AdminToken())).Content.ReadAsStringAsync()))
+        {
+            var rule = doc.RootElement.GetProperty("rules").EnumerateArray().Single();
+            rule.GetProperty("permissionsA").EnumerateArray().Select(x => x.GetString()).Should().Equal("order.propose");
+            rule.GetProperty("permissionsB").EnumerateArray().Select(x => x.GetString()).Should().Equal("order.approve");
+        }
+
+        store.Refusal = "separation.conflict [maker-checker]: user 43 would hold order.approve (Checker) and order.propose (Maker)";
+        var refused = await SendAsync(factory, "PUT", $"gateway/users/{Clerk}/roles", AdminToken(), new { roles = new[] { "Spare" } });
+        await RefusedAsync(refused, "separation.conflict");
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("order.approve (Checker)").And.Contain("order.propose (Maker)");
+        await RefusedAsync(await SendAsync(factory, "PUT", "gateway/roles/3", AdminToken(), new { description = "x", permissions = new[] { "dashboard.view" } }), "separation.conflict");
+        await RefusedAsync(await SendAsync(factory, "PUT", "gateway/roles/3/active", AdminToken(), new { isActive = true }), "separation.conflict");
+        await RefusedAsync(await SendAsync(factory, "POST", "gateway/roles", AdminToken(), new { code = "Both", permissions = new[] { "dashboard.view" } }), "separation.conflict");
+        await RefusedAsync(await SendAsync(factory, "POST", "gateway/users", AdminToken(),
+            new { email = "both@example.test", name = "Both", password = "A-long-enough-Passw0rd!", roles = new[] { "Spare" } }), "separation.conflict");
+        store.RolesOf(Clerk).Should().Equal("Helpdesk");
+        factory.Services.GetRequiredService<RecordingAuditLogStore>().Entries
+            .Should().Contain(e => e.Action == "users.roles" && e.Result == "failure" && e.TargetId == "43");
+
+        store.Refusal = "separation.busy: another change of the roles is running";
+        await RefusedAsync(await SendAsync(factory, "PUT", $"gateway/users/{Clerk}/roles", AdminToken(), new { roles = new[] { "Spare" } }), "separation.busy");
+    }
+
+    /// <summary>
+    /// Nobody gives more than they hold, nobody acts on somebody who holds more: the database decides, the answer
+    /// says what the caller is missing, the trail has the refused attempt.
+    /// </summary>
+    [Fact]
+    public async Task What_the_caller_does_not_hold_is_neither_given_nor_acted_on_and_the_answer_says_what_is_missing()
+    {
+        var store = new InMemoryAppAdmin();
+        using var factory = Host(store);
+        var writes = new (string Method, string Url, object Body)[]
+        {
+            ("PUT", "gateway/users/43", new { name = "X" }), ("PUT", "gateway/users/43/active", new { isActive = false }),
+            ("PUT", "gateway/users/43/roles", new { roles = new[] { "Helpdesk" } }), ("POST", "gateway/users/43/unlock", new { }),
+            ("POST", "gateway/users/43/password", new { newPassword = "A-long-enough-Passw0rd!" }), ("POST", "gateway/users/43/end-sessions", new { }),
+            ("POST", "gateway/users/43/reset-second-step", new { }),
+            ("POST", "gateway/users", new { email = "more@example.test", name = "More", password = "A-long-enough-Passw0rd!", roles = new[] { "Helpdesk" } }),
+            ("POST", "gateway/roles", new { code = "More", permissions = new[] { "dashboard.view" } }), ("PUT", "gateway/roles/3", new { permissions = new[] { "dashboard.view" } }),
+            ("PUT", "gateway/roles/3/active", new { isActive = false }), ("DELETE", "gateway/roles/3", new { }),
+        };
+        foreach (var (refusal, key) in new[] { ("authority.target: dashboard.view", "authority.target"), ("authority.grant: dashboard.view", "authority.grant") })
+        {
+            store.Refusal = refusal;
+            foreach (var (method, url, body) in writes)
+                await RefusedAsync(await SendAsync(factory, method, url, AdminToken(), body), key, HttpStatusCode.Forbidden, "dashboard.view");
+        }
+        store.Writes.Should().Be(0);
+        factory.Services.GetRequiredService<RecordingAuditLogStore>().Entries
+            .Should().Contain(e => e.Action == "users.password" && e.Result == "failure" && e.TargetId == "43");
+
+        // Control: the same writes when the database has nothing against them.
+        store.Refusal = null;
+        foreach (var (method, url, body) in writes)
+            ((int)(await SendAsync(factory, method, url, AdminToken(), body)).StatusCode).Should().BeInRange(200, 204, $"{method} {url}");
+    }
+
+    /// <summary>The Admin role stays whole, also when a separation rule names a permission of it: no rule is about Admin.</summary>
+    [Fact]
+    public async Task The_admin_role_keeps_every_permission_also_one_a_rule_names()
+    {
+        var store = new InMemoryAppAdmin();
+        using var factory = Host(store);
+        var without = new { description = "x", permissions = new[] { "admin.access", "users.manage", "roles.manage" } };
+
+        await RefusedAsync(await SendAsync(factory, "PUT", "gateway/roles/1", AdminToken(), without), "appadmin.admin_role_full");
+        store.Rule = new SeparationRule("viewers", "", ["dashboard.view", "users.manage"], ["order.approve"]);
+        await RefusedAsync(await SendAsync(factory, "PUT", "gateway/roles/1", AdminToken(), without), "appadmin.admin_role_full");
+        // Control: with nothing left out the same change is an ordinary one.
+        (await SendAsync(factory, "PUT", "gateway/roles/1", AdminToken(), new { without.description, permissions = without.permissions.Append("dashboard.view").ToArray() }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    private static async Task RefusedAsync(HttpResponseMessage response, string key, HttpStatusCode status = HttpStatusCode.Conflict, string? names = null)
     {
         var text = await response.Content.ReadAsStringAsync();
-        response.StatusCode.Should().Be(HttpStatusCode.Conflict, text);
+        response.StatusCode.Should().Be(status, text);
+        if (names is not null) text.Should().Contain(names);
         // The reason, not only the status: several rules answer 409.
         using var doc = JsonDocument.Parse(text);
         doc.RootElement.GetProperty("errorKey").GetString().Should().Be(key);
@@ -263,6 +356,15 @@ public sealed class InMemoryAppAdmin : IAppAdminRepository
     private readonly List<(int RoleId, string Permission)> _grants =
         [(1, "admin.access"), (1, "dashboard.view"), (1, "users.manage"), (1, "roles.manage"), (2, "users.manage")];
 
+    /// <summary>The one rule the app declares (null = none), and what the database answers a write with.</summary>
+    public SeparationRule? Rule { get; set; }
+    public string? Refusal { get; set; }
+    public Task<IReadOnlyList<SeparationRule>> SeparationRulesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<SeparationRule>>(Rule is null ? [] : [Rule]);
+    private void Decide()
+    {
+        if (Refusal is { } text) throw new RoleChangeRefusedException(text, new InvalidOperationException(text));
+    }
+
     public int Writes { get; private set; }
     public List<string> PasswordHashes { get; } = [];
     public IReadOnlyList<string> RolesOf(int userId) => _userRoles.Where(x => x.UserId == userId).Select(x => x.Role).ToList();
@@ -283,6 +385,7 @@ public sealed class InMemoryAppAdmin : IAppAdminRepository
     public Task<int> CreateUserAsync(string email, string name, string passwordHash, string? phoneNumber, IReadOnlyCollection<string> roles, CancellationToken ct)
     {
         if (_users.Any(u => string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase))) return Task.FromResult(0);
+        Decide();
         Writes++;
         var id = _users.Max(u => u.Id) + 1;
         _users.Add(new() { Id = id, Email = email, Name = name, PhoneNumber = phoneNumber, IsActive = true });
@@ -295,6 +398,7 @@ public sealed class InMemoryAppAdmin : IAppAdminRepository
     {
         var user = _users.FirstOrDefault(u => u.Id == userId);
         if (user is null) return Task.FromResult(0);
+        Decide();
         Writes++;
         change(user);
         return Task.FromResult(1);
@@ -310,6 +414,7 @@ public sealed class InMemoryAppAdmin : IAppAdminRepository
 
     public Task SetUserRolesAsync(int userId, IReadOnlyCollection<string> add, IReadOnlyCollection<string> remove, CancellationToken ct)
     {
+        Decide();
         Writes++;
         _userRoles.RemoveAll(x => x.UserId == userId && remove.Contains(x.Role, StringComparer.OrdinalIgnoreCase));
         foreach (var role in add) _userRoles.Add((userId, role));
@@ -319,6 +424,7 @@ public sealed class InMemoryAppAdmin : IAppAdminRepository
     public Task<int> CreateRoleAsync(string name, string? description, IReadOnlyCollection<string> permissions, CancellationToken ct)
     {
         if (_roles.Any(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase))) return Task.FromResult(0);
+        Decide();
         Writes++;
         var id = _roles.Max(r => r.Id) + 1;
         _roles.Add(new() { Id = id, Name = name, Description = description, IsActive = true });
@@ -330,6 +436,7 @@ public sealed class InMemoryAppAdmin : IAppAdminRepository
     {
         var role = _roles.FirstOrDefault(r => r.Id == roleId);
         if (role is null) return Task.FromResult(0);
+        Decide();
         Writes++;
         role.Description = description;
         _grants.RemoveAll(x => x.RoleId == roleId && remove.Contains(x.Permission, StringComparer.OrdinalIgnoreCase));
@@ -341,6 +448,7 @@ public sealed class InMemoryAppAdmin : IAppAdminRepository
     {
         var role = _roles.FirstOrDefault(r => r.Id == roleId);
         if (role is null) return Task.FromResult(0);
+        Decide();
         Writes++;
         role.IsActive = active;
         return Task.FromResult(1);
@@ -352,6 +460,7 @@ public sealed class InMemoryAppAdmin : IAppAdminRepository
         if (role is null) return Task.FromResult(0);
         var holders = _userRoles.Count(x => x.Role == role.Name);
         if (holders > 0) return Task.FromResult(-holders);
+        Decide();
         Writes++;
         _roles.Remove(role);
         return Task.FromResult(1);

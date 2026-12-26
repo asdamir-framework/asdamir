@@ -22,6 +22,17 @@ Log levels per namespace are controlled from configuration, e.g.:
 "Serilog": { "MinimumLevel": { "Override": { "Asdamir.AdminConsole.Api.Outbox.Worker": "Debug" } } }
 ```
 
+**One entry, one line start.** A value in a log message and the text of an exception may come from a caller. Values are
+written on one line (`SecretRedactionEnricher`); an exception's lines are indented and their control characters shown as
+text when the console and file sinks are wired through `SeparateEntries`, so no message can start a line that reads like
+an entry of its own:
+
+```csharp
+.WriteTo.SeparateEntries(to => to.File("logs/app-.log", rollingInterval: RollingInterval.Day))
+```
+
+The framework's bootstrap and every generated host are wired this way.
+
 ## Correlation IDs
 
 ```csharp
@@ -36,6 +47,19 @@ public sealed class MyService(ICorrelationIdAccessor correlation)
     public void Work() => _logger.LogInformation("processing {CorrelationId}", correlation.CorrelationId);
 }
 ```
+
+## Secrets and forged lines in the log
+
+`SecretRedactionEnricher` (Asdamir.Core) does two things to every event before it is written:
+
+- a property whose **name** says it is a secret (`password`, `token`, `secret`, `apikey`, `authorization`, …) is
+  written as `***REDACTED***`;
+- a line break or control character inside a **text value** is written as an escape (`\n`, `\u001B`). A name or a header a
+  caller chose therefore cannot start a line that reads like an entry of its own. An exception's own text keeps its
+  lines.
+
+The generated Gateway and Server and the console's API use it. In your own host, add it last:
+`.Enrich.With(new SecretRedactionEnricher())`.
 
 ## Database log sink & app log service
 

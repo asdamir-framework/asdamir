@@ -33,6 +33,18 @@ public sealed class UiStateTests
     }
 
     [Fact]
+    public void A_text_shared_with_the_web_app_follows_the_gateway_under_its_own_key()
+    {
+        var ui = Ui();
+        ui.T("Security.Title").Should().Be("Güvenliğim", "the compiled copy, before the Gateway answered");
+
+        ui.ApplyCentral("tr-TR", new Dictionary<string, string> { ["Security.Title"] = "Hesap güvenliği", ["Security.NotOnThisApp"] = "x" });
+
+        ui.T("Security.Title").Should().Be("Hesap güvenliği");
+        ui.T("Security.NotOnThisApp").Should().Be("Security.NotOnThisApp", "only the keys this app shows are taken");
+    }
+
+    [Fact]
     public void Another_cultures_answer_and_a_blank_value_do_not_replace_the_text()
     {
         var ui = Ui();

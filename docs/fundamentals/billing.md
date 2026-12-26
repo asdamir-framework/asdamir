@@ -31,7 +31,8 @@ Billing is provider-agnostic behind `IPaymentProvider`. Two rails ship in `Asdam
 - **Paddle — Merchant of Record (default).** Card / Apple Pay / Google Pay via Paddle's hosted checkout.
   Paddle is the **Merchant of Record**, so tax/VAT and invoicing are handled by Paddle (pass-through — the
   framework is not in the money path). Each tenant connects its **own** Paddle account; checkout redirects to
-  that tenant's Paddle hosted page. Webhooks are **signature-verified** before any subscription state changes.
+  that tenant's Paddle hosted page. Webhooks are **signature-verified** before any subscription state changes, and a
+  body over 1 MB is refused (`413`) before it is read.
 - **Crypto — default-off.** A crypto rail exists behind the same `IPaymentProvider` contract but ships
   **disabled** (`Payment:Crypto:Enabled=false`) and is not Merchant-of-Record. Keep it off unless your
   finance/legal setup explicitly allows it.

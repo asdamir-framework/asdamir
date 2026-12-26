@@ -99,6 +99,35 @@ inherited those same strings. `AsdamirVault_137` completes 080; the scoping is c
 
 The framework's error-translation fallbacks cover `tr`, `en` and `ru`; add cultures by seeding their rows in the localization store.
 
+## The time zone of what is shown
+
+Times are stored in UTC and shown in one zone per application, set with `Display:TimeZoneId` (an IANA id such as
+`Europe/Berlin`; it works on Windows and Linux alike, and so does a Windows id) in the UI host's `appsettings.json`. A
+generated app's file is written with `Europe/Istanbul`; **without the setting the zone is UTC**:
+
+```csharp
+// Program.cs, after builder.Build()
+DisplayTime.Configure(app.Configuration[DisplayTime.ConfigurationKey], app.Logger);
+```
+
+```razor
+@using Asdamir.Web.Localization
+<td>@row.CreatedUtc.ToDisplayTime().ToString("dd.MM.yyyy HH:mm")</td>
+```
+
+Do not use `ToLocalTime()` in a page: it is the zone of the machine the server runs on, and a container runs in UTC.
+An id the machine does not know is a warning in the log at start, and the zone is UTC. The zone is the application's, not
+each user's.
+
+- **Say which zone it is.** `<AsdamirTimeZoneNote />` writes `Times: Europe/Berlin (UTC+01:00)` (key `TimeZone.Note`);
+  `<AsdamirPageBar ShowTimeZone="true" …>` puts it in the page's header.
+- **A grid column over a time** sets `IsInstant = true`: the cell, the search, the copy and the exported file hold the time
+  in the zone, and the file's header names it.
+- **A date filter** sends the day's own limits: `DisplayTime.StartOfDayUtc(from)` and, exclusive,
+  `DisplayTime.StartOfDayUtc(to.AddDays(1))` — right also on the day the clock changes.
+- **A business date** (an invoice date, a birthday) has no zone and is not converted.
+- **A file your API writes** is the API's to label: it does not know the UI host's setting.
+
 ## See also
 
 - [Error Handling](error-handling.md) — localized error messages share the same translation pipeline

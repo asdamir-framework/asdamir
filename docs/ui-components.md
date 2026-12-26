@@ -369,6 +369,21 @@ new() { Title = L["Field.Run.File"], Value = r => r.FileName,
   inside `<code>`. `wrap` breaks only at spaces. Keep numbers, dates and status
   words unwrapped.
 
+### A column of times (`AsdamirGridColumn.IsInstant`)
+
+```razor
+new() { Title = L["Field.Run.Started"], Value = r => r.StartedUtc, IsInstant = true, Sortable = true },
+```
+
+`Value` stays the UTC time as stored. The cell and the search show it in the application's zone
+([the setting](fundamentals/localization.md#the-time-zone-of-what-is-shown)) as `InstantFormat` says
+(`dd.MM.yyyy HH:mm:ss` when not set); CSV, Excel, PDF, copy and print hold the same time under the header
+`Started (Europe/Berlin)`. A `Template` or `Display` still decides how the cell looks. Leave `IsInstant` off for a business
+date. A file written by an `ExportProvider` is the API's and is not touched.
+
+`<AsdamirPageBar ShowTimeZone="true" …>` or `<AsdamirTimeZoneNote />` tells the reader which zone the page's times are in
+(`TimeZone.Note`, `Times: {0}`).
+
 ### A grid over an API result (`AsdamirGrid` server mode, Web 2.14.0; copy and print, Web 2.15.0)
 
 `Items` holds every row in memory. For a list read from an API page by page, give the grid an
@@ -670,7 +685,10 @@ Things to know:
 
 ### CSV export and formula injection
 
-CSV produced by `IExportService` (and the grid's CSV download) neutralises cells a spreadsheet would evaluate as a formula: a **text** cell starting with `=`, `+`, `-`, `@`, TAB or CR is prefixed with a single quote (`'`), which makes Excel, LibreOffice and Google Sheets treat it as text. Two things are deliberately left alone: typed numeric values, and text made up only of an optional sign, digits, `.`/`,` separators and spaces (`-12.50`, `+90 532 123 45 67`) — prefixing those would deface every negative amount and phone number in an export.
+CSV produced by `IExportService` (and the grid's CSV download) neutralises cells a spreadsheet would evaluate as a formula: a **text** cell starting with `=`, `+`, `-`, `@` (or their full-width forms `＝＋－＠`), TAB, CR or LF is prefixed with a single quote (`'`), which makes Excel, LibreOffice and Google Sheets treat it as text. Two things are deliberately left alone: typed numeric values, and text made up only of an optional sign, digits, `.`/`,` separators and spaces (`-12.50`, `+90 532 123 45 67`) — prefixing those would deface every negative amount and phone number in an export.
+
+The grid's **Copy** follows the same rule (Asdamir.Web after 2.22.2): what is copied is pasted into a spreadsheet, so a
+text that would run as a formula gets the `'`, and a line break or TAB inside a cell becomes a space.
 
 ## Framework UI Components (FluentUI-isolation inputs)
 

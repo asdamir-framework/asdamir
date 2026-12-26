@@ -1,0 +1,465 @@
+-- Separation of duties of a FREE-MODE app, for ORACLE: permissions one person may not hold together.
+--
+-- What the SQL Server form does (see it in the templates, or docs/fundamentals/authorization.md): an app declares
+-- named rules with two sides; one person may not hold a permission of both - except the 'Admin' role and whoever
+-- holds it, who do everything in the app. The app's own migration declares them:
+--
+--   BEGIN SeparationRule_Declare(N'maker-checker', N'Who proposes never approves',
+--           TO_NCLOB('["order.propose"]'), TO_NCLOB('["order.approve"]')); END;
+--   /
+--
+-- The triggers are compound triggers (the question is asked after the statement) and Separation_Lock holds the
+-- rule rows (FOR UPDATE) to the end of the caller's transaction. A refusal is ORA-20303. Idempotent.
+SET DEFINE OFF
+
+CREATE TABLE IF NOT EXISTS SeparationRules (
+  Code          NVARCHAR2(80)  NOT NULL,
+  Description   NVARCHAR2(400) NOT NULL,
+  DeclaredAtUtc TIMESTAMP(0)   DEFAULT SYS_EXTRACT_UTC(SYSTIMESTAMP) NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS PK_SeparationRules ON SeparationRules (NLSSORT(Code, 'NLS_SORT=BINARY_CI'));
+
+-- The key leaves the side out on purpose: a permission is on ONE side of a rule.
+CREATE TABLE IF NOT EXISTS SeparationRulePermissions (
+  RuleCode       NVARCHAR2(80)  NOT NULL,
+  PermissionCode NVARCHAR2(100) NOT NULL,
+  Side           NVARCHAR2(1)   NOT NULL,
+  CONSTRAINT CK_SeparationRulePermissions_Side CHECK (Side IN (N'A', N'B'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS PK_SeparationRulePermissions ON SeparationRulePermissions
+  (NLSSORT(RuleCode, 'NLS_SORT=BINARY_CI'), NLSSORT(PermissionCode, 'NLS_SORT=BINARY_CI'));
+
+-- Which side of which rule each role grants. Not Admin: the app's own administrator does everything in the app.
+CREATE OR REPLACE VIEW SeparationDuties AS
+SELECT r.Id AS RoleId, r.Name AS RoleCode, r.IsActive AS RoleIsActive,
+       d.RuleCode, d.Side, p.Id AS PermissionId, p.Name AS PermissionCode
+  FROM SeparationRulePermissions d
+  JOIN Permissions p      ON p.Name = d.PermissionCode
+  JOIN RolePermissions rp ON rp.PermissionId = p.Id
+  JOIN Roles r            ON r.Id = rp.RoleId
+ WHERE r.Name <> N'Admin';
+
+-- Who the rules do not apply to: whoever holds the app's Admin role, in force. A passive role exempts nobody.
+CREATE OR REPLACE VIEW SeparationExempt AS
+SELECT u.UserId
+  FROM UserRoles u
+  JOIN Roles r ON r.Id = u.RoleId
+ WHERE r.IsActive = 1 AND r.Name = N'Admin';
+
+-- One change of the roles at a time, from here to the end of the caller's transaction - only when there is a
+-- rule. Taken BEFORE the first write.
+CREATE OR REPLACE PROCEDURE Separation_Lock AS
+BEGIN
+  FOR held IN (SELECT Code FROM SeparationRules ORDER BY Code FOR UPDATE WAIT 15) LOOP
+    NULL;   -- reading the rows is what takes them
+  END LOOP;
+EXCEPTION WHEN OTHERS THEN
+  IF SQLCODE = -30006 THEN   -- somebody else kept the rows for the whole wait
+    RAISE_APPLICATION_ERROR(-20304, 'separation.busy: another change of the roles did not finish in time.');
+  END IF;
+  RAISE;
+END;
+/
+
+-- A role given to a person.
+CREATE OR REPLACE TRIGGER TR_UserRoles_Separation
+FOR INSERT OR UPDATE ON UserRoles
+COMPOUND TRIGGER
+  TYPE t_row IS RECORD (UserId NUMBER(10), RoleId NUMBER(10));
+  TYPE t_rows IS TABLE OF t_row INDEX BY PLS_INTEGER;
+  v_given t_rows;
+
+  AFTER EACH ROW IS
+    v_i PLS_INTEGER;
+  BEGIN
+    IF INSERTING OR :OLD.UserId <> :NEW.UserId OR :OLD.RoleId <> :NEW.RoleId THEN
+      v_i := v_given.COUNT + 1;
+      v_given(v_i).UserId := :NEW.UserId;
+      v_given(v_i).RoleId := :NEW.RoleId;
+    END IF;
+  END AFTER EACH ROW;
+
+  AFTER STATEMENT IS
+  BEGIN
+    FOR i IN 1 .. v_given.COUNT LOOP
+      Separation_Lock;
+      FOR c IN (
+        SELECT g.RuleCode, g.PermissionCode AS GivenCode, g.RoleCode AS GivenRole, h.PermissionCode AS OtherCode, h.RoleCode AS OtherRole
+          FROM SeparationDuties g
+          JOIN UserRoles o        ON o.UserId = v_given(i).UserId
+          JOIN SeparationDuties h ON h.RoleId = o.RoleId AND h.RoleIsActive = 1 AND h.RuleCode = g.RuleCode AND h.Side <> g.Side
+         WHERE g.RoleId = v_given(i).RoleId AND g.RoleIsActive = 1
+           AND NOT EXISTS (SELECT 1 FROM SeparationExempt e WHERE e.UserId = v_given(i).UserId)
+         ORDER BY g.RuleCode, g.PermissionCode, h.PermissionCode
+         FETCH FIRST 1 ROWS ONLY) LOOP
+        RAISE_APPLICATION_ERROR(-20303, SUBSTR('separation.conflict [' || c.RuleCode || ']: user ' || v_given(i).UserId || ' would hold ' || c.GivenCode || ' (' || c.GivenRole || ') and ' || c.OtherCode || ' (' || c.OtherRole || ')', 1, 2000));
+      END LOOP;
+    END LOOP;
+  END AFTER STATEMENT;
+END TR_UserRoles_Separation;
+/
+
+-- A permission added to a role.
+CREATE OR REPLACE TRIGGER TR_RolePermissions_Separation
+FOR INSERT OR UPDATE ON RolePermissions
+COMPOUND TRIGGER
+  TYPE t_row IS RECORD (RoleId NUMBER(10), PermissionId NUMBER(10));
+  TYPE t_rows IS TABLE OF t_row INDEX BY PLS_INTEGER;
+  v_given t_rows;
+  v_n     NUMBER;
+
+  AFTER EACH ROW IS
+    v_i PLS_INTEGER;
+  BEGIN
+    IF INSERTING OR :OLD.RoleId <> :NEW.RoleId OR :OLD.PermissionId <> :NEW.PermissionId THEN
+      v_i := v_given.COUNT + 1;
+      v_given(v_i).RoleId := :NEW.RoleId;
+      v_given(v_i).PermissionId := :NEW.PermissionId;
+    END IF;
+  END AFTER EACH ROW;
+
+  AFTER STATEMENT IS
+  BEGIN
+    FOR i IN 1 .. v_given.COUNT LOOP
+      -- Only a permission a rule names is asked about (and only then is the lock taken).
+      SELECT COUNT(*) INTO v_n FROM SeparationDuties g
+       WHERE g.RoleId = v_given(i).RoleId AND g.PermissionId = v_given(i).PermissionId;
+      IF v_n = 0 THEN CONTINUE; END IF;
+      Separation_Lock;
+      -- The role itself has both sides, whether or not anybody holds it, active or passive.
+      FOR c IN (
+        SELECT g.RuleCode, g.PermissionCode AS GivenCode, g.RoleCode AS GivenRole, h.PermissionCode AS OtherCode, h.RoleCode AS OtherRole
+          FROM SeparationDuties g
+          JOIN SeparationDuties h ON h.RoleId = g.RoleId AND h.RuleCode = g.RuleCode AND h.Side <> g.Side
+         WHERE g.RoleId = v_given(i).RoleId AND g.PermissionId = v_given(i).PermissionId
+         ORDER BY g.RuleCode, g.RoleCode, g.PermissionCode, h.PermissionCode
+         FETCH FIRST 1 ROWS ONLY) LOOP
+        RAISE_APPLICATION_ERROR(-20303, SUBSTR('separation.conflict [' || c.RuleCode || ']: role ' || c.GivenRole || ' would hold ' || c.GivenCode || ' (' || c.GivenRole || ') and ' || c.OtherCode || ' (' || c.OtherRole || ')', 1, 2000));
+      END LOOP;
+      -- A person who holds the role and has the rule's other side, through this role or another.
+      FOR c IN (
+        SELECT g.RuleCode, g.PermissionCode AS GivenCode, g.RoleCode AS GivenRole, h.PermissionCode AS OtherCode, h.RoleCode AS OtherRole, u.UserId
+          FROM SeparationDuties g
+          JOIN UserRoles u        ON u.RoleId = g.RoleId
+          JOIN UserRoles o        ON o.UserId = u.UserId
+          JOIN SeparationDuties h ON h.RoleId = o.RoleId AND h.RoleIsActive = 1 AND h.RuleCode = g.RuleCode AND h.Side <> g.Side
+         WHERE g.RoleId = v_given(i).RoleId AND g.PermissionId = v_given(i).PermissionId AND g.RoleIsActive = 1
+           AND NOT EXISTS (SELECT 1 FROM SeparationExempt e WHERE e.UserId = u.UserId)
+         ORDER BY g.RuleCode, u.UserId, g.PermissionCode, h.PermissionCode
+         FETCH FIRST 1 ROWS ONLY) LOOP
+        RAISE_APPLICATION_ERROR(-20303, SUBSTR('separation.conflict [' || c.RuleCode || ']: user ' || c.UserId || ' would hold ' || c.GivenCode || ' (' || c.GivenRole || ') and ' || c.OtherCode || ' (' || c.OtherRole || ')', 1, 2000));
+      END LOOP;
+    END LOOP;
+  END AFTER STATEMENT;
+END TR_RolePermissions_Separation;
+/
+
+-- A role made active again.
+CREATE OR REPLACE TRIGGER TR_Roles_Separation
+FOR UPDATE ON Roles
+COMPOUND TRIGGER
+  TYPE t_row IS RECORD (RoleId NUMBER(10));
+  TYPE t_rows IS TABLE OF t_row INDEX BY PLS_INTEGER;
+  v_given t_rows;
+
+  AFTER EACH ROW IS
+    v_i PLS_INTEGER;
+  BEGIN
+    IF :NEW.IsActive = 1 AND :OLD.IsActive = 0 THEN
+      v_i := v_given.COUNT + 1;
+      v_given(v_i).RoleId := :NEW.Id;
+    END IF;
+  END AFTER EACH ROW;
+
+  AFTER STATEMENT IS
+  BEGIN
+    FOR i IN 1 .. v_given.COUNT LOOP
+      Separation_Lock;
+      FOR c IN (
+        SELECT g.RuleCode, g.PermissionCode AS GivenCode, g.RoleCode AS GivenRole, h.PermissionCode AS OtherCode, h.RoleCode AS OtherRole, u.UserId
+          FROM SeparationDuties g
+          JOIN UserRoles u        ON u.RoleId = g.RoleId
+          JOIN UserRoles o        ON o.UserId = u.UserId
+          JOIN SeparationDuties h ON h.RoleId = o.RoleId AND h.RoleIsActive = 1 AND h.RuleCode = g.RuleCode AND h.Side <> g.Side
+         WHERE g.RoleId = v_given(i).RoleId AND g.RoleIsActive = 1
+           AND NOT EXISTS (SELECT 1 FROM SeparationExempt e WHERE e.UserId = u.UserId)
+         ORDER BY g.RuleCode, u.UserId, g.PermissionCode, h.PermissionCode
+         FETCH FIRST 1 ROWS ONLY) LOOP
+        RAISE_APPLICATION_ERROR(-20303, SUBSTR('separation.conflict [' || c.RuleCode || ']: user ' || c.UserId || ' would hold ' || c.GivenCode || ' (' || c.GivenRole || ') and ' || c.OtherCode || ' (' || c.OtherRole || ')', 1, 2000));
+      END LOOP;
+    END LOOP;
+  END AFTER STATEMENT;
+END TR_Roles_Separation;
+/
+
+-- A permission renamed to a code a rule names: every role that has it is given that code.
+CREATE OR REPLACE TRIGGER TR_Permissions_Separation
+FOR UPDATE OF Name ON Permissions
+COMPOUND TRIGGER
+  TYPE t_row IS RECORD (PermissionId NUMBER(10));
+  TYPE t_rows IS TABLE OF t_row INDEX BY PLS_INTEGER;
+  v_given t_rows;
+
+  AFTER EACH ROW IS
+    v_i PLS_INTEGER;
+  BEGIN
+    IF :OLD.Name <> :NEW.Name THEN
+      v_i := v_given.COUNT + 1;
+      v_given(v_i).PermissionId := :NEW.Id;
+    END IF;
+  END AFTER EACH ROW;
+
+  AFTER STATEMENT IS
+  BEGIN
+    FOR i IN 1 .. v_given.COUNT LOOP
+      Separation_Lock;
+      FOR c IN (
+        SELECT g.RuleCode, g.PermissionCode AS GivenCode, g.RoleCode AS GivenRole, h.PermissionCode AS OtherCode, h.RoleCode AS OtherRole
+          FROM SeparationDuties g
+          JOIN SeparationDuties h ON h.RoleId = g.RoleId AND h.RuleCode = g.RuleCode AND h.Side <> g.Side
+         WHERE g.PermissionId = v_given(i).PermissionId
+         ORDER BY g.RuleCode, g.RoleCode, g.PermissionCode, h.PermissionCode
+         FETCH FIRST 1 ROWS ONLY) LOOP
+        RAISE_APPLICATION_ERROR(-20303, SUBSTR('separation.conflict [' || c.RuleCode || ']: role ' || c.GivenRole || ' would hold ' || c.GivenCode || ' (' || c.GivenRole || ') and ' || c.OtherCode || ' (' || c.OtherRole || ')', 1, 2000));
+      END LOOP;
+      FOR c IN (
+        SELECT g.RuleCode, g.PermissionCode AS GivenCode, g.RoleCode AS GivenRole, h.PermissionCode AS OtherCode, h.RoleCode AS OtherRole, u.UserId
+          FROM SeparationDuties g
+          JOIN UserRoles u        ON u.RoleId = g.RoleId
+          JOIN UserRoles o        ON o.UserId = u.UserId
+          JOIN SeparationDuties h ON h.RoleId = o.RoleId AND h.RoleIsActive = 1 AND h.RuleCode = g.RuleCode AND h.Side <> g.Side
+         WHERE g.PermissionId = v_given(i).PermissionId AND g.RoleIsActive = 1
+           AND NOT EXISTS (SELECT 1 FROM SeparationExempt e WHERE e.UserId = u.UserId)
+         ORDER BY g.RuleCode, u.UserId, g.PermissionCode, h.PermissionCode
+         FETCH FIRST 1 ROWS ONLY) LOOP
+        RAISE_APPLICATION_ERROR(-20303, SUBSTR('separation.conflict [' || c.RuleCode || ']: user ' || c.UserId || ' would hold ' || c.GivenCode || ' (' || c.GivenRole || ') and ' || c.OtherCode || ' (' || c.OtherRole || ')', 1, 2000));
+      END LOOP;
+    END LOOP;
+  END AFTER STATEMENT;
+END TR_Permissions_Separation;
+/
+
+-- =====================================================================================================
+-- The rules: declared by the app's own migration, read by its Roles page.
+-- =====================================================================================================
+
+-- What the app declares: code, a sentence, both sides.
+CREATE OR REPLACE PROCEDURE SeparationRule_List (p_result OUT SYS_REFCURSOR) AS
+BEGIN
+  OPEN p_result FOR
+    SELECT r.Code AS RuleCode, r.Description, p.Side, p.PermissionCode
+      FROM SeparationRules r
+      JOIN SeparationRulePermissions p ON p.RuleCode = r.Code
+     ORDER BY r.Code, p.Side, p.PermissionCode;
+END;
+/
+
+-- Who and what breaks a rule now: a line for each permission held of either side, by a person ('user') or
+-- granted by one role ('role').
+CREATE OR REPLACE PROCEDURE Separation_ListViolations (p_result OUT SYS_REFCURSOR) AS
+BEGIN
+  OPEN p_result FOR
+    SELECT d.RuleCode, N'role' AS HolderKind, d.RoleCode AS Holder, d.Side, d.PermissionCode, d.RoleCode
+      FROM SeparationDuties d
+     WHERE EXISTS (SELECT 1 FROM SeparationDuties o
+                    WHERE o.RoleId = d.RoleId AND o.RuleCode = d.RuleCode AND o.Side <> d.Side)
+    UNION ALL
+    SELECT d.RuleCode, N'user', x.Email, d.Side, d.PermissionCode, d.RoleCode
+      FROM UserRoles u
+      JOIN Users x            ON x.Id = u.UserId
+      JOIN SeparationDuties d ON d.RoleId = u.RoleId AND d.RoleIsActive = 1
+     WHERE EXISTS (SELECT 1 FROM UserRoles v
+                     JOIN SeparationDuties o ON o.RoleId = v.RoleId AND o.RoleIsActive = 1
+                    WHERE v.UserId = u.UserId
+                      AND o.RuleCode = d.RuleCode AND o.Side <> d.Side)
+       AND NOT EXISTS (SELECT 1 FROM SeparationExempt e WHERE e.UserId = u.UserId)
+     ORDER BY 1, 2, 3, 4, 5, 6;
+END;
+/
+
+-- Declares a rule, or restates it. The sides are JSON lists of permission codes. Refused: no code, a side with
+-- no permission, a permission on both sides. Prints a permission the app does not have (a rule about a code
+-- nobody can be given is no rule) and everything that breaks the rule already; changes none of it.
+CREATE OR REPLACE PROCEDURE SeparationRule_Declare (
+  p_code        IN NVARCHAR2,
+  p_description IN NVARCHAR2,
+  p_sideAJson   IN NCLOB,
+  p_sideBJson   IN NCLOB) AS
+  v_a      NUMBER;
+  v_b      NUMBER;
+  v_both   NUMBER;
+  v_broken SYS_REFCURSOR;
+  v_rule   NVARCHAR2(80);
+  v_kind   NVARCHAR2(10);
+  v_holder NVARCHAR2(256);
+  v_side   NVARCHAR2(1);
+  v_perm   NVARCHAR2(100);
+  v_role   NVARCHAR2(100);
+  v_any    BOOLEAN := FALSE;
+BEGIN
+  IF p_code IS NULL OR REGEXP_LIKE(p_code, '[^a-zA-Z0-9._-]') THEN
+    RAISE_APPLICATION_ERROR(-20305, 'separation.rule_invalid: a rule''s code is letters, digits, dot, dash and underscore.');
+  END IF;
+  SELECT COUNT(TRIM(Code)) INTO v_a FROM JSON_TABLE(TO_CLOB(p_sideAJson), '$[*]' COLUMNS (Code VARCHAR2(400) PATH '$'));
+  SELECT COUNT(TRIM(Code)) INTO v_b FROM JSON_TABLE(TO_CLOB(p_sideBJson), '$[*]' COLUMNS (Code VARCHAR2(400) PATH '$'));
+  IF v_a = 0 OR v_b = 0 THEN
+    RAISE_APPLICATION_ERROR(-20305, 'separation.rule_invalid: both sides of a rule name at least one permission.');
+  END IF;
+  SELECT COUNT(*) INTO v_both
+    FROM JSON_TABLE(TO_CLOB(p_sideAJson), '$[*]' COLUMNS (Code VARCHAR2(400) PATH '$')) a
+    JOIN JSON_TABLE(TO_CLOB(p_sideBJson), '$[*]' COLUMNS (Code VARCHAR2(400) PATH '$')) b ON TRIM(a.Code) = TRIM(b.Code);
+  IF v_both > 0 THEN
+    RAISE_APPLICATION_ERROR(-20305, 'separation.rule_invalid: a permission cannot be on both sides of a rule.');
+  END IF;
+
+  Separation_Lock;
+  UPDATE SeparationRules SET Description = p_description WHERE Code = p_code;
+  IF SQL%ROWCOUNT = 0 THEN
+    INSERT INTO SeparationRules (Code, Description) VALUES (p_code, p_description);
+  END IF;
+  DELETE FROM SeparationRulePermissions WHERE RuleCode = p_code;
+  INSERT INTO SeparationRulePermissions (RuleCode, PermissionCode, Side)
+  SELECT p_code, MIN(TRIM(Code)), N'A'
+    FROM JSON_TABLE(TO_CLOB(p_sideAJson), '$[*]' COLUMNS (Code VARCHAR2(400) PATH '$')) WHERE TRIM(Code) IS NOT NULL
+   GROUP BY NLSSORT(TRIM(Code), 'NLS_SORT=BINARY_CI');
+  INSERT INTO SeparationRulePermissions (RuleCode, PermissionCode, Side)
+  SELECT p_code, MIN(TRIM(Code)), N'B'
+    FROM JSON_TABLE(TO_CLOB(p_sideBJson), '$[*]' COLUMNS (Code VARCHAR2(400) PATH '$')) WHERE TRIM(Code) IS NOT NULL
+   GROUP BY NLSSORT(TRIM(Code), 'NLS_SORT=BINARY_CI');
+
+  FOR s IN (SELECT d.PermissionCode FROM SeparationRulePermissions d
+             WHERE d.RuleCode = p_code
+               AND NOT EXISTS (SELECT 1 FROM Permissions p WHERE p.Name = d.PermissionCode)
+             ORDER BY d.PermissionCode) LOOP
+    DBMS_OUTPUT.PUT_LINE('WARNING: rule ''' || p_code || ''' names ''' || s.PermissionCode || ''', which is not a permission of this app.');
+  END LOOP;
+
+  Separation_ListViolations(v_broken);
+  LOOP
+    FETCH v_broken INTO v_rule, v_kind, v_holder, v_side, v_perm, v_role;
+    EXIT WHEN v_broken%NOTFOUND;
+    IF v_rule = p_code THEN
+      v_any := TRUE;
+      DBMS_OUTPUT.PUT_LINE('ALREADY BREAKS rule ''' || p_code || ''': ' || v_kind || ' ' || v_holder || ' has ' || v_perm
+        || ' (side ' || v_side || ', role ' || v_role || ').');
+    END IF;
+  END LOOP;
+  CLOSE v_broken;
+  IF v_any THEN
+    DBMS_OUTPUT.PUT_LINE('Nothing was taken away: these stay until the app''s administrator changes them. New ones are refused.');
+  END IF;
+END;
+/
+
+-- Takes a rule back. 1 = it was there.
+CREATE OR REPLACE PROCEDURE SeparationRule_Remove (p_code IN NVARCHAR2, p_result OUT SYS_REFCURSOR) AS
+  v_rows NUMBER;
+BEGIN
+  DELETE FROM SeparationRulePermissions WHERE RuleCode = p_code;
+  DELETE FROM SeparationRules WHERE Code = p_code;
+  v_rows := SQL%ROWCOUNT;
+  OPEN p_result FOR SELECT v_rows AS Affected FROM dual;
+END;
+/
+
+-- The writers of the Users and Roles pages, restated: each takes Separation_Lock before its first write.
+CREATE OR REPLACE PROCEDURE AppAdmin_UserRole_Set (
+  p_userId   IN NUMBER,
+  p_roleName IN NVARCHAR2,
+  p_granted  IN NUMBER,
+  p_result   OUT SYS_REFCURSOR) AS
+  v_roleId NUMBER(10);
+  v_n      NUMBER;
+  v_done   NUMBER := 0;
+BEGIN
+  Separation_Lock;
+  SELECT MIN(Id) INTO v_roleId FROM Roles WHERE Name = p_roleName;
+  SELECT COUNT(*) INTO v_n FROM Users WHERE Id = p_userId;
+  IF v_roleId IS NOT NULL AND v_n > 0 THEN
+    IF p_granted = 1 THEN
+      INSERT INTO UserRoles (UserId, RoleId)
+      SELECT p_userId, v_roleId FROM dual
+       WHERE NOT EXISTS (SELECT 1 FROM UserRoles WHERE UserId = p_userId AND RoleId = v_roleId);
+    ELSE
+      DELETE FROM UserRoles WHERE UserId = p_userId AND RoleId = v_roleId;
+    END IF;
+    v_done := 1;
+  END IF;
+  OPEN p_result FOR SELECT v_done AS Done FROM dual;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE AppAdmin_Role_Create (
+  p_name        IN NVARCHAR2,
+  p_description IN NVARCHAR2 DEFAULT NULL,
+  p_result      OUT SYS_REFCURSOR) AS
+  v_id NUMBER(10) := 0;
+  v_n  NUMBER;
+BEGIN
+  Separation_Lock;
+  SELECT COUNT(*) INTO v_n FROM Roles WHERE Name = p_name;
+  IF v_n = 0 THEN
+    BEGIN
+      INSERT INTO Roles (Name, Description) VALUES (p_name, p_description) RETURNING Id INTO v_id;
+    EXCEPTION
+      WHEN DUP_VAL_ON_INDEX THEN v_id := 0;
+    END;
+  END IF;
+  OPEN p_result FOR SELECT v_id AS Id FROM dual;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE AppAdmin_Role_Update (
+  p_roleId      IN NUMBER,
+  p_description IN NVARCHAR2 DEFAULT NULL,
+  p_result      OUT SYS_REFCURSOR) AS
+  v_rows NUMBER;
+BEGIN
+  Separation_Lock;
+  UPDATE Roles SET Description = p_description WHERE Id = p_roleId;
+  v_rows := SQL%ROWCOUNT;
+  OPEN p_result FOR SELECT v_rows AS Affected FROM dual;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE AppAdmin_Role_SetActive (
+  p_roleId   IN NUMBER,
+  p_isActive IN NUMBER,
+  p_result   OUT SYS_REFCURSOR) AS
+  v_rows NUMBER;
+BEGIN
+  Separation_Lock;
+  UPDATE Roles SET IsActive = p_isActive WHERE Id = p_roleId;
+  v_rows := SQL%ROWCOUNT;
+  OPEN p_result FOR SELECT v_rows AS Affected FROM dual;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE AppAdmin_RolePermission_Set (
+  p_roleId         IN NUMBER,
+  p_permissionName IN NVARCHAR2,
+  p_granted        IN NUMBER,
+  p_result         OUT SYS_REFCURSOR) AS
+  v_permId NUMBER(10);
+  v_n      NUMBER;
+  v_done   NUMBER := 0;
+BEGIN
+  Separation_Lock;
+  SELECT MIN(Id) INTO v_permId FROM Permissions WHERE Name = p_permissionName;
+  SELECT COUNT(*) INTO v_n FROM Roles WHERE Id = p_roleId;
+  IF v_permId IS NOT NULL AND v_n > 0 THEN
+    IF p_granted = 1 THEN
+      INSERT INTO RolePermissions (RoleId, PermissionId)
+      SELECT p_roleId, v_permId FROM dual
+       WHERE NOT EXISTS (SELECT 1 FROM RolePermissions WHERE RoleId = p_roleId AND PermissionId = v_permId);
+    ELSE
+      DELETE FROM RolePermissions WHERE RoleId = p_roleId AND PermissionId = v_permId;
+    END IF;
+    v_done := 1;
+  END IF;
+  OPEN p_result FOR SELECT v_done AS Done FROM dual;
+END;
+/
+
+-- The Roles page's texts and the refusals' sentences, through LocalizationResource_UpsertValue.
+{{ TextBlocks }}
