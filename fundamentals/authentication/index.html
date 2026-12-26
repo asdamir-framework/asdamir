@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.54.0</strong> is the current release
+      <strong>Asdamir.Tools 2.55.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -822,6 +822,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Per-app login (mobile token flow)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#resetting-a-password-in-a-managed-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resetting a password in a managed app
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2027,6 +2044,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Per-app login (mobile token flow)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#resetting-a-password-in-a-managed-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resetting a password in a managed app
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2482,8 +2516,13 @@ that app, never the admin pool):</p>
 </tr>
 <tr>
 <td><code>gateway/auth/forgot-password</code></td>
-<td><code>api/admin/auth/forgot-password</code></td>
-<td>request a reset link (always 200)</td>
+<td><code>api/admin/auth/app-forgot-password</code></td>
+<td>request a reset link for <strong>this app</strong> (always 200)</td>
+</tr>
+<tr>
+<td><code>gateway/auth/reset-password</code></td>
+<td><code>api/admin/auth/app-reset-password</code></td>
+<td>set the new password with the link's token</td>
 </tr>
 </tbody>
 </table>
@@ -2492,6 +2531,21 @@ that app, never the admin pool):</p>
 (<code>ITokenStore</code>), not a cookie. <code>MobileApiClient</code> stamps the bearer on every call; on a <strong>401</strong> it calls
 <code>gateway/auth/refresh</code> once, retries the request, and — if the refresh also fails — clears the tokens
 and routes to <code>/login</code>. See <a href="../../mobile/">Mobile App</a>.</p>
+<h3 id="resetting-a-password-in-a-managed-app">Resetting a password in a managed app<a class="headerlink" href="#resetting-a-password-in-a-managed-app" title="Permanent link">&para;</a></h3>
+<p>A commercial app's reset mail names <strong>the app</strong> and its link opens <strong>the app's own</strong> page
+(<code>&lt;App:PublicUrl&gt;/reset-password?token=…</code>, generated into the Server) — an app's user is never sent to the
+management console, where they have no account. <code>App:PublicUrl</code> is a setting of the app (App Config; seeded by
+<code>new app</code> with the Server's development address — set it to the app's real address before it sends mail). With
+no usable address <strong>no mail is sent</strong> and nothing is issued; the request still answers 200. The link is good
+once and for an hour, a new request ends the previous link, the new password must meet the app's password
+policy (a refused password does not use the link up), and a successful reset ends every session of the user.
+Only an account that belongs to that app and may sign in to it gets a mail. The app's administrator can send
+the same mail from the Users page, or set a temporary password there.</p>
+<p>A Gateway generated before this release relays <code>forgot-password</code> to the console's endpoint, whose link opens
+the console; it changes with the upgrade (<code>asdamir app doctor</code> lists it).</p>
+<p><strong>Free mode</strong> sends no mail. Its password reset is the administrator's <em>set a temporary password</em> on the
+Users page: the administrator tells the user the password, the user's sessions end, and the user changes it
+after signing in.</p>
 <h2 id="two-factor-authentication-2fa">Two-factor authentication (2FA)<a class="headerlink" href="#two-factor-authentication-2fa" title="Permanent link">&para;</a></h2>
 <p><code>ITwoFactorService</code> issues and verifies a short-lived challenge:</p>
 <ul>

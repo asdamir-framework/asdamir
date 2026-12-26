@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.54.0</strong> is the current release
+      <strong>Asdamir.Tools 2.55.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -756,6 +756,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Permissions &amp; policies">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-policy-per-permission-without-registering-one-permcode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A policy per permission, without registering one (perm:&lt;code&gt;)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -774,6 +791,17 @@
     <span class="md-ellipsis">
       
         Two-tier RBAC (AdminConsole)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#an-app-manages-its-own-users-and-roles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        An app manages its own users and roles
       
     </span>
   </a>
@@ -1787,6 +1815,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Permissions &amp; policies">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-policy-per-permission-without-registering-one-permcode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A policy per permission, without registering one (perm:&lt;code&gt;)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1805,6 +1850,17 @@
     <span class="md-ellipsis">
       
         Two-tier RBAC (AdminConsole)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#an-app-manages-its-own-users-and-roles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        An app manages its own users and roles
       
     </span>
   </a>
@@ -1870,6 +1926,21 @@
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="k">public</span><span class="w"> </span><span class="n">IActionResult</span><span class="w"> </span><span class="nf">List</span><span class="p">()</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">...;</span>
 </code></pre></div>
 <p>Define permissions once and reference them everywhere — this keeps endpoint guards, role definitions and the admin UI in sync.</p>
+<h3 id="a-policy-per-permission-without-registering-one-permcode">A policy per permission, without registering one (<code>perm:&lt;code&gt;</code>)<a class="headerlink" href="#a-policy-per-permission-without-registering-one-permcode" title="Permanent link">&para;</a></h3>
+<p>A signed-in user's token carries one <code>perm</code> claim per permission code their roles grant. To require one, name
+it — on a controller, an action or a page:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddPermissionPolicies</span><span class="p">();</span><span class="w">          </span><span class="c1">// Asdamir.Core 2.16.0+, once per host</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="na">[Authorize(Policy = &quot;perm:orders.view&quot;)]</span><span class="w">           </span><span class="c1">// or PermissionPolicy.For(&quot;orders.view&quot;)</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="k">public</span><span class="w"> </span><span class="k">sealed</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">OrdersController</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">ControllerBase</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="err">…</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>@attribute [Authorize(Policy = &quot;perm:orders.view&quot;)]
+</code></pre></div>
+<p><code>perm:&lt;code&gt;</code> means "signed in, and holds the permission <code>&lt;code&gt;</code>"; nothing is registered per permission. A
+policy registered under that very name wins, and <code>perm:</code> with no code is an unknown policy (the request fails
+loudly) — never a policy every signed-in user passes. <code>asdamir new feature</code> writes this on the page and on the
+controller it generates, with the same code its menu entry is seeded with: <strong>a menu entry that is not shown is
+not a refusal</strong> — a user who types the address, or calls the API, is refused by the policy.</p>
 <h2 id="route-authorization-blazor-middleware">Route authorization (Blazor / middleware)<a class="headerlink" href="#route-authorization-blazor-middleware" title="Permanent link">&para;</a></h2>
 <p><code>Asdamir.Web.Security</code> provides route-level authorization so unauthenticated/unauthorized navigation is blocked before a page renders, plus components such as <code>AuthorizeView</code>, <code>AuthenticationGuard</code> and <code>AccessDenied</code>. Authorization decisions are cached (route-normalized — the query string is stripped so high-cardinality URLs don't explode the cache) and can be audited.</p>
 <h2 id="two-tier-rbac-adminconsole">Two-tier RBAC (AdminConsole)<a class="headerlink" href="#two-tier-rbac-adminconsole" title="Permanent link">&para;</a></h2>
@@ -1879,6 +1950,102 @@
 <li><strong>Managed-app RBAC</strong> — each managed app defines its own roles, permissions and role assignments for its end users.</li>
 </ol>
 <p>See <a href="../../ARCHITECTURE/#security-multi-tenancy">Architecture → Security &amp; multi-tenancy</a>.</p>
+<h2 id="an-app-manages-its-own-users-and-roles">An app manages its own users and roles<a class="headerlink" href="#an-app-manages-its-own-users-and-roles" title="Permanent link">&para;</a></h2>
+<p>Authority has two worlds, and they do not overlap. The management console is for the platform's super
+admin and the operators that person appoints. <strong>An app's administrator is fully authorized inside that app and
+has nothing in the console</strong>: every app generated by Tools from this release on has its own <strong>Users</strong> page
+(<code>/users</code>) and <strong>Roles</strong> page (<code>/roles</code>), in both modes.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Permission</th>
+<th>What it opens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Users</td>
+<td><code>users.manage</code></td>
+<td>list, add (with an initial password and roles), edit name and phone, make passive / active, set a temporary password, unlock, end sessions, give and take this app's roles</td>
+</tr>
+<tr>
+<td>Roles</td>
+<td><code>roles.manage</code></td>
+<td>list, create, describe, make passive / active, delete, choose permissions from this app's own catalogue</td>
+</tr>
+</tbody>
+</table>
+<p><code>new app</code> seeds both permissions, grants them to the starter role <code>Admin</code>, and seeds the two menu entries. A user
+without the permission does not see the entry, is refused at the page's address, and gets <code>403</code> from the
+Gateway (<code>gateway/users/*</code>, <code>gateway/roles/*</code>, guarded with <code>perm:users.manage</code> / <code>perm:roles.manage</code>).</p>
+<p><strong>Rules that always hold</strong> (the same in both modes — one implementation, <code>AppAdministrationRules</code> in
+Asdamir.Core; each refusal is a <code>409</code> with a sentence in the user's language):</p>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Key</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nobody makes their own account passive</td>
+<td><code>appadmin.self_passive</code></td>
+</tr>
+<tr>
+<td>Nobody takes a management permission (<code>users.manage</code>, <code>roles.manage</code>) from themselves — by changing their own roles, or by changing, making passive or deleting a role they hold</td>
+<td><code>appadmin.self_demotion</code></td>
+</tr>
+<tr>
+<td>The app always keeps at least one <strong>active</strong> user who holds <strong>both</strong> management permissions through active roles</td>
+<td><code>appadmin.last_admin</code></td>
+</tr>
+<tr>
+<td>The role <code>Admin</code> cannot be deleted or made passive</td>
+<td><code>appadmin.admin_role_protected</code></td>
+</tr>
+<tr>
+<td>The role <code>Admin</code> cannot lose a permission (it may gain one)</td>
+<td><code>appadmin.admin_role_full</code></td>
+</tr>
+<tr>
+<td>A role somebody still holds is not deleted — take it from its holders first, or make it passive</td>
+<td><code>appadmin.role_in_use</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>Admin</code> stays full as the app grows: the seeds <code>new feature</code> and <code>new page</code> write grant each new permission to
+<code>Admin</code> by name. A <strong>passive role</strong> gives its holders nothing (no permission, no menu entry) until it is made
+active again; a <strong>passive user</strong> cannot sign in, and their open sessions end at once.</p>
+<p><strong>What a page can reach.</strong> Only its own app. In a commercial app the app is taken from the caller's validated
+token — never from the request — so a user id of another app or of the console answers <code>404</code>
+(<code>user.not_found</code>), exactly like an id that does not exist. A person whose account belongs to another app or
+to the console and who holds a role in this app is listed (marked as external): this app gives and takes its
+own roles, and nothing else about that account can be changed from here (<code>appadmin.external_account</code>). No
+answer of these endpoints carries a password hash, a token or a reset link.</p>
+<p><strong>Where it is stored and enforced.</strong></p>
+<ul>
+<li><strong>Commercial:</strong> the page calls the app's Gateway, which checks the user's permission and hands the call on,
+  under the user's own token, to the control plane (<code>api/admin/app-admin/users|roles</code>). The control plane
+  checks the permission again from the database, applies the rules and writes the audit entry
+  (<code>appadmin.user.*</code>, <code>appadmin.role.*</code>) under the acting user and the app; the Gateway records only what it
+  refused itself.</li>
+<li><strong>Free:</strong> the Gateway serves the pages from the app's own tables and writes the app's own audit trail
+  (<code>users.*</code>, <code>roles.*</code>). Sessions an administrator ended are remembered in the Gateway's memory: after a
+  restart an access token already issued lives until it expires (<code>Jwt:AccessTokenLifetimeMinutes</code>), while the
+  refresh tokens stay revoked, so such a session cannot be renewed. A token issued in the same second a
+  session was ended is refused as well — the user signs in again.</li>
+</ul>
+<p>In both modes the rules are checked and then written in two steps; two administrators changing the last
+administrator at the same instant are not serialized against each other.</p>
+<blockquote>
+<p><strong>Upgrade note (an app generated before this release).</strong> See
+<a href="../../cli/#app-doctor-what-an-older-app-is-missing"><code>asdamir app doctor</code></a>: it lists the files to copy from a
+freshly generated app. A commercial app additionally applies <code>db/admin-onboarding/seed_app_administration.sql</code>
+to the vault; a free-mode app applies the new <code>…__freemode_app_administration.sql</code> migration to its own
+database.</p>
+</blockquote>
 <h2 id="authorization-audit">Authorization audit<a class="headerlink" href="#authorization-audit" title="Permanent link">&para;</a></h2>
 <p>Authorization decisions (grants and denials) can be written to the audit trail for security review — see <a href="../audit-logging/">Audit Logging</a>.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>

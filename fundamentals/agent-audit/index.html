@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.54.0</strong> is the current release
+      <strong>Asdamir.Tools 2.55.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -2700,6 +2700,11 @@ which turns the second signature into a formality; a longer one lets an approval
 operator's notice period, and it would then attest to authority that no longer exists. Expiry <strong>refuses and
 says so</strong> rather than lapsing quietly — an approval that simply stopped working, with no explanation, reads as
 a broken feature and gets worked around.</p>
+<p><strong>Every refusal names its reason.</strong> Each refusal of the fold endpoints — the proposer deciding or executing
+their own proposal, a proposal already decided, an expired approval, a range that changed since it was
+approved, a range still inside the retention window — answers with a stable <code>errorKey</code> (<code>agentaudit.…</code>) and a
+sentence in the caller's language, and the console shows that sentence beside the proposal list. Several of
+them share the status <code>409</code>, so a client tells them apart by the key, not by the status.</p>
 <p>After a fold the chain still verifies, but the verdict becomes <strong><code>Degraded</code></strong>: the database no longer holds the
 evidence for the folded span, and only the archive can complete the proof.</p>
 <h2 id="per-agent-signatures">Per-agent signatures<a class="headerlink" href="#per-agent-signatures" title="Permanent link">&para;</a></h2>

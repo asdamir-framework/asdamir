@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.54.0</strong> is the current release
+      <strong>Asdamir.Tools 2.55.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -1648,6 +1648,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#asdamir-new-app-the-apps-own-users-and-roles-pages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        asdamir new app: the app's own Users and Roles pages
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#asdamir-new-app-the-servers-health-probes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2460,6 +2471,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#asdamir-new-app-the-apps-own-users-and-roles-pages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        asdamir new app: the app's own Users and Roles pages
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#asdamir-new-app-the-servers-health-probes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2972,17 +2994,17 @@
 <tbody>
 <tr>
 <td><code>Asdamir.Core</code></td>
-<td><code>2.15.0</code></td>
+<td><code>2.16.0</code></td>
 <td>—</td>
 </tr>
 <tr>
 <td><code>Asdamir.Data</code></td>
-<td><code>2.10.1</code></td>
+<td><code>2.11.0</code></td>
 <td>—</td>
 </tr>
 <tr>
 <td><code>Asdamir.Data.Oracle</code></td>
-<td><code>1.0.0</code></td>
+<td><code>1.0.1</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -2992,12 +3014,12 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.54.0</code></td>
+<td><code>2.55.0</code></td>
 <td>—</td>
 </tr>
 <tr>
 <td><code>Asdamir.Web</code></td>
-<td><code>2.22.1</code></td>
+<td><code>2.22.2</code></td>
 <td>—</td>
 </tr>
 </tbody>
@@ -3781,6 +3803,18 @@ a re-create and land on the dashboard with no login.</p>
   console and two apps on <code>localhost</code>, or two apps behind one production host — shared a single session
   cookie, and signing in to one silently signed the user out of the others: the next click landed on the
   login page with no warning. Upgrading an app to the new name signs its users out once.</li>
+<li><strong>A user's own sign-out ends that session's access token (commercial; Tools 2.55.0+, with the Asdamir.Data
+  release published beside it and a control plane with <code>AsdamirVault_276</code>).</strong> Signing out revoked the refresh
+  token and nothing else: the access token the browser held was accepted by the Gateway until it ran out —
+  15 minutes by default. A session now has an id (the token's <code>sid</code> claim); AppManagement lists the app's
+  signed-out sessions in the answer the Gateway already asks for, and the Gateway refuses a token whose
+  session is on it (<code>ISessionCutoffs.IsSessionEnded</code>), within <code>Sessions:CutoffPollSeconds</code>. Only that session
+  ends: the same user's other devices stay signed in. Free mode is unchanged (its sign-out revokes the
+  refresh token; the access token runs out). <strong>An existing app:</strong> in the Gateway's <code>Program.cs</code>, beside the
+  <code>IsEnded(</code> check in <code>OnTokenValidated</code>, add the <code>else if (…IsSessionEnded(…))</code> branch from a freshly
+  generated app, and raise the <code>Asdamir.Data</code> pin; <code>asdamir app doctor</code> lists the missing check, and the
+  generated <code>SessionCutoffTests</code> gained a test for it (copy it with the <code>sessionId</code> parameter of <code>UserToken</code>).
+  Without the change nothing breaks — the app behaves as before.</li>
 <li><strong>A session an operator ends in AppManagement ends in the app within 30 seconds (commercial; Tools 2.10.0+,
   needs Asdamir.Data 2.5.0+ and an up-to-date control plane).</strong> A user token is self-contained: the Gateway
   checks its signature and lifetime, and nothing in it says the session was ended. Until 2.10.0 a user an
@@ -3973,6 +4007,85 @@ your AppManagement. That script is written for the database product the vault ru
 - The app's <strong>own</strong> database is chosen separately, with <a href="#asdamir-new-app-the-apps-own-database-on-oracle-db-oracle"><code>--db</code></a>.
 - Refused before anything is written (exit <code>64</code>): <code>--vault-provider oracle</code> with <code>--mode free</code> (a free-mode app
   has no vault — its own database is chosen with <code>--db</code>); any other value.</p>
+<h3 id="asdamir-new-app-the-apps-own-users-and-roles-pages"><code>asdamir new app</code>: the app's own Users and Roles pages<a class="headerlink" href="#asdamir-new-app-the-apps-own-users-and-roles-pages" title="Permanent link">&para;</a></h3>
+<p>Every generated app — both modes, no option — has a <strong>Users</strong> page (<code>/users</code>, permission <code>users.manage</code>) and a
+<strong>Roles</strong> page (<code>/roles</code>, permission <code>roles.manage</code>), so the app's administrator manages the app's people
+inside the app. The rules they enforce are in
+<a href="../fundamentals/authorization/#an-app-manages-its-own-users-and-roles">Authorization → An app manages its own users and roles</a>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>--mode commercial</code></th>
+<th><code>--mode free</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Server</td>
+<td><code>Components/Pages/Users.razor</code>, <code>Roles.razor</code>, <code>ResetPassword.razor</code></td>
+<td><code>Users.razor</code>, <code>Roles.razor</code></td>
+</tr>
+<tr>
+<td>Gateway</td>
+<td><code>Controllers/AppAdministrationController.cs</code> — relays <code>gateway/users/*</code>, <code>gateway/roles/*</code> to the control plane under the user's token</td>
+<td><code>Auth/AppAdministration.cs</code> — serves them from the app's own tables</td>
+</tr>
+<tr>
+<td>Seed</td>
+<td><code>db/admin-onboarding/seed_app_administration.sql</code>, applied to <strong>the vault</strong> after <code>register_&lt;app&gt;.sql</code></td>
+<td><code>db/migrations/V…__freemode_app_administration.sql</code>, applied to the app's own database with the others</td>
+</tr>
+<tr>
+<td>What the seed holds</td>
+<td>the two permissions and their grant to <code>Admin</code>, the two menu entries, the pages' texts in three languages, the app's <code>App:PublicUrl</code> setting</td>
+<td>the same (no <code>App:PublicUrl</code>), plus <code>Roles.IsActive</code> and the <code>AppAdmin_*</code> procedures</td>
+</tr>
+<tr>
+<td>Password reset</td>
+<td>a mail that names the app and opens the app's <code>/reset-password</code> page; or a temporary password set by the administrator</td>
+<td>a temporary password set by the administrator (no mail)</td>
+</tr>
+<tr>
+<td>Generated tests</td>
+<td><code>tests/&lt;App&gt;.Gateway.Tests/AppAdministrationTests.cs</code></td>
+<td>the same file, against an in-memory repository</td>
+</tr>
+</tbody>
+</table>
+<p>Commercial: <code>asdamir db apply --migrations db/admin-onboarding</code> runs both scripts in order. If you run the
+scripts by hand, run <code>seed_app_administration.sql</code> after <code>register_&lt;app&gt;.sql</code> — without it the app has no
+Users or Roles entry and its reset mail is not sent. Set <code>App:PublicUrl</code> (App Config, under the app) to the
+address users open the app at; it is seeded with the Server's development address.</p>
+<p>On Oracle (<code>--db oracle</code> for a free-mode app, <code>--vault-provider oracle</code> for a commercial one) the same files
+are written in their Oracle form.</p>
+<p><strong>An existing app (upgrade note).</strong> Run <code>asdamir app doctor</code>, then:</p>
+<ol>
+<li>Copy from a freshly generated app of the same name and mode the files doctor lists as missing — Server:
+   <code>Components/Pages/Users.razor</code>, <code>Users.razor.css</code>, <code>Roles.razor</code>, <code>Roles.razor.css</code> (commercial also
+   <code>ResetPassword.razor</code>, <code>ResetPassword.razor.css</code>), and <code>Components/Pages/NotFound.razor</code>, which the
+   <code>UseStatusCodePagesWithReExecute</code> line doctor lists for the Server's <code>Program.cs</code> needs; Gateway: <code>Controllers/AppAdministrationController.cs</code>
+   (commercial) or <code>Auth/AppAdministration.cs</code> (free); the test file <code>AppAdministrationTests.cs</code>.</li>
+<li>Replace the files doctor lists as different: the Gateway's <code>Audit/</code> files (commercial: a relayed change is
+   recorded once, by the control plane) and the test project's <code>SmokeFactory.cs</code>.</li>
+<li><strong>Free mode:</strong> add to the Gateway's <code>Program.cs</code> the two lines doctor lists
+   (<code>AddSingleton&lt;…AppAdminSessions&gt;()</code> and the <code>IsEnded(</code> check in <code>OnTokenValidated</code>), copy the new
+   <code>…__freemode_app_administration.sql</code> migration into <code>db/migrations</code> and run <code>asdamir db apply</code>.
+   <strong>Commercial:</strong> in the Gateway's <code>AuthController</code> point <code>forgot-password</code> at <code>app-forgot-password</code> and add
+   the <code>reset-password</code> action with its request record (doctor lists both values; copy them from the fresh
+   app). Then copy <code>db/admin-onboarding/seed_app_administration.sql</code> and apply it to the vault — <strong>doctor does
+   not compare that folder, so this step is on you</strong>: without it the pages exist and nobody holds their
+   permissions.</li>
+<li><strong>Twelve texts the new pages use are not in an app generated before 2.55.0.</strong> Before you apply the script of
+   step 3, copy into its list of texts the lines from <code>App.Shell.DarkMode</code> to <code>App.Login.TooMany</code> of the fresh
+   app's <code>db/admin-onboarding/register_&lt;app&gt;.sql</code> (commercial) or <code>db/migrations/V…__freemode_management_seed.sql</code>
+   (free). Do not run the fresh <code>register_&lt;app&gt;.sql</code> itself: it writes every shell text again, over the ones you
+   translated. <code>asdamir audit localization --path src --path db</code> is clean when nothing is missing.</li>
+<li><code>./restart-&lt;app&gt;.sh</code> (texts and menus are read at start), sign in as the administrator: Users and Roles
+   are in the menu.</li>
+</ol>
+<p>The control plane must be on the release that carries <code>AsdamirVault_281</code> for a commercial app's pages to
+work; an older one has no such endpoints and the pages show an error.</p>
 <h3 id="asdamir-new-app-the-servers-health-probes"><code>asdamir new app</code>: the Server's health probes<a class="headerlink" href="#asdamir-new-app-the-servers-health-probes" title="Permanent link">&para;</a></h3>
 <p>The generated Server answers three anonymous probes. <code>/health</code> and <code>/health/live</code> answer 200 as soon as the
 process is up. <code>/health/ready</code> answers 200 once the Server has read its texts from the Gateway (Tools 2.38.0);
@@ -4160,7 +4273,7 @@ hand. It locates the app from the nearest <code>.sln</code> and routes each part
 </tr>
 <tr>
 <td><code>--policy</code> / <code>-p</code></td>
-<td>Authorization policy applied to the page. Defaults to <code>AdminAccess</code>.</td>
+<td>Authorization policy applied to the page. Defaults to <code>perm:&lt;plural&gt;.view</code> — the permission the feature's menu seed creates (Tools 2.55.0+; before, <code>AdminAccess</code> = any signed-in user).</td>
 </tr>
 <tr>
 <td><code>--namespace</code> / <code>-n</code></td>
@@ -4212,6 +4325,19 @@ control plane). <code>new page</code> behaves the same way in a free app.</p>
 <p><strong>Authorization:</strong> the menu row is gated by the role-based <code>&lt;plural&gt;.view</code> permission, and the seed grants
 it to the <strong>Admin</strong> role (which also holds <code>admin.access</code>, so admins see every menu). Other roles/users are
 granted from the AppManagement UI — generation does not touch them.</p>
+<p><strong>The permission is enforced, not only hidden (Tools 2.55.0+, Asdamir.Core 2.16.0+).</strong> Until then
+<code>&lt;plural&gt;.view</code> decided only whether the menu entry was shown: a signed-in user without it could open the
+page by typing its address and call the API — list, change and delete. Now the generated page carries
+<code>[Authorize(Policy = "perm:&lt;plural&gt;.view")]</code> (a user without the permission lands on the app's own
+<code>/access-denied</code> page, in their language) and the generated controller carries the same policy (<code>403</code>).
+<code>perm:&lt;code&gt;</code> is answered by <code>builder.Services.AddPermissionPolicies()</code> (Asdamir.Core), which both generated
+<code>Program.cs</code> files call — nothing is registered per feature. <code>new entity</code> on its own keeps a plain
+<code>[Authorize]</code> (it seeds no permission); pass <code>--permission &lt;code&gt;</code> to require one. In an app whose
+<code>Program.cs</code> does not call <code>AddPermissionPolicies()</code> (generated by an earlier tool) the generator keeps the
+old behaviour and prints what to add; <code>asdamir app doctor</code> lists the missing call. <code>audit permissions</code>
+reads <code>Policy = "perm:X"</code> as a required permission, like <code>RequireClaim("perm", "X")</code>, in controllers and
+pages. The free-mode Audit Trail page asks for <code>perm:audit.view</code> the same way, and the Payment page and its
+Gateway endpoints (<code>--billing</code>) for <code>perm:billing.view</code>.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nb">cd</span><span class="w"> </span>MyApp<span class="w">                                   </span><span class="c1"># the app root — the entity migration is applied automatically</span>
 <a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>asdamir<span class="w"> </span>new<span class="w"> </span>feature<span class="w"> </span>Supplier<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="w">  </span>--fields<span class="w"> </span><span class="s2">&quot;Name:string,Phone:string,Email:string&quot;</span><span class="w"> </span><span class="se">\</span>
@@ -4578,7 +4704,8 @@ codes</strong> their roles grant (e.g. <code>reconciliation.run</code>), one per
 request <code>403</code>s, <strong>silently</strong> — and tests that inject claims directly never notice. <code>audit permissions</code> is
 the <strong>static</strong> gate that closes this (rule <strong>AUD016</strong>): it cross-checks every <code>perm</code> value <strong>required</strong> by
 a policy in <code>.cs</code> code (<code>RequireClaim("perm", "X")</code> / <code>HasClaim("perm", "X")</code>, including inside a
-<code>RequireAssertion(ctx =&gt; …)</code>) against the codes the tree's SQL seeds <strong>supply</strong> — the <code>Name</code>s inserted into
+<code>RequireAssertion(ctx =&gt; …)</code>) — and, since Tools 2.55.0, every permission policy named on an attribute in
+<code>.cs</code> <strong>or <code>.razor</code></strong> (<code>[Authorize(Policy = "perm:X")]</code>) — against the codes the tree's SQL seeds <strong>supply</strong> — the <code>Name</code>s inserted into
 <code>dbo.Permissions</code> plus the role codes in <code>dbo.Roles</code> / <code>dbo.UserAppRoles</code>.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="c1"># Point one --path at the policies (src) and one at the seeds (db):</span>
 <a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>permissions<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--path<span class="w"> </span>db
