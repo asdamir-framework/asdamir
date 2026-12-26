@@ -17,7 +17,7 @@ sentence that was, when this was written, three releases stale.
 | --- | --- | --- |
 | `Asdamir.Core` | `2.15.0` | `2.16.0` built, pending publish |
 | `Asdamir.Data` | `2.10.1` | `2.11.0` built, pending publish |
-| `Asdamir.Data.Oracle` | `1.0.0` | — |
+| `Asdamir.Data.Oracle` | `1.0.0` | `1.0.1` built, pending publish |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.54.0` | `2.55.0` built, pending publish |
 | `Asdamir.Web` | `2.22.1` | `2.22.2` built, pending publish |
@@ -77,6 +77,12 @@ this step is not listed by it.**
 - `ISessionCutoffs.IsSessionEnded(sessionId)` (default body: `false`) and
   `CentralSessionCutoffsResponse.EndedSessions`: a Gateway refuses the token of a session its user signed out.
 - `DynamicConfigurationProvider.ReloadNowAsync()`: read the settings table now instead of at the next interval.
+
+## [Data.Oracle 1.0.1] — 2026-12-26 — a list with large-text columns is read in batches
+
+- Every CLOB / NCLOB / BLOB cell was its own call to the server: a list of 400 rows was 403 calls, and the
+  console's text table (about 1300 rows a language) was read that way for every refusal the API worded. The
+  first 32 KB of a large text now comes with its row; a longer one is still read whole.
 
 ## [Web 2.22.2] — 2026-12-26 — the toaster does not stack the same message; number input keeps to its range
 

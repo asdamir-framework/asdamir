@@ -22,6 +22,9 @@ internal sealed class AdapterCommand(AdapterConnection connection) : DbCommand
     private readonly AdapterParameterCollection _parameters = new();
     private OracleCommand? _running;
 
+    // What is sent with the row of a CLOB / NCLOB / BLOB cell; the rest of a longer one is asked for when it is read.
+    private const int InlineLobSize = 32 * 1024;
+
     [AllowNull]
     public override string CommandText { get; set; } = string.Empty;
     public override int CommandTimeout { get; set; } = 30;
@@ -118,6 +121,9 @@ internal sealed class AdapterCommand(AdapterConnection connection) : DbCommand
     {
         var cmd = conn.CreateCommand();
         cmd.BindByName = true;
+        // Large texts come with their rows. By default the driver fetches a locator per cell and then asks the server
+        // for each text on its own: a list of N rows was N more calls. A longer text is still read whole.
+        cmd.InitialLOBFetchSize = InlineLobSize;
         cmd.CommandText = text;
         cmd.CommandType = type;
         cmd.CommandTimeout = CommandTimeout;

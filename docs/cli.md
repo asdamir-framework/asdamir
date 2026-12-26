@@ -21,7 +21,7 @@ dotnet tool install -g Asdamir.Tools
 | --- | --- | --- |
 | `Asdamir.Core` | `2.15.0` | `2.16.0` built, pending publish |
 | `Asdamir.Data` | `2.10.1` | `2.11.0` built, pending publish |
-| `Asdamir.Data.Oracle` | `1.0.0` | — |
+| `Asdamir.Data.Oracle` | `1.0.0` | `1.0.1` built, pending publish |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.54.0` | `2.55.0` built, pending publish |
 | `Asdamir.Web` | `2.22.1` | `2.22.2` built, pending publish |
