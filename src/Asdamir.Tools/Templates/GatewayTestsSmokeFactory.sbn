@@ -130,6 +130,7 @@ public sealed class AppManagementStub(SessionCutoffsAnswer? cutoffs = null, AppS
                 ? (System.Net.HttpStatusCode.NotFound, """{"title":"stand-in not found","status":404,"errorKey":"user.not_found"}""")
                 : (System.Net.HttpStatusCode.OK, "[]"))
             : path.EndsWith("/app-forgot-password", StringComparison.Ordinal) || path.EndsWith("/app-reset-password", StringComparison.Ordinal)
+                || path.Contains("/app-security", StringComparison.Ordinal)
             ? (System.Net.HttpStatusCode.OK, "{}")
             : path.EndsWith("/app-client-settings", StringComparison.Ordinal)
             ? (System.Net.HttpStatusCode.OK, """{"idleSeconds":777,"countdownSeconds":77,"otpCodeLifetimeSeconds":120}""")

@@ -167,6 +167,8 @@ public static class AppCommand
         "GatewayAppAdminController", "FreeGatewayAppAdmin", "ServerUsersPage", "ServerRolesPage", "ServerAppAdminPageCss", "ServerResetPasswordPage",
         // Program.cs sends an unknown address to it: the call without the page answers an empty 404.
         "ServerNotFoundPage",
+        // The second step: the Gateway half (relay / local) and the user's own "My security" page.
+        "GatewaySecurityController", "FreeGatewaySecurityController", "FreeGatewaySecondStep", "ServerMySecurityPage", "ServerMySecurityPageCss",
     };
 
     /// <summary>Where a generated app records how it was generated (read by <c>asdamir app doctor</c>).</summary>
@@ -449,19 +451,23 @@ public static class AppCommand
             MigrationStamp = now.AddSeconds(1).ToString("yyyyMMddHHmmss"),
             SeedStamp = now.AddSeconds(2).ToString("yyyyMMddHHmmss"),
             // Free-mode management schema applies before the business schema (earliest stamp); its
-            // stored procs apply right after the tables exist (-4s), then the management seed (-3s) —
+            // stored procs apply right after the tables exist (-5s), then the management seed (-4s) —
             // all still before the business schema.
-            FreeModeSchemaStamp = now.AddSeconds(-5).ToString("yyyyMMddHHmmss"),
-            FreeModeProcsStamp = now.AddSeconds(-4).ToString("yyyyMMddHHmmss"),
-            FreeModeSeedStamp = now.AddSeconds(-3).ToString("yyyyMMddHHmmss"),
+            FreeModeSchemaStamp = now.AddSeconds(-7).ToString("yyyyMMddHHmmss"),
+            FreeModeProcsStamp = now.AddSeconds(-6).ToString("yyyyMMddHHmmss"),
+            FreeModeSeedStamp = now.AddSeconds(-5).ToString("yyyyMMddHHmmss"),
             // Single sign-on (Tools 2.37.0): after the management seed (its tables and the localization proc exist).
-            FreeModeSsoStamp = now.AddSeconds(-2).ToString("yyyyMMddHHmmss"),
+            FreeModeSsoStamp = now.AddSeconds(-4).ToString("yyyyMMddHHmmss"),
             // App administration (the Users and Roles pages): after the seed (the Admin role and the text procedure exist).
-            FreeModeAppAdminStamp = now.AddSeconds(-1).ToString("yyyyMMddHHmmss"),
+            FreeModeAppAdminStamp = now.AddSeconds(-3).ToString("yyyyMMddHHmmss"),
+            // The second step (authenticator app, recovery codes): after app administration, before the business schema.
+            FreeModeSecondStepStamp = now.AddSeconds(-2).ToString("yyyyMMddHHmmss"),
+            // Access by role: after App administration (it reads Roles.IsActive).
+            FreeModeAccessStamp = now.AddSeconds(-1).ToString("yyyyMMddHHmmss"),
             // Free-mode (Model B) billing migrations — self-contained billing tables/procs/seed in THIS app's
             // OWN DB. Placed AFTER the business schema (+3/+4/+5): billing is independent of the demo/business
             // tables, and the free-management schema/procs it depends on (dbo.Menus/Permissions +
-            // LocalizationResource_UpsertValue) are already applied at -5/-4. Schema → procs → seed order.
+            // LocalizationResource_UpsertValue) are already applied. Schema → procs → seed order.
             FreeModeBillingSchemaStamp = now.AddSeconds(3).ToString("yyyyMMddHHmmss"),
             FreeModeBillingProcsStamp = now.AddSeconds(4).ToString("yyyyMMddHHmmss"),
             FreeModeBillingSeedStamp = now.AddSeconds(5).ToString("yyyyMMddHHmmss"),
@@ -541,6 +547,8 @@ public static class AppCommand
             // app-change-password. Never forced — there is no first-login redirect in any mode.
             ($"src/{serverProject}/Components/Pages/ChangePassword.razor",     "ServerChangePasswordPage"),
             ($"src/{serverProject}/Components/Pages/ChangePassword.razor.css", "ServerChangePasswordPageCss"),
+            ($"src/{serverProject}/Components/Pages/MySecurity.razor",         "ServerMySecurityPage"),
+            ($"src/{serverProject}/Components/Pages/MySecurity.razor.css",     "ServerMySecurityPageCss"),
             ($"src/{serverProject}/Components/Pages/AccessDenied.razor",  "ServerAccessDeniedPage"),
             // The app's OWN administration, in both modes: its administrator manages its users and roles here
             // (permissions users.manage / roles.manage), not in AppManagement. The Gateway half differs by mode.
@@ -566,6 +574,8 @@ public static class AppCommand
             // Free mode → local controllers that read the app's OWN DB + issue JWTs; commercial → proxies
             // to AppManagement. Same target filenames, different templates.
             ($"src/{gatewayProject}/Controllers/AuthController.cs",       isFreeMode ? "FreeGatewayAuthController" : "GatewayAuthController"),
+            // The signed-in person's own second step ("My security"): central in commercial mode, local in free mode.
+            ($"src/{gatewayProject}/Controllers/SecurityController.cs",   isFreeMode ? "FreeGatewaySecurityController" : "GatewaySecurityController"),
             ($"src/{gatewayProject}/Controllers/MenuController.cs",       isFreeMode ? "FreeGatewayMenuController" : "GatewayMenuController"),
             ($"src/{gatewayProject}/Controllers/LocalizationController.cs", isFreeMode ? "FreeGatewayLocalizationController" : "GatewayLocalizationController"),
             ($"src/{gatewayProject}/Controllers/DemoItemsController.cs",   "GatewayDemoItemsController"),
@@ -664,6 +674,16 @@ public static class AppCommand
                     SettingCalls = OracleSeed.Calls("setting", ssoRows.Where(r => r.Length == 4)),
                     TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(ssoRows)),
                 });
+                var secondStepRows = OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeSecondStep.sql"));
+                written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeSecondStepStamp}__freemode_second_step.sql", "FreeModeSecondStepOracle", new
+                {
+                    SettingCalls = OracleSeed.Calls("setting", secondStepRows.Where(r => r.Length == 4)),
+                    TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(secondStepRows)),
+                });
+                written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeAccessStamp}__freemode_access_by_role.sql", "FreeModeAccessByRoleOracle", new
+                {
+                    TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeAccessByRole.sql")))),
+                });
             }
             else
             {
@@ -677,6 +697,10 @@ public static class AppCommand
             written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeSsoStamp}__freemode_single_sign_on.sql", "FreeModeSingleSignOn.sql");
             // App administration: Roles.IsActive, the AppAdmin_* procedures, users.manage / roles.manage, the two menus, texts.
             written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeAppAdminStamp}__freemode_app_administration.sql", "FreeModeAppAdministration.sql");
+            // The second step: enrolments, recovery codes, their procedures, the TwoFactor:* settings and the texts.
+            written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeSecondStepStamp}__freemode_second_step.sql", "FreeModeSecondStep.sql");
+            // Access by role: a user with no active role does not sign in (User_HasActiveRole), and its texts.
+            written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeAccessStamp}__freemode_access_by_role.sql", "FreeModeAccessByRole.sql");
             }
             // The Gateway half of the Users and Roles pages, over this app's own tables.
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/AppAdministration.cs", "FreeGatewayAppAdmin", model);
@@ -687,7 +711,10 @@ public static class AppCommand
             // Where a two-factor code leaves the app. The database holds only a digest of it, so this is the
             // app's one place to deliver it; the generated default delivers nothing and refuses the sign-in.
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/TwoFactorCodeSender.cs", "FreeGatewayTwoFactorCodeSender", model);
+            // The second step's rows and rules (authenticator app, recovery codes, who must and what counts).
+            written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/SecondStep.cs", "FreeGatewaySecondStep", model);
             written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/TwoFactorSignInTests.cs", "GatewayTestsTwoFactor", model);
+            written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/SecondStepTests.cs", "GatewayTestsSecondStep", model);
             // The app's password policy (Password:* rows) on change-password — the test that drives it.
             written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/PasswordPolicyTests.cs", "GatewayTestsPasswordPolicy", model);
             // Local menu / localization / config reads (auto-registered) + the client-settings controller
@@ -715,6 +742,16 @@ public static class AppCommand
             // (applied to the vault after the registration script), and the Gateway half — a relay to
             // AppManagement's app-administration API under the caller's own token.
             written += WriteRendered(appRoot, "db/admin-onboarding/seed_app_administration.sql", vaultIsOracle ? "AppAdministrationSeedOracle" : "AppAdministrationSeed", model);
+            // The second step: the app's two settings and its pages' texts. The texts are the rows of the free-mode
+            // migration (one list for both modes and both products); a refusal's sentence is AppManagement's own.
+            var secondStepTexts = OracleSeed.Texts(OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeSecondStep.sql")))
+                .Where(r => !r[0].StartsWith("error.", StringComparison.Ordinal)).ToList();
+            written += WriteRendered(appRoot, "db/admin-onboarding/seed_second_step.sql", vaultIsOracle ? "SecondStepSeedOracle" : "SecondStepSeed", new
+            {
+                model.AppName, model.AppNameLower,
+                TextRows = OracleSeed.TsqlRows(secondStepTexts),
+                TextCalls = OracleSeed.Calls("text", secondStepTexts),
+            });
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Controllers/AppAdministrationController.cs", "GatewayAppAdminController", model);
             written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/AppAdministrationTests.cs", "GatewayTestsAppAdmin", model);
             // The page the password-reset mail links to (the mail names THIS app and opens THIS app).
@@ -940,7 +977,8 @@ public static class AppCommand
         Console.WriteLine($"  {step++}. Register + seed in AppManagement: run db/admin-onboarding/register_{model.AppNameLower}.sql");
         Console.WriteLine($"     against AsdamirVault — registers the app + seeds its users/roles/permissions/menus/config/localization (AppId-scoped).");
         Console.WriteLine($"     Then run db/admin-onboarding/seed_app_administration.sql the same way: the Users and Roles pages' permissions, menus and texts,");
-        Console.WriteLine($"     and App:PublicUrl (where a password-reset mail links to). `asdamir db apply --migrations db/admin-onboarding` runs both, in order.");
+        Console.WriteLine($"     and App:PublicUrl (where a password-reset mail links to) — and seed_second_step.sql: the second step's settings and texts.");
+        Console.WriteLine($"     `asdamir db apply --migrations db/admin-onboarding` runs them all, in order.");
         if (vaultIsOracle)
             Console.WriteLine($"     The vault is Oracle: asdamir db apply --provider oracle --migrations db/admin-onboarding   (connection in the ASDAMIR_VAULT_CONNECTION environment variable — this app's own connection is not used for that folder)");
         Console.WriteLine($"  {step++}. AppManagement must sign with an asymmetric key (Jwt:SigningKeyPem — `asdamir secrets new-signing-key`): this Gateway");

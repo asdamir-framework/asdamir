@@ -63,6 +63,8 @@ in step with the code):
 | PBKDF2-SHA512 | the AES key from `Security:EncryptionKey` for new values (Core 2.10.0; the SHA-256 key still read) | weakened, enough |
 | HKDF-SHA512, HMAC-SHA512 | the two-factor code key and the stored code digest (since 2026-12-15) | weakened, enough |
 | SHA-256 / 384 / 512 | token and code digests; the agent-audit hash chain and segment digests (SHA-512 with 64-byte hashes when `AgentAudit:LedgerHashVersion` is 2 — Core 2.11.0) | weakened (128-bit preimage resistance for SHA-256), enough |
+| HMAC-SHA1 | **authenticator codes only** (RFC 6238 / RFC 4226): the variant the apps on people's phones support. HMAC does not depend on collision resistance, which is what SHA-1 lost; the gate allows it in one file | weakened, enough for a code that lives half a minute |
+| HMAC-SHA512 | digests of recovery codes, keyed by `Security:EncryptionKey` | weakened, enough |
 | HMAC-SHA256 (HS256) | free-mode tokens, forwarder service tokens | weakened, enough (SHA-512 is planned) |
 | ECDSA P-256 (ES256) | commercial-mode tokens and their key set, app service keys, agent-action signatures | **breakable** (Shor's algorithm) |
 | ML-DSA-65 | agent-action signatures, when the agent's key is one (Core 2.7.0), alone or beside ECDSA in a hybrid key (Core 2.8.0) | not affected (post-quantum) |

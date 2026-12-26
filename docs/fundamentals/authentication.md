@@ -4,7 +4,7 @@
 
 ## Introduction
 
-Asdamir authenticates users with **JSON Web Tokens (JWT)** and supports refresh-token rotation and two-factor authentication (2FA). The building blocks live in `Asdamir.Core`; the Blazor-side auth state and bearer-token propagation live in `Asdamir.Web`.
+Asdamir authenticates users with **JSON Web Tokens (JWT)** and supports refresh-token rotation and a second sign-in step (authenticator app, SMS, e-mail, recovery codes). The building blocks live in `Asdamir.Core`; the Blazor-side auth state and bearer-token propagation live in `Asdamir.Web`.
 
 ## JWT issuance & validation
 
@@ -215,7 +215,10 @@ that app, never the admin pool):
 | Gateway endpoint | → AppManagement | Purpose |
 |---|---|---|
 | `gateway/auth/login` | `api/admin/auth/app-login` | email + password (+ `App:Code`) → token pair |
-| `gateway/auth/twofactor/verify` | `api/admin/auth/app-twofactor/verify` | complete 2FA → token pair |
+| `gateway/auth/twofactor/verify` | `api/admin/auth/app-twofactor/verify` | complete the second step → token pair |
+| `gateway/auth/twofactor/send` | `api/admin/auth/app-twofactor/send` | send a code by another accepted route (always 204) |
+| `gateway/auth/twofactor/enrol/start`, `…/confirm` | `api/admin/auth/app-twofactor/enrol/start`, `…/confirm` | the set-up a sign-in requires |
+| `gateway/security`, `gateway/security/…` | `api/admin/auth/app-security`, `…` | *My security*: status, set-up, new recovery codes, removal |
 | `gateway/auth/refresh` | `api/admin/auth/app-refresh` | rotate the refresh token → fresh app-scoped token pair |
 | `gateway/auth/logout` | `api/admin/auth/app-logout` | sign-out: the refresh token is spent and nothing is issued for it (always 204) |
 | `gateway/auth/forgot-password` | `api/admin/auth/app-forgot-password` | request a reset link for **this app** (always 200) |
@@ -249,18 +252,100 @@ after signing in.
 
 ## Two-factor authentication (2FA)
 
-`ITwoFactorService` issues and verifies a short-lived challenge:
+After the password a sign-in can ask for a **second step**. The step belongs to the *person* — set up once, used
+in every app of the installation they may enter — while each *app* decides whether it asks for one and which
+kinds it accepts.
 
-- Challenge tokens use a **128-bit CSPRNG** value (`RandomNumberGenerator`), Base64URL-encoded — not a GUID.
-- A successful password step returns `Required = true` + a challenge token; the client completes the second factor against the 2FA endpoint.
-- **A challenge is bound to the sign-in surface that created it** — `console`, or `app:<code>` for a managed app. It can only be redeemed at that surface's verify endpoint: a code issued for an app sign-in can never complete a console sign-in (or another app's), and is refused exactly like an unknown token.
-- **The console verify step re-checks the operator gate** and the lockout state itself — it is the endpoint that issues the token, so it does not rely on the password step having asked.
-- **A wrong code counts toward account lockout** exactly like a wrong password, and the failed-attempt counter is cleared only when authentication is complete (after the code step for a 2FA user).
-- **Delivery:** outside `Development` the code is sent by **SMS** through the [transactional outbox](outbox.md); the message body is the `TwoFactor:SmsTemplate` setting (`{0}` = the code), with a built-in default. In `Development` the code is only logged, never sent.
-- **A 2FA-enabled user without a phone number cannot sign in** outside `Development`: a challenge nobody can answer is not issued, and the login is refused with the same opaque failure as a wrong password.
-- **The code is never stored.** The database holds a keyed digest (HMAC-SHA512, truncated to 32 bytes, over the challenge token and the code — HMAC-SHA256 before 2026-12-15, so a code issued just before an upgrade must be requested again; the key is derived from `Security:EncryptionKey`), and one statement decides each attempt, so a reader of the table cannot read a live code and guesses sent together get no extra attempts.
-- **A free-mode app delivers the code itself**, through `ITwoFactorCodeSender` in its Gateway; the generated default delivers nothing and refuses the sign-in. See [the CLI guide](../cli.md#asdamir-new-app-free-vs-commercial-mode).
-- **Code lifetime** defaults to **180 seconds** (`Security.Otp.TtlMinutes`, default `3`, clamped to 30 s – 30 min) — the same value the login page counts down.
+**The methods**, strongest first:
+
+| Method | What the person does |
+|---|---|
+| `totp` | types the six digits an authenticator app shows (Google Authenticator, Microsoft Authenticator, 1Password, …). Nothing is sent, so it works without a phone network |
+| `sms` | types a code sent to the phone number on the account |
+| `email` | types a code sent to the account's e-mail address. The weakest: offered beside another method, or where an app accepts no authenticator — and **never to an administrator** |
+| `recovery` | types one of ten one-time codes given when the authenticator was set up — for the day the phone is lost |
+
+**The settings.** Each app has its own two; an app's rows are read at every sign-in, no restart:
+
+| Setting | Values | Seeded |
+|---|---|---|
+| `TwoFactor:Required` | `none` — only someone who set one up is asked · `admins` · `all` | `none` |
+| `TwoFactor:Methods` | the accepted methods, comma separated | every method |
+
+Two more belong to the **installation** (the console's own settings; in a free-mode app, the app's):
+
+| Setting | Values | Seeded |
+|---|---|---|
+| `TwoFactor:AdminFloor` | `remind` · `enforce` | `remind` |
+| `TwoFactor:Issuer` | the name an authenticator app shows beside the account | `Asdamir` |
+
+**The floor: an app can ask for more than the installation does, never for less.** For an administrator — a super
+admin, a holder of the app's `Admin` role (in the console also `AppAdmin`), or anyone who may manage the app's
+users or roles (`users.manage`, `roles.manage`) — an e-mail code is never accepted, the authenticator and the
+recovery codes always are, whatever the app's own settings say. And with `TwoFactor:AdminFloor`:
+
+- `remind` (as shipped, also after an upgrade): an administrator without a second step **is let in** and told to set
+  one up — in the console by a mark on the *My security* link, in a generated app by being taken to that page after
+  sign-in.
+- `enforce`: an administrator without one **cannot enter** before setting one up, on the sign-in page itself.
+
+**No setting locks an administrator out.** Requiring a second step of someone who has none does not refuse them: they
+set an authenticator up during the sign-in, and nothing is issued until it is confirmed. (An app that leaves `totp`
+out of its methods has no set-up to offer: there, someone with no phone number and no accepted method is refused —
+administrators excepted, for whom the authenticator always counts.) `remind` is the shipped
+value so that an upgrade changes nobody's sign-in; switch to `enforce` once your administrators are set up **and every app has the new sign-in page**: an app generated
+earlier, and the generated mobile app, can ask for a code but cannot show the set-up.
+
+**Setting one up** (*My security*, in the profile menu — in the console the shield in the header; or during a sign-in that requires it): the page shows a QR
+picture and the same key as text; the person scans it and types one code, which proves the phone has the key. Until
+then the set-up answers nothing. Ten recovery codes are then shown **once**. Starting a set-up asks for the current
+password; making new recovery codes or removing the authenticator asks for the password or a fresh code. It cannot
+be removed while any app the person uses requires a second step of them.
+
+**Someone lost the phone and the codes:** an administrator resets the second step on the Users page. The
+authenticator and the recovery codes are removed, the delivered-code switch goes off, every session of the person
+ends, and the reset is in the audit trail. In the console a super admin may reset anyone but themselves, an
+operator who manages users may not reset another operator. The administrator of one app may reset only a person who
+belongs to that app **alone** — the second step is shared, so resetting it for someone who also uses another app is
+the platform administrator's.
+
+**What is guaranteed:**
+
+- A code works **once**. An authenticator code is accepted for its own half minute and one either side, and never
+  the same or an older one again — also when two requests carry it at the same moment. A recovery code is spent by
+  its use, and compared exactly.
+- **Nothing readable is stored**: the authenticator key is encrypted under `Security:EncryptionKey`; recovery codes
+  and sent codes are keyed digests. The key leaves the API once, in the answer that shows the QR picture; no status
+  answer and no audit entry carries it or a code.
+- **A challenge is bound to the sign-in surface that created it** — `console`, or `app:<code>` for a managed app — and
+  to nothing else: a code for one can never complete another.
+- **A wrong answer counts toward account lockout** exactly like a wrong password — also one given on *My security* —
+  and the counter is cleared only when authentication is complete.
+- Challenge tokens are CSPRNG values, a challenge accepts a limited number of answers, and a sent code lives **180
+  seconds** by default (`Security.Otp.TtlMinutes`, clamped to 30 s – 30 min). A set-up during a sign-in gets ten
+  minutes.
+- Audited: set-up started and confirmed, removal, new recovery codes, a recovery code used, a reset, a failed step.
+
+**Accounts that had two-step verification before.** The switch on the user with a phone number keeps working: SMS.
+Someone with the switch on and nothing deliverable (no phone number, no authenticator) is refused as before —
+outside `Development`, where a sent code is logged instead. The SMS text is `TwoFactor:SmsTemplate` (`{0}` = the
+code), delivered through the [transactional outbox](outbox.md).
+
+**Single sign-on asks no second step here**: the identity provider decides that, and `TwoFactor:AdminFloor` does not
+reach a sign-in it vouched for. Require it at the provider.
+
+**Free mode** has the same step inside the app itself (methods `totp`, `recovery` and `sms`; `sms` is whatever the
+app's own `ITwoFactorCodeSender` delivers — see [the CLI guide](../cli.md#asdamir-new-app-free-vs-commercial-mode)).
+There the settings are read when the Gateway loads its settings.
+
+**SHA-1 appears in exactly one place.** An authenticator code is HMAC-**SHA1** by its standard (RFC 6238, with RFC
+4226): the apps on people's phones reliably support no other variant. HMAC does not rest on collision resistance,
+which is what SHA-1 lost. The repository's cryptography gate allows the type in that one file and refuses every
+other use.
+
+**The building blocks** (`Asdamir.Core.Authentication.TwoFactor`) are public: `Totp` (generate, compute, verify with
+replay protection, the `otpauth://` address), `RecoveryCodes`, `QrCode` (an SVG picture, no external service — the
+key never leaves the process), and `SecondStepPolicy` (the settings and the floor).
 
 ## Blazor: auth state & token propagation
 
@@ -295,6 +380,30 @@ The AdminConsole stores the access token in an HttpOnly cookie and attaches it a
 
 The Blazor host holds **no `Jwt:Key`** (secrets live on the API tier), so it never trusts a claim it reads out of a token it was handed. Before it creates the cookie session it presents the token to the API (`GET api/admin/auth/me`) and builds the cookie principal from the **API's answer**; a rejected token — or an API that cannot be reached — means no session (fail closed). Each cookie session is identified by a random, server-minted session id (the `sid` claim), not by the user id, so two browsers of the same user are independent sessions: each keeps its own rotating refresh token, and signing out of one leaves the other alone. The server-side session map is in-memory and single-node; after a restart it is rebuilt from the cookies.
 
+## One identity, a membership per app
+
+In a commercial installation a person signs in to every app with the same e-mail and password (or the same
+organization account), and each app lets them in only if they hold an **active membership** there — see
+[Authorization → One identity per person](authorization.md#one-identity-per-person-access-granted-per-app).
+Every way in asks the same question: password sign-in, the second step, token renewal, password change,
+password reset and single sign-on. A super admin of the console has no shortcut into an app, and an app's
+user has none into the console (which asks for a super admin or an active console role, at sign-in and at
+every renewal).
+
+- **Refusals do not tell.** "Not a member of this app" answers exactly like a wrong password; the audit trail
+  of the app records the real reason and the step it happened at.
+- **Single sign-on never creates access.** A person the directory vouches for who has no membership gets the
+  no-access message ("You have no access to this application. Ask its administrator to give you access.") —
+  the same whether an account with that e-mail exists or not. Nobody is created or given a role by signing in.
+- **A password an app's administrator chose opens that app only.** When that person has access to another app or
+  to the console, the password step there answers like a wrong password (the trail says "the password was chosen
+  by another app's administrator") until the person sets one through a mailed link — "Forgot password" on that
+  app's sign-in page, or the link that came with the access — or a platform administrator sets one. Only the
+  link proves who owns the mailbox, so changing the password with the current one, or the re-hash at sign-in,
+  does not lift it. Single sign-on is not affected. An account has one live link: a newer one replaces it.
+- **Lockout and password policy** follow the person: the app's own rules for someone who belongs to that app
+  alone, the installation's for anyone with access to more than one app.
+
 ## Login failure hygiene
 
 All login failures (unknown email, locked account, wrong password) return the **same opaque response** to avoid username-enumeration. Lockout state is enforced server-side but never disclosed in the response body.
@@ -313,7 +422,8 @@ The anonymous auth endpoints are rate limited per client IP, each in its own buc
 | Bucket | Endpoints | Default |
 |---|---|---|
 | `Login` | `login`, `app-login` | 5 per 60 s |
-| `TwoFactorSend` | `twofactor/verify`, `app-twofactor/verify` | 3 per 60 s |
+| `TwoFactorSend` | `twofactor/verify`, `twofactor/send`, and the `app-` pair | 3 per 60 s |
+| `TwoFactorEnrol` | the set-up steps, at sign-in and on *My security* | 20 per 60 s |
 | `Refresh` | `refresh`, `app-refresh` | 10 per 60 s |
 | `ForgotPassword` | `forgot-password` | 5 per 60 s |
 | `ResetPassword` | `reset-password` | 5 per 60 s |
@@ -396,7 +506,8 @@ provider may set `SsoSettings.RequireHttps = false`.
 
 - **Operators sign in once more after upgrading the AdminConsole.** A console cookie issued before sessions carried a `sid` claim is rejected; the next request lands on the login page.
 - **Apply the database migrations before deploying the new API build.** Atomic refresh rotation and context-bound 2FA challenges rely on schema objects the new build calls; a 2FA challenge started by the previous build is not redeemable by the new one (it expires within minutes — the user simply signs in again).
-- **A 2FA-enabled account needs a phone number** outside `Development`, or it can no longer sign in.
+- **An account with the two-step switch on needs a phone number or an authenticator** outside `Development`, or it can no longer sign in.
+- **The second step (authenticator, recovery codes)** changes no sign-in by itself: every app starts at `TwoFactor:Required = none` and administrators are reminded, not refused. Apply the migrations before deploying the new API build. Changing `Security:EncryptionKey` must go through `asdamir secrets rotate-key`, or no authenticator set up before works afterwards.
 
 ## See also
 

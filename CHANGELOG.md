@@ -15,11 +15,11 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.16.0` | — |
+| `Asdamir.Core` | `2.17.0` | — |
 | `Asdamir.Data` | `2.11.0` | — |
 | `Asdamir.Data.Oracle` | `1.0.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.55.0` | — |
+| `Asdamir.Tools` | `2.55.0` | `2.56.0` built, pending publish |
 | `Asdamir.Web` | `2.22.2` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -31,6 +31,35 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.56.0] — 2026-12-26 — a second sign-in step with an authenticator app; access to an app is a membership
+
+Needs Asdamir.Core 2.17.0 (and, for a commercial app, a control plane with `AsdamirVault_286`, `_287` and
+`_289`–`_291`).
+
+- **A second sign-in step in every generated app, both modes, both databases:** an authenticator app (QR
+  set-up), ten one-time recovery codes, SMS, and an e-mail code as a fallback that an administrator is never
+  offered. Each app says whether it asks (`TwoFactor:Required` = `none` / `admins` / `all`) and what it accepts
+  (`TwoFactor:Methods`); the installation's floor for administrators is `TwoFactor:AdminFloor`. **As shipped
+  nobody's sign-in changes**: administrators are reminded, not refused. A page *My security* sets it up; an
+  administrator resets a lost one on the Users page.
+- **One identity per person, access granted per app (commercial).** A person has one account and one password in
+  an installation and enters an app only with an active role in it — also a super admin. An app's administrator
+  adds a person by e-mail, gives and takes this app's roles and removes them from the app; the account of
+  somebody who also has access elsewhere is changed by that person or by a platform administrator.
+- **Free mode: a user with no active role no longer signs in** — password, second step, renewal and single
+  sign-on alike. The migration prints the accounts this concerns.
+- **Free mode: a wrong second-step code counts toward the account lock even after a right password**; the
+  counter is cleared only when the sign-in is complete.
+- `asdamir secrets rotate-key` carries people's authenticator keys. **Rotate with this version or later**: an
+  older one leaves them under the old key.
+- Upgrade notes, step by step: `docs/cli.md` → "the second sign-in step" and "access by membership".
+
+## [Core 2.17.0] — 2026-12-26 — the building blocks of a second sign-in step
+
+- `Asdamir.Core.Authentication.TwoFactor`: `Totp` (RFC 6238, each code accepted once), `RecoveryCodes`,
+  `QrCode` (an SVG picture made in the process, no external service), `SecondStepPolicy` (an app's settings
+  over the installation's floor). Nothing existing changed.
 
 ## [Tools 2.55.0] — 2026-12-26 — every generated app has its own Users and Roles pages; a permission is enforced, not only hidden
 

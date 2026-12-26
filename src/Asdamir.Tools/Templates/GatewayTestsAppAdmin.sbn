@@ -23,7 +23,9 @@ public sealed class AppAdministrationTests
     [InlineData("POST", "gateway/users")]
     [InlineData("PUT", "gateway/users/5/active")]
     [InlineData("PUT", "gateway/users/5/roles")]
+    [InlineData("DELETE", "gateway/users/5")]
     [InlineData("POST", "gateway/users/5/password")]
+    [InlineData("POST", "gateway/users/5/reset-second-step")]
     [InlineData("GET", "gateway/roles")]
     [InlineData("POST", "gateway/roles")]
     [InlineData("DELETE", "gateway/roles/5")]
@@ -62,6 +64,54 @@ public sealed class AppAdministrationTests
         var body = factory.ControlPlaneCalls.All.Single(c => c.Path.EndsWith("/users/5/active", StringComparison.Ordinal)).Body;
         body.Should().NotContainEquivalentOf("appCode").And.NotContainEquivalentOf("appId");
         body.Should().Contain("\"isActive\":false");
+    }
+
+    /// <summary>"My security" and the reset of another user's second step: decided and stored centrally, relayed here.</summary>
+    [Fact]
+    public async Task The_second_step_is_relayed_under_the_callers_own_token()
+    {
+        using var factory = new SmokeFactory();
+        var token = Token("users.manage");
+        (string Method, string Url, string Central)[] calls =
+        [
+            ("GET", "gateway/security", "/api/admin/auth/app-security"),
+            ("POST", "gateway/security/totp/start", "/api/admin/auth/app-security/totp/start"),
+            ("POST", "gateway/security/totp/confirm", "/api/admin/auth/app-security/totp/confirm"),
+            ("POST", "gateway/security/totp/remove", "/api/admin/auth/app-security/totp/remove"),
+            ("POST", "gateway/security/recovery/regenerate", "/api/admin/auth/app-security/recovery/regenerate"),
+            ("POST", "gateway/users/5/reset-second-step", "/api/admin/app-admin/users/5/reset-second-step"),
+        ];
+
+        foreach (var (method, url, _) in calls)
+            (await SendAsync(factory, method, url, token: null)).StatusCode.Should().Be(HttpStatusCode.Unauthorized, url);
+        factory.ControlPlaneCalls.All.Should().NotContain(c => c.Path.Contains("security") || c.Path.Contains("second-step"),
+            "a caller nobody signed in reaches AppManagement with nothing");
+
+        foreach (var (method, url, _) in calls)
+            (await SendAsync(factory, method, url, token, method == "GET" ? null : new { currentPassword = "a-password", userId = 7 })).StatusCode
+                .Should().NotBe(HttpStatusCode.Unauthorized, url);
+
+        var relayed = factory.ControlPlaneCalls.Authorizations.Where(c => c.Path.Contains("security") || c.Path.Contains("second-step")).ToList();
+        relayed.Select(c => c.Path).Should().Equal(calls.Select(c => c.Central));
+        relayed.Should().OnlyContain(c => c.Authorization == "Bearer " + token, "AppManagement takes the person from the caller's token");
+        factory.ControlPlaneCalls.All.Single(c => c.Path.EndsWith("/totp/start", StringComparison.Ordinal)).Body
+            .Should().Contain("a-password").And.NotContain("userId", "the request says nothing about whose second step it is");
+        // The answers of the set-up carry a key and the requests a password: neither is in this Gateway's own trail.
+        factory.AuditEntries.Should().NotContain(e => (e.PayloadJson ?? "").Contains("a-password"));
+    }
+
+    [Fact]
+    public async Task A_person_is_added_without_a_password_and_removed_from_the_app()
+    {
+        using var factory = new SmokeFactory();
+        var token = Token("users.manage");
+
+        (await SendAsync(factory, "POST", "gateway/users", token, new { email = "someone@example.test", name = "Someone", roles = new[] { "Member" } }))
+            .StatusCode.Should().Be(HttpStatusCode.OK, "the first password is optional: the person sets their own by the mailed link");
+        (await SendAsync(factory, "DELETE", "gateway/users/5", token)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var calls = factory.ControlPlaneCalls.All.Where(c => c.Path.Contains("/app-admin/")).ToList();
+        calls.Select(c => c.Path).Should().Equal("/api/admin/app-admin/users", "/api/admin/app-admin/users/5");
     }
 
     [Fact]

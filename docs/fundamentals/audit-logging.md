@@ -201,7 +201,10 @@ Nobody is signed in on a sign-in request, so the filter has no user to record. T
 | Action | Label | User recorded |
 |---|---|---|
 | `POST gateway/auth/login` | `auth.login` | the e-mail submitted |
-| `POST gateway/auth/twofactor/verify` | `auth.twofactor` | none (the request carries a token and a code) |
+| `POST gateway/auth/twofactor/verify` | `auth.twofactor` | free mode: the account, and the method that was answered with; commercial: none here — the control plane records the person |
+| `POST gateway/auth/twofactor/enrol/start`, `…/confirm` | `auth.twofactor.enrol-start`, `auth.twofactor.enrol-confirm` | free mode: the account |
+| `POST gateway/security/…` | `security.totp-start`, `security.totp-confirm`, `security.totp-remove`, `security.recovery-regenerate` | the signed-in user (commercial: recorded by the control plane as `twofactor.*`) |
+| `POST gateway/users/{id}/reset-second-step` | `users.reset-second-step` (commercial: `appadmin.user.second-step`, by the control plane) | the administrator; the entry names the user |
 | `POST gateway/auth/change-password` | `auth.change-password` | the e-mail submitted (commercial) / the signed-in user (free) |
 | `POST gateway/auth/forgot-password` | `auth.forgot-password` | the e-mail submitted |
 | `POST gateway/auth/logout` | `auth.logout` | the signed-in user when the access token is still valid |

@@ -202,6 +202,9 @@ INSERT INTO @Cfg VALUES
     (N'Security.Otp.TtlMinutes', N'3', N'Security', N'1'),
     (N'Security.Otp.MaxAttempts', N'3', N'Security', N'1'),
     (N'Security.Otp.CodeLength', N'6', N'Security', N'1'),
+    -- The second step (authenticator app, recovery codes, a code by SMS or e-mail) belongs to the person;
+    -- these two say what THIS app asks of them. Required: none (whoever set one up) | admins | all.
+    -- Methods: what this app accepts, comma separated: totp, recovery, sms, email.
     -- This app's password policy — AppManagement checks a NEW password against it wherever one is set
     -- (the console's Users screen, the app's change-password, the e-mailed reset link). Never at sign-in.
     (N'Password:MinLength', N'8', N'Security', N'1'),
@@ -310,9 +313,9 @@ INSERT INTO @Seed ([Key],[Culture],[Value]) VALUES
     (N'App.Login.Sso.Failed', N'tr-TR', N'Kurumsal hesapla giriş tamamlanamadı. Tekrar deneyin.'),
     (N'App.Login.Sso.Failed', N'en-US', N'Signing in with your organization account did not complete. Try again.'),
     (N'App.Login.Sso.Failed', N'ru-RU', N'Вход с корпоративной учётной записью не завершён. Попробуйте ещё раз.'),
-    (N'App.Login.Sso.NotLinked', N'tr-TR', N'Bu kurumsal hesap bu uygulamanın bir kullanıcısıyla eşleşmedi. Yöneticinize başvurun.'),
-    (N'App.Login.Sso.NotLinked', N'en-US', N'This organization account matches no user of this app. Ask your administrator.'),
-    (N'App.Login.Sso.NotLinked', N'ru-RU', N'Эта корпоративная учётная запись не соответствует ни одному пользователю приложения. Обратитесь к администратору.'),
+    (N'App.Login.Sso.NotLinked', N'tr-TR', N'Bu uygulamaya erişiminiz yok. Erişim için uygulamanın yöneticisine başvurun.'),
+    (N'App.Login.Sso.NotLinked', N'en-US', N'You have no access to this application. Ask its administrator to give you access.'),
+    (N'App.Login.Sso.NotLinked', N'ru-RU', N'У вас нет доступа к этому приложению. Обратитесь к его администратору.'),
     (N'App.Login.Sso.Locked', N'tr-TR', N'Bu hesap geçici olarak kilitli.'),
     (N'App.Login.Sso.Locked', N'en-US', N'This account is temporarily locked.'),
     (N'App.Login.Sso.Locked', N'ru-RU', N'Эта учётная запись временно заблокирована.'),

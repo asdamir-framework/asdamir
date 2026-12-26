@@ -8,7 +8,9 @@ using {{ GatewayNamespace }}.Audit;
 namespace {{ GatewayNamespace }}.Controllers;
 
 public sealed record LoginRequest([Required, EmailAddress] string Email, [Required] string Password);
-public sealed record TwoFactorVerifyRequest([Required] string TwoFactorToken, [Required] string Code);
+// Method: totp | sms | email | recovery | enrolment. Left out = the method the sign-in started with.
+public sealed record TwoFactorVerifyRequest([Required] string TwoFactorToken, [Required] string Code, string? Method = null);
+public sealed record SecondStepRequest([Required] string TwoFactorToken, string? Method = null, string? Code = null);
 public sealed record ForgotPasswordRequest([Required, EmailAddress] string Email);
 public sealed record ResetPasswordRequest([Required, StringLength(200)] string Token, [Required, StringLength(200)] string NewPassword);
 public sealed record RefreshRequest([Required] string RefreshToken);
@@ -63,6 +65,29 @@ public sealed class AuthController : ControllerBase
     [AuditAction("auth.twofactor", "User")]
     public Task<IActionResult> VerifyTwoFactor([FromBody] TwoFactorVerifyRequest req, CancellationToken ct)
         => ProxyAsync(null, "api/admin/auth/app-twofactor/verify",
+            new { twoFactorToken = req.TwoFactorToken, code = req.Code, method = req.Method, appCode = AppCode }, ct); // asdamir:doctor require "method = req.Method, appCode = AppCode"
+
+    // The second step is the PERSON's (set up once, used in every app); this app's settings in AppManagement
+    // (TwoFactor:Required, TwoFactor:Methods) decide whether it is asked for here and which methods count.
+    // Send: a code by SMS or e-mail for the sign-in in progress. Always the same answer.
+    [HttpPost("twofactor/send")]
+    [SkipAudit]
+    public Task<IActionResult> SendSecondStepCode([FromBody] SecondStepRequest req, CancellationToken ct) // asdamir:doctor require "Task<IActionResult> SendSecondStepCode("
+        => ProxyAsync(null, "api/admin/auth/app-twofactor/send",
+            new { twoFactorToken = req.TwoFactorToken, method = req.Method, appCode = AppCode }, ct);
+
+    // The set-up this app requires of someone who has no second step yet: nothing is issued before it is
+    // confirmed. Start answers the key and its QR picture — the one answer that carries the key.
+    [HttpPost("twofactor/enrol/start")]
+    [AuditAction("auth.twofactor.enrol-start", "User")]
+    public Task<IActionResult> StartEnrolment([FromBody] SecondStepRequest req, CancellationToken ct) // asdamir:doctor require "Task<IActionResult> StartEnrolment("
+        => ProxyAsync(null, "api/admin/auth/app-twofactor/enrol/start",
+            new { twoFactorToken = req.TwoFactorToken, appCode = AppCode }, ct);
+
+    [HttpPost("twofactor/enrol/confirm")]
+    [AuditAction("auth.twofactor.enrol-confirm", "User")]
+    public Task<IActionResult> ConfirmEnrolment([FromBody] SecondStepRequest req, CancellationToken ct) // asdamir:doctor require "Task<IActionResult> ConfirmEnrolment("
+        => ProxyAsync(null, "api/admin/auth/app-twofactor/enrol/confirm",
             new { twoFactorToken = req.TwoFactorToken, code = req.Code, appCode = AppCode }, ct);
 
     // Refresh: rotate the (single-use) refresh token for a new access token, app-scoped. AppManagement

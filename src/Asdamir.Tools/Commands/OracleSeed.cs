@@ -108,6 +108,11 @@ internal static class OracleSeed
         return sb.ToString().TrimEnd('\n');
     }
 
+    /// <summary>The text rows as T-SQL <c>VALUES</c> tuples, for a SQL Server seed written from the same list.</summary>
+    /// <param name="texts">Rows of key, culture, value.</param>
+    public static string TsqlRows(IReadOnlyList<string[]> texts)
+        => string.Join(",\n", texts.Select(t => "    (" + string.Join(", ", t.Select(c => "N'" + c.Replace("'", "''", StringComparison.Ordinal) + "'")) + ")")) + ";";
+
     /// <summary>One PL/SQL call per row: <c>name(cell, cell, …);</c>, an empty cell written as NULL.</summary>
     /// <param name="procedure">The local procedure the seed block declares.</param>
     /// <param name="rows">The rows.</param>

@@ -10,6 +10,11 @@
 //     nobody removes their own administration, the Admin role keeps every permission) and writes the audit
 //     entry under this app, by this user, with what changed.
 // Nothing here names an app, and nothing here can reach another app's or the console's users.
+//
+// A person has ONE account and access to this app through the roles they hold here. So these endpoints manage
+// MEMBERSHIP: adding by e-mail, roles, making passive here, removing from the app. The account itself (name,
+// password, lock) is this app's to change only while the person has access nowhere else; otherwise
+// AppManagement answers `identity.shared` with a sentence that says who can.
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using {{ GatewayNamespace }}.Audit;
@@ -64,7 +69,7 @@ public abstract class AppAdminRelayController : ControllerBase
     }
 }
 
-public sealed record AppUserCreateRequest(string Email, string Name, string Password, string[]? Roles, string? PhoneNumber);
+public sealed record AppUserCreateRequest(string Email, string Name, string? Password, string[]? Roles, string? PhoneNumber);
 public sealed record AppUserUpdateRequest(string Name, string? PhoneNumber);
 public sealed record AppActiveRequest(bool IsActive);
 public sealed record AppUserRolesRequest(string[] Roles);
@@ -105,6 +110,10 @@ public sealed class UsersController : AppAdminRelayController
     public Task<IActionResult> SetRoles(int id, [FromBody] AppUserRolesRequest req, CancellationToken ct)
         => RelayAsync(HttpMethod.Put, $"users/{id}/roles", req, ct);
 
+    [HttpDelete("{id:int}")]
+    [AuditAction("users.remove", "User")]
+    public Task<IActionResult> Remove(int id, CancellationToken ct) => RelayAsync(HttpMethod.Delete, $"users/{id}", null, ct);
+
     [HttpPost("{id:int}/unlock")]
     [AuditAction("users.unlock", "User")]
     public Task<IActionResult> Unlock(int id, CancellationToken ct) => RelayAsync(HttpMethod.Post, $"users/{id}/unlock", null, ct);
@@ -121,6 +130,11 @@ public sealed class UsersController : AppAdminRelayController
     [HttpPost("{id:int}/end-sessions")]
     [AuditAction("users.end-sessions", "User")]
     public Task<IActionResult> EndSessions(int id, CancellationToken ct) => RelayAsync(HttpMethod.Post, $"users/{id}/end-sessions", null, ct);
+
+    // Lost phone, no recovery code left. AppManagement refuses it for a person who also signs in elsewhere.
+    [HttpPost("{id:int}/reset-second-step")]
+    [AuditAction("users.reset-second-step", "User")]
+    public Task<IActionResult> ResetSecondStep(int id, CancellationToken ct) => RelayAsync(HttpMethod.Post, $"users/{id}/reset-second-step", null, ct);
 }
 
 [ApiController]

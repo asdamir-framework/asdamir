@@ -86,6 +86,13 @@ Notes:
 - `rollback`, `rollback app` and `localization verify` work on an Oracle vault too (Tools 2.42.0); they read the
   product from the app, or from `--vault-provider` when there is no app folder.
 
+## The second sign-in step (both modes, always generated)
+- Authenticator app + recovery codes + a sent code; *My security* (`/my-security`) in the profile menu. Seeded so that
+  nobody's sign-in changes: `TwoFactor:Required=none`; an administrator without one is taken to the page, not refused.
+- **Commercial:** apply `db/admin-onboarding/seed_second_step.sql` to the vault after `register_<app>.sql` (the same
+  `db apply` does it). **Free:** the `…__freemode_second_step.sql` migration; keep the recovery codes — nobody outside the
+  app can reset the only administrator.
+
 ## The app's own Users and Roles pages (both modes, always generated)
 - Authority has two worlds: the console is for the platform's super admin; **an app's administrator works
   inside the app** on `/users` (`users.manage`) and `/roles` (`roles.manage`). Do not send an app's

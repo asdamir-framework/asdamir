@@ -127,6 +127,12 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
   adds a permission grants it to `Admin` in the same script (`new feature` / `new page` do). Nobody can make
   themselves passive or take a management permission from themselves, and the app is never left without an
   active administrator — a test or a script that needs such a state is wrong.
+- **The second sign-in step** (authenticator app, recovery codes, a sent code) is the settings `TwoFactor:Required` and
+  `TwoFactor:Methods`, never code: do not write a second sign-in path, and never log or store a code or an
+  authenticator key. A user sets theirs up on `/my-security`; an administrator resets it on `/users`.
+- **An account is not access.** A person enters this app only while they hold an active role in it — by password,
+  second step, token renewal and single sign-on alike. Never add a shortcut for an administrator, and create a
+  test user with a role, or they cannot sign in.
 - **A form says why it refused.** A check that stops a submit shows a sentence; a validator with nothing
   rendering its messages refuses in silence. A number typed into a field is never allowed to throw.
 - **A permission grant names its codes** — never `LIKE` / `EndsWith` over the permission list.

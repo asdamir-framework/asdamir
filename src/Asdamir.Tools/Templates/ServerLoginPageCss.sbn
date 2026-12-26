@@ -72,3 +72,22 @@
 .login-sso { display: flex; justify-content: center; text-decoration: none; }
 .login-or { display: flex; align-items: center; gap: 10px; margin: 14px 0; color: var(--asd-ink-soft); font-size: .82rem; }
 .login-or::before, .login-or::after { content: ""; flex: 1; height: 1px; background: var(--asd-border); }
+
+/* The second step: the set-up's QR and key, the recovery codes, the other methods. */
+.login-step { margin: 0; font-size: 1rem; text-align: center; }
+.login-qr { align-self: center; width: 200px; padding: 8px; background: #fff; border: 1px solid var(--asd-border-strong, #e3e8f1); border-radius: var(--asd-radius-sm, 8px); }
+.login-qr ::deep svg { display: block; width: 100%; height: auto; }
+.login-secret {
+    align-self: center; padding: 8px 10px; letter-spacing: 1px; font-size: .82rem; word-break: break-all;
+    background: var(--asd-surface-muted, #f4f6fb); border: 1px solid var(--asd-border-strong, #e3e8f1); border-radius: var(--asd-radius-sm, 8px);
+}
+.login-recovery {
+    list-style: none; margin: 0; padding: 12px 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .86rem;
+    border: 1px solid var(--asd-border-strong, #e3e8f1); border-radius: var(--asd-radius-sm, 8px);
+}
+.login-methods { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.login-method {
+    background: transparent; border: 0; padding: 0; cursor: pointer;
+    font-size: .82rem; color: var(--asd-accent, #8e7fe0); text-decoration: underline;
+}

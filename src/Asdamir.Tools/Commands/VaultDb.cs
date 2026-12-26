@@ -115,6 +115,15 @@ internal sealed class VaultDb : IAsyncDisposable
         return cmd;
     }
 
+    /// <summary>Whether the vault has a table — one created by a migration newer than the vault may not be there yet.</summary>
+    public async Task<bool> HasTableAsync(string table)
+    {
+        await using var cmd = Command(IsOracle
+            ? "SELECT COUNT(*) FROM USER_TABLES WHERE TABLE_NAME = UPPER(:name)"
+            : "SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID(N'dbo') AND name = @name", ("name", table));
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) > 0;
+    }
+
     /// <summary>
     /// A row's key as an operator reads it: a Guid for an Oracle <c>RAW(16)</c> (the framework stores a Guid
     /// there big-endian), the value itself otherwise.

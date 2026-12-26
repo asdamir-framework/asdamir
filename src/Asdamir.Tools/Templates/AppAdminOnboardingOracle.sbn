@@ -191,6 +191,9 @@ BEGIN
   setting(N'Security.Otp.TtlMinutes', N'3', N'Security', N'1');
   setting(N'Security.Otp.MaxAttempts', N'3', N'Security', N'1');
   setting(N'Security.Otp.CodeLength', N'6', N'Security', N'1');
+  -- The second step (authenticator app, recovery codes, a code by SMS or e-mail) belongs to the person;
+  -- these two say what THIS app asks of them. Required: none (whoever set one up) | admins | all.
+  -- Methods: what this app accepts, comma separated: totp, recovery, sms, email.
   -- This app's password policy — AppManagement checks a NEW password against it wherever one is set
   -- (the console's Users screen, the app's change-password, the e-mailed reset link). Never at sign-in.
   setting(N'Password:MinLength', N'8', N'Security', N'1');
@@ -295,9 +298,9 @@ BEGIN
   text(N'App.Login.Sso.Failed', N'tr-TR', UNISTR('Kurumsal hesapla giri\015F tamamlanamad\0131. Tekrar deneyin.'));
   text(N'App.Login.Sso.Failed', N'en-US', N'Signing in with your organization account did not complete. Try again.');
   text(N'App.Login.Sso.Failed', N'ru-RU', UNISTR('\0412\0445\043E\0434 \0441 \043A\043E\0440\043F\043E\0440\0430\0442\0438\0432\043D\043E\0439 \0443\0447\0451\0442\043D\043E\0439 \0437\0430\043F\0438\0441\044C\044E \043D\0435 \0437\0430\0432\0435\0440\0448\0451\043D. \041F\043E\043F\0440\043E\0431\0443\0439\0442\0435 \0435\0449\0451 \0440\0430\0437.'));
-  text(N'App.Login.Sso.NotLinked', N'tr-TR', UNISTR('Bu kurumsal hesap bu uygulaman\0131n bir kullan\0131c\0131s\0131yla e\015Fle\015Fmedi. Y\00F6neticinize ba\015Fvurun.'));
-  text(N'App.Login.Sso.NotLinked', N'en-US', N'This organization account matches no user of this app. Ask your administrator.');
-  text(N'App.Login.Sso.NotLinked', N'ru-RU', UNISTR('\042D\0442\0430 \043A\043E\0440\043F\043E\0440\0430\0442\0438\0432\043D\0430\044F \0443\0447\0451\0442\043D\0430\044F \0437\0430\043F\0438\0441\044C \043D\0435 \0441\043E\043E\0442\0432\0435\0442\0441\0442\0432\0443\0435\0442 \043D\0438 \043E\0434\043D\043E\043C\0443 \043F\043E\043B\044C\0437\043E\0432\0430\0442\0435\043B\044E \043F\0440\0438\043B\043E\0436\0435\043D\0438\044F. \041E\0431\0440\0430\0442\0438\0442\0435\0441\044C \043A \0430\0434\043C\0438\043D\0438\0441\0442\0440\0430\0442\043E\0440\0443.'));
+  text(N'App.Login.Sso.NotLinked', N'tr-TR', UNISTR('Bu uygulamaya eri\015Fiminiz yok. Eri\015Fim i\00E7in uygulaman\0131n y\00F6neticisine ba\015Fvurun.'));
+  text(N'App.Login.Sso.NotLinked', N'en-US', N'You have no access to this application. Ask its administrator to give you access.');
+  text(N'App.Login.Sso.NotLinked', N'ru-RU', UNISTR('\0423 \0432\0430\0441 \043D\0435\0442 \0434\043E\0441\0442\0443\043F\0430 \043A \044D\0442\043E\043C\0443 \043F\0440\0438\043B\043E\0436\0435\043D\0438\044E. \041E\0431\0440\0430\0442\0438\0442\0435\0441\044C \043A \0435\0433\043E \0430\0434\043C\0438\043D\0438\0441\0442\0440\0430\0442\043E\0440\0443.'));
   text(N'App.Login.Sso.Locked', N'tr-TR', UNISTR('Bu hesap ge\00E7ici olarak kilitli.'));
   text(N'App.Login.Sso.Locked', N'en-US', N'This account is temporarily locked.');
   text(N'App.Login.Sso.Locked', N'ru-RU', UNISTR('\042D\0442\0430 \0443\0447\0451\0442\043D\0430\044F \0437\0430\043F\0438\0441\044C \0432\0440\0435\043C\0435\043D\043D\043E \0437\0430\0431\043B\043E\043A\0438\0440\043E\0432\0430\043D\0430.'));

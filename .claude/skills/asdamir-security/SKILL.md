@@ -74,19 +74,38 @@ in-memory / single-node.
 body it revokes all. An admin password reset or user deactivation (`Rbac/UsersController`) revokes the user's
 refresh tokens **and** sets the session-revocation cutoff.
 
-**2FA & lifetimes** — 2FA is conditional on `IsTwoFactorEnabled`. A challenge is **bound to its context**
+**Second step** — belongs to the PERSON (vault: `UserSecondSteps`, `UserRecoveryCodes`), asked per APP
+(`TwoFactor:Required` none|admins|all, `TwoFactor:Methods`). Core: `Asdamir.Core.Authentication.TwoFactor`
+(`Totp`, `RecoveryCodes`, `QrCode`, `SecondStepPolicy`). **The floor is applied in one place,
+`SecondStepPolicy.For(isAdministrator, floorEnforced)`** — an administrator never gets an e-mail code and always
+may use an authenticator; an app's settings cannot loosen it. A code's time step is accepted **once** by the
+store's statement, not by a read-then-write; an unconfirmed set-up answers nothing; the key leaves the API only
+in the set-up answer. An endpoint that issues a token after the password asks `SecondStepService.BeginAsync`
+first (single sign-on does not: the provider decides). HMAC-SHA1 is allowed in `Totp.cs` alone.
+
+**Sent codes & lifetimes** — the older switch `IsTwoFactorEnabled` = SMS. A challenge is **bound to its context**
 (`console` or `app:<code>`, `AsdamirVault_144`) and redeemable only at that surface's verify endpoint; the
 console verify **re-checks the operator gate + lockout**; a **wrong code counts toward lockout**. Outside
-Development the code goes out by **SMS via the outbox** (`TwoFactor:SmsTemplate`), so a 2FA user **without a
-phone number cannot sign in**. The code is **never stored** — only a keyed digest (HMAC-SHA256, key from
+Development the code goes out by **SMS via the outbox** (`TwoFactor:SmsTemplate`), so a user with that switch, **no
+phone number and no authenticator cannot sign in**. The code is **never stored** — only a keyed digest (HMAC-SHA512, key from
 `Security:EncryptionKey`), and one procedure decides each attempt. A **free-mode** app delivers the code
 through its own `ITwoFactorCodeSender` (`Auth/TwoFactorCodeSender.cs`); the generated default delivers nothing
 and refuses the sign-in. Default code lifetime **180 s** (`Security.Otp.TtlMinutes`). Access/refresh
 **lifetimes are DB-driven per app** (`AppConfigurations` → `Jwt:AccessTokenLifetimeMinutes` /
 `Jwt:RefreshTokenLifetimeDays`). Mobile keeps tokens in `ITokenStore` (SecureStorage) and auto-refreshes on 401.
 
+**No membership, no entry (`AsdamirVault_289`)** — one identity per person, access per app. Every way in asks
+the same question: an app asks `IsMemberAsync(user, app)` (an active role in an active state), the console asks
+`IsOperatorAsync(user)` (super admin or an active console role) — at login, second step, refresh, password
+reset / change and single sign-on. A super admin has no shortcut into an app. A refusal looks like a wrong
+password; the trail records the reason. **A new sign-in path asks it too, and gets a test and a mutation of its
+own.** A token carries one app's codes only. When access ends (membership passive / removed, last role taken,
+identity passive) the sessions end in the same request — through `MembershipEnd`, never by hand. Before an app's
+administrator changes the ACCOUNT (password, name, lock), ask `IIdentityStore.BelongsToAppAloneAsync(userId, appId)`.
+In a **free-mode** app the same check is an active role (`HasActiveRoleAsync`).
+
 **Rate limits** — every anonymous auth endpoint carries `[RateLimitPolicy]` (per IP, own bucket,
-`RateLimiting:<Bucket>:PermitLimit`/`WindowSeconds`): Login 5/60, TwoFactorSend 3/60, Refresh 10/60,
+`RateLimiting:<Bucket>:PermitLimit`/`WindowSeconds`): Login 5/60, TwoFactorSend 3/60, TwoFactorEnrol 20/60, Refresh 10/60,
 **ForgotPassword 5/60, ResetPassword 5/60**. A new anonymous endpoint gets one too.
 
 ## Authorization (two-tier RBAC)

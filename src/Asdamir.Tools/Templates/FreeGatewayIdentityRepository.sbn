@@ -23,6 +23,12 @@ public interface IFreeIdentityRepository
     Task RehashPasswordAsync(int userId, string newHash, CancellationToken ct);
     Task RevokeAllRefreshTokensAsync(int userId, CancellationToken ct);
     Task<IReadOnlyList<string>> GetPermissionsAsync(int userId, CancellationToken ct);
+    /// <summary>
+    /// Whether the user holds an active role here. Access to the app is given by its roles: every way in —
+    /// password, second step, renewal, single sign-on — asks this. The default body (for an implementation
+    /// written before it existed) answers from what those roles give: nothing given, no entry.
+    /// </summary>
+    async Task<bool> HasActiveRoleAsync(int userId, CancellationToken ct) => (await GetPermissionsAsync(userId, ct)).Count > 0;
     Task CreateRefreshTokenAsync(int userId, string tokenHash, DateTime expiresAtUtc, CancellationToken ct, DateTime? sessionStartedAtUtc = null);
     Task<int?> ValidateAndRotateRefreshAsync(string tokenHash, CancellationToken ct);
 
@@ -46,6 +52,44 @@ public interface IFreeIdentityRepository
     /// <summary>Links a user to an identity provider's (issuer, subject); an existing link is never moved — the answer is the linked user.</summary>
     Task<int> LinkExternalLoginAsync(int userId, string issuer, string subject, CancellationToken ct)
         => throw new NotSupportedException("This identity store keeps no single sign-on links.");
+
+    // The second step: authenticator app + recovery codes. Default bodies on purpose, as above: an
+    // implementation written before these existed answers "nothing is set up, nothing can be" — a user is then
+    // asked only for what they could be asked before, and a required set-up refuses the sign-in.
+
+    /// <summary>The user's authenticator enrolment, or null.</summary>
+    Task<TotpEnrolment?> GetTotpAsync(int userId, CancellationToken ct) => Task.FromResult<TotpEnrolment?>(null);
+    /// <summary>Starts (or restarts) an unconfirmed enrolment. False when a CONFIRMED one exists: it is never replaced this way.</summary>
+    Task<bool> BeginTotpAsync(int userId, string secretEnc, CancellationToken ct) => Task.FromResult(false);
+    /// <summary>Confirms the enrolment with the time step of its first code.</summary>
+    Task<bool> ConfirmTotpAsync(int userId, long step, CancellationToken ct) => Task.FromResult(false);
+    /// <summary>Accepts a code's time step — once: only a step later than the last accepted one.</summary>
+    Task<bool> AcceptTotpAsync(int userId, long step, CancellationToken ct) => Task.FromResult(false);
+    /// <summary>Removes the authenticator and its recovery codes.</summary>
+    Task<bool> RemoveSecondStepAsync(int userId, CancellationToken ct) => Task.FromResult(false);
+    /// <summary>Replaces the recovery codes (keyed digests, never the codes).</summary>
+    Task<int> ReplaceRecoveryCodesAsync(int userId, IReadOnlyList<string> digests, CancellationToken ct) => Task.FromResult(0);
+    Task<int> CountRecoveryCodesAsync(int userId, CancellationToken ct) => Task.FromResult(0);
+    /// <summary>Uses one recovery code — once.</summary>
+    Task<bool> UseRecoveryCodeAsync(int userId, string digest, CancellationToken ct) => Task.FromResult(false);
+    /// <summary>Whose live challenge this is; nothing is consumed.</summary>
+    Task<int?> PeekTwoFactorAsync(string token, CancellationToken ct) => Task.FromResult<int?>(null);
+    /// <summary>Ends an attempt checked outside the challenge row: success consumes the challenge, failure one
+    /// attempt. Outcome 1 = verified, 2 = wrong (the user is named), 0 = nothing known.</summary>
+    Task<(int Outcome, int? UserId)> SettleTwoFactorAsync(string token, bool success, CancellationToken ct)
+        => Task.FromResult<(int Outcome, int? UserId)>((0, null));
+    /// <summary>Puts a new code's digest behind a live challenge.</summary>
+    Task<bool> SetTwoFactorCodeAsync(string token, string codeDigest, CancellationToken ct) => Task.FromResult(false);
+}
+
+/// <summary>A user's authenticator enrolment as stored. The key is encrypted; it never leaves this tier after set-up.</summary>
+public sealed class TotpEnrolment
+{
+    public string SecretEnc { get; set; } = "";
+    public bool IsConfirmed { get; set; }
+    public long? LastAcceptedStep { get; set; }
+    public DateTime? ConfirmedAtUtc { get; set; }
+    public DateTime? LastUsedAtUtc { get; set; }
 }
 
 /// <summary>
@@ -62,7 +106,7 @@ public sealed class FreeIdentityRepository : IFreeIdentityRepository
     public async Task<UserAuth?> FindByEmailAsync(string email, CancellationToken ct)
     {
         using var conn = await _factory.CreateAsync(ct);
-        // User_GetAuthByEmail already filters IsActive = 1 — that IS the free login gate ("user exists + active").
+        // User_GetAuthByEmail already filters IsActive = 1 — the other half of the gate is HasActiveRoleAsync.
         return await conn.QuerySingleOrDefaultAsync<UserAuth>("dbo.User_GetAuthByEmail",
             new { email }, commandType: CommandType.StoredProcedure);
     }
@@ -126,6 +170,13 @@ public sealed class FreeIdentityRepository : IFreeIdentityRepository
         return rows.ToList();
     }
 
+    public async Task<bool> HasActiveRoleAsync(int userId, CancellationToken ct)
+    {
+        using var conn = await _factory.CreateAsync(ct);
+        return await conn.ExecuteScalarAsync<int>("dbo.User_HasActiveRole",
+            new { userId }, commandType: CommandType.StoredProcedure) == 1;
+    }
+
     public async Task CreateRefreshTokenAsync(int userId, string tokenHash, DateTime expiresAtUtc, CancellationToken ct, DateTime? sessionStartedAtUtc = null)
     {
         using var conn = await _factory.CreateAsync(ct);
@@ -185,5 +236,52 @@ public sealed class FreeIdentityRepository : IFreeIdentityRepository
         using var conn = await _factory.CreateAsync(ct);
         return await conn.QuerySingleAsync<int>("dbo.ExternalLogin_Link",
             new { userId, issuer, subject }, commandType: CommandType.StoredProcedure);
+    }
+
+    private async Task<T?> ScalarAsync<T>(string proc, object args, CancellationToken ct)
+    {
+        using var conn = await _factory.CreateAsync(ct);
+        return await conn.ExecuteScalarAsync<T>(new CommandDefinition(proc, args, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+
+    public async Task<TotpEnrolment?> GetTotpAsync(int userId, CancellationToken ct)
+    {
+        using var conn = await _factory.CreateAsync(ct);
+        return await conn.QuerySingleOrDefaultAsync<TotpEnrolment>(new CommandDefinition("dbo.UserSecondStep_GetTotp",
+            new { userId }, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+    }
+
+    public async Task<bool> BeginTotpAsync(int userId, string secretEnc, CancellationToken ct)
+        => await ScalarAsync<int>("dbo.UserSecondStep_BeginTotp", new { userId, secretEnc }, ct) > 0;
+    public async Task<bool> ConfirmTotpAsync(int userId, long step, CancellationToken ct)
+        => await ScalarAsync<int>("dbo.UserSecondStep_ConfirmTotp", new { userId, step }, ct) > 0;
+    public async Task<bool> AcceptTotpAsync(int userId, long step, CancellationToken ct)
+        => await ScalarAsync<int>("dbo.UserSecondStep_AcceptTotp", new { userId, step }, ct) > 0;
+    public async Task<bool> RemoveSecondStepAsync(int userId, CancellationToken ct)
+        => await ScalarAsync<int>("dbo.UserSecondStep_Remove", new { userId }, ct) > 0;
+    public async Task<int> ReplaceRecoveryCodesAsync(int userId, IReadOnlyList<string> digests, CancellationToken ct)
+        => await ScalarAsync<int>("dbo.UserRecoveryCode_Replace", new { userId, hashes = System.Text.Json.JsonSerializer.Serialize(digests) }, ct);
+    public async Task<int> CountRecoveryCodesAsync(int userId, CancellationToken ct)
+        => await ScalarAsync<int>("dbo.UserRecoveryCode_CountUnused", new { userId }, ct);
+    public async Task<bool> UseRecoveryCodeAsync(int userId, string digest, CancellationToken ct)
+        => await ScalarAsync<int>("dbo.UserRecoveryCode_Use", new { userId, codeHash = digest }, ct) > 0;
+    public async Task<int?> PeekTwoFactorAsync(string token, CancellationToken ct)
+        => await ScalarAsync<int?>("dbo.TwoFactorChallenge_Peek", new { token }, ct);
+
+    public async Task<(int Outcome, int? UserId)> SettleTwoFactorAsync(string token, bool success, CancellationToken ct)
+    {
+        using var conn = await _factory.CreateAsync(ct);
+        var row = await conn.QuerySingleOrDefaultAsync<SettleRow>(new CommandDefinition("dbo.TwoFactorChallenge_Settle",
+            new { token, success }, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        return (row?.Outcome ?? 0, row?.UserId);
+    }
+
+    public async Task<bool> SetTwoFactorCodeAsync(string token, string codeDigest, CancellationToken ct)
+        => await ScalarAsync<int>("dbo.TwoFactorChallenge_SetCode", new { token, code = codeDigest }, ct) > 0;
+
+    private sealed class SettleRow
+    {
+        public int Outcome { get; set; }
+        public int? UserId { get; set; }
     }
 }

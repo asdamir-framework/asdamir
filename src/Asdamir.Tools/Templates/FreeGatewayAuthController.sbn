@@ -2,8 +2,8 @@
 //
 // FREE MODE. Auth is LOCAL and self-contained: this app owns its users/roles/permissions in its OWN
 // database, so the Gateway issues the JWT itself (Asdamir.Core JwtService) instead of proxying to a
-// central AppManagement. The login gate is simply "the user exists and is active" (User_GetAuthByEmail
-// already filters IsActive = 1) — there is no cross-app UserAppRoles matrix in a single-app DB.
+// central AppManagement. The gate on every way in: the user exists, is active (User_GetAuthByEmail already
+// filters IsActive = 1) and holds at least one active role (User_HasActiveRole) — access is given by roles.
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Security.Claims;
@@ -22,7 +22,12 @@ using {{ GatewayNamespace }}.Audit;
 namespace {{ GatewayNamespace }}.Controllers;
 
 public sealed record LoginRequest([Required, EmailAddress] string Email, [Required] string Password);
-public sealed record TwoFactorVerifyRequest([Required] string TwoFactorToken, [Required] string Code);
+// Method: totp | sms | recovery | enrolment. Left out = the method the sign-in started with.
+public sealed record TwoFactorVerifyRequest([Required] string TwoFactorToken, [Required] string Code, string? Method = null);
+public sealed record SecondStepRequest([Required] string TwoFactorToken, string? Method = null, string? Code = null);
+public sealed record SecondStepInfo(IReadOnlyList<string> Methods, string? Method, bool EnrolmentRequired, bool SetupDue);
+public sealed record TotpSetupResponse(string Secret, string OtpAuthUri, string QrSvg);
+public sealed record EnrolConfirmedResponse(IReadOnlyList<string> RecoveryCodes, string Completion);
 public sealed record ForgotPasswordRequest([Required, EmailAddress] string Email);
 public sealed record RefreshRequest([Required] string RefreshToken);
 public sealed record SsoStartRequest([Required] string State, [Required] string Nonce, [Required] string CodeChallenge);
@@ -32,7 +37,7 @@ public sealed record SsoCompleteRequest([Required] string Code, [Required] strin
 public sealed record ChangePasswordRequest([Required] string CurrentPassword, [Required] string NewPassword); // asdamir:doctor require "[Required] string NewPassword"
 
 public sealed record AppProfileDto(int Id, string Email, string Name, string AppCode, IReadOnlyList<string> Permissions);
-public sealed record AppLoginResponse(bool RequiresTwoFactor, string? TwoFactorToken, TokenResponseDto? Tokens, AppProfileDto? User);
+public sealed record AppLoginResponse(bool RequiresTwoFactor, string? TwoFactorToken, TokenResponseDto? Tokens, AppProfileDto? User, SecondStepInfo? SecondStep = null);
 
 /// <summary>
 /// Local auth for this free-mode app. Login verifies credentials against the app's own DB and mints a JWT
@@ -59,13 +64,13 @@ public sealed class AuthController : ControllerBase
     private readonly IConfiguration _config;
     private readonly ILogger<AuthController> _logger;
     private readonly CryptographyService _crypto;
-    private readonly ITwoFactorCodeSender _codeSender;
+    private readonly ISecondStepService _secondStep;
 
     public AuthController(IFreeIdentityRepository identity, IJwtService jwt, IConfiguration config, ILogger<AuthController> logger,
-        ITwoFactorCodeSender codeSender)
+        ISecondStepService secondStep)
     {
         _identity = identity;
-        _codeSender = codeSender;
+        _secondStep = secondStep;
         _jwt = jwt;
         _config = config;
         _logger = logger;
@@ -120,41 +125,31 @@ public sealed class AuthController : ControllerBase
             await _identity.IncrementFailedLoginAsync(user.Id, maxAttempts, lockoutMinutes, ct);
             return Unauthorized(new { error = Opaque });
         }
+        // Access to the app is given by its roles: with none, a right password is answered like a wrong one.
+        if (!await _identity.HasActiveRoleAsync(user.Id, ct)) // asdamir:doctor require "HasActiveRoleAsync(user.Id"
+        {
+            _logger.LogInformation("Sign-in refused: user {UserId} holds no active role", user.Id);
+            return Unauthorized(new { error = Opaque });
+        }
         // A hash in an older scheme (SHA-256 before Core 2.9.0) is rewritten while the password is in hand.
         if (_crypto.NeedsRehash(user.PasswordHash)) await _identity.RehashPasswordAsync(user.Id, _crypto.HashPassword(req.Password), ct); // asdamir:doctor require "NeedsRehash(user.PasswordHash)"
-        await _identity.ResetFailedLoginsAsync(user.Id, ct);
 
-        if (user.IsTwoFactorEnabled)
+        // The second step (Auth/SecondStep.cs): asked when this app's settings require one of this user, or the
+        // user set one up. Someone who must have one and has none sets an authenticator up before any token.
+        var (token, refused, state) = await _secondStep.BeginAsync(user, ct); // asdamir:doctor require "_secondStep.BeginAsync(user, ct)"
+        if (refused) return Unauthorized(new { error = Opaque });
+        if (token is not null)
         {
-            // CSPRNG for both (matches AppManagement): a Guid reserves 6/16 bytes for version/variant and a
-            // shared non-cryptographic PRNG is predictable — either lets a racing attacker guess an in-flight
-            // challenge or code. RandomNumberGenerator gives full entropy.
-            Span<byte> tokenBytes = stackalloc byte[16];
-            RandomNumberGenerator.Fill(tokenBytes);
-            var token = Convert.ToBase64String(tokenBytes).Replace('+', '-').Replace('/', '_').TrimEnd('=');
-            // Security.Otp.CodeLength digits (4–9, default 6), leading zeros kept: every value of that length
-            // is a possible code, the same rule the control plane applies to a commercial app.
-            var codeLength = Setting("Security.Otp.CodeLength", 6, 4, 9);
-            var code = RandomNumberGenerator.GetInt32(0, (int)Math.Pow(10, codeLength))
-                .ToString(new string('0', codeLength), CultureInfo.InvariantCulture);
-            var ttl = Setting("Security.Otp.TtlMinutes", 3, 1, 30);
-            var attempts = Setting("Security.Otp.MaxAttempts", 3, 1, 10);
-
-            // The database receives a keyed digest, never the code — so the code exists only here, and
-            // ITwoFactorCodeSender (Auth/TwoFactorCodeSender.cs) is the one place it can leave from.
-            await _identity.CreateTwoFactorChallengeAsync(token, user.Id, TwoFactorCodeDigest(token, code), attempts, DateTime.UtcNow.AddMinutes(ttl), ct);
-            if (!await _codeSender.SendAsync(user, code, TimeSpan.FromMinutes(ttl), ct))
-            {
-                // A challenge nobody can answer is not handed out: the caller gets the same opaque refusal as
-                // a wrong password, and the log says what is missing.
-                _logger.LogError("Two-factor is on for user {UserId} but the code could not be delivered; sign-in refused. Register an ITwoFactorCodeSender that delivers it (Auth/TwoFactorCodeSender.cs).", user.Id);
-                return Unauthorized(new { error = Opaque });
-            }
-            _logger.LogInformation("2FA challenge started for user {UserId}", user.Id);
-            return Ok(new AppLoginResponse(true, token, null, null));
+            _logger.LogInformation("Second step started for user {UserId}", user.Id);
+            return Ok(new AppLoginResponse(true, token, null, null,
+                new SecondStepInfo(state.Offered, state.DefaultMethod, state.EnrolmentRequired, false)));
         }
 
-        return Ok(await IssueAsync(user, ct));
+        // The wrong-attempt counter is cleared only when the sign-in is COMPLETE. Cleared at the password step it
+        // would let whoever holds the password try second-step codes without ever locking the account.
+        await _identity.ResetFailedLoginsAsync(user.Id, ct);
+        var issued = await IssueAsync(user, ct);
+        return Ok(state.SetupDue ? issued with { SecondStep = new SecondStepInfo([], null, false, true) } : issued);
     }
 
     [HttpPost("twofactor/verify")]
@@ -164,13 +159,81 @@ public sealed class AuthController : ControllerBase
     {
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
-        // One call decides the attempt (match → spent; otherwise one attempt fewer), see TwoFactorChallenge_Redeem.
-        var userId = await _identity.RedeemTwoFactorAsync(req.TwoFactorToken, TwoFactorCodeDigest(req.TwoFactorToken, req.Code), ct);
-        if (userId is null) return Unauthorized(new { error = "Invalid or expired code" });
+        // One call decides the attempt: a right answer spends the challenge, anything else one of its attempts.
+        var (userId, failedUserId, method) = await _secondStep.VerifyAsync(req.TwoFactorToken, req.Method, req.Code, ct);
+        // The trail says which method was used ("recovery" = a recovery code is spent) — never the code.
+        AuditNote.Set(HttpContext, payload: new { method });
+        if (userId is null)
+        {
+            await NameAccountAsync(failedUserId, ct);
+            await CountFailureAsync(failedUserId, ct);
+            return Unauthorized(new { error = "Invalid or expired code" });
+        }
 
         var user = await _identity.FindByIdAsync(userId.Value, ct);
-        if (user is null) return Unauthorized(new { error = Opaque });
+        // Asked again: the last role may have been taken while the code was on its way.
+        if (user is null || !await _identity.HasActiveRoleAsync(userId.Value, ct)) return Unauthorized(new { error = Opaque }); // asdamir:doctor require "HasActiveRoleAsync(userId.Value"
+        AuditRequest.NameSubmittedUser(HttpContext, user.Email);
+        // An account locked while this sign-in was open does not get in on a right code.
+        if (await _identity.GetLockedUntilUtcAsync(user.Id, ct) is { } lockedUntil && lockedUntil > DateTime.UtcNow) // asdamir:doctor require "GetLockedUntilUtcAsync(user.Id, ct) is { } lockedUntil"
+            return Unauthorized(new { error = "Invalid or expired code" });
+        await _identity.ResetFailedLoginsAsync(user.Id, ct);
         return Ok(await IssueAsync(user, ct));
+    }
+
+    // A delivered code for the sign-in in progress (the app's ITwoFactorCodeSender). Always the same answer.
+    [HttpPost("twofactor/send")]
+    [AllowAnonymous]
+    [SkipAudit]
+    public async Task<IActionResult> SendSecondStepCode([FromBody] SecondStepRequest req, CancellationToken ct) // asdamir:doctor require "Task<IActionResult> SendSecondStepCode("
+    {
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        await _secondStep.SendAsync(req.TwoFactorToken, req.Method?.Trim().ToLowerInvariant(), ct);
+        return NoContent();
+    }
+
+    // The set-up this app requires of someone who has no second step: nothing is issued before it is
+    // confirmed. Start answers the key and its QR picture — the one answer that carries the key.
+    [HttpPost("twofactor/enrol/start")]
+    [AllowAnonymous]
+    [AuditAction("auth.twofactor.enrol-start", "User")]
+    public async Task<IActionResult> StartEnrolment([FromBody] SecondStepRequest req, CancellationToken ct) // asdamir:doctor require "Task<IActionResult> StartEnrolment("
+    {
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        var (setup, userId) = await _secondStep.EnrolStartAsync(req.TwoFactorToken, ct);
+        await NameAccountAsync(userId, ct);
+        return setup is null
+            ? Unauthorized(new { error = Opaque })
+            : Ok(new TotpSetupResponse(setup.Secret, setup.OtpAuthUri, setup.QrSvg));
+    }
+
+    [HttpPost("twofactor/enrol/confirm")]
+    [AllowAnonymous]
+    [AuditAction("auth.twofactor.enrol-confirm", "User")]
+    public async Task<IActionResult> ConfirmEnrolment([FromBody] SecondStepRequest req, CancellationToken ct) // asdamir:doctor require "Task<IActionResult> ConfirmEnrolment("
+    {
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        var (codes, completion, userId) = await _secondStep.EnrolConfirmAsync(req.TwoFactorToken, req.Code, ct);
+        await NameAccountAsync(userId, ct);
+        if (codes is null || completion is null)
+        {
+            await CountFailureAsync(userId, ct);
+            return Unauthorized(new { error = Opaque });
+        }
+        return Ok(new EnrolConfirmedResponse(codes, completion));
+    }
+
+    // Nobody is signed in at this point: the entry names the account the step belongs to.
+    private async Task NameAccountAsync(int? userId, CancellationToken ct)
+    {
+        if (userId is { } id && await _identity.FindByIdAsync(id, ct) is { } user) AuditRequest.NameSubmittedUser(HttpContext, user.Email);
+    }
+
+    // A wrong second-step answer counts like a wrong password: the account locks at the app's limit.
+    private async Task CountFailureAsync(int? userId, CancellationToken ct)
+    {
+        if (userId is not { } id) return;
+        await _identity.IncrementFailedLoginAsync(id, Setting("Security:MaxLoginAttempts", 5, 1, 100), Setting("Security:LockoutMinutes", 15, 1, 24 * 60), ct);
     }
 
     // Rotate the (single-use) refresh token for a fresh access token — recovers from an expired access
@@ -189,7 +252,8 @@ public sealed class AuthController : ControllerBase
         if (spent is null) return Unauthorized(new { error = "Invalid or expired refresh token" });
 
         var user = await _identity.FindByIdAsync(spent.Value.UserId, ct);
-        if (user is null) return Unauthorized(new { error = Opaque });
+        // A session does not outlive the last role that opened it.
+        if (user is null || !await _identity.HasActiveRoleAsync(spent.Value.UserId, ct)) return Unauthorized(new { error = Opaque }); // asdamir:doctor require "HasActiveRoleAsync(spent.Value.UserId"
         return Ok(await IssueAsync(user, ct, (spent.Value.SessionStartedAtUtc, maxLifetime)));
     }
 
@@ -286,9 +350,9 @@ public sealed class AuthController : ControllerBase
         }
         AuditRequest.NameSubmittedUser(HttpContext, user?.Email ?? identity.UserName ?? identity.Email);
 
-        // Checked on every sign-in: an account switched off since the link was made does not get in.
-        if (user is null || !user.IsActive)
-            return await KeyedRefusalAsync(StatusCodes.Status422UnprocessableEntity, "sso.account_not_linked", "This organization account matches no user of this app.", ct);
+        // Checked on every sign-in: an account switched off, or left without a role, since the link was made does not get in.
+        if (user is null || !user.IsActive || !await _identity.HasActiveRoleAsync(user.Id, ct)) // asdamir:doctor require "!user.IsActive || !await _identity.HasActiveRoleAsync"
+            return await KeyedRefusalAsync(StatusCodes.Status422UnprocessableEntity, "sso.account_not_linked", "This person has no access to this app.", ct);
         var lockedUntil = await _identity.GetLockedUntilUtcAsync(user.Id, ct);
         if (lockedUntil is not null && lockedUntil > DateTime.UtcNow)
             return await KeyedRefusalAsync(StatusCodes.Status422UnprocessableEntity, "sso.account_locked", "This account is temporarily locked.", ct);
@@ -484,6 +548,4 @@ public sealed class AuthController : ControllerBase
         return hours == 0 ? null : TimeSpan.FromHours(Math.Min(hours, 24 * 3650));
     }
 
-    private string TwoFactorCodeDigest(string token, string code)
-        => TwoFactorCode.Digest(_config["Security:EncryptionKey"], token, code);
 }

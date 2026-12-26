@@ -23,7 +23,7 @@
     "clone — it would need a second copy, which is the duplication this file exists to remove."
   ],
   "packages": {
-    "Asdamir.Core": "2.16.0",
+    "Asdamir.Core": "2.17.0",
     "Asdamir.Data": "2.11.0",
     "Asdamir.Data.Oracle": "1.0.1",
     "Asdamir.Web": "2.22.2",

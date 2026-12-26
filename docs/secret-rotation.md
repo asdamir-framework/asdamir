@@ -99,6 +99,13 @@ key is still read). The CLI writes under the SHA-256 key by default — `--kdf s
 - **Sign-in codes that are waiting to be entered**: a two-factor code is stored as a digest keyed by
   `Security:EncryptionKey`, so the codes open at the moment the key changes stop verifying. Nothing needs
   re-encrypting — an affected user requests a new code.
+- **Recovery codes** are keyed digests too and cannot be carried to a new key. The authenticator keys themselves
+  (`UserSecondSteps`) **are** carried by `rotate-key`, so everyone still signs in with their app; tell them to make
+  new recovery codes on *My security*. An older CLI does not know the table: rotating with it locks out everyone who
+  uses an authenticator until an administrator resets their second step.
+- **A free-mode app** has no rotation command for its own database: after its `Security:EncryptionKey` changes, every
+  authenticator set up before stops working. Reset the affected users' second step on the Users page (keep one
+  administrator without one, or sign that administrator in and remove it first).
 
 ---
 

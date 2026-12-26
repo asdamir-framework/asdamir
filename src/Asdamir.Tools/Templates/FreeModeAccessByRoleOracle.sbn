@@ -1,0 +1,33 @@
+-- Access to this app is given by its ROLES, for ORACLE: a user who holds no active role does not sign in — not
+-- with a password, not with the second step, not by renewing a session, not by single sign-on. The refusal of
+-- a password sign-in is the same as for a wrong password. (A commercial app follows the same rule centrally.)
+--
+-- In an app that already has users: it prints the active users who hold no active role — they cannot sign in
+-- until a role is given to them on the Users page. Nothing else about anyone changes.
+SET DEFINE OFF
+
+CREATE OR REPLACE PROCEDURE User_HasActiveRole (
+  p_UserId IN NUMBER,
+  p_result OUT SYS_REFCURSOR) AS
+BEGIN
+  OPEN p_result FOR
+    SELECT CAST(CASE WHEN EXISTS (
+        SELECT 1 FROM UserRoles ur
+          JOIN Roles r ON r.Id = ur.RoleId
+          JOIN Users u ON u.Id = ur.UserId
+         WHERE ur.UserId = p_UserId AND r.IsActive = 1 AND u.IsActive = 1) THEN 1 ELSE 0 END AS NUMBER(10)) AS HasRole
+      FROM dual;
+END;
+/
+
+BEGIN
+  FOR u IN (SELECT u.Email FROM Users u
+             WHERE u.IsActive = 1
+               AND NOT EXISTS (SELECT 1 FROM UserRoles ur JOIN Roles r ON r.Id = ur.RoleId WHERE ur.UserId = u.Id AND r.IsActive = 1)
+             ORDER BY u.Email) LOOP
+    DBMS_OUTPUT.PUT_LINE('No active role, so no sign-in until a role is given: ' || u.Email);
+  END LOOP;
+END;
+/
+
+{{ TextBlocks }}

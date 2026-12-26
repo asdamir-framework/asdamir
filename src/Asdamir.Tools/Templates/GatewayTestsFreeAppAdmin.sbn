@@ -32,6 +32,7 @@ public sealed class AppAdministrationTests
     [InlineData("PUT", "gateway/users/43/active")]
     [InlineData("PUT", "gateway/users/43/roles")]
     [InlineData("POST", "gateway/users/43/password")]
+    [InlineData("POST", "gateway/users/43/reset-second-step")]
     [InlineData("GET", "gateway/roles")]
     [InlineData("POST", "gateway/roles")]
     [InlineData("DELETE", "gateway/roles/3")]
@@ -141,7 +142,27 @@ public sealed class AppAdministrationTests
         entry.PayloadJson.Should().NotContain(password);
 
         (await SendAsync(factory, "POST", "gateway/users", AdminToken(),
-            new { email = "NEW@example.test", name = "Again", password, roles = Array.Empty<string>() })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+            new { email = "NEW@example.test", name = "Again", password, roles = new[] { "Helpdesk" } })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task Access_is_given_by_roles_so_a_user_is_not_added_without_one_and_the_last_one_ends_the_sessions()
+    {
+        var store = new InMemoryAppAdmin();
+        using var factory = Host(store);
+
+        var none = await SendAsync(factory, "POST", "gateway/users", AdminToken(),
+            new { email = "norole@example.test", name = "No Role", password = "A-long-enough-Passw0rd!", roles = Array.Empty<string>() });
+        none.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await none.Content.ReadAsStringAsync()).Should().Contain("membership.role_required");
+        store.Writes.Should().Be(0);
+
+        var helpdesk = Token(Helpdesk, "users.manage");
+        // Control: another role added beside the first ends nothing.
+        (await SendAsync(factory, "PUT", $"gateway/users/{Helpdesk}/roles", AdminToken(), new { roles = new[] { "Helpdesk", "Spare" } })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await SendAsync(factory, "GET", "gateway/users", helpdesk)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await SendAsync(factory, "PUT", $"gateway/users/{Helpdesk}/roles", AdminToken(), new { roles = Array.Empty<string>() })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await SendAsync(factory, "GET", "gateway/users", helpdesk)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -157,6 +178,27 @@ public sealed class AppAdministrationTests
             "the token was issued before the administrator ended that user's sessions");
         // Control: the administrator's own token goes on working.
         (await SendAsync(factory, "GET", "gateway/users", AdminToken())).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    /// <summary>Lost phone, no recovery code left: the second step goes and the user's sessions end — nobody does it to themselves.</summary>
+    [Fact]
+    public async Task An_administrator_resets_another_users_second_step_never_their_own()
+    {
+        var store = new InMemoryAppAdmin();
+        using var factory = Host(store);
+        var helpdesk = Token(Helpdesk, "users.manage");
+        (await SendAsync(factory, "GET", "gateway/users", helpdesk)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        await RefusedAsync(await SendAsync(factory, "POST", $"gateway/users/{Admin}/reset-second-step", AdminToken()), "user.second_step_reset_self");
+        store.SecondStepResets.Should().BeEmpty("their own second step is changed on \"My security\", which asks for the password");
+
+        (await SendAsync(factory, "POST", $"gateway/users/{Helpdesk}/reset-second-step", AdminToken())).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        store.SecondStepResets.Should().Equal(Helpdesk);
+        (await SendAsync(factory, "GET", "gateway/users", helpdesk)).StatusCode.Should().Be(HttpStatusCode.Unauthorized, "their sessions ended with it");
+        factory.Services.GetRequiredService<RecordingAuditLogStore>().Entries
+            .Should().ContainSingle(e => e.Action == "users.reset-second-step" && e.Result == "success").Which.TargetId.Should().Be("42");
+
+        (await SendAsync(factory, "POST", "gateway/users/999/reset-second-step", AdminToken())).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     private static async Task RefusedAsync(HttpResponseMessage response, string key)
@@ -263,6 +305,8 @@ public sealed class InMemoryAppAdmin : IAppAdminRepository
     public Task<int> SetUserPasswordAsync(int userId, string newHash, CancellationToken ct) => OnUser(userId, _ => PasswordHashes.Add(newHash));
     public Task<int> UnlockUserAsync(int userId, CancellationToken ct) => OnUser(userId, u => u.IsLocked = false);
     public Task<int> EndSessionsAsync(int userId, CancellationToken ct) => OnUser(userId, _ => { });
+    public List<int> SecondStepResets { get; } = [];
+    public Task<int> ResetSecondStepAsync(int userId, CancellationToken ct) => OnUser(userId, _ => SecondStepResets.Add(userId));
 
     public Task SetUserRolesAsync(int userId, IReadOnlyCollection<string> add, IReadOnlyCollection<string> remove, CancellationToken ct)
     {

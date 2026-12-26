@@ -84,6 +84,8 @@ public interface IAppAdminRepository
     Task<int> SetUserPasswordAsync(int userId, string newHash, CancellationToken ct);
     Task<int> UnlockUserAsync(int userId, CancellationToken ct);
     Task<int> EndSessionsAsync(int userId, CancellationToken ct);
+    /// <summary>Removes the user's second step (authenticator, recovery codes, the delivered-code switch) and ends their sessions. 0 = no such user.</summary>
+    Task<int> ResetSecondStepAsync(int userId, CancellationToken ct) => Task.FromResult(0);
     Task SetUserRolesAsync(int userId, IReadOnlyCollection<string> add, IReadOnlyCollection<string> remove, CancellationToken ct);
     Task<int> CreateRoleAsync(string name, string? description, IReadOnlyCollection<string> permissions, CancellationToken ct);
     Task<int> UpdateRoleAsync(int roleId, string? description, IReadOnlyCollection<string> add, IReadOnlyCollection<string> remove, CancellationToken ct);
@@ -164,6 +166,9 @@ public sealed class AppAdminRepository(IDbConnectionFactory factory) : IAppAdmin
 
     public Task<int> EndSessionsAsync(int userId, CancellationToken ct)
         => NumberAsync("dbo.AppAdmin_User_EndSessions", new { userId }, ct);
+
+    public Task<int> ResetSecondStepAsync(int userId, CancellationToken ct)
+        => NumberAsync("dbo.AppAdmin_User_ResetSecondStep", new { userId }, ct);
 
     public async Task SetUserRolesAsync(int userId, IReadOnlyCollection<string> add, IReadOnlyCollection<string> remove, CancellationToken ct)
     {
@@ -335,6 +340,9 @@ public sealed class UsersController(IAppAdminRepository repository, IConfigurati
         var roles = Known(req.Roles, state.RoleRows.Select(r => r.Name));
         if (roles is null) return await RefuseAsync(400, "appadmin.unknown_role", "This app has no such role.", ct);
 
+        // Access IS the roles: a user added with none would be listed and could not sign in.
+        if (roles.Length == 0) return await RefuseAsync(400, "membership.role_required", "Choose at least one role: access to an app is given by its roles.", ct);
+
         var refusal = await PasswordRefusalAsync(req.Password, ct);
         if (refusal is not null) return refusal;
 
@@ -392,6 +400,12 @@ public sealed class UsersController(IAppAdminRepository repository, IConfigurati
         var add = roles.Except(before, StringComparer.OrdinalIgnoreCase).ToArray();
         var remove = before.Except(roles, StringComparer.OrdinalIgnoreCase).ToArray();
         await Repository.SetUserRolesAsync(id, add, remove, ct);
+        // No active role left: no way in, so the sessions already open end now.
+        if (!state.RoleRows.Any(r => r.IsActive && roles.Contains(r.Name, StringComparer.OrdinalIgnoreCase)))
+        {
+            await Repository.EndSessionsAsync(id, ct);
+            sessions.End(id);
+        }
         AuditNote.Set(HttpContext, payload: new { user = target.Email, added = add, removed = remove });
         return NoContent();
     }
@@ -419,6 +433,19 @@ public sealed class UsersController(IAppAdminRepository repository, IConfigurati
     public async Task<IActionResult> EndSessions(int id, CancellationToken ct)
     {
         if (await Repository.EndSessionsAsync(id, ct) == 0) return await UserNotFoundAsync(ct);
+        sessions.End(id);
+        return NoContent();
+    }
+
+    // Lost phone, no recovery code left: the authenticator and the recovery codes go, the delivered-code switch
+    // goes off and the user's sessions end. Your own is changed on "My security", which asks for the password.
+    [HttpPost("{id:int}/reset-second-step")]
+    [AuditAction("users.reset-second-step", "User")]
+    public async Task<IActionResult> ResetSecondStep(int id, CancellationToken ct)
+    {
+        if (id == CallerId)
+            return await RefuseAsync(409, "user.second_step_reset_self", "Your own second step is changed on the My security page.", ct);
+        if (await Repository.ResetSecondStepAsync(id, ct) == 0) return await UserNotFoundAsync(ct);
         sessions.End(id);
         return NoContent();
     }

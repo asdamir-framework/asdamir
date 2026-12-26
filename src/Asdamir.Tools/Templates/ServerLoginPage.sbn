@@ -16,7 +16,9 @@
 @* Static SSR (no rendermode): the form posts to the server; the handler asks this app's OWN Gateway
    (gateway/auth/login) and signs the cookie in here. When this app's settings switch single sign-on on
    (Authentication:Mode = Sso or Both), a button sends the browser to the organization's identity provider
-   through /sso/start; the password form is hidden in Sso mode. *@
+   through /sso/start; the password form is hidden in Sso mode. The second step (an authenticator app's
+   code, a recovery code, a code by SMS or e-mail — what this app accepts) follows the password; single
+   sign-on is not asked for one here, the organization's directory is where that is decided. *@
 <div class="login-wrap">
     <div class="login-card">
         <div class="login-brand">
@@ -71,18 +73,69 @@
 {{ end ~}}
             </EditForm>
         }
+        else if (_recoveryCodes is not null)
+        {
+            @* The set-up this sign-in required is done. The recovery codes are shown here, once. *@
+            <h2 class="login-step">@L["SecondStep.Recovery.Title"]</h2>
+            <p class="login-sub">@L["SecondStep.Recovery.Explain"]</p>
+            <ul class="login-recovery" data-testid="recovery-codes">
+                @foreach (var item in _recoveryCodes)
+                {
+                    <li>@item</li>
+                }
+            </ul>
+            <EditForm Model="Finish" FormName="enroldone" OnValidSubmit="HandleFinishAsync">
+                <input type="hidden" name="Finish.Token" value="@Finish!.Token" />
+                <input type="hidden" name="Finish.Completion" value="@Finish!.Completion" />
+                <button type="submit" class="asd-btn asd-btn-primary login-submit" data-testid="recovery-saved">@L["SecondStep.Recovery.Saved"]</button>
+            </EditForm>
+        }
+        else if (_setup is not null)
+        {
+            @* This app (or the installation, for an administrator) requires a second step and the person has
+               none: an authenticator app is set up before anything is issued. *@
+            <h2 class="login-step">@L["SecondStep.Enrol.Title"]</h2>
+            <p class="login-sub">@L["SecondStep.Enrol.Why"]</p>
+            <p class="login-sub">@L["SecondStep.Enrol.Scan"]</p>
+            <div class="login-qr" data-testid="totp-qr">@((MarkupString)_setup.QrSvg)</div>
+            <p class="login-sub">@L["SecondStep.Enrol.Manual"]</p>
+            <code class="login-secret" data-testid="totp-secret" data-uri="@_setup.OtpAuthUri">@_setup.Secret</code>
+            <EditForm Model="Enrol" FormName="enrol" OnValidSubmit="HandleEnrolAsync">
+                <DataAnnotationsValidator />
+                <input type="hidden" name="Enrol.Token" value="@Enrol!.Token" />
+                <div class="login-field">
+                    <label for="enrolcode">@L["SecondStep.Enrol.Confirm"]</label>
+                    <InputText id="enrolcode" required @bind-Value="Enrol!.Code" autocomplete="one-time-code" inputmode="numeric" />
+                </div>
+                <button type="submit" class="asd-btn asd-btn-primary login-submit">@L["SecondStep.Enrol.Submit"]</button>
+            </EditForm>
+        }
         else
         {
-            <p class="login-sub">@L["App.Login.TwoFactorHint"]</p>
+            <p class="login-sub" data-testid="second-step-prompt" data-method="@TwoFactor!.Method">@L["SecondStep.Prompt." + TwoFactor!.Method]</p>
             <EditForm Model="TwoFactor" FormName="twofactor" OnValidSubmit="HandleTwoFactorAsync">
                 <DataAnnotationsValidator />
                 <input type="hidden" name="TwoFactor.Token" value="@TwoFactor!.Token" />
+                <input type="hidden" name="TwoFactor.Method" value="@TwoFactor!.Method" />
+                <input type="hidden" name="TwoFactor.Methods" value="@TwoFactor!.Methods" />
                 <div class="login-field">
-                    <label for="code">@L["App.Login.Code"]</label>
+                    <label for="code">@(TwoFactor!.Method == "recovery" ? L["SecondStep.RecoveryCode"] : L["SecondStep.Code"])</label>
                     <InputText id="code" required @bind-Value="TwoFactor!.Code" autocomplete="one-time-code" />
                 </div>
-                <button type="submit" class="asd-btn asd-btn-primary login-submit">@L["App.Login.Verify"]</button>
+                <button type="submit" class="asd-btn asd-btn-primary login-submit">@L["SecondStep.Verify"]</button>
             </EditForm>
+            @if (OtherMethods.Count > 0)
+            {
+                @* Another method this app accepts from this person. One form, one button per method. *@
+                <EditForm Model="Switch" FormName="usemethod" OnSubmit="HandleSwitchAsync" class="login-methods">
+                    <input type="hidden" name="Switch.Token" value="@TwoFactor!.Token" />
+                    <input type="hidden" name="Switch.Methods" value="@TwoFactor!.Methods" />
+                    @foreach (var other in OtherMethods)
+                    {
+                        <button type="submit" class="login-method" name="Switch.Method" value="@other" data-testid="@("use-" + other)">@L["SecondStep.Use." + other]</button>
+                    }
+                </EditForm>
+            }
         }
     </div>
 </div>
@@ -96,6 +149,15 @@
     [SupplyParameterFromForm(FormName = "twofactor")]
     public TwoFactorModel? TwoFactor { get; set; }
 
+    [SupplyParameterFromForm(FormName = "usemethod")]
+    public TwoFactorModel? Switch { get; set; }
+
+    [SupplyParameterFromForm(FormName = "enrol")]
+    public TwoFactorModel? Enrol { get; set; }
+
+    [SupplyParameterFromForm(FormName = "enroldone")]
+    public FinishModel? Finish { get; set; }
+
     /// <summary>Set to "1" by the change-password page's redirect — shows the success note once.</summary>
     [SupplyParameterFromQuery(Name = "changed")]
     public string? PasswordChanged { get; set; }
@@ -106,12 +168,44 @@
 
     private string? _error;
     private bool _awaitingTwoFactor;
+    private TotpSetup? _setup;
+    private IReadOnlyList<string>? _recoveryCodes;
+
+    // A set-up in progress, kept between this page's posts under the sign-in's own token: the key is shown
+    // again after a mistyped code without ever travelling back from the browser. In memory, like the session
+    // store; when it is gone (a restart, another instance) a new set-up starts.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (TotpSetup Setup, DateTime At)> PendingSetups = new();
+
+    private static readonly string[] KnownMethods = ["totp", "sms", "email", "recovery"];
+
+    private List<string> OtherMethods => (TwoFactor?.Methods ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Where(m => m != TwoFactor!.Method && Array.IndexOf(KnownMethods, m) >= 0).ToList();
     private SignInMethods _methods = new(true, false, null);
 
     protected override async Task OnInitializedAsync()
     {
+        // A posted form is handled only if this render contains it, so the step it was posted from is put back
+        // first — from what the form itself carried (the sign-in's token), before any handler runs.
+        if (Finish is not null) { _awaitingTwoFactor = true; _recoveryCodes = []; }
+        else if (Enrol is not null)
+        {
+            _awaitingTwoFactor = true;
+            if (PendingSetups.TryGetValue(Enrol.Token, out var kept)) _setup = kept.Setup;
+            else await StartSetupAsync(Enrol.Token);
+            if (_setup is null) { Nav.NavigateTo("/login", forceLoad: true); return; }
+        }
+        else if (Switch is not null)
+        {
+            _awaitingTwoFactor = true;
+            TwoFactor = new TwoFactorModel { Token = Switch.Token, Methods = Switch.Methods };
+        }
+        else if (TwoFactor is not null) _awaitingTwoFactor = true;
         Credentials ??= new LoginModel();
         TwoFactor ??= new TwoFactorModel();
+        Switch ??= new TwoFactorModel();
+        Enrol ??= new TwoFactorModel();
+        Finish ??= new FinishModel();
         try
         {
             // What this app offers (its Authentication:Mode). The Gateway answers the password form when it cannot tell.
@@ -149,25 +243,107 @@
         if (body.RequiresTwoFactor)
         {
             _awaitingTwoFactor = true;
-            TwoFactor = new TwoFactorModel { Token = body.TwoFactorToken ?? "" };
+            var token = body.TwoFactorToken ?? "";
+            if (body.SecondStep?.EnrolmentRequired == true)
+            {
+                Enrol = new TwoFactorModel { Token = token };
+                await StartSetupAsync(token);
+                return;
+            }
+            TwoFactor = new TwoFactorModel
+            {
+                Token = token,
+                Method = Known(body.SecondStep?.Method) ?? "sms",
+                Methods = string.Join(',', body.SecondStep?.Methods ?? []),
+            };
             return;
         }
         await EstablishSessionAsync(body);
     }
 
+    private static string? Known(string? method) => Array.IndexOf(KnownMethods, method) >= 0 ? method : null;
+
     private async Task HandleTwoFactorAsync()
     {
         _error = null;
         _awaitingTwoFactor = true;
+        TwoFactor!.Method = Known(TwoFactor.Method) ?? "sms";
         var gateway = HttpFactory.CreateClient("gatewayNoAuth");
         var resp = await gateway.PostAsJsonAsync("gateway/auth/twofactor/verify",
-            new { twoFactorToken = TwoFactor!.Token, code = TwoFactor!.Code });
+            new { twoFactorToken = TwoFactor.Token, code = TwoFactor.Code.Trim(), method = TwoFactor.Method }); // asdamir:doctor require "method = TwoFactor.Method"
 
-        if (!resp.IsSuccessStatusCode) { _error = L["App.Login.InvalidCode"]; return; }
+        if (!resp.IsSuccessStatusCode) { _error = Refusal(resp); TwoFactor.Code = ""; return; }
         var body = await resp.Content.ReadFromJsonAsync<LoginResponse>();
         if (body?.Tokens is null) { _error = L["App.Login.Failed"]; return; }
         await EstablishSessionAsync(body);
     }
+
+    /// <summary>Another method: a code by SMS or e-mail is sent first; the prompt then asks for that method's code.</summary>
+    private async Task HandleSwitchAsync()
+    {
+        _error = null;
+        _awaitingTwoFactor = true;
+        var method = Known(Switch!.Method) ?? "totp";
+        TwoFactor = new TwoFactorModel { Token = Switch.Token, Method = method, Methods = Switch.Methods };
+        if (method is "sms" or "email")
+            await HttpFactory.CreateClient("gatewayNoAuth").PostAsJsonAsync("gateway/auth/twofactor/send",
+                new { twoFactorToken = Switch.Token, method });
+    }
+
+    private async Task StartSetupAsync(string token)
+    {
+        var resp = await HttpFactory.CreateClient("gatewayNoAuth").PostAsJsonAsync("gateway/auth/twofactor/enrol/start",
+            new { twoFactorToken = token });
+        var setup = resp.IsSuccessStatusCode ? await resp.Content.ReadFromJsonAsync<TotpSetup>() : null;
+        if (setup is null) { _awaitingTwoFactor = false; _error = L["App.Login.Failed"]; return; }
+        foreach (var old in PendingSetups.Where(p => p.Value.At < DateTime.UtcNow.AddMinutes(-15)).Select(p => p.Key).ToList())
+            PendingSetups.TryRemove(old, out _);
+        PendingSetups[token] = (setup, DateTime.UtcNow);
+        _setup = setup;
+    }
+
+    private async Task HandleEnrolAsync()
+    {
+        _error = null;
+        _awaitingTwoFactor = true;
+        var token = Enrol!.Token;
+        var resp = await HttpFactory.CreateClient("gatewayNoAuth").PostAsJsonAsync("gateway/auth/twofactor/enrol/confirm",
+            new { twoFactorToken = token, code = Enrol.Code.Trim() });
+        var done = resp.IsSuccessStatusCode ? await resp.Content.ReadFromJsonAsync<EnrolConfirmed>() : null;
+        if (done is null)
+        {
+            // The same key again, so the entry already made in the authenticator app keeps working.
+            _error = Refusal(resp);
+            Enrol.Code = "";
+            if (PendingSetups.TryGetValue(token, out var kept)) _setup = kept.Setup;
+            else await StartSetupAsync(token);
+            return;
+        }
+        PendingSetups.TryRemove(token, out _);
+        _recoveryCodes = done.RecoveryCodes;
+        Finish = new FinishModel { Token = token, Completion = done.Completion };
+    }
+
+    /// <summary>After the recovery codes were shown: the sign-in the set-up belonged to is completed.</summary>
+    private async Task HandleFinishAsync()
+    {
+        _error = null;
+        var resp = await HttpFactory.CreateClient("gatewayNoAuth").PostAsJsonAsync("gateway/auth/twofactor/verify",
+            new { twoFactorToken = Finish!.Token, code = Finish.Completion, method = "enrolment" });
+        var body = resp.IsSuccessStatusCode ? await resp.Content.ReadFromJsonAsync<LoginResponse>() : null;
+        if (body?.Tokens is null)
+        {
+            // The set-up itself is done; too many requests in a minute says so and the button can be pressed again.
+            _error = resp.StatusCode == System.Net.HttpStatusCode.TooManyRequests ? L["App.Login.TooMany"] : L["App.Login.Failed"];
+            _awaitingTwoFactor = resp.StatusCode == System.Net.HttpStatusCode.TooManyRequests;
+            return;
+        }
+        await EstablishSessionAsync(body);
+    }
+
+    // Too many attempts is not a wrong code: say which it is.
+    private string Refusal(HttpResponseMessage resp)
+        => resp.StatusCode == System.Net.HttpStatusCode.TooManyRequests ? L["App.Login.TooMany"] : L["SecondStep.ErrCode"];
 
     /// <summary>Signs the session in (<see cref="{{ ServerNamespace }}.Auth.AuthEndpoints.EstablishAsync"/>, shared with single sign-on).</summary>
     private async Task EstablishSessionAsync(LoginResponse body)
@@ -175,7 +351,8 @@
         if (HttpContext is null || body.Tokens is null) { _error = L["App.Login.Failed"]; return; }
         await {{ ServerNamespace }}.Auth.AuthEndpoints.EstablishAsync(HttpContext, new {{ ServerNamespace }}.Auth.AuthEndpoints.SignInTokens(
             body.Tokens.AccessToken, body.Tokens.RefreshToken, body.Tokens.ExpiresAtUtc, body.Tokens.RefreshExpiresAtUtc), Sessions);
-        Nav.NavigateTo("/", forceLoad: true);
+        // An administrator without a second step is taken to where one is set up (the installation reminds).
+        Nav.NavigateTo(body.SecondStep?.SetupDue == true ? "/my-security" : "/", forceLoad: true);
     }
 
     public sealed class LoginModel
@@ -187,10 +364,21 @@
     public sealed class TwoFactorModel
     {
         public string Token { get; set; } = "";
+        public string Method { get; set; } = "";
+        public string Methods { get; set; } = "";
         [Required] public string Code { get; set; } = "";
     }
 
+    public sealed class FinishModel
+    {
+        public string Token { get; set; } = "";
+        public string Completion { get; set; } = "";
+    }
+
     public sealed record TokenPair(string AccessToken, string RefreshToken, DateTime ExpiresAtUtc, DateTime RefreshExpiresAtUtc);
-    public sealed record LoginResponse(bool RequiresTwoFactor, string? TwoFactorToken, TokenPair? Tokens);
+    public sealed record SecondStepInfo(IReadOnlyList<string>? Methods, string? Method, bool EnrolmentRequired, bool SetupDue);
+    public sealed record LoginResponse(bool RequiresTwoFactor, string? TwoFactorToken, TokenPair? Tokens, SecondStepInfo? SecondStep = null);
+    public sealed record TotpSetup(string Secret, string OtpAuthUri, string QrSvg);
+    public sealed record EnrolConfirmed(IReadOnlyList<string> RecoveryCodes, string Completion);
     public sealed record SignInMethods(bool Forms, bool Sso, string? DisplayName);
 }

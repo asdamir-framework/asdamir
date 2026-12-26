@@ -83,6 +83,39 @@ public sealed class TwoFactorSignInTests
             .StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
+    // Access is given by roles: with none, no way in — and a right password is answered exactly like a wrong one.
+    [Fact]
+    public async Task A_user_without_an_active_role_does_not_enter_by_any_way()
+    {
+        var store = new FakeIdentity();
+        var sender = new RecordingSender(delivers: true);
+        using var factory = Host(store, sender);
+        var client = factory.CreateClient();
+
+        // The second step: the role is taken while the code is on its way.
+        var challenge = await (await client.PostAsJsonAsync("gateway/auth/login", new { email = Email, password = Password })).Content.ReadFromJsonAsync<Challenge>();
+        store.HasRole = false;
+        (await client.PostAsJsonAsync("gateway/auth/twofactor/verify", new { twoFactorToken = challenge!.TwoFactorToken, code = sender.Codes.Single() }))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        // The password: no code is sent, and the answer is a wrong password's.
+        var refused = await client.PostAsJsonAsync("gateway/auth/login", new { email = Email, password = Password });
+        var wrong = await client.PostAsJsonAsync("gateway/auth/login", new { email = Email, password = "not-it" });
+        refused.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await refused.Content.ReadAsStringAsync()).Should().Be(await wrong.Content.ReadAsStringAsync());
+        sender.Codes.Should().ContainSingle("no second code left the app");
+        store.TwoFactor = false;
+        (await client.PostAsJsonAsync("gateway/auth/login", new { email = Email, password = Password })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        // The renewal of a session already open.
+        (await client.PostAsJsonAsync("gateway/auth/refresh", new { refreshToken = "r-1" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        // Control: with the role back, both work.
+        store.HasRole = true;
+        (await client.PostAsJsonAsync("gateway/auth/login", new { email = Email, password = Password })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.PostAsJsonAsync("gateway/auth/refresh", new { refreshToken = "r-1" })).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     [Fact]
     public async Task A_user_whose_code_cannot_be_delivered_is_refused_not_left_waiting()
     {
@@ -166,10 +199,14 @@ public sealed class TwoFactorSignInTests
         public Task RehashPasswordAsync(int userId, string newHash, CancellationToken ct) => Task.CompletedTask;
         public Task RevokeAllRefreshTokensAsync(int userId, CancellationToken ct) => Task.CompletedTask;
         public Task<IReadOnlyList<string>> GetPermissionsAsync(int userId, CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>([]);
+        /// <summary>Whether the user holds an active role — access to the app is given by its roles.</summary>
+        public bool HasRole { get; set; } = true;
+        public bool TwoFactor { get => _user.IsTwoFactorEnabled; set => _user.IsTwoFactorEnabled = value; }
+        public Task<bool> HasActiveRoleAsync(int userId, CancellationToken ct) => Task.FromResult(HasRole);
         public Task CreateRefreshTokenAsync(int userId, string tokenHash, DateTime expiresAtUtc, CancellationToken ct, DateTime? sessionStartedAtUtc = null) => Task.CompletedTask;
         public Task<int?> ValidateAndRotateRefreshAsync(string tokenHash, CancellationToken ct) => Task.FromResult<int?>(null);
         public Task<(int UserId, DateTime SessionStartedAtUtc)?> RotateRefreshAsync(string tokenHash, TimeSpan? maxSessionLifetime, CancellationToken ct)
-            => Task.FromResult<(int UserId, DateTime SessionStartedAtUtc)?>(null);
+            => Task.FromResult<(int UserId, DateTime SessionStartedAtUtc)?>((_user.Id, DateTime.UtcNow));
 
         public Task CreateTwoFactorChallengeAsync(string token, int userId, string codeDigest, int attempts, DateTime expiresAtUtc, CancellationToken ct)
         {

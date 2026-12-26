@@ -41,6 +41,9 @@ running the app's Gateway**, reachable from the device — not `localhost`. For 
   or `5xx`). Before, the last four were all "invalid username or password" — and an account with two-step
   sign-in could not sign in at all, because the Gateway answers it with a token for the second step and no
   session tokens. The app now asks for the code and posts it to `gateway/auth/twofactor/verify`.
+  The code may come from an authenticator app or an SMS — whichever the account's first method is. The phone app does
+  not offer the other methods (a recovery code, an e-mail) and cannot show the authenticator set-up: a person of whom
+  the app requires a second step sets it up once in the web application, then signs in on the phone.
 - **iOS** (Tools 2.28.0). `new mobile` writes an iOS head (`Platforms/iOS`: `AppDelegate`, the scene delegate,
   `Info.plist`, the keychain entitlement SecureStorage needs). It is opt-in — `-p:IncludeIos=true` — because
   with iOS in the target list a Mac without the iOS workload cannot even restore the app:

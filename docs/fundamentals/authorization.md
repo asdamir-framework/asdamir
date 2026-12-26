@@ -62,6 +62,47 @@ The management application layers two independent RBAC scopes:
 
 See [Architecture → Security & multi-tenancy](../ARCHITECTURE.md#security-multi-tenancy).
 
+## One identity per person, access granted per app
+
+A person has **one** user in an installation — one e-mail, one password, one second step — and is given access
+to each app separately, with that app's own roles. The management console is one such app. Access to an app is
+a **membership**: the roles the person holds there. This is the same whether they sign in with a password or
+through single sign-on (the directory proves who the person is; the membership decides what they may enter).
+
+| Rule | What it means |
+|---|---|
+| **No membership, no entry** | Sign-in to an app — password, second step, token renewal, password change and reset, single sign-on — succeeds only with an **active** membership of *that* app. A super admin, a console role or a role in another app gives nothing there. The console takes only a super admin or the holder of an active console role, and asks again at every renewal. A refusal is the same answer as a wrong password; the audit trail records the real reason. |
+| **One app's permissions per token** | A token carries the role and permission codes of the app it was issued for — the console's token the console's, an app's token that app's. What an operator may do in a managed app is asked per app. |
+| **A console role covers the installation through one permission** | `console.allapps`: the pages a console role opens cover every app, also one registered later. Seeded on the read-only `Watcher` role. A console role without it stays narrowed to the apps its holder has a role on. Covering an app is reading the console's pages about it — not a membership of the app. |
+| **An app's administrator manages membership, not the identity** | See below. |
+| **A password an app's administrator chose opens that app only** | Whoever chose a password knows it. It works in the app whose administrator set it and nowhere else — not in another app, not in the console — until the person sets their own through a mailed link, or a platform administrator sets one. Changing it with the current password does not lift this. A person who is given access elsewhere meanwhile receives the link with that access. |
+| **Whose lockout and password rules** | A person who belongs to one app alone keeps that app's rules. Anyone else — a member of several apps, a console operator — gets the installation's rules at every door. The failed-attempt count is one per person: a lock holds everywhere. |
+| **Membership changes are their own audit kind** | `membership.grant`, `membership.roles`, `membership.revoke`, `membership.active`, `membership.remove`: who, whom, which app, the roles before and after. A super admin who gives themselves access to an app is recorded like anyone else. |
+
+### What an app's administrator can reach
+
+| Action in the app's **Users** page | A person who belongs to this app alone | A person who also has access elsewhere |
+|---|---|---|
+| Add by e-mail, give and take this app's roles, make the membership passive / active, remove from the app | yes | yes — this app only |
+| End sessions | every session | this app's sessions only |
+| Change name or phone, set a password, send the reset mail, clear a lock | yes | refused (`identity.shared`): the person themselves or a platform administrator does it |
+
+**Adding a person** is by their exact e-mail and at least one role. The answer is the same whether an account
+was created or an existing person became a member, and it tells nothing about an existing person (name, other
+apps, state); what the administrator typed as name, phone or first password is used only for a new account.
+The person receives a mail either way; a new account without a first password also receives the link to set
+one, and so does an existing person whose password another app's administrator chose (the administrator who
+adds them is not told). Making a membership passive or removing it ends the person's sessions **in this app**; their access to
+other apps is not touched.
+
+The platform administrator (a super admin) works on identities in the console: create a person, see their
+memberships per app, give or remove a membership in any app, make the identity passive — which ends every
+session in every app and in the console at once — set a password, clear a lock.
+
+A free-mode app is one app with its own users, so there is nothing to share. The first rule holds there too:
+an account needs at least one active role to sign in — with a password, a code, single sign-on or a renewed
+session — and an account whose last role was taken is refused with the ordinary "wrong e-mail or password".
+
 ## An app manages its own users and roles
 
 Authority has two worlds, and they do not overlap. The management console is for the platform's super
@@ -71,7 +112,7 @@ has nothing in the console**: every app generated by Tools from this release on 
 
 | | Permission | What it opens |
 |---|---|---|
-| Users | `users.manage` | list, add (with an initial password and roles), edit name and phone, make passive / active, set a temporary password, unlock, end sessions, give and take this app's roles |
+| Users | `users.manage` | list, add a person by e-mail (with roles; an initial password is optional), give and take this app's roles, make the membership passive / active, remove from the app, end sessions — and, for a person who belongs to this app alone, edit name and phone, set a temporary password, unlock |
 | Roles | `roles.manage` | list, create, describe, make passive / active, delete, choose permissions from this app's own catalogue |
 
 `new app` seeds both permissions, grants them to the starter role `Admin`, and seeds the two menu entries. A user
@@ -96,17 +137,19 @@ active again; a **passive user** cannot sign in, and their open sessions end at 
 
 **What a page can reach.** Only its own app. In a commercial app the app is taken from the caller's validated
 token — never from the request — so a user id of another app or of the console answers `404`
-(`user.not_found`), exactly like an id that does not exist. A person whose account belongs to another app or
-to the console and who holds a role in this app is listed (marked as external): this app gives and takes its
-own roles, and nothing else about that account can be changed from here (`appadmin.external_account`). No
-answer of these endpoints carries a password hash, a token or a reset link.
+(`user.not_found`), exactly like an id that does not exist. A person who also has access to another app or
+to the console is listed (marked as external, without their phone number): this app manages its own
+membership of them, and nothing about the account can be changed from here (`identity.shared` — see
+[One identity per person](#one-identity-per-person-access-granted-per-app)). No answer of these endpoints
+carries a password hash, a token or a reset link.
 
 **Where it is stored and enforced.**
 
 - **Commercial:** the page calls the app's Gateway, which checks the user's permission and hands the call on,
   under the user's own token, to the control plane (`api/admin/app-admin/users|roles`). The control plane
   checks the permission again from the database, applies the rules and writes the audit entry
-  (`appadmin.user.*`, `appadmin.role.*`) under the acting user and the app; the Gateway records only what it
+  (`membership.*` for who has access with which roles, `appadmin.user.*` for the account, `appadmin.role.*`)
+  under the acting user and the app; the Gateway records only what it
   refused itself.
 - **Free:** the Gateway serves the pages from the app's own tables and writes the app's own audit trail
   (`users.*`, `roles.*`). Sessions an administrator ended are remembered in the Gateway's memory: after a

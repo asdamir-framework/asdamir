@@ -70,7 +70,7 @@ public static class SecretsCommand
         var rotateProviderOpt = ProviderOption();
 
         var cmd = new Command("rotate-key",
-            "Re-encrypt every at-rest secret in AsdamirVault from the OLD key to the NEW key (Apps.EncryptedClientSecret, AppConfigurations where IsEncrypted=1, and queued secret pushes in FailedSyncOps). Dry-run unless --apply; refuses, naming every row, if any value opens under neither key.")
+            "Re-encrypt every at-rest secret in AsdamirVault from the OLD key to the NEW key (Apps.EncryptedClientSecret, AppConfigurations where IsEncrypted=1, queued secret pushes in FailedSyncOps, and the authenticator keys in UserSecondSteps). Dry-run unless --apply; refuses, naming every row, if any value opens under neither key.")
         {
             connOpt, serverOpt, databaseOpt, userOpt, passwordOpt,
             oldKeyOpt, oldSaltOpt, newKeyOpt, newSaltOpt, applyOpt, rotateKdfOpt, rotateProviderOpt,
@@ -139,6 +139,11 @@ public static class SecretsCommand
             // be read once the new key is live.
             var queued = await RotateTableAsync(db, oldSvc, newSvc, apply, unreadable,
                 table: "FailedSyncOps", keyCol: "Id", valueCol: "AppConfigBody", filter: "AppConfigBody LIKE N'v2:%'");
+            // The authenticator keys of the second sign-in step (AsdamirVault_286). Left out, nobody who set an
+            // authenticator up could sign in once the new key is live.
+            var totp = await db.HasTableAsync("UserSecondSteps")
+                ? await RotateTableAsync(db, oldSvc, newSvc, apply, unreadable, table: "UserSecondSteps", keyCol: "Id", valueCol: "SecretEnc", filter: null)
+                : default;
             if (unreadable.Count > 0)
                 throw new RotationException(
                     $"{unreadable.Count} value(s) cannot be decrypted with the OLD key (nor the NEW key):\n  " +
@@ -153,6 +158,9 @@ public static class SecretsCommand
             Console.WriteLine($"Apps.EncryptedClientSecret : {apps.Rotated} re-encrypted, {apps.AlreadyNew} already on new key, {apps.Total} total.");
             Console.WriteLine($"AppConfigurations (IsEncrypted=1): {cfgs.Rotated} re-encrypted, {cfgs.AlreadyNew} already on new key, {cfgs.Total} total.");
             Console.WriteLine($"FailedSyncOps (queued secret pushes): {queued.Rotated} re-encrypted, {queued.AlreadyNew} already on new key, {queued.Total} total.");
+            Console.WriteLine($"UserSecondSteps (authenticator keys): {totp.Rotated} re-encrypted, {totp.AlreadyNew} already on new key, {totp.Total} total.");
+            if (totp.Total > 0)
+                Console.WriteLine("Note: recovery codes are stored as digests under the key and cannot be carried over: everyone with an authenticator makes new ones on \"My security\" (their authenticator keeps working).");
             if (plaintextSecrets > 0)
                 Console.WriteLine($"Note: {plaintextSecrets} secret setting(s) are stored as PLAINTEXT and were not part of this rotation. " +
                                   "Encrypt them with `asdamir secrets encrypt-plaintext` (under the key that will be live).");
@@ -491,6 +499,8 @@ public static class SecretsCommand
             var sha512 = kdf == SecretCrypto.KeyDerivation.Sha512;
             await CollectLegacyAsync(db, svc, found, "Apps", "EncryptedClientSecret", "AppId", "Code", null, sha512);
             await CollectLegacyAsync(db, svc, found, "AppConfigurations", "Value", "Id", "Key", "(IsSecret = 1 OR IsEncrypted = 1)", sha512);
+            if (await db.HasTableAsync("UserSecondSteps"))
+                await CollectLegacyAsync(db, svc, found, "UserSecondSteps", "SecretEnc", "Id", "Method", null, sha512);
 
             foreach (var row in found)
             {
