@@ -165,6 +165,8 @@ public static class AppCommand
         "RunTestsSh", "RestartSh",
         // The app's own user and role administration: the Gateway half (relay / local) and the two pages.
         "GatewayAppAdminController", "FreeGatewayAppAdmin", "ServerUsersPage", "ServerRolesPage", "ServerAppAdminPageCss", "ServerResetPasswordPage",
+        // Program.cs sends an unknown address to it: the call without the page answers an empty 404.
+        "ServerNotFoundPage",
     };
 
     /// <summary>Where a generated app records how it was generated (read by <c>asdamir app doctor</c>).</summary>

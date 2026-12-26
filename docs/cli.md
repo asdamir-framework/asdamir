@@ -19,12 +19,12 @@ dotnet tool install -g Asdamir.Tools
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.15.0` | `2.16.0` built, pending publish |
-| `Asdamir.Data` | `2.10.1` | `2.11.0` built, pending publish |
-| `Asdamir.Data.Oracle` | `1.0.0` | `1.0.1` built, pending publish |
+| `Asdamir.Core` | `2.16.0` | — |
+| `Asdamir.Data` | `2.11.0` | — |
+| `Asdamir.Data.Oracle` | `1.0.1` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
 | `Asdamir.Tools` | `2.54.0` | `2.55.0` built, pending publish |
-| `Asdamir.Web` | `2.22.1` | `2.22.2` built, pending publish |
+| `Asdamir.Web` | `2.22.2` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -887,7 +887,8 @@ are written in their Oracle form.
 
 1. Copy from a freshly generated app of the same name and mode the files doctor lists as missing — Server:
    `Components/Pages/Users.razor`, `Users.razor.css`, `Roles.razor`, `Roles.razor.css` (commercial also
-   `ResetPassword.razor`, `ResetPassword.razor.css`); Gateway: `Controllers/AppAdministrationController.cs`
+   `ResetPassword.razor`, `ResetPassword.razor.css`), and `Components/Pages/NotFound.razor`, which the
+   `UseStatusCodePagesWithReExecute` line doctor lists for the Server's `Program.cs` needs; Gateway: `Controllers/AppAdministrationController.cs`
    (commercial) or `Auth/AppAdministration.cs` (free); the test file `AppAdministrationTests.cs`.
 2. Replace the files doctor lists as different: the Gateway's `Audit/` files (commercial: a relayed change is
    recorded once, by the control plane) and the test project's `SmokeFactory.cs`.
@@ -899,7 +900,12 @@ are written in their Oracle form.
    app). Then copy `db/admin-onboarding/seed_app_administration.sql` and apply it to the vault — **doctor does
    not compare that folder, so this step is on you**: without it the pages exist and nobody holds their
    permissions.
-4. `./restart-<app>.sh` (texts and menus are read at start), sign in as the administrator: Users and Roles
+4. **Twelve texts the new pages use are not in an app generated before 2.55.0.** Before you apply the script of
+   step 3, copy into its list of texts the lines from `App.Shell.DarkMode` to `App.Login.TooMany` of the fresh
+   app's `db/admin-onboarding/register_<app>.sql` (commercial) or `db/migrations/V…__freemode_management_seed.sql`
+   (free). Do not run the fresh `register_<app>.sql` itself: it writes every shell text again, over the ones you
+   translated. `asdamir audit localization --path src --path db` is clean when nothing is missing.
+5. `./restart-<app>.sh` (texts and menus are read at start), sign in as the administrator: Users and Roles
    are in the menu.
 
 The control plane must be on the release that carries `AsdamirVault_281` for a commercial app's pages to
