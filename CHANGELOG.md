@@ -15,12 +15,12 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.17.0` | `2.18.0` built, pending publish |
-| `Asdamir.Data` | `2.11.0` | `2.12.0` built, pending publish |
-| `Asdamir.Data.Oracle` | `1.0.1` | `1.0.2` built, pending publish |
-| `Asdamir.Payments` | `1.3.2` | `1.3.3` built, pending publish |
+| `Asdamir.Core` | `2.18.0` | — |
+| `Asdamir.Data` | `2.12.0` | — |
+| `Asdamir.Data.Oracle` | `1.0.2` | — |
+| `Asdamir.Payments` | `1.3.3` | — |
 | `Asdamir.Tools` | `2.56.0` | `2.57.0` built, pending publish |
-| `Asdamir.Web` | `2.22.2` | `2.23.0` built, pending publish |
+| `Asdamir.Web` | `2.23.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
