@@ -57,13 +57,38 @@ public sealed class SessionCutoffTests
         Assert.Equal(HttpStatusCode.OK, await GetAsync(factory, UserToken("42", signedInAt.AddMinutes(3))));
     }
 
-    private static string UserToken(string userId, DateTime issuedAtUtc)
+    /// <summary>
+    /// A sign-out ends ONE session: the token that names it (claim <c>sid</c>) is refused, the same user's
+    /// other session and a token from before sessions had ids are not. Fails when the check is taken out of
+    /// the token validation.
+    /// </summary>
+    [Fact]
+    public async Task A_session_that_signed_out_is_refused_here_and_the_users_other_session_is_not()
+    {
+        using var factory = new SmokeFactory();
+        var signedInAt = DateTime.UtcNow.AddMinutes(-5);
+        var leaving = UserToken("41", signedInAt, "5f0c1d7e-3a52-4c0e-9d1b-0a6f6f2f8a11");
+        var staying = UserToken("41", signedInAt, "9b7a4c22-6e0d-4f7b-8c55-1d2e3f4a5b6c");
+
+        // Control: the token works while nothing says its session ended.
+        Assert.Equal(HttpStatusCode.OK, await GetAsync(factory, leaving));
+
+        factory.SessionCutoffs.Json = "{\"users\":[],\"endedSessions\":[\"5F0C1D7E-3A52-4C0E-9D1B-0A6F6F2F8A11\"]}";
+        Assert.True(await factory.Services.GetRequiredService<CentralSessionCutoffs>().RefreshAsync());
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await GetAsync(factory, leaving));
+        Assert.Equal(HttpStatusCode.OK, await GetAsync(factory, staying));
+        Assert.Equal(HttpStatusCode.OK, await GetAsync(factory, UserToken("41", signedInAt)));
+    }
+
+    private static string UserToken(string userId, DateTime issuedAtUtc, string? sessionId = null)
     {
         var claims = new List<Claim>
         {
             new("sub", userId), new("email", "session@example.test"), new("token_use", "app"),
             new("app_code", "{{ AppName }}"), new("tid", "default"),
         };
+        if (sessionId is not null) claims.Add(new Claim("sid", sessionId));
         var creds = new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Key)), SecurityAlgorithms.HmacSha256);
         return new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken("smoke", "smoke", claims,
             notBefore: issuedAtUtc, expires: DateTime.UtcNow.AddMinutes(10), signingCredentials: creds));

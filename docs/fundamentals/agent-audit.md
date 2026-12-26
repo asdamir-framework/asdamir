@@ -211,6 +211,12 @@ operator's notice period, and it would then attest to authority that no longer e
 says so** rather than lapsing quietly — an approval that simply stopped working, with no explanation, reads as
 a broken feature and gets worked around.
 
+**Every refusal names its reason.** Each refusal of the fold endpoints — the proposer deciding or executing
+their own proposal, a proposal already decided, an expired approval, a range that changed since it was
+approved, a range still inside the retention window — answers with a stable `errorKey` (`agentaudit.…`) and a
+sentence in the caller's language, and the console shows that sentence beside the proposal list. Several of
+them share the status `409`, so a client tells them apart by the key, not by the status.
+
 After a fold the chain still verifies, but the verdict becomes **`Degraded`**: the database no longer holds the
 evidence for the folded span, and only the archive can complete the proof.
 

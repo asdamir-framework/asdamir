@@ -218,7 +218,8 @@ that app, never the admin pool):
 | `gateway/auth/twofactor/verify` | `api/admin/auth/app-twofactor/verify` | complete 2FA → token pair |
 | `gateway/auth/refresh` | `api/admin/auth/app-refresh` | rotate the refresh token → fresh app-scoped token pair |
 | `gateway/auth/logout` | `api/admin/auth/app-logout` | sign-out: the refresh token is spent and nothing is issued for it (always 204) |
-| `gateway/auth/forgot-password` | `api/admin/auth/forgot-password` | request a reset link (always 200) |
+| `gateway/auth/forgot-password` | `api/admin/auth/app-forgot-password` | request a reset link for **this app** (always 200) |
+| `gateway/auth/reset-password` | `api/admin/auth/app-reset-password` | set the new password with the link's token |
 
 The Gateway injects the app's `App:Code` so the token is scoped to it.
 
@@ -226,6 +227,25 @@ The Gateway injects the app's `App:Code` so the token is scoped to it.
 (`ITokenStore`), not a cookie. `MobileApiClient` stamps the bearer on every call; on a **401** it calls
 `gateway/auth/refresh` once, retries the request, and — if the refresh also fails — clears the tokens
 and routes to `/login`. See [Mobile App](../mobile.md).
+
+### Resetting a password in a managed app
+
+A commercial app's reset mail names **the app** and its link opens **the app's own** page
+(`<App:PublicUrl>/reset-password?token=…`, generated into the Server) — an app's user is never sent to the
+management console, where they have no account. `App:PublicUrl` is a setting of the app (App Config; seeded by
+`new app` with the Server's development address — set it to the app's real address before it sends mail). With
+no usable address **no mail is sent** and nothing is issued; the request still answers 200. The link is good
+once and for an hour, a new request ends the previous link, the new password must meet the app's password
+policy (a refused password does not use the link up), and a successful reset ends every session of the user.
+Only an account that belongs to that app and may sign in to it gets a mail. The app's administrator can send
+the same mail from the Users page, or set a temporary password there.
+
+A Gateway generated before this release relays `forgot-password` to the console's endpoint, whose link opens
+the console; it changes with the upgrade (`asdamir app doctor` lists it).
+
+**Free mode** sends no mail. Its password reset is the administrator's *set a temporary password* on the
+Users page: the administrator tells the user the password, the user's sessions end, and the user changes it
+after signing in.
 
 ## Two-factor authentication (2FA)
 

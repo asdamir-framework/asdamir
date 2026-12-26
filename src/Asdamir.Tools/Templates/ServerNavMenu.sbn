@@ -91,6 +91,8 @@
         "shield-key"     => Svg("M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"),
         "lock-shield"    => Svg("M6 10V8a6 6 0 1 1 12 0v2M5 10h14v10H5z"),
         "health"         => Svg("M3 12h4l2-6 4 12 2-6h6"),
+        // The Payment page's menu entry (written by --billing): a card. It fell to the three dots until now.
+        "payment"        => Svg("M3 6h18v12H3zM3 10h18M7 15h4"),
         _                => Svg("M5 12h.01M12 12h.01M19 12h.01"),
     };
 

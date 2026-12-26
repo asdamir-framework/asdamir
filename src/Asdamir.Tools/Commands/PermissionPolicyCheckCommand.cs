@@ -126,7 +126,9 @@ public static class PermissionPolicyCheckCommand
         var requiredCount = 0;
         foreach (var root in roots)
         {
-            foreach (var file in EnumerateFiles(root, includeTests, "*.cs"))
+            // .razor too: a page names its permission on an attribute (`[Authorize(Policy = "perm:<code>")]`),
+            // and a page whose code no seed supplies is a page nobody can open.
+            foreach (var file in EnumerateFiles(root, includeTests, "*.cs", "*.razor"))
             {
                 var text = TryRead(file);
                 if (text is null) continue;

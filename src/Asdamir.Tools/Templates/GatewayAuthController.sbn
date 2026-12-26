@@ -10,6 +10,7 @@ namespace {{ GatewayNamespace }}.Controllers;
 public sealed record LoginRequest([Required, EmailAddress] string Email, [Required] string Password);
 public sealed record TwoFactorVerifyRequest([Required] string TwoFactorToken, [Required] string Code);
 public sealed record ForgotPasswordRequest([Required, EmailAddress] string Email);
+public sealed record ResetPasswordRequest([Required, StringLength(200)] string Token, [Required, StringLength(200)] string NewPassword);
 public sealed record RefreshRequest([Required] string RefreshToken);
 public sealed record SsoStartRequest([Required] string State, [Required] string Nonce, [Required] string CodeChallenge);
 public sealed record SsoCompleteRequest([Required] string Code, [Required] string CodeVerifier, [Required] string State, [Required] string Nonce);
@@ -139,7 +140,18 @@ public sealed class AuthController : ControllerBase
     [HttpPost("forgot-password")]
     [AuditAction("auth.forgot-password", "User")]
     public Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest req, CancellationToken ct)
-        => ProxyAsync(req.Email, "api/admin/auth/forgot-password", new { email = req.Email }, ct);
+        // The APP's reset, not the console's: the mail names this app and links to this app's own
+        // /reset-password page (its App:PublicUrl setting in AppManagement), and only a user of this app gets one.
+        => ProxyAsync(req.Email, "api/admin/auth/app-forgot-password", new { email = req.Email, appCode = AppCode }, ct); // asdamir:doctor require "api/admin/auth/app-forgot-password"
+
+    // The page the reset mail links to posts here: the link's token and the new password. AppManagement
+    // checks that the token belongs to a user of THIS app, applies this app's password policy before the
+    // token is spent, sets the password and ends that user's sessions.
+    [HttpPost("reset-password")]
+    [AuditAction("auth.reset-password", "User")]
+    public Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest req, CancellationToken ct)
+        => ProxyAsync(null, "api/admin/auth/app-reset-password", // asdamir:doctor require "api/admin/auth/app-reset-password"
+            new { token = req.Token, newPassword = req.NewPassword, appCode = AppCode }, ct);
 
     /// <summary>Forwards the request to AppManagement and relays its JSON response verbatim.</summary>
     private async Task<IActionResult> ProxyAsync(string? account, string path, object body, CancellationToken ct)

@@ -134,7 +134,29 @@ public sealed class DynamicConfigurationProvider : ConfigurationProvider, IDispo
     }
 
     /// <summary>Swap in a freshly loaded dictionary. Returns false (and changes nothing) for a null result.</summary>
-    private bool Apply(Dictionary<string, string?>? dict, bool raiseReload)
+    private readonly object _applyLock = new();
+
+    private long _readsStarted;
+    private long _newestApplied;
+
+    /// <summary>The number of a read, taken BEFORE it starts: of two reads, the one that started later holds the newer rows.</summary>
+    private long BeginRead() => Interlocked.Increment(ref _readsStarted);
+
+    private bool Apply(Dictionary<string, string?>? dict, bool raiseReload, long read = long.MaxValue)
+    {
+        // One at a time: the interval's read and a reload on demand may finish together — and in the other
+        // order than they started. A read that began before one already applied holds older rows: applying it
+        // would put a just-saved setting back to its old value until the next interval.
+        lock (_applyLock)
+        {
+            if (read < _newestApplied) return true;
+            var applied = ApplyLocked(dict, raiseReload);
+            if (applied && read != long.MaxValue) _newestApplied = read;
+            return applied;
+        }
+    }
+
+    private bool ApplyLocked(Dictionary<string, string?>? dict, bool raiseReload)
     {
         if (dict == null)
         {
@@ -228,6 +250,35 @@ public sealed class DynamicConfigurationProvider : ConfigurationProvider, IDispo
         _reportedPlaintextSecretKeys = plaintext;
     }
 
+    /// <summary>
+    /// Reads the settings again NOW instead of at the next interval, and applies what changed (consumers bound
+    /// through <c>IOptionsMonitor</c> or reading <c>IConfiguration</c> see it when this returns). For the host
+    /// that has just written a setting: without it the writer itself goes on with the old value until its own
+    /// next interval. Other hosts on the same table are not told — they still learn at theirs.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns><c>true</c> when the table was read; <c>false</c> when the read failed (the last-known-good
+    /// values stay, the failure is recorded as for a failed interval read) or the provider is disposed.</returns>
+    public async Task<bool> ReloadNowAsync(CancellationToken cancellationToken = default)
+    {
+        if (_disposed) return false;
+        try
+        {
+            var read = BeginRead();
+            var dict = await _source.Loader(cancellationToken).ConfigureAwait(false);
+            return Apply(dict, raiseReload: true, read);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (Exception ex)
+        {
+            RecordFailure(ex, "Configuration reload on demand failed; will retry on the next refresh");
+            return false;
+        }
+    }
+
     private async Task LoopAsync(bool skipFirstLoad)
     {
         var skip = skipFirstLoad;
@@ -244,8 +295,9 @@ public sealed class DynamicConfigurationProvider : ConfigurationProvider, IDispo
                     // The token is passed to Polly too, so a back-off sleep ends at once on Dispose.
                     await _retryPolicy.ExecuteAsync(async ct =>
                     {
+                        var read = BeginRead();
                         var dict = await _source.Loader(ct);
-                        Apply(dict, raiseReload: true);
+                        Apply(dict, raiseReload: true, read);
                     }, _cts.Token);
                 }
                 catch (OperationCanceledException) when (_cts.IsCancellationRequested)

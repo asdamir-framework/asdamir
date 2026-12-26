@@ -8,7 +8,7 @@
 @using Asdamir.Web.UI.Components
 @using Asdamir.Web.Http
 @using Microsoft.AspNetCore.Components.Authorization
-@attribute [Authorize(Policy = "AdminAccess")]
+@attribute [Authorize(Policy = "perm:audit.view")]
 
 @inject IHttpClientFactory Http
 @inject ILogger<AuditTrail> Logger
@@ -74,6 +74,8 @@
 </div>
 
 @code {
+    // The page asks for the permission its menu entry is seeded with (the attribute at the top).
+    // asdamir:doctor require "perm:audit.view"
     /// <summary>One row as the Gateway returns it (gateway/audittrail).</summary>
     public sealed class AuditRow
     {

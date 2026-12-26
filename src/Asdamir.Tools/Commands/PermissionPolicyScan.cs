@@ -34,7 +34,11 @@ public static class PermissionPolicyScan
     // single- or double-quoted "perm"; the second literal is the required VALUE (group "value"). Tolerant
     // of whitespace and both quote styles. Applied to a comment-stripped line (see the command layer).
     private static readonly Regex RequiredPermRegex = new(
-        @"(?:RequireClaim|HasClaim)\s*\(\s*""perm""\s*,\s*""((?:[^""\\]|\\.)*)""",
+        @"(?:RequireClaim|HasClaim)\s*\(\s*""perm""\s*,\s*""((?:[^""\\]|\\.)*)""" +
+        // …or the name of a permission policy (Asdamir.Core's AddPermissionPolicies): [Authorize(Policy = "perm:X")]
+        // requires the perm claim X exactly as RequireClaim("perm", "X") does. The WORD Policy and a code that is
+        // not empty: `resolvedPolicy = "perm:" + code` in a generator is not an attribute naming a permission.
+        @"|\bPolicy\s*=\s*""perm:((?:[^""\\]|\\.)+)""",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     // A permission code seeded into dbo.Permissions: a string literal that is an INSERT/MERGE/table-var VALUE
@@ -102,7 +106,7 @@ public static class PermissionPolicyScan
             var scan = AuditLintCommand.StripLineComments(rawLines[i]);
 
             foreach (Match m in RequiredPermRegex.Matches(scan))
-                result.Add(new RequiredPerm(Unescape(m.Groups[1].Value), i + 1));
+                result.Add(new RequiredPerm(Unescape(m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value), i + 1));
         }
         return result;
     }

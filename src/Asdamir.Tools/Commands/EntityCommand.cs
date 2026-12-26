@@ -79,9 +79,14 @@ public static class EntityCommand
             new[] { "--password", "-P" }, description: "Password for --user.",
             getDefaultValue: () => "");
 
+        var permissionOpt = new Option<string>(
+            "--permission",
+            description: "Permission code the controller requires (e.g. orders.view): a signed-in user without it gets 403. Empty (default) = any signed-in user. `new feature` passes '<plural>.view', the permission its menu seed creates.",
+            getDefaultValue: () => "");
+
         var entityCmd = new Command("entity", "Generate a complete entity slice (POCO + DTO + repo + service + controller + tests + migration) and apply the migration.")
         {
-            nameArg, fieldsOpt, outputOpt, namespaceOpt, noDbOpt, applyOpt, connOpt, serverOpt, databaseOpt, userOpt, passwordOpt,
+            nameArg, fieldsOpt, outputOpt, namespaceOpt, noDbOpt, applyOpt, connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, permissionOpt,
         };
 
         entityCmd.SetHandler(async ctx =>
@@ -97,7 +102,8 @@ public static class EntityCommand
                 ctx.ParseResult.GetValueForOption(serverOpt) ?? "localhost",
                 ctx.ParseResult.GetValueForOption(databaseOpt) ?? "",
                 ctx.ParseResult.GetValueForOption(userOpt) ?? "",
-                ctx.ParseResult.GetValueForOption(passwordOpt) ?? "");
+                ctx.ParseResult.GetValueForOption(passwordOpt) ?? "",
+                permission: ctx.ParseResult.GetValueForOption(permissionOpt) ?? "");
         });
         return entityCmd;
     }
@@ -125,13 +131,20 @@ public static class EntityCommand
     /// <param name="user">SQL login, or empty.</param>
     /// <param name="password">Password for <paramref name="user"/>.</param>
     /// <param name="restartHint">Print the restart reminder after a successful apply.</param>
+    /// <param name="permission">Permission code the controller requires, or empty for "any signed-in user".</param>
     /// <returns>The exit code.</returns>
     internal static async Task<int> RunAsync(string name, string fieldsRaw, DirectoryInfo output, string nsOverride,
-        bool noDb, bool requireApply, string connection, string server, string database, string user, string password, bool restartHint = true)
+        bool noDb, bool requireApply, string connection, string server, string database, string user, string password, bool restartHint = true, string permission = "")
     {
         if (!NameArgument.IsValid(name))
         {
             Console.Error.WriteLine(NameArgument.Explain(name, "entity name", "asdamir new entity <Name> --fields <spec>"));
+            return ExitCodes.Usage;
+        }
+
+        if (!string.IsNullOrWhiteSpace(permission) && !System.Text.RegularExpressions.Regex.IsMatch(permission, @"^[A-Za-z0-9_.-]+$"))
+        {
+            Console.Error.WriteLine($"--permission '{permission}' is not a valid permission code — letters, digits, '.', '-' and '_' only (e.g. orders.view).");
             return ExitCodes.Usage;
         }
 
@@ -208,6 +221,10 @@ public static class EntityCommand
                : name;
         var pluralLower = NameHelper.Pluralize(name).ToLowerInvariant();
 
+        var requiresPermission = !string.IsNullOrWhiteSpace(permission) && PermissionPolicies.Registered(output.FullName);
+        if (!string.IsNullOrWhiteSpace(permission) && !requiresPermission)
+            Console.WriteLine($"  ! {PermissionPolicies.MissingNote(permission)}");
+
         // The product of the app's own database (recorded by `new app --db`): it decides the migration's dialect.
         var appDbIsOracle = AppCommand.DatabaseIsOracle(FeatureCommand.FindAppRoot(output));
 
@@ -224,6 +241,11 @@ public static class EntityCommand
             // that (and not upgraded) has no AuditNote: the controller is written without the call, so it compiles.
             HasAuditNote = File.Exists(Path.Combine(output.FullName, "Audit", "Audit.cs"))
                 && File.ReadAllText(Path.Combine(output.FullName, "Audit", "Audit.cs")).Contains("class AuditNote", StringComparison.Ordinal),
+            // The permission the controller requires ("perm:<code>" is answered by Asdamir.Core's permission
+            // policies, registered by the Gateway's Program.cs since Tools 2.55.0). A Gateway without that
+            // registration would answer 500 for an unknown policy, so there the controller keeps [Authorize].
+            Permission = permission,
+            HasPermission = requiresPermission,
             Fields = fields,
             GeneratedAtUtc = DateTime.UtcNow.ToString("u"),
             // ms precision (…fff) so two entities scaffolded in the same second get distinct, ordered

@@ -217,7 +217,7 @@
                 // The Gateway logged the real error (Console + File + DB AppLog) and returned a
                 // localized ProblemDetails.Title; surface THAT — never the raw status code.
                 Logger.LogWarning("Save failed: {Status}", response.StatusCode);
-                _toaster.Show(await response.ToUserMessageAsync(L), AsdamirToaster.Kind.Err);
+                _toaster.Show(await RefusalAsync(response), AsdamirToaster.Kind.Err);
                 return;
             }
 
@@ -234,6 +234,38 @@
         {
             _saving = false;
         }
+    }
+
+    // What a refused save says: the Gateway's sentence, followed by the fields it named — by their labels
+    // on this page, so the reader knows WHICH field to correct ("… (Code, Shipped on)").
+    private async Task<string> RefusalAsync(HttpResponseMessage response)
+    {
+        var message = await response.ToUserMessageAsync(L);
+        try
+        {
+            using var answer = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            if (!answer.RootElement.TryGetProperty("errors", out var errors)
+                || errors.ValueKind != System.Text.Json.JsonValueKind.Object) return message;
+            var labels = new List<string>();
+            foreach (var entry in errors.EnumerateObject())
+            {
+                var label = FieldLabel(entry.Name.TrimStart('$', '.'));
+                if (label is not null && !labels.Contains(label)) labels.Add(label);
+            }
+            return labels.Count == 0 ? message : message + " (" + string.Join(", ", labels) + ")";
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return message;
+        }
+    }
+
+    private string? FieldLabel(string field)
+    {
+{{ for f in Fields ~}}
+        if (string.Equals(field, "{{ f.Name }}", StringComparison.OrdinalIgnoreCase)) return L["Field.{{ EntityName }}.{{ f.Name }}"].Value;
+{{ end ~}}
+        return null;
     }
 
     private void AskDelete({{ EntityName }}Dto item)
@@ -255,6 +287,13 @@
             {
                 Logger.LogWarning("Delete failed: {Status}", response.StatusCode);
                 _toaster.Show(await response.ToUserMessageAsync(L), AsdamirToaster.Kind.Err);
+                // Somebody else deleted the record first: the question is over, and the list is read again so
+                // the row that no longer exists is not left on screen to be asked about a second time.
+                if (response.StatusCode == System.Net.HttpStatusCode.NotFound) // asdamir:doctor require "HttpStatusCode.NotFound"
+                {
+                    _deleteOpen = false;
+                    await ReloadAsync();
+                }
                 return;
             }
             _toaster.Show(L["Common.Deleted"].Value, AsdamirToaster.Kind.Ok);

@@ -213,6 +213,15 @@ public sealed class AuditActionFilter(IAuditLogStore audit, ILogger<AuditActionF
         if (d.MethodInfo.GetCustomAttribute<SkipAuditAttribute>() is not null ||
             d.ControllerTypeInfo.GetCustomAttribute<SkipAuditAttribute>() is not null) return;
 
+        // The action handed the change to AppManagement, which recorded it under this app with what changed
+        // (AuditRequest.MarkRelayed): a second entry here would say the same thing with less in it. A request
+        // refused BEFORE the action ran never gets here and is still recorded by the refusal middleware.
+        if (http.Items.ContainsKey(AuditRequest.RelayedKey))
+        {
+            http.Items[AuditRequest.RecordedKey] = true;
+            return;
+        }
+
         var meta = d.MethodInfo.GetCustomAttribute<AuditActionAttribute>();
         var action = AuditRequest.ActionName(d, meta, http.Request.Method, http.RequestServices.GetRequiredService<IConfiguration>());
         var targetType = meta?.TargetType ?? d.ControllerName;
@@ -596,6 +605,15 @@ public static class AuditRequest
 
     /// <summary><c>HttpContext.Items</c> key the filter sets once it has taken a request.</summary>
     public const string RecordedKey = "__audit.recorded";
+
+    /// <summary>Set by an action whose change AppManagement recorded: see <see cref="MarkRelayed"/>.</summary>
+    public const string RelayedKey = "__audit.relayed";
+
+    /// <summary>
+    /// Called by an action that relayed a change to AppManagement and got an answer: AppManagement wrote the
+    /// audit entry (under this app, by this user, with what changed), so this Gateway writes none of its own.
+    /// </summary>
+    public static void MarkRelayed(HttpContext http) => http.Items[RelayedKey] = true;
 
     private static readonly HashSet<string> StateChangingMethods =
         new(StringComparer.OrdinalIgnoreCase) { "POST", "PUT", "PATCH", "DELETE" };

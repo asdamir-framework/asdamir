@@ -330,6 +330,12 @@
         if (!AllowNegative && value < 0) value = 0;
         if (Min.HasValue && value < Min.Value) value = Min.Value;
         if (Max.HasValue && value > Max.Value) value = Max.Value;
+        // The bound type's own range is a bound too: a whole number larger than an int can hold (eleven typed
+        // digits are enough) is clamped like any other out-of-range value. Without this the cast below threw
+        // OverflowException out of an event handler, which ends the circuit — the page stops answering.
+        var t = Nullable.GetUnderlyingType(typeof(TValue)) ?? typeof(TValue);
+        if (t == typeof(int)) value = Math.Clamp(value, int.MinValue, int.MaxValue);
+        else if (t == typeof(long)) value = Math.Clamp(value, long.MinValue, long.MaxValue);
         return value;
     }
 

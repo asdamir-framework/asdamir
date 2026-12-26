@@ -15,7 +15,8 @@ namespace {{ GatewayNamespace }}.Controllers;
 /// </summary>
 [ApiController]
 [Route("gateway/billing")]
-[Authorize]
+// The permission the Payment page's menu entry is seeded with: a user it is not offered to gets 403 here too.
+[Authorize(Policy = "perm:billing.view")] // asdamir:doctor require "perm:billing.view"
 public sealed class BillingController : ControllerBase
 {
     private readonly IHttpClientFactory _httpFactory;
@@ -53,6 +54,11 @@ public sealed class BillingController : ControllerBase
 
         using var resp = await client.SendAsync(req, ct);
         var json = await resp.Content.ReadAsStringAsync(ct);
+        // An answer with no body by definition ("no subscription yet" is 204) is relayed as that status alone.
+        // Giving it a body made the server refuse to send it: the user who had not subscribed yet — every new
+        // user — was shown "billing could not be loaded" above the plans.
+        if (resp.StatusCode is System.Net.HttpStatusCode.NoContent or System.Net.HttpStatusCode.NotModified) // asdamir:doctor require "HttpStatusCode.NoContent or System.Net.HttpStatusCode.NotModified"
+            return StatusCode((int)resp.StatusCode);
         return new ContentResult
         {
             StatusCode = (int)resp.StatusCode,

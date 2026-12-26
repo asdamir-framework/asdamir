@@ -57,7 +57,7 @@
          (Microsoft.* 10.0.15, OpenTelemetry 1.21.0, SqlClient 6.1.8, Microsoft.OpenApi 2.13.1). -->
     <!-- 2.35.1 (PATCH): a generated CRUD page marks its text and guid cells cell-long (the theme rule from
          Asdamir.Web 2.20.0, which new apps now pin), so one long value no longer widens the table past the window. -->
-    <Version>2.54.0</Version>
+    <Version>2.55.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Code generator and scaffolding tool for the Asdamir stack. Generates entity/DTO/repository/service/controller/test/migration sets that follow the framework's audited conventions out of the box.</Description>
     <PackageTags>cli;scaffolding;codegen;dotnet-tool;framework</PackageTags>
@@ -66,7 +66,9 @@
          until now, so a consumer reading the listing could not learn that the version they are pinned to has
          a known defect. It exists from 1.5.1 on; keep it to the CORRECTION a consumer must act on, not a
          feature list — the full entry lives in CHANGELOG.md. -->
-    <PackageReleaseNotes>2.54.0 — A refusal a generated Gateway's controller returns (not found, a validation answer, a conflict) is worded in the user's language: the Gateway calls AddProblemDetailsTexts() (needs Asdamir.Core 2.15.0); two texts are seeded for it (AsdamirVault_264; the free-mode seed). Fixed: a commercial app generated with --billing failed one of its own tests (the billing proxy's POST named no audit target). Every value pair of --mode / --billing / --db / --vault-provider is now generated, built and has the app's own tests run. Upgrade notes: docs/cli.md.
+    <PackageReleaseNotes>2.55.0 — Every generated app has its own Users and Roles pages (both modes, SQL Server and Oracle): the app's administrator manages its people inside the app; the app always keeps an active administrator and the Admin role stays full. A page's permission is enforced by the Gateway and the Server (AddPermissionPolicies, Asdamir.Core 2.16.0), not only hidden in the menu. A user's sign-out ends that session's access token (Asdamir.Data 2.11.0). A commercial app's password-reset mail opens the app's own reset page. Not-found page, sign-in and other first-use corrections. Upgrade: asdamir app doctor, then the note in docs/cli.md.
+
+2.54.0 — A refusal a generated Gateway's controller returns (not found, a validation answer, a conflict) is worded in the user's language: the Gateway calls AddProblemDetailsTexts() (needs Asdamir.Core 2.15.0); two texts are seeded for it (AsdamirVault_264; the free-mode seed). Fixed: a commercial app generated with --billing failed one of its own tests (the billing proxy's POST named no audit target). Every value pair of --mode / --billing / --db / --vault-provider is now generated, built and has the app's own tests run. Upgrade notes: docs/cli.md.
 
 2.53.0 — A generated app words an unhandled error in the user's language. A commercial Gateway reads its app's error texts from AppManagement (Http/CentralErrorTexts.cs; the texts are seeded there once for every app, AsdamirVault_258); a free-mode app carries them in its own seed. Before, every unhandled error was one English sentence. Existing apps: asdamir app doctor lists the file and the Program.cs line to add — see CHANGELOG.md.
 

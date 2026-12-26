@@ -50,7 +50,30 @@ public interface IJwtService
     TokenResponseDto IssueTokens(UserAuth user, IEnumerable<string> permissions,
         TimeSpan accessLifetime, TimeSpan refreshLifetime, string? company = null,
         string? tokenUse = null, string? appCode = null, string? tenantId = null);
+
+    /// <summary>
+    /// Issues a token pair whose access token names its session (claim <c>sid</c>). Pass the same
+    /// <paramref name="sessionId"/> for the sign-in and for every renewal of it: ending that session then
+    /// ends exactly these tokens. The lifetimes default to the configured ones.
+    /// </summary>
+    /// <param name="user">The signed-in user.</param>
+    /// <param name="permissions">The permission codes put into the token.</param>
+    /// <param name="sessionId">The session's id (any stable text; a GUID in the framework's own hosts).</param>
+    /// <param name="accessLifetime">Access-token lifetime, or null for the configured one.</param>
+    /// <param name="refreshLifetime">Refresh-token lifetime, or null for the configured one.</param>
+    /// <param name="company">The selected company (multi-company), or null.</param>
+    /// <param name="tokenUse"><c>console</c> or <c>app</c>, or null.</param>
+    /// <param name="appCode">The app the token is for, or null.</param>
+    /// <param name="tenantId">The signed tenant, or null.</param>
+    /// <returns>The token pair.</returns>
+    /// <remarks>
+    /// The default body issues the pair WITHOUT a session id, for an implementation written before sessions
+    /// had ids: its tokens work as before and can be ended only the old ways (per user, or by expiry).
+    /// </remarks>
+    TokenResponseDto IssueSessionTokens(UserAuth user, IEnumerable<string> permissions, string sessionId,
+        TimeSpan? accessLifetime = null, TimeSpan? refreshLifetime = null, string? company = null,
+        string? tokenUse = null, string? appCode = null, string? tenantId = null)
+        => accessLifetime is { } access && refreshLifetime is { } refresh
+            ? IssueTokens(user, permissions, access, refresh, company, tokenUse, appCode, tenantId)
+            : IssueTokens(user, permissions, company, tokenUse, appCode, tenantId);
 }
-
-
-

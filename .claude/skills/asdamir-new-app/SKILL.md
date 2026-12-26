@@ -86,6 +86,22 @@ Notes:
 - `rollback`, `rollback app` and `localization verify` work on an Oracle vault too (Tools 2.42.0); they read the
   product from the app, or from `--vault-provider` when there is no app folder.
 
+## The app's own Users and Roles pages (both modes, always generated)
+- Authority has two worlds: the console is for the platform's super admin; **an app's administrator works
+  inside the app** on `/users` (`users.manage`) and `/roles` (`roles.manage`). Do not send an app's
+  administrator to the console, and do not create an app's users by SQL.
+- **Commercial:** apply `db/admin-onboarding/seed_app_administration.sql` to AsdamirVault **after**
+  `register_<app>.sql` (`asdamir db apply --migrations db/admin-onboarding` runs both in order). It seeds the
+  two permissions (granted to `Admin`), the two menu entries, the texts and the app's `App:PublicUrl` setting —
+  set that to the app's real address: the reset mail links to `<App:PublicUrl>/reset-password`, and with no
+  usable address no mail is sent.
+- **Free:** nothing to do — the `…__freemode_app_administration.sql` migration is applied with the others. No
+  mail: the administrator sets a temporary password on the Users page.
+- Rules the pages enforce (do not work around them in a script or a test): nobody makes themselves passive or
+  takes a management permission from themselves; the app always keeps one active user with both management
+  permissions; the role `Admin` cannot be deleted, made passive or lose a permission; a role somebody holds is
+  not deleted. Details: `docs/fundamentals/authorization.md` → "An app manages its own users and roles".
+
 ## Billing (opt-in `--billing`)
 - **Off by default.** `asdamir new app MyPortal --billing` adds an **end-user payment page** (`/billing`):
   plans + current subscription + checkout that **redirects to the tenant's Paddle hosted page** (pass-through

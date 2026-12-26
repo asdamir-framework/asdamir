@@ -9,7 +9,7 @@ using Microsoft.Data.SqlClient;
 namespace Asdamir.Tools.Commands;
 
 /// <summary>
-/// <c>asdamir new feature &lt;Name&gt; --fields "..." [--route /x] [--icon list] [--policy AdminAccess]
+/// <c>asdamir new feature &lt;Name&gt; --fields "..." [--route /x] [--icon list] [--policy perm:<plural>.view]
 /// [--apply -c &lt;app-db&gt; | -S -d -U -P] [--vault-connection &lt;vault&gt;]</c>
 ///
 /// One-shot orchestrator over <c>new entity</c> (→ the Gateway/API project) and <c>new page</c> (→ the
@@ -30,7 +30,7 @@ public static class FeatureCommand
         var iconOpt = new Option<string>(new[] { "--icon", "-i" },
             description: "Nav-menu icon for the generated menu row. Defaults to 'list'.", getDefaultValue: () => "list");
         var policyOpt = new Option<string>(new[] { "--policy", "-p" },
-            description: "Authorization policy applied to the page. Defaults to 'AdminAccess'.", getDefaultValue: () => "AdminAccess");
+            description: "Authorization policy applied to the page. Defaults to 'perm:<plural>.view' — the permission the feature's menu seed creates.", getDefaultValue: () => "");
         var nsOpt = new Option<string>(new[] { "--namespace", "-n" },
             description: "Root namespace override. Defaults to each project's namespace.", getDefaultValue: () => "");
         var outputOpt = new Option<DirectoryInfo>(new[] { "--output", "-o" },
@@ -72,7 +72,7 @@ public static class FeatureCommand
                 ctx.ParseResult.GetValueForOption(fieldsOpt) ?? "",
                 ctx.ParseResult.GetValueForOption(routeOpt) ?? "",
                 ctx.ParseResult.GetValueForOption(iconOpt) ?? "list",
-                ctx.ParseResult.GetValueForOption(policyOpt) ?? "AdminAccess",
+                ctx.ParseResult.GetValueForOption(policyOpt) ?? "",
                 ctx.ParseResult.GetValueForOption(nsOpt) ?? "",
                 ctx.ParseResult.GetValueForOption(outputOpt)!,
                 ctx.ParseResult.GetValueForOption(gatewayDirOpt) ?? "",
@@ -111,7 +111,9 @@ public static class FeatureCommand
 
         // 1) entity slice (Gateway) — auto-applies its migration to the app DB (unless --no-db), resolving the
         // connection from the Gateway user-secret exactly like a standalone `new entity`.
-        var entityExit = await EntityCommand.RunAsync(name, fields, new DirectoryInfo(gatewayDir), ns, noDb, requireApply, connection, server, database, user, password, restartHint: false);
+        var entityExit = await EntityCommand.RunAsync(name, fields, new DirectoryInfo(gatewayDir), ns, noDb, requireApply, connection, server, database, user, password, restartHint: false,
+            // The permission the feature's menu seed creates and grants to the Admin role: the API asks for it too.
+            permission: NameArgument.IsValid(name) ? NameHelper.Pluralize(name).ToLowerInvariant() + ".view" : "");
         if (entityExit != 0)
         {
             // Includes "the entity files were generated but its migration failed to apply" — the page would

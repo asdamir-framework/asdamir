@@ -15,12 +15,12 @@ sentence that was, when this was written, three releases stale.
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
-| `Asdamir.Core` | `2.15.0` | — |
-| `Asdamir.Data` | `2.10.1` | — |
+| `Asdamir.Core` | `2.15.0` | `2.16.0` built, pending publish |
+| `Asdamir.Data` | `2.10.1` | `2.11.0` built, pending publish |
 | `Asdamir.Data.Oracle` | `1.0.0` | — |
 | `Asdamir.Payments` | `1.3.2` | — |
-| `Asdamir.Tools` | `2.54.0` | — |
-| `Asdamir.Web` | `2.22.1` | — |
+| `Asdamir.Tools` | `2.54.0` | `2.55.0` built, pending publish |
+| `Asdamir.Web` | `2.22.1` | `2.22.2` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -31,6 +31,57 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Tools 2.55.0] — 2026-12-26 — every generated app has its own Users and Roles pages; a permission is enforced, not only hidden
+
+Needs Asdamir.Core 2.16.0 and Asdamir.Data 2.11.0 (and, for a commercial app, a control plane with
+`AsdamirVault_276` and `_281`).
+
+- **Users and Roles pages in every generated app, both modes, both databases.** An app's administrator
+  manages the app's people inside the app (`/users`, permission `users.manage`; `/roles`, `roles.manage`)
+  and has nothing in the console. Nobody makes themselves passive or takes a management permission from
+  themselves; the app always keeps one active administrator; the role `Admin` cannot be deleted, made
+  passive or lose a permission; a role somebody holds is not deleted. Commercial: the Gateway relays to new
+  control-plane endpoints `api/admin/app-admin/*` under the caller's token. Free: served from the app's own
+  tables (a new migration); a temporary password set by the administrator is the reset.
+- **A commercial app's password-reset mail names the app and opens the app's own `/reset-password` page**
+  (setting `App:PublicUrl`); with no usable address no mail is sent.
+- **A page's permission is enforced by the Gateway and the Server, not only hidden in the menu.**
+  `AddPermissionPolicies()` (Core 2.16.0) answers every `perm:<code>` policy; generated controllers and pages
+  carry `perm:<plural>.view`. Before, a signed-in user without the permission could open the address.
+- **A user's own sign-out ends that session's access token (commercial).** The Gateway refuses a token whose
+  session the control plane lists as ended (`ISessionCutoffs.IsSessionEnded`, Data 2.11.0).
+- **What the first user of a generated app saw, fixed:** a not-found page of the app's own; sign-in,
+  change-password, home, payment and audit-trail pages reworded and laid out; number fields keep to their
+  range; billing answers 204/304 are relayed as they are; a free-mode app says that password reset by mail is
+  not available instead of failing; 12 texts added to the three seeds.
+- Fixed, free mode: a token issued in the same second a session was ended stayed valid.
+
+**Upgrade (existing apps, both modes):** run `asdamir app doctor`, copy the files it lists from a freshly
+generated app, then follow the note in `docs/cli.md` ("the app's own Users and Roles pages"). Free: add the
+two `Program.cs` lines and apply the new migration. Commercial: point `forgot-password` at
+`app-forgot-password`, add the `reset-password` action, and apply
+`db/admin-onboarding/seed_app_administration.sql` to the vault — **doctor does not compare that folder, so
+this step is not listed by it.**
+
+## [Core 2.16.0] — 2026-12-26 — `AddPermissionPolicies()`, `AppAdministrationRules`
+
+- `AddPermissionPolicies()`: one registration answers every `perm:<code>` authorization policy from the
+  token's permissions.
+- `Asdamir.Core.Administration.AppAdministrationRules` (+ `AppAdminRole`, `AppAdminUser`): the rules an app's
+  own user and role administration keeps, shared by the control plane and a free-mode Gateway.
+- `IJwtService.IssueSessionTokens`: a token pair that carries a session id (`sid`).
+
+## [Data 2.11.0] — 2026-12-26 — ended sessions by id; settings reload on demand
+
+- `ISessionCutoffs.IsSessionEnded(sessionId)` (default body: `false`) and
+  `CentralSessionCutoffsResponse.EndedSessions`: a Gateway refuses the token of a session its user signed out.
+- `DynamicConfigurationProvider.ReloadNowAsync()`: read the settings table now instead of at the next interval.
+
+## [Web 2.22.2] — 2026-12-26 — the toaster does not stack the same message; number input keeps to its range
+
+- `AsdamirToaster`: a message already on screen is not shown a second time.
+- `AsdamirNumberInput`: a typed value outside `Min`/`Max` is brought back into the range.
 
 ## [Tools 2.54.0] — 2026-12-26 — a refusal from a generated Gateway is in the user's language; `--billing` commercial apps pass their own tests
 

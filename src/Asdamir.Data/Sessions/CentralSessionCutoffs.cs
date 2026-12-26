@@ -34,6 +34,15 @@ public interface ISessionCutoffs
     /// <param name="userId">The token's subject. A subject that is not a user number is never ended.</param>
     /// <param name="tokenIssuedAtUtc">When the token became valid (its <c>nbf</c>).</param>
     bool IsEnded(string? userId, DateTime tokenIssuedAtUtc);
+
+    /// <summary>
+    /// Whether the SESSION a token belongs to was ended by a sign-out — the token's <c>sid</c> claim. Unlike
+    /// <see cref="IsEnded"/> this ends one session of a user and leaves the user's other sessions alone.
+    /// </summary>
+    /// <param name="sessionId">The token's <c>sid</c> claim; null or empty for a token without one.</param>
+    /// <returns><c>true</c> when the control plane lists the session as ended. The default body answers
+    /// <c>false</c> (an implementation written before sessions had ids knows of none).</returns>
+    bool IsSessionEnded(string? sessionId) => false;
 }
 
 /// <summary>One user's cutoff: sessions that began before <see cref="BeforeUtc"/> are over.</summary>
@@ -44,7 +53,15 @@ public sealed record CentralSessionCutoff(int UserId, DateTime BeforeUtc);
 /// <summary>What the control plane answers: the recent cutoffs that concern this app.</summary>
 /// <param name="EveryoneBeforeUtc">Set when every session was ended; sessions that began before it are over.</param>
 /// <param name="Users">Users of this app whose sessions were ended recently.</param>
-public sealed record CentralSessionCutoffsResponse(DateTime? EveryoneBeforeUtc, IReadOnlyList<CentralSessionCutoff>? Users);
+public sealed record CentralSessionCutoffsResponse(DateTime? EveryoneBeforeUtc, IReadOnlyList<CentralSessionCutoff>? Users)
+{
+    /// <summary>
+    /// The sessions of this app that were ended by a sign-out and may still have a valid access token — the
+    /// value of those tokens' <c>sid</c> claim. Absent in the answer of a control plane from before sessions
+    /// had ids.
+    /// </summary>
+    public IReadOnlyList<string>? EndedSessions { get; init; }
+}
 
 /// <summary>
 /// The short-lived service token a managed app presents when it asks for session cutoffs. It says "this is app
@@ -134,8 +151,8 @@ public sealed class CentralSessionCutoffs : BackgroundService, ISessionCutoffs
 
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
-    private sealed record State(DateTime? Everyone, FrozenDictionary<int, DateTime> Users);
-    private static readonly State Empty = new(null, FrozenDictionary<int, DateTime>.Empty);
+    private sealed record State(DateTime? Everyone, FrozenDictionary<int, DateTime> Users, FrozenSet<string> Sessions);
+    private static readonly State Empty = new(null, FrozenDictionary<int, DateTime>.Empty, FrozenSet<string>.Empty);
 
     private readonly CentralSessionCutoffOptions _options;
     private readonly IHttpClientFactory _http;
@@ -167,6 +184,10 @@ public sealed class CentralSessionCutoffs : BackgroundService, ISessionCutoffs
         return int.TryParse(userId, out var id) && state.Users.TryGetValue(id, out var cutoff) && issued < cutoff;
     }
 
+    /// <inheritdoc/>
+    public bool IsSessionEnded(string? sessionId)
+        => !string.IsNullOrEmpty(sessionId) && _state.Sessions.Contains(sessionId);
+
     /// <summary>Asks the control plane now. True when it answered and the answer is in force.</summary>
     /// <param name="ct">Cancels the request.</param>
     public async Task<bool> RefreshAsync(CancellationToken ct = default)
@@ -194,7 +215,8 @@ public sealed class CentralSessionCutoffs : BackgroundService, ISessionCutoffs
             var users = new Dictionary<int, DateTime>();
             foreach (var u in answer.Users ?? [])
                 users[u.UserId] = AsUtc(u.BeforeUtc);
-            _state = new State(answer.EveryoneBeforeUtc is { } e ? AsUtc(e) : null, users.ToFrozenDictionary());
+            _state = new State(answer.EveryoneBeforeUtc is { } e ? AsUtc(e) : null, users.ToFrozenDictionary(),
+                (answer.EndedSessions ?? []).ToFrozenSet(StringComparer.OrdinalIgnoreCase));
 
             if (_failing) _logger.LogInformation("Session cutoffs are being received from the control plane again.");
             _failing = false;

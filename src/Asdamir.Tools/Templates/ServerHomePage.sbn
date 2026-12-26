@@ -6,7 +6,7 @@
 @inject AuthenticationStateProvider AuthState
 @inject ILogger<Home> Logger
 
-<PageTitle>Dashboard — {{ AppName }}</PageTitle>
+<PageTitle>@L["App.Nav.Dashboard"] — {{ AppName }}</PageTitle>
 
 <div class="asd-pagebar">
     <h1 class="asd-pagebar-title">@L["App.Nav.Dashboard"]</h1>

@@ -332,16 +332,19 @@ public sealed class AuthController : ControllerBase
         return new ObjectResult(problem) { StatusCode = status };
     }
 
-    // Identity is local; answer generically so callers can't probe which emails exist. Wiring the actual
-    // reset email is the app's to do (free mode ships no mail transport by default).
+    // This app ships no mail transport, so it cannot send a reset link — and it says so. (It used to answer
+    // "instructions have been sent" and send nothing: a user waited for a mail that was never written.) The
+    // generated Server therefore offers no "forgot password" link. An app that adds a mail transport replaces
+    // this answer with its own flow; until then a password is reset by an administrator.
     [HttpPost("forgot-password")]
     [AllowAnonymous]
     [AuditAction("auth.forgot-password", "User")]
-    public IActionResult ForgotPassword([FromBody] ForgotPasswordRequest req)
+    public Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest req, CancellationToken ct)
     {
         AuditRequest.NameSubmittedUser(HttpContext, req.Email);
-        if (!ModelState.IsValid) return ValidationProblem(ModelState);
-        return Ok(new { message = "If an account exists for that email, reset instructions have been sent." });
+        if (!ModelState.IsValid) return Task.FromResult<IActionResult>(ValidationProblem(ModelState));
+        return KeyedRefusalAsync(StatusCodes.Status501NotImplemented, "auth.password_reset_unavailable", // asdamir:doctor require "auth.password_reset_unavailable"
+            "Password reset by e-mail is not set up in this app. Ask an administrator to reset your password.", ct);
     }
 
     // Change the signed-in user's password (self-service — the profile menu's change-password page posts

@@ -80,6 +80,28 @@ public class JwtService : IJwtService
     public TokenResponseDto IssueTokens(UserAuth user, IEnumerable<string> permissions,
         TimeSpan accessLifetime, TimeSpan refreshLifetime, string? company = null,
         string? tokenUse = null, string? appCode = null, string? tenantId = null)
+        => Issue(user, permissions, accessLifetime, refreshLifetime, company, tokenUse, appCode, tenantId, sessionId: null);
+
+    /// <summary>
+    /// The claim that names the session an access token belongs to. Every token of one sign-in — the first
+    /// and each renewed one — carries the same value, so a sign-out can end exactly that session's tokens.
+    /// </summary>
+    public const string SessionIdClaim = "sid";
+
+    /// <inheritdoc/>
+    public TokenResponseDto IssueSessionTokens(UserAuth user, IEnumerable<string> permissions, string sessionId,
+        TimeSpan? accessLifetime = null, TimeSpan? refreshLifetime = null, string? company = null,
+        string? tokenUse = null, string? appCode = null, string? tenantId = null)
+    {
+        if (string.IsNullOrWhiteSpace(sessionId))
+            throw new ArgumentException("A session id is required.", nameof(sessionId));
+        return Issue(user, permissions, accessLifetime ?? _accessLifetime, refreshLifetime ?? _refreshLifetime,
+            company, tokenUse, appCode, tenantId, sessionId);
+    }
+
+    private TokenResponseDto Issue(UserAuth user, IEnumerable<string> permissions,
+        TimeSpan accessLifetime, TimeSpan refreshLifetime, string? company,
+        string? tokenUse, string? appCode, string? tenantId, string? sessionId)
     {
         var now = DateTime.UtcNow;
         var expiresAtUtc = now.Add(accessLifetime);
@@ -107,6 +129,10 @@ public class JwtService : IJwtService
         // explicitly or not at all — never defaulted here — so "no tenant" stays visible downstream.
         if (!string.IsNullOrWhiteSpace(tenantId))
             claims.Add(new Claim(Asdamir.Core.MultiTenancy.TenantIds.ClaimType, tenantId));
+
+        // The session: what a sign-out names to end this token and its renewals, and no other session's.
+        if (!string.IsNullOrWhiteSpace(sessionId))
+            claims.Add(new Claim(SessionIdClaim, sessionId));
 
         claims.AddRange(permissions.Select(p => new Claim("perm", p)));
 

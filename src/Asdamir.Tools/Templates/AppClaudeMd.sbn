@@ -116,6 +116,19 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
   environment variables. Never print a secret, a connection string or `dotnet user-secrets list` output.
 - **Every Gateway endpoint carries a policy** (`[Authorize(Policy = "…")]`); a bare `[Authorize]` means "any
   signed-in user, also one with no rights". A new policy's permission is seeded and granted in the same change.
+- **A menu entry that is not shown is not a refusal.** A page asks for its permission itself
+  (`@attribute [Authorize(Policy = "perm:orders.view")]`) and its controller asks for the same one;
+  `perm:<code>` needs no registration (`AddPermissionPolicies()` in both `Program.cs` files). Try it with a
+  signed-in user who lacks the permission: the page's address, and the API.
+- **This app's users and roles are managed on its own `/users` and `/roles` pages** (permissions
+  `users.manage`, `roles.manage`), by this app's administrators — not in another product's console and not by
+  SQL. The pages, their Gateway endpoints and their rules are generated; do not edit them
+  (`asdamir app doctor` compares them). The role `Admin` always holds every permission of the app: a seed that
+  adds a permission grants it to `Admin` in the same script (`new feature` / `new page` do). Nobody can make
+  themselves passive or take a management permission from themselves, and the app is never left without an
+  active administrator — a test or a script that needs such a state is wrong.
+- **A form says why it refused.** A check that stops a submit shows a sentence; a validator with nothing
+  rendering its messages refuses in silence. A number typed into a field is never allowed to throw.
 - **A permission grant names its codes** — never `LIKE` / `EndsWith` over the permission list.
 - **A decision about the user reads the validated `ctx.User`, after `UseAuthentication()`.**
 - **Every write is audited with its target.** The trail reads the target from the route's `id`, `code` or

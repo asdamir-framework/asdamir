@@ -2,7 +2,8 @@
 #nullable enable
 //
 // Audit conventions applied:
-//   - [Authorize] by default. Open it up with [AllowAnonymous] only if you really mean it.
+//   - [Authorize] by default (a permission policy when the feature has one). Open it up with
+//     [AllowAnonymous] only if you really mean it.
 //   - [AuditLog(...)] hooks the request into the framework's audit pipeline.
 //   - CancellationToken is wired through to the service layer.
 //   - The DTO's FluentValidation validator(s) run on create/update; failures come back as a 400
@@ -17,7 +18,13 @@ using {{ Namespace }}.Services;
 namespace {{ Namespace }}.Controllers;
 
 [ApiController]
+{{ if HasPermission ~}}
+// Only a user whose token carries this permission (the one the feature's menu is seeded with) may call
+// this API — the page hiding its menu entry is not a refusal. Anyone else gets 403.
+[Authorize(Policy = "perm:{{ Permission }}")]
+{{ else ~}}
 [Authorize]
+{{ end ~}}
 [Route("api/{{ EntityPluralLower }}")]
 [AuditLog(Entity = "{{ EntityName }}")]
 public sealed class {{ EntityPlural }}Controller : ControllerBase

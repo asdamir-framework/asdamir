@@ -49,12 +49,22 @@
     private readonly List<ToastItem> _toasts = new();
     private bool _disposed;
 
-    /// <summary>Show a toast; it auto-dismisses after <paramref name="durationMs"/> ms.</summary>
+    /// <summary>
+    /// Show a toast; it auto-dismisses after <paramref name="durationMs"/> ms. A toast with the same message
+    /// and kind that is still on screen is replaced, not stacked.
+    /// </summary>
     public void Show(string message, Kind kind = Kind.Ok, int durationMs = 3500)
     {
         // The timer's cancellation source travels WITH the toast, so it is released when that toast goes —
         // by timeout or by the close button. It used to be parked in a list that was only emptied when the
         // whole component was disposed: one leaked source per toast for the life of the page.
+        // The same sentence of the same kind is shown once: clicking an action three times stacked three
+        // identical toasts. The one on screen is replaced, so its time starts again.
+        foreach (var same in _toasts.Where(t => t.Kind == kind && string.Equals(t.Message, message, StringComparison.Ordinal)).ToList())
+        {
+            Release(same);
+            _toasts.Remove(same);
+        }
         var item = new ToastItem(Guid.NewGuid(), message, kind, new CancellationTokenSource());
         _toasts.Add(item);
         StateHasChanged();

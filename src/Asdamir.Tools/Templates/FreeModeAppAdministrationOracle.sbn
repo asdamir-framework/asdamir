@@ -1,0 +1,386 @@
+-- App administration — the Users and Roles pages of a FREE-MODE app, for ORACLE.
+--
+-- What the SQL Server form does: Roles.IsActive (a passive role gives nothing), the AppAdmin_* procedures the
+-- Gateway's gateway/users and gateway/roles call, the users.manage / roles.manage permissions with the Admin
+-- role's grant, the /users and /roles menus, and the texts (read out of the SQL Server form when the app was
+-- generated, so both databases hold the same sentences).
+SET DEFINE OFF
+
+DECLARE
+  v_n NUMBER;
+BEGIN
+  SELECT COUNT(*) INTO v_n FROM USER_TAB_COLUMNS WHERE TABLE_NAME = 'ROLES' AND COLUMN_NAME = 'ISACTIVE';
+  IF v_n = 0 THEN
+    EXECUTE IMMEDIATE 'ALTER TABLE Roles ADD (IsActive NUMBER(1) DEFAULT 1 NOT NULL)';
+  END IF;
+END;
+/
+
+-- Readers of "what a role gives", restated: a PASSIVE role gives nothing.
+CREATE OR REPLACE PROCEDURE User_GetPermissions (
+  p_UserId IN NUMBER,
+  p_result OUT SYS_REFCURSOR) AS
+BEGIN
+  OPEN p_result FOR
+    SELECT DISTINCT p.Name
+      FROM Permissions p
+      JOIN RolePermissions rp ON p.Id = rp.PermissionId
+      JOIN UserRoles ur ON rp.RoleId = ur.RoleId
+      JOIN Roles r ON r.Id = ur.RoleId
+     WHERE ur.UserId = p_UserId AND r.IsActive = 1;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE Menu_GetByUserPermissions (
+  p_UserId IN NUMBER,
+  p_result OUT SYS_REFCURSOR) AS
+  v_admin NUMBER;
+BEGIN
+  -- admin.access: every active menu.
+  SELECT COUNT(*) INTO v_admin
+    FROM UserRoles ur
+    JOIN Roles r ON r.Id = ur.RoleId AND r.IsActive = 1
+    JOIN RolePermissions rp ON ur.RoleId = rp.RoleId
+    JOIN Permissions p ON rp.PermissionId = p.Id
+   WHERE ur.UserId = p_UserId AND p.Name = N'admin.access';
+
+  IF v_admin > 0 THEN
+    OPEN p_result FOR
+      WITH under (Id) AS (
+        -- not offered: every passive menu and every active menu beneath one, at any depth
+        SELECT m.Id FROM Menus m WHERE m.IsActive = 0
+        UNION ALL
+        SELECT c.Id FROM Menus c JOIN under u ON c.ParentId = u.Id WHERE c.IsActive = 1
+      )
+      SELECT Id, Name, Description, Icon, Url, ParentId, "Order", IsActive, IsVisible, PermissionId,
+             CreatedAtUtc, UpdatedAtUtc, CreatedBy, UpdatedBy
+        FROM Menus
+       WHERE IsActive = 1
+         AND Id NOT IN (SELECT Id FROM under)
+       ORDER BY "Order", Name;
+  ELSE
+    OPEN p_result FOR
+      WITH under (Id) AS (
+        -- not offered: every passive menu and every active menu beneath one, at any depth
+        SELECT m.Id FROM Menus m WHERE m.IsActive = 0
+        UNION ALL
+        SELECT c.Id FROM Menus c JOIN under u ON c.ParentId = u.Id WHERE c.IsActive = 1
+      )
+      SELECT m.Id, m.Name, m.Description, m.Icon, m.Url, m.ParentId, m."Order", m.IsActive, m.IsVisible,
+             m.PermissionId, m.CreatedAtUtc, m.UpdatedAtUtc, m.CreatedBy, m.UpdatedBy
+        FROM Menus m
+       CROSS APPLY (
+             -- the newest override that has not expired; one row always (NULL = none)
+             SELECT MAX(ump.CanView) KEEP (DENSE_RANK LAST ORDER BY ump.Id) AS CanView
+               FROM UserMenuPermissions ump
+              WHERE ump.UserId = p_UserId AND ump.MenuId = m.Id
+                AND (ump.ExpiresAt IS NULL OR ump.ExpiresAt > SYS_EXTRACT_UTC(SYSTIMESTAMP))
+       ) ov
+       WHERE m.IsActive = 1
+         AND m.Id NOT IN (SELECT Id FROM under)
+         AND CASE
+               WHEN ov.CanView IS NOT NULL THEN ov.CanView                   -- override wins (grant/deny)
+               WHEN m.PermissionId IS NULL THEN 1                            -- unguarded menu
+               WHEN EXISTS (SELECT 1 FROM UserRoles ur
+                             JOIN Roles r ON r.Id = ur.RoleId AND r.IsActive = 1
+                             JOIN RolePermissions rp ON ur.RoleId = rp.RoleId
+                            WHERE ur.UserId = p_UserId AND rp.PermissionId = m.PermissionId) THEN 1
+               ELSE 0
+             END = 1
+       ORDER BY m."Order", m.Name;
+  END IF;
+END;
+/
+
+-- What the two pages read. No password hash, token or reset value is in any of these.
+CREATE OR REPLACE PROCEDURE AppAdmin_User_List (p_result OUT SYS_REFCURSOR) AS
+BEGIN
+  OPEN p_result FOR
+    SELECT Id, Email, Name, PhoneNumber, IsActive,
+           CAST(CASE WHEN LockedUntilUtc IS NOT NULL AND LockedUntilUtc > SYS_EXTRACT_UTC(SYSTIMESTAMP) THEN 1 ELSE 0 END AS NUMBER(1)) AS IsLocked
+      FROM Users
+     ORDER BY Email;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE AppAdmin_UserRole_List (p_result OUT SYS_REFCURSOR) AS
+BEGIN
+  OPEN p_result FOR
+    SELECT ur.UserId, r.Name AS RoleName
+      FROM UserRoles ur
+      JOIN Roles r ON r.Id = ur.RoleId;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE AppAdmin_Role_List (p_result OUT SYS_REFCURSOR) AS
+BEGIN
+  OPEN p_result FOR
+    SELECT r.Id, r.Name, r.Description, r.IsActive,
+           CAST((SELECT COUNT(*) FROM UserRoles ur WHERE ur.RoleId = r.Id) AS NUMBER(10)) AS Holders
+      FROM Roles r
+     ORDER BY r.Name;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE AppAdmin_RolePermission_List (p_result OUT SYS_REFCURSOR) AS
+BEGIN
+  OPEN p_result FOR
+    SELECT rp.RoleId, p.Name AS PermissionName
+      FROM RolePermissions rp
+      JOIN Permissions p ON p.Id = rp.PermissionId;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE AppAdmin_Permission_List (p_result OUT SYS_REFCURSOR) AS
+BEGIN
+  OPEN p_result FOR SELECT Name, Description FROM Permissions ORDER BY Name;
+END;
+/
+
+-- Users. Every procedure answers one number: the new id / the rows changed (0 = no such user).
+-- 0 = the e-mail is already in use.
+CREATE OR REPLACE PROCEDURE AppAdmin_User_Create (
+  p_email        IN NVARCHAR2,
+  p_name         IN NVARCHAR2,
+  p_passwordHash IN NVARCHAR2,
+  p_phoneNumber  IN NVARCHAR2 DEFAULT NULL,
+  p_result       OUT SYS_REFCURSOR) AS
+  v_id NUMBER(10) := 0;
+  v_n  NUMBER;
+BEGIN
+  SELECT COUNT(*) INTO v_n FROM Users WHERE Email = p_email;
+  IF v_n = 0 THEN
+    BEGIN
+      INSERT INTO Users (Email, Name, PasswordHash, IsActive, IsTwoFactorEnabled, ForcePasswordChange, PhoneNumber)
+      VALUES (p_email, p_name, p_passwordHash, 1, 0, 0, p_phoneNumber)
+      RETURNING Id INTO v_id;
+    EXCEPTION
+      WHEN DUP_VAL_ON_INDEX THEN v_id := 0;
+    END;
+  END IF;
+  OPEN p_result FOR SELECT v_id AS Id FROM dual;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE AppAdmin_User_Update (
+  p_userId      IN NUMBER,
+  p_name        IN NVARCHAR2,
+  p_phoneNumber IN NVARCHAR2 DEFAULT NULL,
+  p_result      OUT SYS_REFCURSOR) AS
+  v_rows NUMBER;
+BEGIN
+  UPDATE Users SET Name = p_name, PhoneNumber = p_phoneNumber, UpdatedAt = SYS_EXTRACT_UTC(SYSTIMESTAMP) WHERE Id = p_userId;
+  v_rows := SQL%ROWCOUNT;
+  OPEN p_result FOR SELECT v_rows AS Affected FROM dual;
+END;
+/
+
+-- A user made passive cannot sign in or renew a session: their refresh tokens are revoked with the change.
+CREATE OR REPLACE PROCEDURE AppAdmin_User_SetActive (
+  p_userId   IN NUMBER,
+  p_isActive IN NUMBER,
+  p_result   OUT SYS_REFCURSOR) AS
+  v_rows NUMBER;
+BEGIN
+  UPDATE Users SET IsActive = p_isActive, UpdatedAt = SYS_EXTRACT_UTC(SYSTIMESTAMP) WHERE Id = p_userId;
+  v_rows := SQL%ROWCOUNT;
+  IF p_isActive = 0 THEN
+    UPDATE RefreshTokens SET RevokedAtUtc = SYS_EXTRACT_UTC(SYSTIMESTAMP) WHERE UserId = p_userId AND RevokedAtUtc IS NULL;
+  END IF;
+  OPEN p_result FOR SELECT v_rows AS Affected FROM dual;
+END;
+/
+
+-- A password an administrator sets: the lock is cleared and every session of the user ends.
+CREATE OR REPLACE PROCEDURE AppAdmin_User_SetPassword (
+  p_userId  IN NUMBER,
+  p_newHash IN NVARCHAR2,
+  p_result  OUT SYS_REFCURSOR) AS
+  v_rows NUMBER;
+BEGIN
+  UPDATE Users
+     SET PasswordHash = p_newHash, FailedLoginCount = 0, LockedUntilUtc = NULL, UpdatedAt = SYS_EXTRACT_UTC(SYSTIMESTAMP)
+   WHERE Id = p_userId;
+  v_rows := SQL%ROWCOUNT;
+  UPDATE RefreshTokens SET RevokedAtUtc = SYS_EXTRACT_UTC(SYSTIMESTAMP) WHERE UserId = p_userId AND RevokedAtUtc IS NULL;
+  OPEN p_result FOR SELECT v_rows AS Affected FROM dual;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE AppAdmin_User_Unlock (
+  p_userId IN NUMBER,
+  p_result OUT SYS_REFCURSOR) AS
+  v_rows NUMBER;
+BEGIN
+  UPDATE Users SET FailedLoginCount = 0, LockedUntilUtc = NULL WHERE Id = p_userId;
+  v_rows := SQL%ROWCOUNT;
+  OPEN p_result FOR SELECT v_rows AS Affected FROM dual;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE AppAdmin_User_EndSessions (
+  p_userId IN NUMBER,
+  p_result OUT SYS_REFCURSOR) AS
+  v_n NUMBER;
+BEGIN
+  UPDATE RefreshTokens SET RevokedAtUtc = SYS_EXTRACT_UTC(SYSTIMESTAMP) WHERE UserId = p_userId AND RevokedAtUtc IS NULL;
+  SELECT COUNT(*) INTO v_n FROM Users WHERE Id = p_userId;
+  OPEN p_result FOR SELECT v_n AS Found FROM dual;
+END;
+/
+
+-- Gives or takes one role. Answers 1 when the user and the role exist, 0 otherwise.
+CREATE OR REPLACE PROCEDURE AppAdmin_UserRole_Set (
+  p_userId   IN NUMBER,
+  p_roleName IN NVARCHAR2,
+  p_granted  IN NUMBER,
+  p_result   OUT SYS_REFCURSOR) AS
+  v_roleId NUMBER(10);
+  v_n      NUMBER;
+  v_done   NUMBER := 0;
+BEGIN
+  SELECT MIN(Id) INTO v_roleId FROM Roles WHERE Name = p_roleName;
+  SELECT COUNT(*) INTO v_n FROM Users WHERE Id = p_userId;
+  IF v_roleId IS NOT NULL AND v_n > 0 THEN
+    IF p_granted = 1 THEN
+      INSERT INTO UserRoles (UserId, RoleId)
+      SELECT p_userId, v_roleId FROM dual
+       WHERE NOT EXISTS (SELECT 1 FROM UserRoles WHERE UserId = p_userId AND RoleId = v_roleId);
+    ELSE
+      DELETE FROM UserRoles WHERE UserId = p_userId AND RoleId = v_roleId;
+    END IF;
+    v_done := 1;
+  END IF;
+  OPEN p_result FOR SELECT v_done AS Done FROM dual;
+END;
+/
+
+-- Roles. 0 = a role of that name exists.
+CREATE OR REPLACE PROCEDURE AppAdmin_Role_Create (
+  p_name        IN NVARCHAR2,
+  p_description IN NVARCHAR2 DEFAULT NULL,
+  p_result      OUT SYS_REFCURSOR) AS
+  v_id NUMBER(10) := 0;
+  v_n  NUMBER;
+BEGIN
+  SELECT COUNT(*) INTO v_n FROM Roles WHERE Name = p_name;
+  IF v_n = 0 THEN
+    BEGIN
+      INSERT INTO Roles (Name, Description) VALUES (p_name, p_description) RETURNING Id INTO v_id;
+    EXCEPTION
+      WHEN DUP_VAL_ON_INDEX THEN v_id := 0;
+    END;
+  END IF;
+  OPEN p_result FOR SELECT v_id AS Id FROM dual;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE AppAdmin_Role_Update (
+  p_roleId      IN NUMBER,
+  p_description IN NVARCHAR2 DEFAULT NULL,
+  p_result      OUT SYS_REFCURSOR) AS
+  v_rows NUMBER;
+BEGIN
+  UPDATE Roles SET Description = p_description WHERE Id = p_roleId;
+  v_rows := SQL%ROWCOUNT;
+  OPEN p_result FOR SELECT v_rows AS Affected FROM dual;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE AppAdmin_Role_SetActive (
+  p_roleId   IN NUMBER,
+  p_isActive IN NUMBER,
+  p_result   OUT SYS_REFCURSOR) AS
+  v_rows NUMBER;
+BEGIN
+  UPDATE Roles SET IsActive = p_isActive WHERE Id = p_roleId;
+  v_rows := SQL%ROWCOUNT;
+  OPEN p_result FOR SELECT v_rows AS Affected FROM dual;
+END;
+/
+
+-- Gives or takes one permission. Answers 1 when the role and the permission exist, 0 otherwise.
+CREATE OR REPLACE PROCEDURE AppAdmin_RolePermission_Set (
+  p_roleId         IN NUMBER,
+  p_permissionName IN NVARCHAR2,
+  p_granted        IN NUMBER,
+  p_result         OUT SYS_REFCURSOR) AS
+  v_permId NUMBER(10);
+  v_n      NUMBER;
+  v_done   NUMBER := 0;
+BEGIN
+  SELECT MIN(Id) INTO v_permId FROM Permissions WHERE Name = p_permissionName;
+  SELECT COUNT(*) INTO v_n FROM Roles WHERE Id = p_roleId;
+  IF v_permId IS NOT NULL AND v_n > 0 THEN
+    IF p_granted = 1 THEN
+      INSERT INTO RolePermissions (RoleId, PermissionId)
+      SELECT p_roleId, v_permId FROM dual
+       WHERE NOT EXISTS (SELECT 1 FROM RolePermissions WHERE RoleId = p_roleId AND PermissionId = v_permId);
+    ELSE
+      DELETE FROM RolePermissions WHERE RoleId = p_roleId AND PermissionId = v_permId;
+    END IF;
+    v_done := 1;
+  END IF;
+  OPEN p_result FOR SELECT v_done AS Done FROM dual;
+END;
+/
+
+-- A role somebody holds is not deleted: -N = it has N holders. 1 = deleted, 0 = no such role.
+CREATE OR REPLACE PROCEDURE AppAdmin_Role_Delete (
+  p_roleId IN NUMBER,
+  p_result OUT SYS_REFCURSOR) AS
+  v_holders NUMBER;
+  v_rows    NUMBER;
+BEGIN
+  SELECT COUNT(*) INTO v_holders FROM UserRoles WHERE RoleId = p_roleId;
+  IF v_holders > 0 THEN
+    v_rows := -v_holders;
+  ELSE
+    DELETE FROM Roles WHERE Id = p_roleId;
+    v_rows := SQL%ROWCOUNT;
+  END IF;
+  OPEN p_result FOR SELECT v_rows AS Affected FROM dual;
+END;
+/
+
+-- The two permissions, the Admin role's grant of them, and the two menu entries.
+DECLARE
+  v_roleId    NUMBER(10);
+  v_usersPerm NUMBER(10);
+  v_rolesPerm NUMBER(10);
+
+  PROCEDURE perm(p_name NVARCHAR2, p_description NVARCHAR2) IS
+  BEGIN
+    MERGE INTO Permissions t
+    USING (SELECT p_name AS N FROM dual) s ON (t.Name = s.N)
+    WHEN NOT MATCHED THEN INSERT (Name, Description) VALUES (p_name, p_description);
+  END;
+
+  PROCEDURE menu(p_name NVARCHAR2, p_description NVARCHAR2, p_icon NVARCHAR2, p_url NVARCHAR2, p_order NUMBER, p_permId NUMBER) IS
+  BEGIN
+    INSERT INTO Menus (Name, Description, Icon, Url, "Order", IsActive, IsVisible, PermissionId, CreatedBy)
+    SELECT p_name, p_description, p_icon, p_url, p_order, 1, 1, p_permId, N'seed' FROM dual
+     WHERE NOT EXISTS (SELECT 1 FROM Menus WHERE Url = p_url);
+  END;
+BEGIN
+  perm(N'users.manage', N'Manage the users of this app');
+  perm(N'roles.manage', N'Manage the roles of this app');
+  SELECT Id INTO v_usersPerm FROM Permissions WHERE Name = N'users.manage';
+  SELECT Id INTO v_rolesPerm FROM Permissions WHERE Name = N'roles.manage';
+
+  SELECT MIN(Id) INTO v_roleId FROM Roles WHERE Name = N'Admin';
+  IF v_roleId IS NOT NULL THEN
+    INSERT INTO RolePermissions (RoleId, PermissionId)
+    SELECT v_roleId, p.Id FROM Permissions p
+     WHERE p.Id IN (v_usersPerm, v_rolesPerm)
+       AND NOT EXISTS (SELECT 1 FROM RolePermissions rp WHERE rp.RoleId = v_roleId AND rp.PermissionId = p.Id);
+  END IF;
+
+  menu(N'Users', N'The users of this app', N'people', N'/users', 80, v_usersPerm);
+  menu(N'Roles', N'The roles of this app', N'shield-key', N'/roles', 81, v_rolesPerm);
+  DBMS_OUTPUT.PUT_LINE('App administration applied (Roles.IsActive, AppAdmin_* procedures, users.manage, roles.manage, the Users and Roles menus).');
+END;
+/
+
+-- The pages' texts and the refusals' sentences, through LocalizationResource_UpsertValue.
+{{ TextBlocks }}

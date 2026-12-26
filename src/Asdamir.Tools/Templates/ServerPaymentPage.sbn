@@ -6,7 +6,7 @@
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
 @using Asdamir.Web.Http
-@attribute [Authorize]
+@attribute [Authorize(Policy = "perm:billing.view")]
 
 @inject IHttpClientFactory Http
 @inject ILogger<Payment> Logger
@@ -101,7 +101,9 @@
 </div>
 
 @code {
-    private bool _loading = true;
+    // The page asks for the permission its menu entry is seeded with (the attribute at the top): a user the
+    // menu does not offer it to is refused at the address too.
+    private bool _loading = true; // asdamir:doctor require "perm:billing.view"
     private bool _busy;
     private string? _notice;
     private List<PlanDto> _plans = new();

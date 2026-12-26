@@ -119,10 +119,18 @@ public sealed class AppManagementStub(SessionCutoffsAnswer? cutoffs = null, AppS
         var path = request.RequestUri!.AbsolutePath;
         var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(ct);
         calls?.Add(path, body, request.Headers.AcceptLanguage.ToString());
+        calls?.NoteAuthorization(path, request.Headers.Authorization?.ToString());
         var (status, json) = path.EndsWith("/ingest", StringComparison.Ordinal)
             ? (System.Net.HttpStatusCode.Accepted, "{}")
             : path.EndsWith("/app-localization", StringComparison.Ordinal)
             ? (System.Net.HttpStatusCode.OK, ErrorTexts(request.RequestUri!.Query))
+            // App administration (the Users and Roles pages): an id of 999 is "not in your app", anything else answers.
+            : path.Contains("/app-admin/", StringComparison.Ordinal)
+            ? (path.Contains("/999", StringComparison.Ordinal)
+                ? (System.Net.HttpStatusCode.NotFound, """{"title":"stand-in not found","status":404,"errorKey":"user.not_found"}""")
+                : (System.Net.HttpStatusCode.OK, "[]"))
+            : path.EndsWith("/app-forgot-password", StringComparison.Ordinal) || path.EndsWith("/app-reset-password", StringComparison.Ordinal)
+            ? (System.Net.HttpStatusCode.OK, "{}")
             : path.EndsWith("/app-client-settings", StringComparison.Ordinal)
             ? (System.Net.HttpStatusCode.OK, """{"idleSeconds":777,"countdownSeconds":77,"otpCodeLifetimeSeconds":120}""")
             : path.EndsWith("/app-session-cutoffs", StringComparison.Ordinal)
@@ -161,6 +169,13 @@ public sealed class AppManagementCalls
 
     /// <summary>Everything sent so far.</summary>
     public IReadOnlyList<(string Path, string Body, string Language)> All => [.. _calls];
+
+    private readonly ConcurrentQueue<(string Path, string? Authorization)> _authorizations = new();
+
+    /// <summary>Whose token a call to AppManagement carried (null = none).</summary>
+    public void NoteAuthorization(string path, string? authorization) => _authorizations.Enqueue((path, authorization));
+
+    public IReadOnlyList<(string Path, string? Authorization)> Authorizations => [.. _authorizations];
 }
 
 /// <summary>The stand-in's answer to "what are my settings?" — a test changes it, then asks the reader to refresh.</summary>

@@ -11,7 +11,7 @@
 @using Microsoft.AspNetCore.Authentication
 @using Microsoft.AspNetCore.Authentication.Cookies
 
-<PageTitle>Sign in — {{ AppName }}</PageTitle>
+<PageTitle>@L["App.Login.SignIn"] — {{ AppName }}</PageTitle>
 
 @* Static SSR (no rendermode): the form posts to the server; the handler asks this app's OWN Gateway
    (gateway/auth/login) and signs the cookie in here. When this app's settings switch single sign-on on
@@ -52,12 +52,12 @@
                 <DataAnnotationsValidator />
                 <div class="login-field">
                     <label for="email">@L["App.Login.Email"]</label>
-                    <InputText id="email" @bind-Value="Credentials!.Email" autocomplete="username" />
+                    <InputText id="email" type="email" required @bind-Value="Credentials!.Email" autocomplete="username" />
                 </div>
                 <div class="login-field">
                     <label for="password">@L["App.Login.Password"]</label>
                     <div class="login-pw">
-                        <InputText id="password" type="password" @bind-Value="Credentials!.Password" autocomplete="current-password" />
+                        <InputText id="password" type="password" required @bind-Value="Credentials!.Password" autocomplete="current-password" />
                         <button type="button" class="pw-toggle" tabindex="-1" aria-pressed="false"
                                 aria-label="@L["App.Login.ShowPassword"]" title="@L["App.Login.ShowPassword"]">
                             <svg class="ic-eye" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3.2"/></svg>
@@ -66,7 +66,9 @@
                     </div>
                 </div>
                 <button type="submit" class="asd-btn asd-btn-primary login-submit">@L["App.Login.SignIn"]</button>
+{{ if !IsFreeMode ~}}
                 <a class="login-forgot" href="/forgot-password">@L["App.Login.Forgot"]</a>
+{{ end ~}}
             </EditForm>
         }
         else
@@ -77,7 +79,7 @@
                 <input type="hidden" name="TwoFactor.Token" value="@TwoFactor!.Token" />
                 <div class="login-field">
                     <label for="code">@L["App.Login.Code"]</label>
-                    <InputText id="code" @bind-Value="TwoFactor!.Code" autocomplete="one-time-code" />
+                    <InputText id="code" required @bind-Value="TwoFactor!.Code" autocomplete="one-time-code" />
                 </div>
                 <button type="submit" class="asd-btn asd-btn-primary login-submit">@L["App.Login.Verify"]</button>
             </EditForm>
@@ -136,6 +138,9 @@
             new { email = Credentials!.Email, password = Credentials!.Password });
 
         if (resp.StatusCode == System.Net.HttpStatusCode.Conflict) { _error = L["App.Login.Sso.FormsOff"]; return; }
+        // Too many attempts from this address (the Gateway's or the control plane's limiter): say THAT. Telling
+        // someone who typed the right password that it is wrong sends them to reset a password that works.
+        if (resp.StatusCode == System.Net.HttpStatusCode.TooManyRequests) { _error = L["App.Login.TooMany"]; return; } // asdamir:doctor require "HttpStatusCode.TooManyRequests"
         if (!resp.IsSuccessStatusCode) { _error = L["App.Login.InvalidCredentials"]; return; }
 
         var body = await resp.Content.ReadFromJsonAsync<LoginResponse>();

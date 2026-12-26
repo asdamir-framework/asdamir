@@ -8,9 +8,9 @@
 <div class="asd-form-grid">
 {{ for f in Fields ~}}
 {{ if f.InputKind == "text" ~}}
-    <AsdamirTextInput @bind-Value="Model.{{ f.Name }}" Label="@L["Field.{{ EntityName }}.{{ f.Name }}"].Value" Required="@({{ if f.IsRequired }}true{{ else }}false{{ end }})" autocomplete="off" Class="asd-form-w" />
+    <AsdamirTextInput @bind-Value="Model.{{ f.Name }}" Label="@L["Field.{{ EntityName }}.{{ f.Name }}"].Value" Required="@({{ if f.IsRequired }}true{{ else }}false{{ end }})" maxlength="500" autocomplete="off" Class="asd-form-w" />
 {{ else if f.InputKind == "number" ~}}
-    <AsdamirNumberInput TValue="{{ f.CSharpType }}" @bind-Value="Model.{{ f.Name }}" Label="@L["Field.{{ EntityName }}.{{ f.Name }}"].Value" Decimals="{{ f.NumberDecimals }}" autocomplete="off" Class="asd-form-w" />
+    <AsdamirNumberInput TValue="{{ f.CSharpType }}" @bind-Value="Model.{{ f.Name }}" Label="@L["Field.{{ EntityName }}.{{ f.Name }}"].Value" Decimals="{{ f.NumberDecimals }}" AllowNegative="true" autocomplete="off" Class="asd-form-w" />
 {{ else if f.InputKind == "bool" ~}}
 {{ if f.IsNullable ~}}
     <AsdamirSwitch @bind-Value="{{ f.Name }}Switch" Label="@L["Field.{{ EntityName }}.{{ f.Name }}"].Value" />

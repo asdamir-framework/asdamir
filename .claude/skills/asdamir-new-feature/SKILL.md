@@ -36,7 +36,9 @@ asdamir new feature Supplier \
 ```
 - `--fields` — `Name:type,...` (same syntax as `new entity`/`new page`; required).
 - `--route` — page route (default `/<plural-lowercase>`). `--icon` — nav-menu icon (default `list`).
-  `--policy` — page authorization policy (default `AdminAccess`).
+  `--policy` — page authorization policy (default `perm:<plural>.view`, the permission the menu seed
+  creates; the generated controller requires the same permission, so a user without it gets the
+  access-denied page and `403` from the API — not just a hidden menu entry).
 - **The entity migration is applied by default** to the **app DB** via the journaled `db apply` runner —
   the connection resolves from the Gateway user-secret (override with `--connection`/`-S`/`-d`/`-U`/`-P`).
   Pass **`--no-db`** to scaffold files only.

@@ -51,8 +51,8 @@ public static class PageCommand
 
         var policyOpt = new Option<string>(
             new[] { "--policy", "-p" },
-            description: "Authorization policy applied to the page. Defaults to 'AdminAccess'.",
-            getDefaultValue: () => "AdminAccess");
+            description: "Authorization policy applied to the page. Defaults to 'perm:<plural>.view' — the permission the page's menu seed creates and grants to the Admin role ('AdminAccess' = any signed-in user).",
+            getDefaultValue: () => "");
 
         var iconOpt = new Option<string>(
             new[] { "--icon", "-i" },
@@ -74,7 +74,7 @@ public static class PageCommand
             ctx.ParseResult.GetValueForOption(routeOpt) ?? "",
             ctx.ParseResult.GetValueForOption(outputOpt)!,
             ctx.ParseResult.GetValueForOption(namespaceOpt) ?? "",
-            ctx.ParseResult.GetValueForOption(policyOpt) ?? "AdminAccess",
+            ctx.ParseResult.GetValueForOption(policyOpt) ?? "",
             ctx.ParseResult.GetValueForOption(iconOpt) ?? "list",
             ctx.ParseResult.GetValueForOption(noDbOpt)));
         return pageCmd;
@@ -139,9 +139,9 @@ public static class PageCommand
             Console.Error.WriteLine($"--icon '{icon}' is not a valid icon name — letters, digits, '-' and '_' only (e.g. list).");
             return ExitCodes.Usage;
         }
-        if (!string.IsNullOrWhiteSpace(policy) && !System.Text.RegularExpressions.Regex.IsMatch(policy, @"^[A-Za-z0-9_.-]+$"))
+        if (!string.IsNullOrWhiteSpace(policy) && !System.Text.RegularExpressions.Regex.IsMatch(policy, @"^[A-Za-z0-9_.:-]+$"))
         {
-            Console.Error.WriteLine($"--policy '{policy}' is not a valid policy name — letters, digits, '.', '-' and '_' only (e.g. AdminAccess).");
+            Console.Error.WriteLine($"--policy '{policy}' is not a valid policy name — letters, digits, '.', ':', '-' and '_' only (e.g. perm:orders.view).");
             return ExitCodes.Usage;
         }
 
@@ -161,6 +161,22 @@ public static class PageCommand
         // `new app` used for dbo.Apps.Code). If we can't find one, leave a clear placeholder the dev fills.
         var (appRoot, appCode) = ResolveAppRootAndCode(output);
 
+        // No --policy: the page asks for the permission its own menu seed creates (<plural>.view), so a user the
+        // menu does not offer the page to cannot open it by typing its address either. A Server whose
+        // Program.cs does not register the permission policies (generated before Tools 2.55.0) cannot answer
+        // such a policy name, so there the page keeps the old "any signed-in user" policy — and says so.
+        var permissionCode = pluralLower + ".view";
+        var resolvedPolicy = policy;
+        if (string.IsNullOrWhiteSpace(resolvedPolicy))
+        {
+            if (PermissionPolicies.Registered(output.FullName)) resolvedPolicy = "perm:" + permissionCode;
+            else
+            {
+                resolvedPolicy = "AdminAccess";
+                Console.WriteLine($"  ! {PermissionPolicies.MissingNote(permissionCode)}");
+            }
+        }
+
         var model = new
         {
             EntityName = name,
@@ -170,7 +186,7 @@ public static class PageCommand
             Namespace = ns,
             Route = resolvedRoute,
             MenuKey = MenuKeyFromUrl(resolvedRoute),
-            Policy = string.IsNullOrWhiteSpace(policy) ? "AdminAccess" : policy,
+            Policy = resolvedPolicy,
             Icon = string.IsNullOrWhiteSpace(icon) ? "list" : icon,
             Fields = fieldViews,
             ApiPath = $"api/{pluralLower}",
