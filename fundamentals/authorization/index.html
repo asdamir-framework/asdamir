@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.58.0</strong> is the current release
+      <strong>Asdamir.Tools 2.59.1</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -2039,7 +2039,8 @@ it — on a controller, an action or a page:</p>
 <p><code>perm:&lt;code&gt;</code> means "signed in, and holds the permission <code>&lt;code&gt;</code>"; nothing is registered per permission. A
 policy registered under that very name wins, and <code>perm:</code> with no code is an unknown policy (the request fails
 loudly) — never a policy every signed-in user passes. <code>asdamir new feature</code> writes this on the page and on the
-controller it generates, with the same code its menu entry is seeded with: <strong>a menu entry that is not shown is
+controller it generates, with the same code its menu entry is seeded with, and <code>perm:orders.manage</code> on the actions
+that create, change and delete (an action's policy is added to its controller's: both are needed): <strong>a menu entry that is not shown is
 not a refusal</strong> — a user who types the address, or calls the API, is refused by the policy.</p>
 <h2 id="route-authorization-blazor-middleware">Route authorization (Blazor / middleware)<a class="headerlink" href="#route-authorization-blazor-middleware" title="Permanent link">&para;</a></h2>
 <p><code>Asdamir.Web.Security</code> provides route-level authorization so unauthenticated/unauthorized navigation is blocked before a page renders, plus components such as <code>AuthorizeView</code>, <code>AuthenticationGuard</code> and <code>AccessDenied</code>. Authorization decisions are cached (route-normalized — the query string is stripped so high-cardinality URLs don't explode the cache) and can be audited.</p>
@@ -2094,10 +2095,12 @@ through single sign-on (the directory proves who the person is; the membership d
 </tbody>
 </table>
 <h3 id="what-an-apps-administrator-can-reach">What an app's administrator can reach<a class="headerlink" href="#what-an-apps-administrator-can-reach" title="Permanent link">&para;</a></h3>
+<p>This is an operator of the console who is not a super admin and has the Users page and a role on the app. "Belongs to this
+app alone" is about access, not about where the account was created.</p>
 <table>
 <thead>
 <tr>
-<th>Action in the app's <strong>Users</strong> page</th>
+<th>Action on the <strong>Users</strong> page</th>
 <th>A person who belongs to this app alone</th>
 <th>A person who also has access elsewhere</th>
 </tr>

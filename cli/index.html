@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.58.0</strong> is the current release
+      <strong>Asdamir.Tools 2.59.1</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -1670,10 +1670,32 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#asdamir-new-app-mode-free-what-the-app-keeps-itself-tools-2590" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        asdamir new app --mode free: what the app keeps itself (Tools 2.59.0)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#asdamir-new-app-mode-free-the-apps-own-menus-settings-and-texts-pages-tools-2580" class="md-nav__link">
     <span class="md-ellipsis">
       
         asdamir new app --mode free: the app's own Menus, Settings and Texts pages (Tools 2.58.0)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#asdamir-new-app-a-password-an-administrator-set-tools-2590" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        asdamir new app: a password an administrator set (Tools 2.59.0)
       
     </span>
   </a>
@@ -1743,6 +1765,34 @@
       
     </span>
   </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#asdamir-new-feature-reading-and-writing-are-two-permissions-tools-2590" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        asdamir new feature: reading and writing are two permissions (Tools 2.59.0)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="asdamir new feature: reading and writing are two permissions (Tools 2.59.0)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-feature-generated-before-2590" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A feature generated before 2.59.0
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
         
@@ -2570,10 +2620,32 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#asdamir-new-app-mode-free-what-the-app-keeps-itself-tools-2590" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        asdamir new app --mode free: what the app keeps itself (Tools 2.59.0)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#asdamir-new-app-mode-free-the-apps-own-menus-settings-and-texts-pages-tools-2580" class="md-nav__link">
     <span class="md-ellipsis">
       
         asdamir new app --mode free: the app's own Menus, Settings and Texts pages (Tools 2.58.0)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#asdamir-new-app-a-password-an-administrator-set-tools-2590" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        asdamir new app: a password an administrator set (Tools 2.59.0)
       
     </span>
   </a>
@@ -2643,6 +2715,34 @@
       
     </span>
   </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#asdamir-new-feature-reading-and-writing-are-two-permissions-tools-2590" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        asdamir new feature: reading and writing are two permissions (Tools 2.59.0)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="asdamir new feature: reading and writing are two permissions (Tools 2.59.0)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-feature-generated-before-2590" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A feature generated before 2.59.0
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
         
@@ -3168,12 +3268,12 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.58.0</code></td>
+<td><code>2.59.1</code></td>
 <td>—</td>
 </tr>
 <tr>
 <td><code>Asdamir.Web</code></td>
-<td><code>2.24.0</code></td>
+<td><code>2.25.0</code></td>
 <td>—</td>
 </tr>
 </tbody>
@@ -3987,8 +4087,8 @@ a re-create and land on the dashboard with no login.</p>
   Server, on a refused call, asks for a renewal at once, finds it refused too, and sends the browser to sign
   in. <code>Sessions:CutoffPollSeconds</code> (Gateway, default 30) is the longest the user keeps working. While
   AppManagement cannot be reached the last answer stays in force and the failure is logged once — sessions
-  then end as before, when the token runs out. Free mode has no control plane and no such action; nothing
-  changes there. <strong>An existing app:</strong> copy five pieces from a
+  then end as before, when the token runs out. Free mode has no control plane: its Gateway reads the
+  ended sessions from the app's own database (<a href="#asdamir-new-app-mode-free-what-the-app-keeps-itself-tools-2590">below</a>). <strong>An existing app:</strong> copy five pieces from a
   freshly generated app — in the Gateway's <code>Program.cs</code> the <code>AddCentralSessionCutoffs</code> block, its HTTP
   client and the <code>ISessionCutoffs</code> check in <code>OnTokenValidated</code>; in the Server the <code>GatewayRefusalHandler</code> on
   both Gateway clients and <code>AppUserSessionStore.MarkRefusedAsync</code>; and the generated <code>SessionCutoffTests</code>.
@@ -4521,6 +4621,94 @@ accepted there. It cannot show the set-up, so leave <code>TwoFactor:Required</co
 upgraded.</p>
 <p><strong>The app has a phone app?</strong> It needs its own upgrade before a second step is required of its users:
 <a href="../mobile/#upgrading-an-existing-mobile-app">Mobile App → Upgrading an existing mobile app</a>.</p>
+<h3 id="asdamir-new-app-mode-free-what-the-app-keeps-itself-tools-2590"><code>asdamir new app --mode free</code>: what the app keeps itself (Tools 2.59.0)<a class="headerlink" href="#asdamir-new-app-mode-free-what-the-app-keeps-itself-tools-2590" title="Permanent link">&para;</a></h3>
+<p>A free-mode app has no control plane, so what a commercial app is told by AppManagement it keeps in its own database.</p>
+<p><strong>Ended sessions outlive a restart.</strong> Making a user passive, setting or changing a password, <em>End sessions</em> and a refresh
+token that is used twice end every session of that user. The refresh token was refused by the database already; the
+<strong>access token</strong> was refused from the Gateway's memory only, so after a restart one that had been ended worked again until
+it expired. The Gateway now reads the moment from <code>Users.SessionsEndedAtUtc</code> before it judges the first token and every
+half minute after that. That is also how a second Gateway of the same app learns of it: within half a minute, where before
+it never did. While the database does not answer, what is already known goes on counting and one warning is logged. There
+is one moment per user, so nothing grows; one older than any living access token is not read.</p>
+<p><strong>A password an administrator chose is changed by its owner.</strong> Somebody created on the Users page, or given a password
+there, is asked for a password of their own at the next sign-in (after the second step, if they have one): until then
+the session opens the <em>Change password</em> page and nothing else. Its access token carries only the marker
+<code>password_change_required</code>, the Gateway answers everything but the change itself with 403 <code>auth.password_change_required</code>,
+and there is no refresh token. The password the administrator chose is not accepted as the new one. Not asked: whoever set
+their own password (on the Users page, by <em>Change password</em> or by a reset link), the starter administrator, and whoever
+signs in with single sign-on. A password set before the upgrade stays as it is.</p>
+<p><strong>The last administrator, counted under a lock.</strong> The rules "you cannot take your own administration" and "the app is
+never left without an administrator" were read first and written after, so two changes at the same moment could each be
+right and together leave nobody. Every change that can take administration away now counts under the lock all role
+changes share, before and after, and is undone when the count says no. The refusals are the ones the pages already had.</p>
+<p><strong>An authenticator key that cannot be read.</strong> When <code>Security:EncryptionKey</code> was replaced without
+<code>asdamir secrets rotate-key</code>, a code of the authenticator app was answered with an error 500. It now says that the
+stored key cannot be read and what helps (<code>auth.second_step_unreadable</code>), spends no attempt, and the log names the user.
+A recovery code still signs in as long as the encryption key is the one it was made with.</p>
+<p><strong>The error log.</strong> A commercial app's warnings and errors reach AppManagement's Error Monitoring; a free-mode app's went to
+the console and the log files only. The app now keeps them in its own table, <code>AppLog</code>, and shows them on <code>/errors</code>:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What is recorded</td>
+<td>every line of level Warning or higher: the Gateway's own, and the Server's (pages). Values named like a secret (<code>Password</code>, <code>Token</code>, <code>ApiKey</code>, …) are redacted before, as in the log files; an exception's own text is recorded as it is, also as in the files</td>
+</tr>
+<tr>
+<td>The page</td>
+<td><code>/errors</code>, newest first, read page by page from the database: severity, first and last day, only unresolved (the default), search in message, source and error key; details with the trace; <em>Mark as resolved</em>, which also marks the open entries with the same error key</td>
+</tr>
+<tr>
+<td>Permissions</td>
+<td><code>errors.view</code> (the page and its menu entry) and <code>errors.manage</code> (marking), both granted to <code>Admin</code> only</td>
+</tr>
+<tr>
+<td>How long</td>
+<td>the setting <code>ErrorLog:RetentionDays</code> (30; 1 to 3650, on the Settings page). The Gateway deletes older entries, a minute after it starts and every hour</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Logging never waits for the database and never stops the app.</strong> Entries go through a queue of a thousand; when it is
+  full the oldest are dropped. While the database is down the entries are in the log file only, one line on the
+  console says so, and what the failing write itself logs is not recorded.</li>
+<li><strong>The Server opens no database.</strong> It sends its entries to the Gateway (<code>POST gateway/errors/ingest</code>) with a two-minute token
+  signed with <strong><code>ErrorLog:ServerKey</code></strong>, a secret both tiers hold: an error on the sign-in page has no signed-in user, and an
+  open endpoint would let anybody fill the table. <code>new app</code> sets the secret in both projects' user-secrets. In production set
+  the same value (32 characters or more) in both tiers. Without it the endpoint refuses everybody, the Server says so once on
+  its console, and its errors stay in its log file; the Gateway's own are recorded either way.</li>
+<li>It is this app's log for its administrator, not a monitoring product: nobody is notified.</li>
+</ul>
+<p><strong>An existing free-mode app (upgrade note, from Tools 2.58.0).</strong> <code>asdamir app doctor</code> lists every file and line named here
+except the tests and the icon. Generate a fresh app of the same name, mode and database (<code>--mode free</code>, and <code>--db oracle</code> if yours
+is on Oracle) in another folder and copy from it:
+1. The migrations <code>db/migrations/V…__freemode_ended_sessions.sql</code>, <code>V…__freemode_password_and_administrators.sql</code> and
+   <code>V…__freemode_error_log.sql</code>.
+2. New files: Gateway <code>Auth/PasswordChange.cs</code>, <code>Logging/ErrorLog.cs</code>; Server <code>Services/ErrorLogSender.cs</code>,
+   <code>Components/Pages/Errors.razor</code>; the tests <code>tests/&lt;App&gt;.Gateway.Tests/ErrorLogTests.cs</code>, <code>SecondStepTests.cs</code>,
+   <code>AppAdministrationTests.cs</code>, <code>SmokeFactory.cs</code> and <code>AuthorizationMatrixTests.cs</code>, <code>tests/&lt;App&gt;.Server.Tests/ErrorLogSenderTests.cs</code>.
+3. Replace the files doctor lists as different (Gateway <code>Auth/AppAdministration.cs</code>, <code>Auth/SecondStep.cs</code>,
+   <code>Auth/AppSelfManagement.cs</code>; Server <code>Auth/AuthEndpoints.cs</code>, <code>Components/Pages/Users.razor</code>).
+4. Files you may have changed, which doctor compares by the lines that matter: take over from the fresh app, or replace if
+   untouched, Gateway <code>Auth/FreeIdentityRepository.cs</code> (<code>PasswordChangeDueAsync</code>) and <code>Controllers/AuthController.cs</code> (<code>OpenAsync</code>, the
+   check in <code>ChangePassword</code>); Server <code>Components/Pages/Login.razor</code> (<code>RefusalAsync</code>) and <code>ChangePassword.razor</code>.
+5. Gateway <code>Program.cs</code>: in <code>UseSerilog</code> the line <code>lc.WriteTo.Sink(services.GetRequiredService&lt;….Logging.ErrorLog&gt;());</code>, after it
+   <code>….Logging.ErrorLogRegistration.AddErrorLog(builder.Services);</code>, and after <code>app.UseMultiTenancy();</code> the line
+   <code>….Auth.PasswordChange.UseRequiredPasswordChange(app);</code>.
+6. Server <code>Program.cs</code>: <code>UseSerilog((ctx, services, lc) =&gt; …</code> with
+   <code>.WriteTo.Sink(services.GetRequiredService&lt;….Services.ErrorLogSender&gt;())</code> after the enrichers, and
+   <code>….Services.ErrorLogSenderRegistration.AddErrorLogSender(builder.Services, gatewayUrl);</code> after the other HTTP clients.
+7. <code>Components/Layout/NavMenu.razor</code>: the <code>"warning"</code> line of <code>Icon(…)</code>; without it the menu entry shows the general icon.
+8. The secret, the same value in both projects:
+   <code>KEY="$(openssl rand -base64 48)"</code>, then <code>dotnet user-secrets set "ErrorLog:ServerKey" "$KEY" --project src/&lt;App&gt;.Gateway</code>
+   and the same with <code>src/&lt;App&gt;.Server</code>.
+9. <code>asdamir db apply</code> <strong>before</strong> the new Gateway starts, then <code>./restart-&lt;app&gt;.sh</code>. The administrators sign out and in again:
+   a permission is in the token they were given at sign-in.</p>
 <h3 id="asdamir-new-app-mode-free-the-apps-own-menus-settings-and-texts-pages-tools-2580"><code>asdamir new app --mode free</code>: the app's own Menus, Settings and Texts pages (Tools 2.58.0)<a class="headerlink" href="#asdamir-new-app-mode-free-the-apps-own-menus-settings-and-texts-pages-tools-2580" title="Permanent link">&para;</a></h3>
 <p>A free-mode app has no console beside it: <strong>its <code>Admin</code> role is its super admin</strong>, and what that role needs is in the
 app, on the app's own database (SQL Server or Oracle). Beside Users, Roles and the Audit Trail there are three pages,
@@ -4593,6 +4781,24 @@ the releases in between first; the app needs Asdamir.Web 2.24.0. <code>asdamir a
 5. The administrators <strong>sign out and in again</strong>: a permission is in the token they were given at sign-in.</p>
 <p>Measured on an untouched 2.57.0 app (<code>packaging/measure-upgrade.sh --mode free</code>): its tests, the four audits and doctor are
 clean after these steps.</p>
+<h3 id="asdamir-new-app-a-password-an-administrator-set-tools-2590"><code>asdamir new app</code>: a password an administrator set (Tools 2.59.0)<a class="headerlink" href="#asdamir-new-app-a-password-an-administrator-set-tools-2590" title="Permanent link">&para;</a></h3>
+<p>A commercial app's sign-in page sends a person whose password was typed by an administrator to <code>/reset-password?first=1</code> to
+set their own before anything opens
+(<a href="../fundamentals/authentication/#a-password-somebody-else-set">what asks and what does not</a>). It also shows the control
+plane's sentence when an authenticator key cannot be read. An existing app keeps signing such a person in directly. To bring it
+up to date (<code>asdamir app doctor</code> lists the lines):</p>
+<ol>
+<li><code>Controllers/AuthController.cs</code> (Gateway): <code>PasswordChange</code> on <code>LoginRequest</code> and <code>TwoFactorVerifyRequest</code>, passed on as
+   <code>passwordChange</code> in both calls.</li>
+<li><code>Login.razor</code> (Server): replace it, or carry over <code>passwordChange = true</code> in the calls, <code>PasswordChangeToken</code> on
+   <code>LoginResponse</code>, <code>SetOwnPassword(…)</code> before a session is opened, and <code>RefusalAsync</code> / <code>SpeakingGateway</code>.</li>
+<li><code>ResetPassword.razor</code> (Server): replace it.</li>
+<li><code>db/admin-onboarding/seed_app_texts.sql</code>: take it from a freshly generated app, or add the three <code>App.Reset.FirstSignIn</code> rows.
+   Without them the app's own <code>audit localization</code> is red. It need not be applied again: the control plane gives every app
+   this text (<code>AsdamirVault_308</code>).</li>
+</ol>
+<p>A phone app is unchanged: it signs the person in as before. Measured on an untouched 2.58.0 app: its tests, the four audits and
+doctor are clean after these steps.</p>
 <h3 id="asdamir-new-app-what-a-hostile-caller-can-send-tools-2570"><code>asdamir new app</code>: what a hostile caller can send (Tools 2.57.0)<a class="headerlink" href="#asdamir-new-app-what-a-hostile-caller-can-send-tools-2570" title="Permanent link">&para;</a></h3>
 <p>A generated app refuses or neutralises input a caller chose: a form planted in a page posts to the app only
 (<code>form-action 'self'</code>), a return address outside the site goes home, a logged value cannot start a log line of its own,
@@ -4819,7 +5025,8 @@ hand. It locates the app from the nearest <code>.sln</code> and routes each part
 <li><strong>Page → the Server/UI project</strong> (detected by its <code>Components/Pages/</code>): <code>Components/Pages/&lt;Plural&gt;List.razor</code>,
   <code>&lt;Name&gt;EditorDialog.razor</code>, and the UI tier's own <code>Dtos/&lt;Name&gt;Dto.cs</code> (layering — the page keeps its own DTO).</li>
 <li><strong>Menu/permission + localization seeds → <code>db/admin-onboarding/</code></strong>: <code>seed_menu_&lt;plural&gt;.sql</code> (a
-  <code>&lt;plural&gt;.view</code> permission + an Admin-role grant + a guarded, AppId-scoped <code>dbo.Menus</code> row) and
+  <code>&lt;plural&gt;.view</code> and a <code>&lt;plural&gt;.manage</code> permission, both granted to the Admin role + a guarded, AppId-scoped
+  <code>dbo.Menus</code> row) and
   <code>localize_&lt;plural&gt;.sql</code> (the <code>Page.*</code> / <code>Field.*</code> / <code>Menu.*</code> keys in all three cultures).</li>
 </ul>
 <table>
@@ -4897,8 +5104,9 @@ menu/permission + localization seeds as ordinary migrations into the app's <stro
 They are applied by the app's normal <code>asdamir db apply</code> — <strong><code>--vault-connection</code> is not used</strong> (there is no
 control plane). <code>new page</code> behaves the same way in a free app.</p>
 </blockquote>
-<p><strong>Authorization:</strong> the menu row is gated by the role-based <code>&lt;plural&gt;.view</code> permission, and the seed grants
-it to the <strong>Admin</strong> role (which also holds <code>admin.access</code>, so admins see every menu). Other roles/users are
+<p><strong>Authorization:</strong> the menu row is gated by the role-based <code>&lt;plural&gt;.view</code> permission; create, change and delete
+need <code>&lt;plural&gt;.manage</code> as well (<a href="#asdamir-new-feature-reading-and-writing-are-two-permissions-tools-2590">below</a>). The
+seed grants both to the <strong>Admin</strong> role (which also holds <code>admin.access</code>, so admins see every menu). Other roles/users are
 granted from the AppManagement UI — generation does not touch them.</p>
 <p><strong>The permission is enforced, not only hidden (Tools 2.55.0+, Asdamir.Core 2.16.0+).</strong> Until then
 <code>&lt;plural&gt;.view</code> decided only whether the menu entry was shown: a signed-in user without it could open the
@@ -4929,13 +5137,174 @@ all three cultures). To undo a feature, see <a href="#rollback"><code>rollback</
 <p><strong>Restart the app when it's done.</strong> <code>new feature</code> prints a single <code>↻ … ./restart-&lt;app&gt;.sh</code> reminder after it
 applies the migration — the running app caches its menu/localization at startup, so the new page's menu won't
 appear until you restart. (In commercial mode, apply the AsdamirVault seeds first, then restart.)</p>
+<h3 id="asdamir-new-feature-reading-and-writing-are-two-permissions-tools-2590"><code>asdamir new feature</code>: reading and writing are two permissions (Tools 2.59.0)<a class="headerlink" href="#asdamir-new-feature-reading-and-writing-are-two-permissions-tools-2590" title="Permanent link">&para;</a></h3>
+<p>A generated feature has two permissions, and a role gets them separately — on a free-mode app's own Roles page, on
+AppManagement's Roles screen for every other app:</p>
+<table>
+<thead>
+<tr>
+<th>Permission</th>
+<th>Opens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&lt;plural&gt;.view</code></td>
+<td>the menu entry, the page, the list and one record (<code>GET</code>)</td>
+</tr>
+<tr>
+<td><code>&lt;plural&gt;.manage</code></td>
+<td>create, change and delete (<code>POST</code> / <code>PUT</code> / <code>DELETE</code>) — <strong>together with</strong> <code>&lt;plural&gt;.view</code>; on its own it opens nothing</td>
+</tr>
+</tbody>
+</table>
+<p>The controller asks for <code>perm:&lt;plural&gt;.view</code> as a whole and its three write actions for <code>perm:&lt;plural&gt;.manage</code> as well;
+the page shows New, Edit and Delete only to who holds it (hidden is not refused: the API answers <code>403</code>). The menu seed
+creates both and gives both to the app's <strong>Admin</strong> role. The generated entity tests hold it: a reader lists and gets
+<code>403</code> on every write, a holder of both writes, the write permission alone opens nothing.</p>
+<p>The page reads the permission from the sign-in: who is given <code>&lt;plural&gt;.manage</code> while signed in sees the buttons after
+the next sign-in (the API follows as soon as the token is renewed).</p>
+<p><code>new entity --permission orders.view</code> asks for <code>orders.manage</code> on the writes too; <code>--manage-permission &lt;code&gt;</code> names
+another one, and a <code>--permission</code> that does not end in <code>.view</code> opens the writes as before. In a <strong>free-mode</strong> app a
+feature may not be called <code>Setting</code>, <code>Text</code> or anything else whose permission one of the app's own pages already uses
+(<code>settings.manage</code>): whoever held one would hold the other. It is refused (<code>64</code>, nothing written).</p>
+<h4 id="a-feature-generated-before-2590">A feature generated before 2.59.0<a class="headerlink" href="#a-feature-generated-before-2590" title="Permanent link">&para;</a></h4>
+<p>Its files are yours and no command rewrites them: <code>&lt;plural&gt;.view</code> goes on opening the writes until you do the steps
+below. <strong>Do them in this order.</strong> Everybody who holds <code>&lt;plural&gt;.view</code> today can write today; if the controller changes
+first, all of them — the administrator included — lose that at once.</p>
+<ol>
+<li><strong>Give <code>&lt;plural&gt;.manage</code> to every role that holds <code>&lt;plural&gt;.view</code>,</strong> with a NEW script (the applied
+   <code>seed_menu_&lt;plural&gt;.sql</code> is not edited). One line per feature. For an app managed by AppManagement, save it as
+   <code>db/admin-onboarding/seed_manage_permissions.sql</code>:</li>
+</ol>
+<!-- manage-permissions:sqlserver-vault -->
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="k">DECLARE</span><span class="w"> </span><span class="o">@</span><span class="n">AppId</span><span class="w"> </span><span class="n">UNIQUEIDENTIFIER</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="n">AppId</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Apps</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">Code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Shop&#39;</span><span class="p">);</span>
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="k">IF</span><span class="w"> </span><span class="o">@</span><span class="n">AppId</span><span class="w"> </span><span class="k">IS</span><span class="w"> </span><span class="k">NULL</span><span class="w"> </span><span class="n">THROW</span><span class="w"> </span><span class="mi">51000</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;This app is not registered in this vault.&#39;</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="k">DECLARE</span><span class="w"> </span><span class="o">@</span><span class="n">Pages</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="p">(</span><span class="n">ViewCode</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span><span class="w"> </span><span class="n">ManageCode</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span><span class="w"> </span><span class="n">Description</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="mi">200</span><span class="p">));</span>
+<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="o">@</span><span class="n">Pages</span><span class="w"> </span><span class="k">VALUES</span>
+<a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="w">  </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;orders.view&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;orders.manage&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Create, change and delete on the Orders page&#39;</span><span class="p">);</span>
+<a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a>
+<a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Permissions</span><span class="w"> </span><span class="p">(</span><span class="n">Name</span><span class="p">,</span><span class="w"> </span><span class="n">Description</span><span class="p">,</span><span class="w"> </span><span class="n">AppId</span><span class="p">)</span>
+<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="k">SELECT</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">ManageCode</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">Description</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="n">AppId</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="o">@</span><span class="n">Pages</span><span class="w"> </span><span class="n">p</span>
+<a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">EXISTS</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Permissions</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">ManageCode</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">AppId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="n">AppId</span><span class="p">);</span>
+<a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a>
+<a id="__codelineno-20-11" name="__codelineno-20-11" href="#__codelineno-20-11"></a><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">RolePermissions</span><span class="w"> </span><span class="p">(</span><span class="n">RoleId</span><span class="p">,</span><span class="w"> </span><span class="n">PermissionId</span><span class="p">)</span>
+<a id="__codelineno-20-12" name="__codelineno-20-12" href="#__codelineno-20-12"></a><span class="k">SELECT</span><span class="w"> </span><span class="n">held</span><span class="p">.</span><span class="n">RoleId</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">Id</span>
+<a id="__codelineno-20-13" name="__codelineno-20-13" href="#__codelineno-20-13"></a><span class="w">  </span><span class="k">FROM</span><span class="w"> </span><span class="o">@</span><span class="n">Pages</span><span class="w"> </span><span class="n">p</span>
+<a id="__codelineno-20-14" name="__codelineno-20-14" href="#__codelineno-20-14"></a><span class="w">  </span><span class="k">JOIN</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Permissions</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">ViewCode</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">AppId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="n">AppId</span>
+<a id="__codelineno-20-15" name="__codelineno-20-15" href="#__codelineno-20-15"></a><span class="w">  </span><span class="k">JOIN</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Permissions</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">ManageCode</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">AppId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="n">AppId</span>
+<a id="__codelineno-20-16" name="__codelineno-20-16" href="#__codelineno-20-16"></a><span class="w">  </span><span class="k">JOIN</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">RolePermissions</span><span class="w"> </span><span class="n">held</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">held</span><span class="p">.</span><span class="n">PermissionId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">Id</span>
+<a id="__codelineno-20-17" name="__codelineno-20-17" href="#__codelineno-20-17"></a><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">EXISTS</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">RolePermissions</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">RoleId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">held</span><span class="p">.</span><span class="n">RoleId</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">PermissionId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">Id</span><span class="p">);</span>
+<a id="__codelineno-20-18" name="__codelineno-20-18" href="#__codelineno-20-18"></a><span class="n">PRINT</span><span class="w"> </span><span class="n">CONCAT</span><span class="p">(</span><span class="o">@@</span><span class="n">ROWCOUNT</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39; role grant(s) added.&#39;</span><span class="p">);</span>
+</code></pre></div>
+<p>The same for a vault on <strong>Oracle</strong>:</p>
+<!-- manage-permissions:oracle-vault -->
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="k">DECLARE</span>
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="w">  </span><span class="n">v_appId</span><span class="w"> </span><span class="n">RAW</span><span class="p">(</span><span class="mi">16</span><span class="p">);</span>
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="w">  </span><span class="n">v_added</span><span class="w"> </span><span class="nb">NUMBER</span><span class="w"> </span><span class="p">:</span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="k">BEGIN</span>
+<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="w">  </span><span class="k">SELECT</span><span class="w"> </span><span class="n">AppId</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">v_appId</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">Apps</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">Code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Shop&#39;</span><span class="p">;</span>
+<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="w">  </span><span class="k">FOR</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="k">IN</span><span class="w"> </span><span class="p">(</span>
+<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="w">    </span><span class="k">SELECT</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;orders.view&#39;</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">ViewCode</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;orders.manage&#39;</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">ManageCode</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Create, change and delete on the Orders page&#39;</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">Description</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">dual</span>
+<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="w">  </span><span class="p">)</span><span class="w"> </span><span class="n">LOOP</span>
+<a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="w">    </span><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">Permissions</span><span class="w"> </span><span class="p">(</span><span class="n">Name</span><span class="p">,</span><span class="w"> </span><span class="n">Description</span><span class="p">,</span><span class="w"> </span><span class="n">AppId</span><span class="p">)</span>
+<a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a><span class="w">    </span><span class="k">SELECT</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">ManageCode</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">Description</span><span class="p">,</span><span class="w"> </span><span class="n">v_appId</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">dual</span>
+<a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a><span class="w">     </span><span class="k">WHERE</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">EXISTS</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">Permissions</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">ManageCode</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">AppId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v_appId</span><span class="p">);</span>
+<a id="__codelineno-21-12" name="__codelineno-21-12" href="#__codelineno-21-12"></a><span class="w">    </span><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">RolePermissions</span><span class="w"> </span><span class="p">(</span><span class="n">RoleId</span><span class="p">,</span><span class="w"> </span><span class="n">PermissionId</span><span class="p">)</span>
+<a id="__codelineno-21-13" name="__codelineno-21-13" href="#__codelineno-21-13"></a><span class="w">    </span><span class="k">SELECT</span><span class="w"> </span><span class="n">held</span><span class="p">.</span><span class="n">RoleId</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">Id</span>
+<a id="__codelineno-21-14" name="__codelineno-21-14" href="#__codelineno-21-14"></a><span class="w">      </span><span class="k">FROM</span><span class="w"> </span><span class="n">Permissions</span><span class="w"> </span><span class="n">v</span>
+<a id="__codelineno-21-15" name="__codelineno-21-15" href="#__codelineno-21-15"></a><span class="w">      </span><span class="k">JOIN</span><span class="w"> </span><span class="n">Permissions</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">ManageCode</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">AppId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v_appId</span>
+<a id="__codelineno-21-16" name="__codelineno-21-16" href="#__codelineno-21-16"></a><span class="w">      </span><span class="k">JOIN</span><span class="w"> </span><span class="n">RolePermissions</span><span class="w"> </span><span class="n">held</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">held</span><span class="p">.</span><span class="n">PermissionId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">Id</span>
+<a id="__codelineno-21-17" name="__codelineno-21-17" href="#__codelineno-21-17"></a><span class="w">     </span><span class="k">WHERE</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">ViewCode</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">AppId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v_appId</span>
+<a id="__codelineno-21-18" name="__codelineno-21-18" href="#__codelineno-21-18"></a><span class="w">       </span><span class="k">AND</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">EXISTS</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">RolePermissions</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">RoleId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">held</span><span class="p">.</span><span class="n">RoleId</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">PermissionId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">Id</span><span class="p">);</span>
+<a id="__codelineno-21-19" name="__codelineno-21-19" href="#__codelineno-21-19"></a><span class="w">    </span><span class="n">v_added</span><span class="w"> </span><span class="p">:</span><span class="o">=</span><span class="w"> </span><span class="n">v_added</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="k">SQL</span><span class="o">%</span><span class="n">ROWCOUNT</span><span class="p">;</span>
+<a id="__codelineno-21-20" name="__codelineno-21-20" href="#__codelineno-21-20"></a><span class="w">  </span><span class="k">END</span><span class="w"> </span><span class="n">LOOP</span><span class="p">;</span>
+<a id="__codelineno-21-21" name="__codelineno-21-21" href="#__codelineno-21-21"></a><span class="w">  </span><span class="n">DBMS_OUTPUT</span><span class="p">.</span><span class="n">PUT_LINE</span><span class="p">(</span><span class="n">v_added</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="s1">&#39; role grant(s) added.&#39;</span><span class="p">);</span>
+<a id="__codelineno-21-22" name="__codelineno-21-22" href="#__codelineno-21-22"></a><span class="k">END</span><span class="p">;</span>
+<a id="__codelineno-21-23" name="__codelineno-21-23" href="#__codelineno-21-23"></a><span class="o">/</span>
+</code></pre></div>
+<p>Then, with the vault's connection in <code>ASDAMIR_VAULT_CONNECTION</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--migrations<span class="w"> </span>db/admin-onboarding<span class="w"> </span>--file<span class="w"> </span>seed_manage_permissions.sql<span class="w">   </span><span class="c1"># Oracle vault: --provider oracle</span>
+</code></pre></div>
+<p><strong>A free-mode app</strong> has these tables in its own database, without <code>AppId</code>. Save the script as a migration with
+   today's date, <code>db/migrations/V20260101120000__manage_permissions.sql</code>, and apply it with the app's others
+   (<code>asdamir db apply --migrations db/migrations</code>):</p>
+<!-- manage-permissions:sqlserver-free -->
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="k">DECLARE</span><span class="w"> </span><span class="o">@</span><span class="n">Pages</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="p">(</span><span class="n">ViewCode</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span><span class="w"> </span><span class="n">ManageCode</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span><span class="w"> </span><span class="n">Description</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="mi">200</span><span class="p">));</span>
+<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="o">@</span><span class="n">Pages</span><span class="w"> </span><span class="k">VALUES</span>
+<a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a><span class="w">  </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;orders.view&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;orders.manage&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Create, change and delete on the Orders page&#39;</span><span class="p">);</span>
+<a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a>
+<a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Permissions</span><span class="w"> </span><span class="p">(</span><span class="n">Name</span><span class="p">,</span><span class="w"> </span><span class="n">Description</span><span class="p">)</span>
+<a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a><span class="k">SELECT</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">ManageCode</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">Description</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="o">@</span><span class="n">Pages</span><span class="w"> </span><span class="n">p</span>
+<a id="__codelineno-23-7" name="__codelineno-23-7" href="#__codelineno-23-7"></a><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">EXISTS</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Permissions</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">ManageCode</span><span class="p">);</span>
+<a id="__codelineno-23-8" name="__codelineno-23-8" href="#__codelineno-23-8"></a>
+<a id="__codelineno-23-9" name="__codelineno-23-9" href="#__codelineno-23-9"></a><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">RolePermissions</span><span class="w"> </span><span class="p">(</span><span class="n">RoleId</span><span class="p">,</span><span class="w"> </span><span class="n">PermissionId</span><span class="p">)</span>
+<a id="__codelineno-23-10" name="__codelineno-23-10" href="#__codelineno-23-10"></a><span class="k">SELECT</span><span class="w"> </span><span class="n">held</span><span class="p">.</span><span class="n">RoleId</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">Id</span>
+<a id="__codelineno-23-11" name="__codelineno-23-11" href="#__codelineno-23-11"></a><span class="w">  </span><span class="k">FROM</span><span class="w"> </span><span class="o">@</span><span class="n">Pages</span><span class="w"> </span><span class="n">p</span>
+<a id="__codelineno-23-12" name="__codelineno-23-12" href="#__codelineno-23-12"></a><span class="w">  </span><span class="k">JOIN</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Permissions</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">ViewCode</span>
+<a id="__codelineno-23-13" name="__codelineno-23-13" href="#__codelineno-23-13"></a><span class="w">  </span><span class="k">JOIN</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Permissions</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">ManageCode</span>
+<a id="__codelineno-23-14" name="__codelineno-23-14" href="#__codelineno-23-14"></a><span class="w">  </span><span class="k">JOIN</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">RolePermissions</span><span class="w"> </span><span class="n">held</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">held</span><span class="p">.</span><span class="n">PermissionId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">Id</span>
+<a id="__codelineno-23-15" name="__codelineno-23-15" href="#__codelineno-23-15"></a><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">EXISTS</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">RolePermissions</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">RoleId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">held</span><span class="p">.</span><span class="n">RoleId</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">PermissionId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">Id</span><span class="p">);</span>
+<a id="__codelineno-23-16" name="__codelineno-23-16" href="#__codelineno-23-16"></a><span class="n">PRINT</span><span class="w"> </span><span class="n">CONCAT</span><span class="p">(</span><span class="o">@@</span><span class="n">ROWCOUNT</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39; role grant(s) added.&#39;</span><span class="p">);</span>
+</code></pre></div>
+<p>On <strong>Oracle</strong>:</p>
+<!-- manage-permissions:oracle-free -->
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="k">DECLARE</span>
+<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="w">  </span><span class="n">v_added</span><span class="w"> </span><span class="nb">NUMBER</span><span class="w"> </span><span class="p">:</span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="k">BEGIN</span>
+<a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="w">  </span><span class="k">FOR</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="k">IN</span><span class="w"> </span><span class="p">(</span>
+<a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a><span class="w">    </span><span class="k">SELECT</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;orders.view&#39;</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">ViewCode</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;orders.manage&#39;</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">ManageCode</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Create, change and delete on the Orders page&#39;</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">Description</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">dual</span>
+<a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a><span class="w">  </span><span class="p">)</span><span class="w"> </span><span class="n">LOOP</span>
+<a id="__codelineno-24-7" name="__codelineno-24-7" href="#__codelineno-24-7"></a><span class="w">    </span><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">Permissions</span><span class="w"> </span><span class="p">(</span><span class="n">Name</span><span class="p">,</span><span class="w"> </span><span class="n">Description</span><span class="p">)</span>
+<a id="__codelineno-24-8" name="__codelineno-24-8" href="#__codelineno-24-8"></a><span class="w">    </span><span class="k">SELECT</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">ManageCode</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">Description</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">dual</span>
+<a id="__codelineno-24-9" name="__codelineno-24-9" href="#__codelineno-24-9"></a><span class="w">     </span><span class="k">WHERE</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">EXISTS</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">Permissions</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">ManageCode</span><span class="p">);</span>
+<a id="__codelineno-24-10" name="__codelineno-24-10" href="#__codelineno-24-10"></a><span class="w">    </span><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">RolePermissions</span><span class="w"> </span><span class="p">(</span><span class="n">RoleId</span><span class="p">,</span><span class="w"> </span><span class="n">PermissionId</span><span class="p">)</span>
+<a id="__codelineno-24-11" name="__codelineno-24-11" href="#__codelineno-24-11"></a><span class="w">    </span><span class="k">SELECT</span><span class="w"> </span><span class="n">held</span><span class="p">.</span><span class="n">RoleId</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">Id</span>
+<a id="__codelineno-24-12" name="__codelineno-24-12" href="#__codelineno-24-12"></a><span class="w">      </span><span class="k">FROM</span><span class="w"> </span><span class="n">Permissions</span><span class="w"> </span><span class="n">v</span>
+<a id="__codelineno-24-13" name="__codelineno-24-13" href="#__codelineno-24-13"></a><span class="w">      </span><span class="k">JOIN</span><span class="w"> </span><span class="n">Permissions</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">ManageCode</span>
+<a id="__codelineno-24-14" name="__codelineno-24-14" href="#__codelineno-24-14"></a><span class="w">      </span><span class="k">JOIN</span><span class="w"> </span><span class="n">RolePermissions</span><span class="w"> </span><span class="n">held</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">held</span><span class="p">.</span><span class="n">PermissionId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">Id</span>
+<a id="__codelineno-24-15" name="__codelineno-24-15" href="#__codelineno-24-15"></a><span class="w">     </span><span class="k">WHERE</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">ViewCode</span>
+<a id="__codelineno-24-16" name="__codelineno-24-16" href="#__codelineno-24-16"></a><span class="w">       </span><span class="k">AND</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">EXISTS</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">RolePermissions</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">RoleId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">held</span><span class="p">.</span><span class="n">RoleId</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">PermissionId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">Id</span><span class="p">);</span>
+<a id="__codelineno-24-17" name="__codelineno-24-17" href="#__codelineno-24-17"></a><span class="w">    </span><span class="n">v_added</span><span class="w"> </span><span class="p">:</span><span class="o">=</span><span class="w"> </span><span class="n">v_added</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="k">SQL</span><span class="o">%</span><span class="n">ROWCOUNT</span><span class="p">;</span>
+<a id="__codelineno-24-18" name="__codelineno-24-18" href="#__codelineno-24-18"></a><span class="w">  </span><span class="k">END</span><span class="w"> </span><span class="n">LOOP</span><span class="p">;</span>
+<a id="__codelineno-24-19" name="__codelineno-24-19" href="#__codelineno-24-19"></a><span class="w">  </span><span class="n">DBMS_OUTPUT</span><span class="p">.</span><span class="n">PUT_LINE</span><span class="p">(</span><span class="n">v_added</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="s1">&#39; role grant(s) added.&#39;</span><span class="p">);</span>
+<a id="__codelineno-24-20" name="__codelineno-24-20" href="#__codelineno-24-20"></a><span class="k">END</span><span class="p">;</span>
+<a id="__codelineno-24-21" name="__codelineno-24-21" href="#__codelineno-24-21"></a><span class="o">/</span>
+</code></pre></div>
+<p>Nobody gained or lost anything yet. The script reports how many grants it added: at least one per feature (Admin).
+2. <strong>The controller</strong> (<code>Controllers/&lt;Plural&gt;Controller.cs</code>): one line above each of the three write actions —</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="na">[HttpPost]</span>
+<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a><span class="na">[Authorize(Policy = &quot;perm:orders.manage&quot;)]</span>
+</code></pre></div>
+<p>the same on <code>[HttpPut("{id:int}")]</code> and <code>[HttpDelete("{id:int}")]</code>, and on every action of your own that writes. The
+   controller's <code>[Authorize(Policy = "perm:orders.view")]</code> stays; both are needed. If it is a bare <code>[Authorize]</code>, the
+   feature is older than Tools 2.55.0: give it that policy first (<code>AddPermissionPolicies()</code> in both <code>Program.cs</code> files).
+3. <strong>The page</strong> (<code>Components/Pages/&lt;Plural&gt;List.razor</code>). Put the New button in <code>@if (_canManage) { … }</code>, and the
+   <code>&lt;td&gt;</code> that holds the row's buttons in another. In <code>@code</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="k">private</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">_canManage</span><span class="p">;</span>
+<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>
+<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="k">protected</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="n">Task</span><span class="w"> </span><span class="nf">OnInitializedAsync</span><span class="p">()</span>
+<a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="p">{</span>
+<a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a><span class="w">    </span><span class="n">_canManage</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="k">await</span><span class="w"> </span><span class="n">AuthState</span><span class="p">.</span><span class="n">GetAuthenticationStateAsync</span><span class="p">()).</span><span class="n">User</span><span class="p">.</span><span class="n">HasClaim</span><span class="p">(</span><span class="s">&quot;perm&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;orders.manage&quot;</span><span class="p">);</span>
+<a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a><span class="w">    </span><span class="n">BuildColumns</span><span class="p">();</span>
+<a id="__codelineno-26-7" name="__codelineno-26-7" href="#__codelineno-26-7"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">_canManage</span><span class="p">)</span><span class="w"> </span><span class="n">_columns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">_columns</span><span class="p">.</span><span class="n">Take</span><span class="p">(</span><span class="n">_columns</span><span class="p">.</span><span class="n">Count</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">).</span><span class="n">ToList</span><span class="p">();</span><span class="w">   </span><span class="c1">// the buttons&#39; column is the last one</span>
+<a id="__codelineno-26-8" name="__codelineno-26-8" href="#__codelineno-26-8"></a><span class="w">    </span><span class="k">await</span><span class="w"> </span><span class="nf">ReloadAsync</span><span class="p">();</span>
+<a id="__codelineno-26-9" name="__codelineno-26-9" href="#__codelineno-26-9"></a><span class="p">}</span>
+</code></pre></div>
+<p>in place of the <code>OnInitializedAsync</code> that is there, and <code>private bool _isLoading = true;</code>.
+4. <strong>The tests.</strong> Generate a scratch app of the same name, with a feature of the same name and fields, and take its
+   <code>tests/&lt;App&gt;.Gateway.Tests/Entities/&lt;Entity&gt;Tests.cs</code>: <code>A_reader_lists_and_cannot_write</code> goes red on a write
+   action without its line.
+5. <strong>Restart the app and sign in again</strong> (a session that began before has no <code>&lt;plural&gt;.manage</code>). Then take
+   <code>&lt;plural&gt;.manage</code> from the roles that should only read.</p>
+<p>If a separation-of-duties rule names <code>&lt;plural&gt;.view</code> because it opened the writes, let it name <code>&lt;plural&gt;.manage</code>.</p>
 <h3 id="asdamir-new-entity-runs-from-the-app-root-auto-applies-the-migration"><code>asdamir new entity</code> — runs from the app root, auto-applies the migration<a class="headerlink" href="#asdamir-new-entity-runs-from-the-app-root-auto-applies-the-migration" title="Permanent link">&para;</a></h3>
 <p><code>new entity</code> <strong>runs from the app root</strong> — you no longer <code>cd src/&lt;App&gt;.Gateway</code> first. It finds the Gateway
 project itself (the nearest <code>.sln</code>, then <code>src/&lt;App&gt;.Gateway</code>) and writes the entity slice + create/sample-seed
 migrations <strong>there</strong>. Running it from inside the Gateway directory still works (backward-compatible); pass
 <code>--output</code> / <code>--gateway-dir</code> to point it elsewhere.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="nb">cd</span><span class="w"> </span>MyApp<span class="w">                                              </span><span class="c1"># the app root — no cd into src/…</span>
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>asdamir<span class="w"> </span>new<span class="w"> </span>entity<span class="w"> </span>Supplier<span class="w"> </span>--fields<span class="w"> </span><span class="s2">&quot;Name:string,Phone:string&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="nb">cd</span><span class="w"> </span>MyApp<span class="w">                                              </span><span class="c1"># the app root — no cd into src/…</span>
+<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a>asdamir<span class="w"> </span>new<span class="w"> </span>entity<span class="w"> </span>Supplier<span class="w"> </span>--fields<span class="w"> </span><span class="s2">&quot;Name:string,Phone:string&quot;</span>
 </code></pre></div>
 <p>By default it <strong>also applies</strong> the create + sample-seed migrations immediately, through the same journaled
 <code>db apply</code> runner — resolving the connection from the <strong>Gateway user-secret</strong> <code>ConnectionStrings:Default</code>
@@ -4967,8 +5336,8 @@ DataAnnotations ones. It used to be generated and never invoked. Its rules: a re
 <code>NotEmpty</code>. <strong>No rule is emitted for <code>bool</code>, <code>int</code>, <code>long</code> or <code>decimal</code></strong> — <code>NotEmpty</code> rejects a type's
 default, i.e. <code>false</code> and <code>0</code>, which are ordinary values (an inactive record, a zero quantity).</p>
 <h3 id="asdamir-add-field-a-partial-operation"><code>asdamir add field</code> — a PARTIAL operation<a class="headerlink" href="#asdamir-add-field-a-partial-operation" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="nb">cd</span><span class="w"> </span>MyApp
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>asdamir<span class="w"> </span>add<span class="w"> </span>field<span class="w"> </span>Supplier<span class="w"> </span>--field<span class="w"> </span><span class="s2">&quot;TaxNo:string?&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="nb">cd</span><span class="w"> </span>MyApp
+<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>asdamir<span class="w"> </span>add<span class="w"> </span>field<span class="w"> </span>Supplier<span class="w"> </span>--field<span class="w"> </span><span class="s2">&quot;TaxNo:string?&quot;</span>
 </code></pre></div>
 <p><code>add field</code> does three things and <strong>says, on every run, what it did not do</strong>:</p>
 <table>
@@ -5058,7 +5427,8 @@ by; add the markers if you write such tests):</p>
   and the delete dialog's title — since Tools 2.49.0), one <code>Field.&lt;Entity&gt;.&lt;Field&gt;</code> per field, and the
   <code>Menu.&lt;Slug&gt;</code> label, in all three cultures. The list shows a number in the reader's culture: a whole number
   with group separators, a decimal with two to four places.</li>
-<li><code>seed_menu_&lt;plural&gt;.sql</code> — a <code>&lt;plural&gt;.view</code> permission, an Admin-role grant, and a guarded <code>dbo.Menus</code>
+<li><code>seed_menu_&lt;plural&gt;.sql</code> — a <code>&lt;plural&gt;.view</code> and a <code>&lt;plural&gt;.manage</code> permission (open and read · create, change
+  and delete), both granted to the Admin role, and a guarded <code>dbo.Menus</code>
   row (so the page appears in the nav for users who may view it). <code>--icon</code> sets that row's icon.</li>
 </ul>
 <p>In the page's table the text and guid cells carry <code>class="cell-long"</code> (Tools 2.35.1, the theme rule of
@@ -5084,10 +5454,10 @@ state — which the generated Server keeps renewed (see
 <p>Exit codes: <code>0</code>, <code>1</code> (free mode: the seed apply was attempted and <strong>failed</strong>), <code>64</code> (usage).</p>
 <h2 id="audit-lint"><code>audit-lint</code><a class="headerlink" href="#audit-lint" title="Permanent link">&para;</a></h2>
 <p><code>audit-lint</code> scans source for the framework's anti-pattern rule set (sync-over-async, silent failures, leaked API surface, unsafe defaults, …) and <strong>fails on any error/warning</strong>. Run it locally before pushing (CI runs it too when enabled).</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>lint<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--min-severity<span class="w"> </span>warning
-<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>lint<span class="w"> </span>--path<span class="w"> </span>AppManagement/src<span class="w"> </span>--min-severity<span class="w"> </span>warning
-<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="c1"># or both trees in one run (Tools 2.36.1+; a file reachable from both is read once):</span>
-<a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>lint<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--path<span class="w"> </span>AppManagement/src
+<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>lint<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--min-severity<span class="w"> </span>warning
+<a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>lint<span class="w"> </span>--path<span class="w"> </span>AppManagement/src<span class="w"> </span>--min-severity<span class="w"> </span>warning
+<a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a><span class="c1"># or both trees in one run (Tools 2.36.1+; a file reachable from both is read once):</span>
+<a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>lint<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--path<span class="w"> </span>AppManagement/src
 </code></pre></div>
 <p><code>--path/-p</code> is <strong>repeatable</strong> (Tools 2.36.1+), like <code>audit permissions</code> and <code>audit seeds</code> — before, a second
 <code>--path</code> was a usage error, so the four audit commands needed two different command lines.</p>
@@ -5173,8 +5543,8 @@ against every key <strong>seeded</strong> in the tree. It carries two rules:</p>
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>localization<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--min-severity<span class="w"> </span>warning
-<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>localization<span class="w"> </span>--path<span class="w"> </span>.<span class="w"> </span>--format<span class="w"> </span>json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>localization<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--min-severity<span class="w"> </span>warning
+<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>localization<span class="w"> </span>--path<span class="w"> </span>.<span class="w"> </span>--format<span class="w"> </span>json
 </code></pre></div>
 <p><strong>What it collects.</strong></p>
 <ul>
@@ -5230,14 +5600,14 @@ key or a blank, with a green gate.</p>
 cultures. The in-memory mirror is required <strong>in addition</strong>, never <strong>instead</strong> (the framework rule that the
 two must mirror each other is unchanged — this adds a requirement, it does not replace one).</p>
 <p>Two failure kinds, deliberately distinguished because they have different fixes:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>[ERROR] AUD019: localization key SQL backing (an in-memory mirror is not a SQL seed)
-<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>    src/Pages/Orders.razor:14
-<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a>      localization key &#39;Page.Orders.Title&#39; has NO SQL seed — it resolves only from an in-memory seed
-<a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a>      (the `Persistence:UseInMemory` mirror), which is NOT what `db apply` runs. …
-<a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a>    src/Pages/Orders.razor:21
-<a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a>      localization key &#39;Field.Orders.Quantity&#39; is SQL-seeded only in [tr-TR, en-US]; missing [ru-RU] in
-<a id="__codelineno-24-7" name="__codelineno-24-7" href="#__codelineno-24-7"></a>      SQL. An in-memory seed covers the gap, so AUD015 is green — but the live database is short those
-<a id="__codelineno-24-8" name="__codelineno-24-8" href="#__codelineno-24-8"></a>      cultures and will render the raw key there. …
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>[ERROR] AUD019: localization key SQL backing (an in-memory mirror is not a SQL seed)
+<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a>    src/Pages/Orders.razor:14
+<a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a>      localization key &#39;Page.Orders.Title&#39; has NO SQL seed — it resolves only from an in-memory seed
+<a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a>      (the `Persistence:UseInMemory` mirror), which is NOT what `db apply` runs. …
+<a id="__codelineno-31-5" name="__codelineno-31-5" href="#__codelineno-31-5"></a>    src/Pages/Orders.razor:21
+<a id="__codelineno-31-6" name="__codelineno-31-6" href="#__codelineno-31-6"></a>      localization key &#39;Field.Orders.Quantity&#39; is SQL-seeded only in [tr-TR, en-US]; missing [ru-RU] in
+<a id="__codelineno-31-7" name="__codelineno-31-7" href="#__codelineno-31-7"></a>      SQL. An in-memory seed covers the gap, so AUD015 is green — but the live database is short those
+<a id="__codelineno-31-8" name="__codelineno-31-8" href="#__codelineno-31-8"></a>      cultures and will render the raw key there. …
 </code></pre></div>
 <p><strong>No overlap with AUD015, by construction.</strong> A key seeded <strong>nowhere</strong> is already AUD015's "used but never
 seeded", so AUD019 stays quiet for it — one key, one finding, one fix. AUD019 fires exactly on the keys
@@ -5286,17 +5656,17 @@ a policy in <code>.cs</code> code (<code>RequireClaim("perm", "X")</code> / <cod
 <code>RequireAssertion(ctx =&gt; …)</code>) — and, since Tools 2.55.0, every permission policy named on an attribute in
 <code>.cs</code> <strong>or <code>.razor</code></strong> (<code>[Authorize(Policy = "perm:X")]</code>) — against the codes the tree's SQL seeds <strong>supply</strong> — the <code>Name</code>s inserted into
 <code>dbo.Permissions</code> plus the role codes in <code>dbo.Roles</code> / <code>dbo.UserAppRoles</code>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="c1"># Point one --path at the policies (src) and one at the seeds (db):</span>
-<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>permissions<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--path<span class="w"> </span>db
-<a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>permissions<span class="w"> </span>--path<span class="w"> </span>.<span class="w"> </span>--format<span class="w"> </span>json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="c1"># Point one --path at the policies (src) and one at the seeds (db):</span>
+<a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>permissions<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--path<span class="w"> </span>db
+<a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>permissions<span class="w"> </span>--path<span class="w"> </span>.<span class="w"> </span>--format<span class="w"> </span>json
 </code></pre></div>
 <p>A required <code>perm</code> found in <strong>neither</strong> the supplied permission codes nor the role codes is an <strong>AUD016
 error</strong>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>[ERROR] AUD016: permission/policy completeness
-<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>    src/App.Gateway/Program.cs:128
-<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a>      Gateway policy requires perm &#39;reconciliation.typo-run&#39; but no seed defines it as a permission or
-<a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a>      role code — the app-login token can never carry it (guaranteed 403). Seed it in dbo.Permissions
-<a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a>      (+ grant it to a role) or fix the policy.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>[ERROR] AUD016: permission/policy completeness
+<a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a>    src/App.Gateway/Program.cs:128
+<a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a>      Gateway policy requires perm &#39;reconciliation.typo-run&#39; but no seed defines it as a permission or
+<a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a>      role code — the app-login token can never carry it (guaranteed 403). Seed it in dbo.Permissions
+<a id="__codelineno-33-5" name="__codelineno-33-5" href="#__codelineno-33-5"></a>      (+ grant it to a role) or fix the policy.
 </code></pre></div>
 <p><code>--path/-p</code> is <strong>repeatable</strong> — pass it once per tree so the policies (<code>src</code>) and the seeds (<code>db</code>) both
 fall under the scan; the supplied codes are unioned across all paths. The SQL scan is deliberately
@@ -5327,21 +5697,21 @@ Both were fixed by teaching the scanner, but that is an infinite race: a third s
 <code>audit seeds</code> ends it from the other side by constraining the <strong>input</strong>. It carries two rules: <strong>AUD018</strong> — a
 localization seed may be written in exactly ONE approved way — and <strong>AUD017</strong> (<a href="#aud017-a-permission-grant-may-not-be-a-like-pattern">below</a>),
 the same principle applied to permission grants. Anything else fails the build.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>seeds<span class="w"> </span>--path<span class="w"> </span>AppManagement/db<span class="w"> </span>--path<span class="w"> </span>src
+<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>seeds<span class="w"> </span>--path<span class="w"> </span>AppManagement/db<span class="w"> </span>--path<span class="w"> </span>src
 </code></pre></div>
 <p>A write inside a routine's body is the writer's own implementation and is not a seed. In a SQL Server script
 the routine is its batch (<code>GO</code>); in an Oracle script (Tools 2.39.1+) it is the PL/SQL unit, which ends at a
 line holding only <code>/</code> — so <code>CREATE OR REPLACE PROCEDURE … /</code> is exempt and a raw write after that line is not.</p>
 <p><strong>The canonical form</strong> — a <code>@Seed</code> table variable of <code>(N'Key', N'&lt;culture&gt;', N'Value')</code> tuples, fed through
 <code>dbo.LocalizationResource_UpsertValue</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="k">DECLARE</span><span class="w"> </span><span class="o">@</span><span class="n">Seed</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="p">([</span><span class="k">Key</span><span class="p">]</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="n">Culture</span><span class="p">]</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="n">Value</span><span class="p">]</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="k">MAX</span><span class="p">));</span>
-<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="o">@</span><span class="n">Seed</span><span class="w"> </span><span class="p">([</span><span class="k">Key</span><span class="p">],[</span><span class="n">Culture</span><span class="p">],[</span><span class="n">Value</span><span class="p">])</span><span class="w"> </span><span class="k">VALUES</span>
-<a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a><span class="w">    </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;Page.Title&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;tr-TR&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Başlık&#39;</span><span class="p">),</span>
-<a id="__codelineno-28-4" name="__codelineno-28-4" href="#__codelineno-28-4"></a><span class="w">    </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;Page.Title&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;en-US&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Title&#39;</span><span class="p">),</span>
-<a id="__codelineno-28-5" name="__codelineno-28-5" href="#__codelineno-28-5"></a><span class="w">    </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;Page.Title&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;ru-RU&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Заголовок&#39;</span><span class="p">);</span>
-<a id="__codelineno-28-6" name="__codelineno-28-6" href="#__codelineno-28-6"></a><span class="c1">-- … cursor over @Seed …</span>
-<a id="__codelineno-28-7" name="__codelineno-28-7" href="#__codelineno-28-7"></a><span class="k">EXEC</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">LocalizationResource_UpsertValue</span><span class="w"> </span><span class="o">@</span><span class="n">appId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="n">SelfApp</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="k">key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="k">Key</span><span class="p">,</span>
-<a id="__codelineno-28-8" name="__codelineno-28-8" href="#__codelineno-28-8"></a><span class="w">     </span><span class="o">@</span><span class="n">category</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;UI&#39;</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="n">culture</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="n">Culture</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="n">Value</span><span class="p">;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="k">DECLARE</span><span class="w"> </span><span class="o">@</span><span class="n">Seed</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="p">([</span><span class="k">Key</span><span class="p">]</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="n">Culture</span><span class="p">]</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="n">Value</span><span class="p">]</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="k">MAX</span><span class="p">));</span>
+<a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="o">@</span><span class="n">Seed</span><span class="w"> </span><span class="p">([</span><span class="k">Key</span><span class="p">],[</span><span class="n">Culture</span><span class="p">],[</span><span class="n">Value</span><span class="p">])</span><span class="w"> </span><span class="k">VALUES</span>
+<a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a><span class="w">    </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;Page.Title&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;tr-TR&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Başlık&#39;</span><span class="p">),</span>
+<a id="__codelineno-35-4" name="__codelineno-35-4" href="#__codelineno-35-4"></a><span class="w">    </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;Page.Title&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;en-US&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Title&#39;</span><span class="p">),</span>
+<a id="__codelineno-35-5" name="__codelineno-35-5" href="#__codelineno-35-5"></a><span class="w">    </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;Page.Title&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;ru-RU&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Заголовок&#39;</span><span class="p">);</span>
+<a id="__codelineno-35-6" name="__codelineno-35-6" href="#__codelineno-35-6"></a><span class="c1">-- … cursor over @Seed …</span>
+<a id="__codelineno-35-7" name="__codelineno-35-7" href="#__codelineno-35-7"></a><span class="k">EXEC</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">LocalizationResource_UpsertValue</span><span class="w"> </span><span class="o">@</span><span class="n">appId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="n">SelfApp</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="k">key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="k">Key</span><span class="p">,</span>
+<a id="__codelineno-35-8" name="__codelineno-35-8" href="#__codelineno-35-8"></a><span class="w">     </span><span class="o">@</span><span class="n">category</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;UI&#39;</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="n">culture</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="n">Culture</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="n">Value</span><span class="p">;</span>
 </code></pre></div>
 <p><strong>Why this one and not a plain tuple <code>INSERT</code>/<code>MERGE</code>.</strong> The proc is not a stylistic wrapper: it maps the
 SelfApp GUID to <code>AppId = NULL</code> (the console scope) before the MERGE, and it owns the table shape
@@ -5375,7 +5745,7 @@ canonical writer is itself a <code>MERGE</code> on the table, and T-SQL requires
 so the exemption is decided per batch.</p>
 <h3 id="aud017-a-permission-grant-may-not-be-a-like-pattern">AUD017 — a permission grant may not be a <code>LIKE</code> pattern<a class="headerlink" href="#aud017-a-permission-grant-may-not-be-a-like-pattern" title="Permanent link">&para;</a></h3>
 <p>Same command, same idea applied to <strong>authorization</strong>. A grant written as</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="k">JOIN</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Permissions</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="k">LIKE</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;%.read&#39;</span><span class="w">      </span><span class="c1">-- ❌ AUD017</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="k">JOIN</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Permissions</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="k">LIKE</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;%.read&#39;</span><span class="w">      </span><span class="c1">-- ❌ AUD017</span>
 </code></pre></div>
 <p>does not say what it grants. The set is whatever the catalogue holds when the statement runs, so <strong>both</strong>
 directions are silent: add a permission next year whose code ends in <code>.read</code> and it is granted to that role
@@ -5383,11 +5753,11 @@ retroactively — nobody edited a grant, no review saw it, and AUD016 cannot cro
 supplies <strong>no names</strong>; conversely a permission that does <em>not</em> match is never granted, which surfaces as a
 403 nobody wrote down (<code>ent.agentaudit.verify</code> does not end in <code>.read</code>). A grant is an authorization
 decision, so it must be a reviewable list:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="k">WHERE</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="k">IN</span><span class="w"> </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;ent.agentaudit.read&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;ent.agentaudit.verify&#39;</span><span class="p">)</span><span class="w">   </span><span class="c1">-- ✅</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a><span class="k">WHERE</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="k">IN</span><span class="w"> </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;ent.agentaudit.read&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;ent.agentaudit.verify&#39;</span><span class="p">)</span><span class="w">   </span><span class="c1">-- ✅</span>
 </code></pre></div>
 <p><strong>AUD017 reads <code>.cs</code> as well as <code>.sql</code>, and it had to.</strong> The rule was built for SQL and was blind to C#, so
 the in-memory stores kept doing exactly what it forbids:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="na">[&quot;AppAdmin&quot;]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">catalogue</span><span class="p">.</span><span class="n">All</span><span class="p">.</span><span class="n">Where</span><span class="p">(</span><span class="n">p</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">EndsWith</span><span class="p">(</span><span class="s">&quot;.read&quot;</span><span class="p">)).</span><span class="n">ToArray</span><span class="p">()</span><span class="w">   </span><span class="c1">// ❌ AUD017</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="na">[&quot;AppAdmin&quot;]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">catalogue</span><span class="p">.</span><span class="n">All</span><span class="p">.</span><span class="n">Where</span><span class="p">(</span><span class="n">p</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">EndsWith</span><span class="p">(</span><span class="s">&quot;.read&quot;</span><span class="p">)).</span><span class="n">ToArray</span><span class="p">()</span><span class="w">   </span><span class="c1">// ❌ AUD017</span>
 </code></pre></div>
 <p>That is the same authorization decision, written in another language. When a ledger permission ending in
 <code>.read</code> was later added to the catalogue, it joined that role <strong>retroactively and silently</strong> — a grant the
@@ -5396,7 +5766,7 @@ database has never held. <em>A gate built in one language and left absent in ano
 <code>EndsWith</code> / <code>StartsWith</code> / <code>Contains</code> <strong>and</strong> whose receiver is named after permissions, a catalogue or a
 grant. Filtering file paths or culture codes by suffix is ordinary code and is not flagged — a rule that
 produces noise gets suppressed, which is worse than no rule. Write the list:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="na">[&quot;AppAdmin&quot;]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s">&quot;appconfig.read&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;apps.read&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;audit.read&quot;</span><span class="p">,</span><span class="w"> </span><span class="cm">/* … */</span><span class="p">]</span><span class="w">   </span><span class="c1">// ✅</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a><span class="na">[&quot;AppAdmin&quot;]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s">&quot;appconfig.read&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;apps.read&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;audit.read&quot;</span><span class="p">,</span><span class="w"> </span><span class="cm">/* … */</span><span class="p">]</span><span class="w">   </span><span class="c1">// ✅</span>
 </code></pre></div>
 <p>The rule fires only on a <strong>statement that writes</strong> <code>dbo.Permissions</code> or <code>dbo.RolePermissions</code> while
 containing a <code>LIKE</code>. A read-path <code>SELECT … WHERE Name LIKE @Category + '%'</code> in a lookup proc is legitimate;
@@ -5429,14 +5799,14 @@ live database and survive only as an archive (<a href="../fundamentals/agent-aud
 closed component that produced it, the assurance would collapse to <em>"trust the vendor"</em>, and a system's own
 clean report about itself is not audit evidence. So the verifier lives in <strong><code>Asdamir.Core</code> (open core, LGPL)</strong>
 and this command is its front end.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="c1"># UNANCHORED — proves the archive has not been altered; proves nothing about where it came from</span>
-<a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./segment.zip
-<a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a>
-<a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a><span class="c1"># ANCHORED — additionally proves these rows ARE the segment folded from that ledger</span>
-<a id="__codelineno-33-5" name="__codelineno-33-5" href="#__codelineno-33-5"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./segment.zip<span class="w"> </span>--expected-digest<span class="w"> </span>&lt;FoldSegmentDigest<span class="w"> </span>from<span class="w"> </span>the<span class="w"> </span>tombstone&gt;
-<a id="__codelineno-33-6" name="__codelineno-33-6" href="#__codelineno-33-6"></a>
-<a id="__codelineno-33-7" name="__codelineno-33-7" href="#__codelineno-33-7"></a><span class="c1"># machine-readable</span>
-<a id="__codelineno-33-8" name="__codelineno-33-8" href="#__codelineno-33-8"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./unpacked-dir<span class="w"> </span>--json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a><span class="c1"># UNANCHORED — proves the archive has not been altered; proves nothing about where it came from</span>
+<a id="__codelineno-40-2" name="__codelineno-40-2" href="#__codelineno-40-2"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./segment.zip
+<a id="__codelineno-40-3" name="__codelineno-40-3" href="#__codelineno-40-3"></a>
+<a id="__codelineno-40-4" name="__codelineno-40-4" href="#__codelineno-40-4"></a><span class="c1"># ANCHORED — additionally proves these rows ARE the segment folded from that ledger</span>
+<a id="__codelineno-40-5" name="__codelineno-40-5" href="#__codelineno-40-5"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./segment.zip<span class="w"> </span>--expected-digest<span class="w"> </span>&lt;FoldSegmentDigest<span class="w"> </span>from<span class="w"> </span>the<span class="w"> </span>tombstone&gt;
+<a id="__codelineno-40-6" name="__codelineno-40-6" href="#__codelineno-40-6"></a>
+<a id="__codelineno-40-7" name="__codelineno-40-7" href="#__codelineno-40-7"></a><span class="c1"># machine-readable</span>
+<a id="__codelineno-40-8" name="__codelineno-40-8" href="#__codelineno-40-8"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./unpacked-dir<span class="w"> </span>--json
 </code></pre></div>
 <p><code>--path</code> takes either the <code>.zip</code> container or a <strong>directory</strong> holding the two entries.</p>
 <p>The rule fires only on a <strong>statement that writes</strong> <code>dbo.Permissions</code> or <code>dbo.RolePermissions</code> while
@@ -5468,14 +5838,14 @@ live database and survive only as an archive (<a href="../fundamentals/agent-aud
 closed component that produced it, the assurance would collapse to <em>"trust the vendor"</em>, and a system's own
 clean report about itself is not audit evidence. So the verifier lives in <strong><code>Asdamir.Core</code> (open core, LGPL)</strong>
 and this command is its front end.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="c1"># UNANCHORED — proves the archive has not been altered; proves nothing about where it came from</span>
-<a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./segment.zip
-<a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a>
-<a id="__codelineno-34-4" name="__codelineno-34-4" href="#__codelineno-34-4"></a><span class="c1"># ANCHORED — additionally proves these rows ARE the segment folded from that ledger</span>
-<a id="__codelineno-34-5" name="__codelineno-34-5" href="#__codelineno-34-5"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./segment.zip<span class="w"> </span>--expected-digest<span class="w"> </span>&lt;FoldSegmentDigest<span class="w"> </span>from<span class="w"> </span>the<span class="w"> </span>tombstone&gt;
-<a id="__codelineno-34-6" name="__codelineno-34-6" href="#__codelineno-34-6"></a>
-<a id="__codelineno-34-7" name="__codelineno-34-7" href="#__codelineno-34-7"></a><span class="c1"># machine-readable</span>
-<a id="__codelineno-34-8" name="__codelineno-34-8" href="#__codelineno-34-8"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./unpacked-dir<span class="w"> </span>--json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a><span class="c1"># UNANCHORED — proves the archive has not been altered; proves nothing about where it came from</span>
+<a id="__codelineno-41-2" name="__codelineno-41-2" href="#__codelineno-41-2"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./segment.zip
+<a id="__codelineno-41-3" name="__codelineno-41-3" href="#__codelineno-41-3"></a>
+<a id="__codelineno-41-4" name="__codelineno-41-4" href="#__codelineno-41-4"></a><span class="c1"># ANCHORED — additionally proves these rows ARE the segment folded from that ledger</span>
+<a id="__codelineno-41-5" name="__codelineno-41-5" href="#__codelineno-41-5"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./segment.zip<span class="w"> </span>--expected-digest<span class="w"> </span>&lt;FoldSegmentDigest<span class="w"> </span>from<span class="w"> </span>the<span class="w"> </span>tombstone&gt;
+<a id="__codelineno-41-6" name="__codelineno-41-6" href="#__codelineno-41-6"></a>
+<a id="__codelineno-41-7" name="__codelineno-41-7" href="#__codelineno-41-7"></a><span class="c1"># machine-readable</span>
+<a id="__codelineno-41-8" name="__codelineno-41-8" href="#__codelineno-41-8"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./unpacked-dir<span class="w"> </span>--json
 </code></pre></div>
 <p><code>--path</code> takes either the <code>.zip</code> container or a <strong>directory</strong> holding the two entries.</p>
 <h3 id="the-two-claims-never-blurred-read-this-before-quoting-a-result">The two claims, never blurred — read this before quoting a result<a class="headerlink" href="#the-two-claims-never-blurred-read-this-before-quoting-a-result" title="Permanent link">&para;</a></h3>
@@ -5585,7 +5955,7 @@ and <a href="../fundamentals/agent-audit-canonicalization-v1/">Canonicalization 
 <a href="../fundamentals/agent-audit-golden-vectors-v1.json">golden vectors</a> let you check your own implementation before
 pointing it at real data. That it is <em>optional</em> is the point.</p>
 <h2 id="audit-verify-signatures-check-agent-signatures-in-a-live-ledger"><code>audit verify-signatures</code> — check agent signatures in a live ledger<a class="headerlink" href="#audit-verify-signatures-check-agent-signatures-in-a-live-ledger" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-signatures<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;AsdamirVault connstr&gt;&quot;</span><span class="w"> </span><span class="o">[</span>--app-code<span class="w"> </span>&lt;Code&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--tenant<span class="w"> </span>&lt;id&gt;<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-42-1" name="__codelineno-42-1" href="#__codelineno-42-1"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-signatures<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;AsdamirVault connstr&gt;&quot;</span><span class="w"> </span><span class="o">[</span>--app-code<span class="w"> </span>&lt;Code&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--tenant<span class="w"> </span>&lt;id&gt;<span class="o">]</span>
 </code></pre></div>
 <p>On an Oracle vault add <code>--vault-provider oracle</code> (Tools 2.47.0); the connection string is then an Oracle one,
 from <code>--connection</code> or <code>ASDAMIR_VAULT_CONNECTION</code>.</p>
@@ -5614,12 +5984,12 @@ seed file but was <strong>never applied</strong> to the running database (someon
 correct in the repo, yet the raw key still renders live. <code>localization verify</code> closes that gap: it collects
 the <code>(key, culture)</code> pairs the tree's SQL seeds <strong>define</strong> (same parser as <code>audit localization</code>), queries the
 live <code>dbo.LocalizationResource</code> for the app, and <strong>diffs</strong> the two.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="c1"># Resolve the AppId from the app&#39;s Code:</span>
-<a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a>asdamir<span class="w"> </span>localization<span class="w"> </span>verify<span class="w"> </span>--path<span class="w"> </span>.<span class="w"> </span>--server<span class="w"> </span>localhost<span class="w"> </span>--database<span class="w"> </span>MyAppDb<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a><span class="w">  </span>--user<span class="w"> </span>&lt;login&gt;<span class="w"> </span>--password<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span>--app-code<span class="w"> </span>MyApp
-<a id="__codelineno-36-4" name="__codelineno-36-4" href="#__codelineno-36-4"></a>
-<a id="__codelineno-36-5" name="__codelineno-36-5" href="#__codelineno-36-5"></a><span class="c1"># …or pass the AppId directly, and a full connection string:</span>
-<a id="__codelineno-36-6" name="__codelineno-36-6" href="#__codelineno-36-6"></a>asdamir<span class="w"> </span>localization<span class="w"> </span>verify<span class="w"> </span>--path<span class="w"> </span>.<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;connstr&gt;&quot;</span><span class="w"> </span>--app-id<span class="w"> </span>&lt;guid&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-43-1" name="__codelineno-43-1" href="#__codelineno-43-1"></a><span class="c1"># Resolve the AppId from the app&#39;s Code:</span>
+<a id="__codelineno-43-2" name="__codelineno-43-2" href="#__codelineno-43-2"></a>asdamir<span class="w"> </span>localization<span class="w"> </span>verify<span class="w"> </span>--path<span class="w"> </span>.<span class="w"> </span>--server<span class="w"> </span>localhost<span class="w"> </span>--database<span class="w"> </span>MyAppDb<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-43-3" name="__codelineno-43-3" href="#__codelineno-43-3"></a><span class="w">  </span>--user<span class="w"> </span>&lt;login&gt;<span class="w"> </span>--password<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span>--app-code<span class="w"> </span>MyApp
+<a id="__codelineno-43-4" name="__codelineno-43-4" href="#__codelineno-43-4"></a>
+<a id="__codelineno-43-5" name="__codelineno-43-5" href="#__codelineno-43-5"></a><span class="c1"># …or pass the AppId directly, and a full connection string:</span>
+<a id="__codelineno-43-6" name="__codelineno-43-6" href="#__codelineno-43-6"></a>asdamir<span class="w"> </span>localization<span class="w"> </span>verify<span class="w"> </span>--path<span class="w"> </span>.<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;connstr&gt;&quot;</span><span class="w"> </span>--app-id<span class="w"> </span>&lt;guid&gt;
 </code></pre></div>
 <p>Options: <code>--path/-p</code> (where the seed files are), the connection flags copied from <code>db apply</code>
 (<code>--connection/-c</code>, <code>--server/-S</code>, <code>--database/-d</code>, <code>--user/-U</code>, <code>--password/-P</code>), one of <code>--app-code</code> /
@@ -5651,16 +6021,16 @@ retried on the next run.</p>
   '&lt;server&gt;' — connection from &lt;source&gt;</code> (the command line, the Gateway user-secret <strong>with the project path
   it was read from</strong>, or the environment variable) and the migrations directory.</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a><span class="c1"># Preferred — no SQL password on the command line: set the Gateway user-secret once, then apply.</span>
-<a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a><span class="c1"># db apply resolves ConnectionStrings:Default from the Gateway user-secret (see &quot;Connection resolution&quot; below).</span>
-<a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--create-database<span class="w"> </span>--migrations<span class="w"> </span>db/migrations
-<a id="__codelineno-37-4" name="__codelineno-37-4" href="#__codelineno-37-4"></a>
-<a id="__codelineno-37-5" name="__codelineno-37-5" href="#__codelineno-37-5"></a><span class="c1"># Or pass connection details explicitly (SQL auth):</span>
-<a id="__codelineno-37-6" name="__codelineno-37-6" href="#__codelineno-37-6"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--server<span class="w"> </span>localhost<span class="w"> </span>--database<span class="w"> </span>MyAppDb<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-37-7" name="__codelineno-37-7" href="#__codelineno-37-7"></a><span class="w">  </span>--user<span class="w"> </span>&lt;login&gt;<span class="w"> </span>--password<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span>--create-database<span class="w"> </span>--migrations<span class="w"> </span>db/migrations
-<a id="__codelineno-37-8" name="__codelineno-37-8" href="#__codelineno-37-8"></a>
-<a id="__codelineno-37-9" name="__codelineno-37-9" href="#__codelineno-37-9"></a><span class="c1"># Or a full connection string (e.g. from a secret); on Windows you may omit --user for integrated auth:</span>
-<a id="__codelineno-37-10" name="__codelineno-37-10" href="#__codelineno-37-10"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;connstr&gt;&quot;</span><span class="w"> </span>--migrations<span class="w"> </span>db/migrations
+<div class="highlight"><pre><span></span><code><a id="__codelineno-44-1" name="__codelineno-44-1" href="#__codelineno-44-1"></a><span class="c1"># Preferred — no SQL password on the command line: set the Gateway user-secret once, then apply.</span>
+<a id="__codelineno-44-2" name="__codelineno-44-2" href="#__codelineno-44-2"></a><span class="c1"># db apply resolves ConnectionStrings:Default from the Gateway user-secret (see &quot;Connection resolution&quot; below).</span>
+<a id="__codelineno-44-3" name="__codelineno-44-3" href="#__codelineno-44-3"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--create-database<span class="w"> </span>--migrations<span class="w"> </span>db/migrations
+<a id="__codelineno-44-4" name="__codelineno-44-4" href="#__codelineno-44-4"></a>
+<a id="__codelineno-44-5" name="__codelineno-44-5" href="#__codelineno-44-5"></a><span class="c1"># Or pass connection details explicitly (SQL auth):</span>
+<a id="__codelineno-44-6" name="__codelineno-44-6" href="#__codelineno-44-6"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--server<span class="w"> </span>localhost<span class="w"> </span>--database<span class="w"> </span>MyAppDb<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-44-7" name="__codelineno-44-7" href="#__codelineno-44-7"></a><span class="w">  </span>--user<span class="w"> </span>&lt;login&gt;<span class="w"> </span>--password<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span>--create-database<span class="w"> </span>--migrations<span class="w"> </span>db/migrations
+<a id="__codelineno-44-8" name="__codelineno-44-8" href="#__codelineno-44-8"></a>
+<a id="__codelineno-44-9" name="__codelineno-44-9" href="#__codelineno-44-9"></a><span class="c1"># Or a full connection string (e.g. from a secret); on Windows you may omit --user for integrated auth:</span>
+<a id="__codelineno-44-10" name="__codelineno-44-10" href="#__codelineno-44-10"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;connstr&gt;&quot;</span><span class="w"> </span>--migrations<span class="w"> </span>db/migrations
 </code></pre></div>
 <p>Options: <code>--connection/-c</code> (full string, wins over the parts), <code>--server/-S</code>, <code>--database/-d</code>,
 <code>--user/-U</code> + <code>--password/-P</code> (SQL auth — omit for Windows integrated), <code>--migrations/-m</code>,
@@ -5674,7 +6044,7 @@ under the bare file name counts as this app's when the content is the same. When
 script is <strong>not</strong> applied and the run says <code>NOT APPLIED</code>. If this app never had it, apply it with <code>--file &lt;name&gt;</code>.</p>
 <h3 id="db-apply-one-script-file"><code>db apply</code>: one script (<code>--file</code>)<a class="headerlink" href="#db-apply-one-script-file" title="Permanent link">&para;</a></h3>
 <p><code>--file &lt;name&gt;</code> applies one script of the directory and leaves the others alone — not run, not journaled:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--migrations<span class="w"> </span>db/admin-onboarding<span class="w"> </span>--file<span class="w"> </span>seed_app_texts.sql
+<div class="highlight"><pre><span></span><code><a id="__codelineno-45-1" name="__codelineno-45-1" href="#__codelineno-45-1"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--migrations<span class="w"> </span>db/admin-onboarding<span class="w"> </span>--file<span class="w"> </span>seed_app_texts.sql
 </code></pre></div>
 <p>It is for <code>db/admin-onboarding</code> of an app that is registered already. The runner knows only the scripts in the
 database's journal, so a registration script that was run another way (<code>sqlcmd</code>, SSMS) is new to it, and applying the
@@ -5687,8 +6057,8 @@ folder. Both providers. For an app's own <code>db/migrations</code> run the fold
 commercial app's registration script (<a href="#asdamir-new-app-an-asdamirvault-on-oracle-vault-provider"><code>--vault-provider oracle</code></a>,
 Tools 2.40.0), the scripts of generated apps are SQL Server scripts today — an Oracle schema of your own is
 built from scripts you write.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ConnectionStrings__Default</span><span class="o">=</span><span class="s1">&#39;User Id=&lt;user&gt;;Password=&lt;pwd&gt;;Data Source=//&lt;host&gt;:1521/&lt;service&gt;&#39;</span>
-<a id="__codelineno-39-2" name="__codelineno-39-2" href="#__codelineno-39-2"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--provider<span class="w"> </span>oracle<span class="w"> </span>--migrations<span class="w"> </span>db/migrations/Oracle
+<div class="highlight"><pre><span></span><code><a id="__codelineno-46-1" name="__codelineno-46-1" href="#__codelineno-46-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ConnectionStrings__Default</span><span class="o">=</span><span class="s1">&#39;User Id=&lt;user&gt;;Password=&lt;pwd&gt;;Data Source=//&lt;host&gt;:1521/&lt;service&gt;&#39;</span>
+<a id="__codelineno-46-2" name="__codelineno-46-2" href="#__codelineno-46-2"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--provider<span class="w"> </span>oracle<span class="w"> </span>--migrations<span class="w"> </span>db/migrations/Oracle
 </code></pre></div>
 <ul>
 <li><strong>Connection:</strong> a full <code>--connection</code>, or the fallbacks described below. <code>--server</code>, <code>--database</code>, <code>--user</code>,
@@ -5736,8 +6106,8 @@ string and apply the migrations to that app's database. With no <code>.sln</code
 the folder itself is examined; an app with more than one <code>*.Gateway.csproj</code> resolves to nothing (pass explicit
 flags) rather than to "the first one found".</p>
 <p><strong>So a command with no password in it is possible for any database</strong>, the control plane's included:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ConnectionStrings__Default</span><span class="o">=</span><span class="s2">&quot;&lt;connection string, read from a secret store&gt;&quot;</span>
-<a id="__codelineno-40-2" name="__codelineno-40-2" href="#__codelineno-40-2"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--migrations<span class="w"> </span>&lt;migrations<span class="w"> </span>folder&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-47-1" name="__codelineno-47-1" href="#__codelineno-47-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ConnectionStrings__Default</span><span class="o">=</span><span class="s2">&quot;&lt;connection string, read from a secret store&gt;&quot;</span>
+<a id="__codelineno-47-2" name="__codelineno-47-2" href="#__codelineno-47-2"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--migrations<span class="w"> </span>&lt;migrations<span class="w"> </span>folder&gt;
 </code></pre></div>
 <p>The <code>Target:</code> line printed before anything is applied names the database and says the connection came from
 the environment. The "Provide --database …" error names this variable since Tools 2.9.1.</p>
@@ -5765,7 +6135,7 @@ exists (by the entity's name + plural — no broad globbing, scoped by name and 
 <li><strong>App DB</strong> (only with a connection): <code>DROP TABLE dbo.&lt;Plural&gt;</code> + its five generated CRUD procedures
   (<code>&lt;Plural&gt;_GetById|_List|_Insert|_Update|_Delete</code>) — <strong>only when this entity created that table</strong> (see
   below) — and the matching <code>dbo.__SchemaMigrations</code> journal rows, in one transaction.</li>
-<li><strong>AsdamirVault</strong> (only with <code>--vault-connection</code>): the <code>&lt;plural&gt;.view</code> permission, its menu row(s), role
+<li><strong>AsdamirVault</strong> (only with <code>--vault-connection</code>): the <code>&lt;plural&gt;.view</code> and <code>&lt;plural&gt;.manage</code> permissions, their menu row(s), role
   grants, and user-menu permissions — AppId-scoped (the confirmation screen's counts too), in FK order, in
   one transaction. An app code that is not registered in that vault is reported as such.</li>
 </ul>
@@ -5777,10 +6147,10 @@ the table is <strong>not</strong> framework-owned, <strong>and</strong> there is
 confirmation says why, and the <code>DROP TABLE</code> to run by hand (if it really is yours) is printed. A
 framework-owned table is kept whatever evidence exists — for such a name the entity's <code>CREATE TABLE</code> was
 skipped by its <code>IF OBJECT_ID</code> guard, so the table that exists is the framework's.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a>asdamir<span class="w"> </span>rollback<span class="w"> </span>Supplier<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-41-2" name="__codelineno-41-2" href="#__codelineno-41-2"></a><span class="w">  </span>--output<span class="w"> </span>.<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-41-3" name="__codelineno-41-3" href="#__codelineno-41-3"></a><span class="w">  </span>-S<span class="w"> </span>localhost<span class="w"> </span>-d<span class="w"> </span>AppDb<span class="w"> </span>-U<span class="w"> </span>sa<span class="w"> </span>-P<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-41-4" name="__codelineno-41-4" href="#__codelineno-41-4"></a><span class="w">  </span>--vault-connection<span class="w"> </span><span class="s2">&quot;Server=localhost;Database=AsdamirVault;User Id=sa;Password=&lt;pwd&gt;;TrustServerCertificate=True&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-48-1" name="__codelineno-48-1" href="#__codelineno-48-1"></a>asdamir<span class="w"> </span>rollback<span class="w"> </span>Supplier<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-48-2" name="__codelineno-48-2" href="#__codelineno-48-2"></a><span class="w">  </span>--output<span class="w"> </span>.<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-48-3" name="__codelineno-48-3" href="#__codelineno-48-3"></a><span class="w">  </span>-S<span class="w"> </span>localhost<span class="w"> </span>-d<span class="w"> </span>AppDb<span class="w"> </span>-U<span class="w"> </span>sa<span class="w"> </span>-P<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-48-4" name="__codelineno-48-4" href="#__codelineno-48-4"></a><span class="w">  </span>--vault-connection<span class="w"> </span><span class="s2">&quot;Server=localhost;Database=AsdamirVault;User Id=sa;Password=&lt;pwd&gt;;TrustServerCertificate=True&quot;</span>
 </code></pre></div>
 <p>Options: <code>&lt;Name&gt;</code>, <code>--output</code>/<code>-o</code> (app root), <code>--gateway-dir</code>/<code>--server-dir</code> (overrides),
 <code>--connection</code>/<code>-c</code> or <code>--server</code>/<code>-S</code>+<code>--database</code>/<code>-d</code>+<code>--user</code>/<code>-U</code>+<code>--password</code>/<code>-P</code> (app DB),
@@ -5803,7 +6173,7 @@ skipped by its <code>IF OBJECT_ID</code> guard, so the table that exists is the 
 <p><strong>Free-mode apps:</strong> <code>rollback</code> detects free mode and tears the feature down <strong>symmetrically over the app
 connection</strong> (there is no control plane). It removes the code — <strong>including</strong> the
 <code>V*__freemode_{menu,localize}_&lt;plural&gt;.sql</code> seed migrations — drops the app-DB table + its create/seed
-journal rows, and, with a connection, also removes the free-mode <strong>menu, permission, role grant,
+journal rows, and, with a connection, also removes the free-mode <strong>menu, both permissions, role grants,
 localization keys</strong> and the freemode seed-journal rows from the app's <strong>own</strong> database (single-tenant, in
 FK order, one transaction). <code>--vault-connection</code> is not used in free mode (there is no AsdamirVault).</p>
 </blockquote>
@@ -5830,10 +6200,10 @@ before touching anything. Works in <strong>both</strong> modes (detected from th
   hidden entirely in free-mode teardown — <strong>and</strong> when the mode can't be determined (the app directory is already
   gone), unless you pass <code>--vault-connection</code> explicitly (then it's shown + acted on, in any mode).</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-42-1" name="__codelineno-42-1" href="#__codelineno-42-1"></a>asdamir<span class="w"> </span>rollback<span class="w"> </span>app<span class="w"> </span>CustomerOrders<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-42-2" name="__codelineno-42-2" href="#__codelineno-42-2"></a><span class="w">  </span>--output<span class="w"> </span>~/src/asdamirgenerated<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-42-3" name="__codelineno-42-3" href="#__codelineno-42-3"></a><span class="w">  </span>-S<span class="w"> </span>localhost<span class="w"> </span>-U<span class="w"> </span>sa<span class="w"> </span>-P<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-42-4" name="__codelineno-42-4" href="#__codelineno-42-4"></a><span class="w">  </span>--vault-connection<span class="w"> </span><span class="s2">&quot;Server=localhost;Database=AsdamirVault;User Id=sa;Password=&lt;pwd&gt;;TrustServerCertificate=True&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-49-1" name="__codelineno-49-1" href="#__codelineno-49-1"></a>asdamir<span class="w"> </span>rollback<span class="w"> </span>app<span class="w"> </span>CustomerOrders<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-49-2" name="__codelineno-49-2" href="#__codelineno-49-2"></a><span class="w">  </span>--output<span class="w"> </span>~/src/asdamirgenerated<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-49-3" name="__codelineno-49-3" href="#__codelineno-49-3"></a><span class="w">  </span>-S<span class="w"> </span>localhost<span class="w"> </span>-U<span class="w"> </span>sa<span class="w"> </span>-P<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-49-4" name="__codelineno-49-4" href="#__codelineno-49-4"></a><span class="w">  </span>--vault-connection<span class="w"> </span><span class="s2">&quot;Server=localhost;Database=AsdamirVault;User Id=sa;Password=&lt;pwd&gt;;TrustServerCertificate=True&quot;</span>
 </code></pre></div>
 <p>Options: <code>&lt;Name&gt;</code>, <code>--output</code>/<code>-o</code> (the app's parent dir OR the app dir itself), <code>--connection</code>/<code>-c</code> or
 <code>--server</code>/<code>-S</code>+<code>--database</code>/<code>-d</code>+<code>--user</code>/<code>-U</code>+<code>--password</code>/<code>-P</code> (app DB), <code>--vault-connection</code> (commercial),
@@ -5855,7 +6225,7 @@ before touching anything. Works in <strong>both</strong> modes (detected from th
   <code>app</code> is shadowed by <code>rollback app</code>).</li>
 </ul>
 <h2 id="app-remove-administration"><code>app remove-administration</code><a class="headerlink" href="#app-remove-administration" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-43-1" name="__codelineno-43-1" href="#__codelineno-43-1"></a>asdamir<span class="w"> </span>app<span class="w"> </span>remove-administration<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>&lt;app<span class="w"> </span>folder&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--app-code<span class="w"> </span>&lt;code&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--vault-provider<span class="w"> </span>sqlserver<span class="p">|</span>oracle<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-50-1" name="__codelineno-50-1" href="#__codelineno-50-1"></a>asdamir<span class="w"> </span>app<span class="w"> </span>remove-administration<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>&lt;app<span class="w"> </span>folder&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--app-code<span class="w"> </span>&lt;code&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--vault-provider<span class="w"> </span>sqlserver<span class="p">|</span>oracle<span class="o">]</span>
 </code></pre></div>
 <p>For a normal app that still has the Users and Roles pages of Tools 2.55.0 to 2.57.0 (new ones do not). It writes
 <code>db/admin-onboarding/remove_administration_&lt;app&gt;.sql</code> for the app's vault product and lists the files to delete and the
@@ -5873,22 +6243,22 @@ a permission of the app's own is left, and said so; so is a separation rule that
 <p>Registers a managed app into a company's AppManagement database — an <code>Apps</code> row, <strong>not</strong> a new
 database — by calling the running AdminConsole.Api (<code>POST /api/admin/apps</code>). Auth and at-rest
 secret encryption are delegated to the API, so the CLI stays credential- and crypto-free.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-44-1" name="__codelineno-44-1" href="#__codelineno-44-1"></a>asdamir<span class="w"> </span>app<span class="w"> </span>register<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-44-2" name="__codelineno-44-2" href="#__codelineno-44-2"></a><span class="w">  </span>--api<span class="w"> </span>https://admin-api.example.com/<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-44-3" name="__codelineno-44-3" href="#__codelineno-44-3"></a><span class="w">  </span>--token<span class="w"> </span>&lt;SuperAdmin<span class="w"> </span>JWT<span class="w"> </span>from<span class="w"> </span>an<span class="w"> </span>authenticated<span class="w"> </span>console<span class="w"> </span>session&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-44-4" name="__codelineno-44-4" href="#__codelineno-44-4"></a><span class="w">  </span>--code<span class="w"> </span>acme.portal<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-44-5" name="__codelineno-44-5" href="#__codelineno-44-5"></a><span class="w">  </span>--display-name<span class="w"> </span><span class="s2">&quot;Acme Portal&quot;</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-44-6" name="__codelineno-44-6" href="#__codelineno-44-6"></a><span class="w">  </span>--gateway-url<span class="w"> </span>https://gw.acme.example.com/<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-44-7" name="__codelineno-44-7" href="#__codelineno-44-7"></a><span class="w">  </span>--client-secret<span class="w"> </span>&lt;client_credentials<span class="w"> </span>secret&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-44-8" name="__codelineno-44-8" href="#__codelineno-44-8"></a><span class="w">  </span><span class="o">[</span>--environment<span class="w"> </span>Production<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-51-1" name="__codelineno-51-1" href="#__codelineno-51-1"></a>asdamir<span class="w"> </span>app<span class="w"> </span>register<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-51-2" name="__codelineno-51-2" href="#__codelineno-51-2"></a><span class="w">  </span>--api<span class="w"> </span>https://admin-api.example.com/<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-51-3" name="__codelineno-51-3" href="#__codelineno-51-3"></a><span class="w">  </span>--token<span class="w"> </span>&lt;SuperAdmin<span class="w"> </span>JWT<span class="w"> </span>from<span class="w"> </span>an<span class="w"> </span>authenticated<span class="w"> </span>console<span class="w"> </span>session&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-51-4" name="__codelineno-51-4" href="#__codelineno-51-4"></a><span class="w">  </span>--code<span class="w"> </span>acme.portal<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-51-5" name="__codelineno-51-5" href="#__codelineno-51-5"></a><span class="w">  </span>--display-name<span class="w"> </span><span class="s2">&quot;Acme Portal&quot;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-51-6" name="__codelineno-51-6" href="#__codelineno-51-6"></a><span class="w">  </span>--gateway-url<span class="w"> </span>https://gw.acme.example.com/<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-51-7" name="__codelineno-51-7" href="#__codelineno-51-7"></a><span class="w">  </span>--client-secret<span class="w"> </span>&lt;client_credentials<span class="w"> </span>secret&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-51-8" name="__codelineno-51-8" href="#__codelineno-51-8"></a><span class="w">  </span><span class="o">[</span>--environment<span class="w"> </span>Production<span class="o">]</span>
 </code></pre></div>
 <p>Exit codes: <code>0</code> ok · <code>1</code> API/HTTP error (401/403/unreachable/non-2xx) · <code>64</code> usage (see <a href="#exit-codes-normative-and-the-same-model-for-every-command">Exit codes — NORMATIVE</a>). The
 company is taken from the token's <code>company</code> claim. See the AppManagement console's multi-company (firma) operation.</p>
 <h2 id="app-doctor-what-an-older-app-is-missing"><code>app doctor</code> — what an older app is missing<a class="headerlink" href="#app-doctor-what-an-older-app-is-missing" title="Permanent link">&para;</a></h2>
 <p>A fix made in a template reaches only the apps generated afterwards. <code>app doctor</code> tells an app generated by
 an earlier tool what it lacks compared with what this tool generates today:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-45-1" name="__codelineno-45-1" href="#__codelineno-45-1"></a>asdamir<span class="w"> </span>app<span class="w"> </span>doctor<span class="w">                      </span><span class="c1"># in the app&#39;s root (the folder holding src/ and the .sln)</span>
-<a id="__codelineno-45-2" name="__codelineno-45-2" href="#__codelineno-45-2"></a>asdamir<span class="w"> </span>app<span class="w"> </span>doctor<span class="w"> </span>--path<span class="w"> </span>../Orders<span class="w">     </span><span class="c1"># or point at it</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-52-1" name="__codelineno-52-1" href="#__codelineno-52-1"></a>asdamir<span class="w"> </span>app<span class="w"> </span>doctor<span class="w">                      </span><span class="c1"># in the app&#39;s root (the folder holding src/ and the .sln)</span>
+<a id="__codelineno-52-2" name="__codelineno-52-2" href="#__codelineno-52-2"></a>asdamir<span class="w"> </span>app<span class="w"> </span>doctor<span class="w"> </span>--path<span class="w"> </span>../Orders<span class="w">     </span><span class="c1"># or point at it</span>
 </code></pre></div>
 <p>It is <strong>read-only</strong>. It generates a reference app with the same name, mode and options into a temporary
 folder — through the very code path of <code>new app</code>, so there is no hand-kept list of "known fixes": what the
@@ -5947,7 +6317,7 @@ that merely <em>differs</em> does not fail unless you pass <code>--strict</code>
 is neglect or a decision.</p>
 <p><strong>Accepting a finding on purpose.</strong> Copy its line from the report into <code>.asdamir/doctor-accepted.txt</code>,
 followed by <code>#</code> and the reason:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-46-1" name="__codelineno-46-1" href="#__codelineno-46-1"></a>src/Orders.Gateway/Controllers/BackgroundRunsController.cs :: the current tool generates this file; the app does not have it # jobs are started through our own api/shipments endpoint
+<div class="highlight"><pre><span></span><code><a id="__codelineno-53-1" name="__codelineno-53-1" href="#__codelineno-53-1"></a>src/Orders.Gateway/Controllers/BackgroundRunsController.cs :: the current tool generates this file; the app does not have it # jobs are started through our own api/shipments endpoint
 </code></pre></div>
 <p>An accepted finding is listed and not counted. A line with no reason is ignored, and a line that no longer
 matches any finding <strong>fails</strong> — the list can only stay as long as what it excuses.</p>
@@ -6034,6 +6404,12 @@ for interactive use.</p>
 better, in <code>ASDAMIR_VAULT_CONNECTION</code> (<code>User Id=…;Password=…;Data Source=//host:1521/service</code>); <code>--server</code>,
 <code>--database</code>, <code>--user</code> and <code>--password</code> describe a SQL Server and are refused (exit <code>64</code>). Everything else —
 the keys, the dry-run, <code>--apply</code>, the single transaction, the exit codes, what is printed — is the same.</p>
+<p><strong>On a free-mode app's own database (Tools 2.59.0):</strong> the same three commands, on SQL Server and on Oracle. Such an app
+has no AsdamirVault: its secret settings (<code>AppConfigurations</code>) and its people's authenticator keys (<code>UserSecondSteps</code>) are
+in its own database, encrypted under its Gateway's <code>Security:EncryptionKey</code>. Give that database's connection string in
+<code>ASDAMIR_VAULT_CONNECTION</code> (or <code>--connection</code>); the command says "This is a free-mode app's own database" and leaves out the
+tables such an app does not have. (Before, <code>rotate-key</code> and <code>upgrade-legacy</code> ended with an "invalid object" error there.) A
+database that is neither — no <code>Apps</code>, and no <code>AppConfigurations</code> with <code>Users</code> — is refused with exit <code>1</code> instead of "0 values".</p>
 <h3 id="secrets-rotate-key"><code>secrets rotate-key</code><a class="headerlink" href="#secrets-rotate-key" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>A value in the legacy v1 form is carried to the new key</strong> (and written as v2), and the console's own
@@ -6046,13 +6422,14 @@ codes are digests and have to be made anew) — so you can rotate <code>Security
 <strong>Dry-run by default</strong> (decrypt + re-encrypt + verify, no writes); <code>--apply</code> commits in a single
 transaction. Idempotent (rows already on the new key are skipped). If any value opens under neither key it
 refuses and rolls back, <strong>naming every such row</strong> (before Tools 2.32.0 it stopped at the first). Such a value
-was written under some other key: replace it (an app's client secret: rotate it in the console), then run
-again.</li>
+was written under some other key: replace it (an app's client secret: rotate it in the console; in a free-mode app a setting is
+entered again on the Settings page and a person's second step is reset on the Users page), then run again. A setting is named by
+its key and an authenticator key by its user's id, beside the row's id (Tools 2.59.0).</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-47-1" name="__codelineno-47-1" href="#__codelineno-47-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_OLD_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;current key&gt;&#39;</span>
-<a id="__codelineno-47-2" name="__codelineno-47-2" href="#__codelineno-47-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_NEW_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;new 32+ char key&gt;&#39;</span>
-<a id="__codelineno-47-3" name="__codelineno-47-3" href="#__codelineno-47-3"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>rotate-key<span class="w"> </span>--server<span class="w"> </span>&lt;sql&gt;<span class="w"> </span>--database<span class="w"> </span>AsdamirVault<span class="w"> </span>--user<span class="w"> </span>&lt;login&gt;<span class="w"> </span>--password<span class="w"> </span>&lt;pwd&gt;<span class="w">          </span><span class="c1"># dry-run</span>
-<a id="__codelineno-47-4" name="__codelineno-47-4" href="#__codelineno-47-4"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>rotate-key<span class="w"> </span>--server<span class="w"> </span>&lt;sql&gt;<span class="w"> </span>--database<span class="w"> </span>AsdamirVault<span class="w"> </span>--user<span class="w"> </span>&lt;login&gt;<span class="w"> </span>--password<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span>--apply<span class="w">  </span><span class="c1"># commit</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-54-1" name="__codelineno-54-1" href="#__codelineno-54-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_OLD_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;current key&gt;&#39;</span>
+<a id="__codelineno-54-2" name="__codelineno-54-2" href="#__codelineno-54-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_NEW_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;new 32+ char key&gt;&#39;</span>
+<a id="__codelineno-54-3" name="__codelineno-54-3" href="#__codelineno-54-3"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>rotate-key<span class="w"> </span>--server<span class="w"> </span>&lt;sql&gt;<span class="w"> </span>--database<span class="w"> </span>AsdamirVault<span class="w"> </span>--user<span class="w"> </span>&lt;login&gt;<span class="w"> </span>--password<span class="w"> </span>&lt;pwd&gt;<span class="w">          </span><span class="c1"># dry-run</span>
+<a id="__codelineno-54-4" name="__codelineno-54-4" href="#__codelineno-54-4"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>rotate-key<span class="w"> </span>--server<span class="w"> </span>&lt;sql&gt;<span class="w"> </span>--database<span class="w"> </span>AsdamirVault<span class="w"> </span>--user<span class="w"> </span>&lt;login&gt;<span class="w"> </span>--password<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span>--apply<span class="w">  </span><span class="c1"># commit</span>
 </code></pre></div>
 <p>Connection flags match <code>db apply</code> (<code>--connection</code> / <code>--server</code>+<code>--database</code>+<code>--user</code>+<code>--password</code>; omit
 <code>--user</code> for Windows integrated auth). Keys/salts: <code>--old-key</code>/<code>--new-key</code> (+ <code>--old-salt</code>/<code>--new-salt</code>)
@@ -6075,9 +6452,9 @@ it too since Core 2.12.0; before, both ignored it, so leave the salt empty to us
 secrets saved before the console started encrypting on save, or written directly by a seed or a script.
 <strong>Dry-run by default</strong> — it lists the setting names it would change; <code>--apply</code> commits in one transaction.
 Values are never printed.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-48-1" name="__codelineno-48-1" href="#__codelineno-48-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;the deployment&#39;</span>s<span class="w"> </span>Security:EncryptionKey&gt;<span class="err">&#39;</span>
-<a id="__codelineno-48-2" name="__codelineno-48-2" href="#__codelineno-48-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt-plaintext<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;vault connection string&gt;&quot;</span><span class="w">           </span><span class="c1"># dry-run: names only</span>
-<a id="__codelineno-48-3" name="__codelineno-48-3" href="#__codelineno-48-3"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt-plaintext<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;vault connection string&gt;&quot;</span><span class="w"> </span>--apply<span class="w">   </span><span class="c1"># commit</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-55-1" name="__codelineno-55-1" href="#__codelineno-55-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;the deployment&#39;</span>s<span class="w"> </span>Security:EncryptionKey&gt;<span class="err">&#39;</span>
+<a id="__codelineno-55-2" name="__codelineno-55-2" href="#__codelineno-55-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt-plaintext<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;vault connection string&gt;&quot;</span><span class="w">           </span><span class="c1"># dry-run: names only</span>
+<a id="__codelineno-55-3" name="__codelineno-55-3" href="#__codelineno-55-3"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt-plaintext<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;vault connection string&gt;&quot;</span><span class="w"> </span>--apply<span class="w">   </span><span class="c1"># commit</span>
 </code></pre></div>
 <table>
 <thead>
@@ -6110,10 +6487,10 @@ a second run changes nothing. A non-secret setting is never touched.</p>
 <code>v2:</code> (AES-256-GCM) form existed — in <code>Apps.EncryptedClientSecret</code> and the secret <code>AppConfigurations</code> rows, and
 with <code>--apply</code> rewrites them as <code>v2:</code> in one transaction. <strong>Dry-run by default</strong>: it names the rows (an app's
 code, a setting's key), never a value.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-49-1" name="__codelineno-49-1" href="#__codelineno-49-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_VAULT_CONNECTION</span><span class="o">=</span><span class="s1">&#39;&lt;vault connection string&gt;&#39;</span>
-<a id="__codelineno-49-2" name="__codelineno-49-2" href="#__codelineno-49-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;the deployment&#39;</span>s<span class="w"> </span>Security:EncryptionKey&gt;<span class="err">&#39;</span>
-<a id="__codelineno-49-3" name="__codelineno-49-3" href="#__codelineno-49-3"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>upgrade-legacy<span class="w">            </span><span class="c1"># dry-run: names only</span>
-<a id="__codelineno-49-4" name="__codelineno-49-4" href="#__codelineno-49-4"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>upgrade-legacy<span class="w"> </span>--apply<span class="w">    </span><span class="c1"># rewrite as v2</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-56-1" name="__codelineno-56-1" href="#__codelineno-56-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_VAULT_CONNECTION</span><span class="o">=</span><span class="s1">&#39;&lt;vault connection string&gt;&#39;</span>
+<a id="__codelineno-56-2" name="__codelineno-56-2" href="#__codelineno-56-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;the deployment&#39;</span>s<span class="w"> </span>Security:EncryptionKey&gt;<span class="err">&#39;</span>
+<a id="__codelineno-56-3" name="__codelineno-56-3" href="#__codelineno-56-3"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>upgrade-legacy<span class="w">            </span><span class="c1"># dry-run: names only</span>
+<a id="__codelineno-56-4" name="__codelineno-56-4" href="#__codelineno-56-4"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>upgrade-legacy<span class="w"> </span>--apply<span class="w">    </span><span class="c1"># rewrite as v2</span>
 </code></pre></div>
 <table>
 <thead>
@@ -6147,8 +6524,8 @@ console's <code>(self-managed)</code> marker and ciphertext under another key ar
 <p>Encrypts a value with <code>Security:EncryptionKey</code> and prints the <code>v2:</code> ciphertext — to seed an encrypted
 <code>AppConfigurations</code> value or a <code>v2:</code> Companies connection string. (There is no <code>decrypt</code> — it never prints
 a stored secret back.)</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-50-1" name="__codelineno-50-1" href="#__codelineno-50-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;key&gt;&#39;</span>
-<a id="__codelineno-50-2" name="__codelineno-50-2" href="#__codelineno-50-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt<span class="w"> </span>--value<span class="w"> </span><span class="s1">&#39;the-plaintext&#39;</span><span class="w">     </span><span class="c1"># or: echo &#39;the-plaintext&#39; | asdamir secrets encrypt</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-57-1" name="__codelineno-57-1" href="#__codelineno-57-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;key&gt;&#39;</span>
+<a id="__codelineno-57-2" name="__codelineno-57-2" href="#__codelineno-57-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt<span class="w"> </span>--value<span class="w"> </span><span class="s1">&#39;the-plaintext&#39;</span><span class="w">     </span><span class="c1"># or: echo &#39;the-plaintext&#39; | asdamir secrets encrypt</span>
 </code></pre></div>
 <p><strong><code>--kdf sha256|sha512</code> (Tools 2.34.0) — on every <code>secrets</code> command that WRITES a value</strong> (<code>encrypt</code>,
 <code>encrypt-plaintext</code>, <code>rotate-key</code>, <code>upgrade-legacy</code>): which PBKDF2 key the value is encrypted under. Reading
@@ -6159,8 +6536,8 @@ accepts both. The default is <code>sha256</code> because the reader is a control
 <p>Generates an EC P-256 key pair for <code>ES256</code> token signing. The <strong>private</strong> key is the issuer's
 <code>Jwt:SigningKeyPem</code>; the <strong>public</strong> key is every validating host's <code>Jwt:PublicKeyPem</code>. See
 <a href="../fundamentals/authentication/#signing-keys-symmetric-or-asymmetric">Authentication → Signing keys</a>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-51-1" name="__codelineno-51-1" href="#__codelineno-51-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w"> </span>--out<span class="w"> </span>./keys<span class="w">   </span><span class="c1"># writes jwt-signing-key.pem (owner-only) + jwt-public-key.pem</span>
-<a id="__codelineno-51-2" name="__codelineno-51-2" href="#__codelineno-51-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w">                </span><span class="c1"># prints both PEMs instead</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-58-1" name="__codelineno-58-1" href="#__codelineno-58-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w"> </span>--out<span class="w"> </span>./keys<span class="w">   </span><span class="c1"># writes jwt-signing-key.pem (owner-only) + jwt-public-key.pem</span>
+<a id="__codelineno-58-2" name="__codelineno-58-2" href="#__codelineno-58-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w">                </span><span class="c1"># prints both PEMs instead</span>
 </code></pre></div>
 <p>With <code>--out</code>, existing key files are not overwritten unless <code>--force</code> is passed (replacing a signing key
 in use invalidates every token it signed). Exit codes: <code>0</code> written/printed · <code>1</code> generation or I/O failure ·
@@ -6171,19 +6548,19 @@ before AppManagement starts signing with a new <code>Jwt:SigningKeyPem</code>, i
 whether it already trusts that key. For each <strong>active</strong> row of <code>dbo.Apps</code> (the control plane's own row is
 skipped) it signs one short-lived token with the new key and sends <strong>one</strong> GET to the app's Gateway. Nothing
 is written — no database row, no configuration, no file.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-52-1" name="__codelineno-52-1" href="#__codelineno-52-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w"> </span>--out<span class="w"> </span>./keys<span class="w">                       </span><span class="c1"># step 1: the NEW pair</span>
-<a id="__codelineno-52-2" name="__codelineno-52-2" href="#__codelineno-52-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>check-gateways<span class="w"> </span>--key-file<span class="w"> </span>./keys/jwt-signing-key.pem<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-52-3" name="__codelineno-52-3" href="#__codelineno-52-3"></a><span class="w">  </span>--connection<span class="w"> </span><span class="s2">&quot;Server=&lt;sql&gt;;Database=AsdamirVault;User ID=&lt;login&gt;;Password=&lt;pwd&gt;;TrustServerCertificate=true&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-59-1" name="__codelineno-59-1" href="#__codelineno-59-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w"> </span>--out<span class="w"> </span>./keys<span class="w">                       </span><span class="c1"># step 1: the NEW pair</span>
+<a id="__codelineno-59-2" name="__codelineno-59-2" href="#__codelineno-59-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>check-gateways<span class="w"> </span>--key-file<span class="w"> </span>./keys/jwt-signing-key.pem<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-59-3" name="__codelineno-59-3" href="#__codelineno-59-3"></a><span class="w">  </span>--connection<span class="w"> </span><span class="s2">&quot;Server=&lt;sql&gt;;Database=AsdamirVault;User ID=&lt;login&gt;;Password=&lt;pwd&gt;;TrustServerCertificate=true&quot;</span>
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-53-1" name="__codelineno-53-1" href="#__codelineno-53-1"></a>Probing with the key in --key-file (kid H7Y7OZSAGxVo…) — iss &#39;asdamir-adminconsole-api&#39;, aud &#39;asdamir-adminconsole-clients&#39;, GET gateway/admin/audittrail?limit=1
-<a id="__codelineno-53-2" name="__codelineno-53-2" href="#__codelineno-53-2"></a>
-<a id="__codelineno-53-3" name="__codelineno-53-3" href="#__codelineno-53-3"></a>APP          GATEWAY URL                 RESULT        DETAIL
-<a id="__codelineno-53-4" name="__codelineno-53-4" href="#__codelineno-53-4"></a>Billing      https://billing.example/    ACCEPTED      403 after authentication (refused by authorization, as designed)
-<a id="__codelineno-53-5" name="__codelineno-53-5" href="#__codelineno-53-5"></a>Orders       https://orders.example/     REFUSED       401: The signature key was not found
-<a id="__codelineno-53-6" name="__codelineno-53-6" href="#__codelineno-53-6"></a>Reports      https://reports.example/    UNREACHABLE   connection failed: Connection refused (reports.example:443)
-<a id="__codelineno-53-7" name="__codelineno-53-7" href="#__codelineno-53-7"></a>Shop         https://shop.example/       INCONCLUSIVE  401 for a reason other than the key: The issuer &#39;x&#39; is invalid
-<a id="__codelineno-53-8" name="__codelineno-53-8" href="#__codelineno-53-8"></a>
-<a id="__codelineno-53-9" name="__codelineno-53-9" href="#__codelineno-53-9"></a>1 of 4 Gateway(s) trust the new key. Do NOT switch AppManagement yet.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-60-1" name="__codelineno-60-1" href="#__codelineno-60-1"></a>Probing with the key in --key-file (kid H7Y7OZSAGxVo…) — iss &#39;asdamir-adminconsole-api&#39;, aud &#39;asdamir-adminconsole-clients&#39;, GET gateway/admin/audittrail?limit=1
+<a id="__codelineno-60-2" name="__codelineno-60-2" href="#__codelineno-60-2"></a>
+<a id="__codelineno-60-3" name="__codelineno-60-3" href="#__codelineno-60-3"></a>APP          GATEWAY URL                 RESULT        DETAIL
+<a id="__codelineno-60-4" name="__codelineno-60-4" href="#__codelineno-60-4"></a>Billing      https://billing.example/    ACCEPTED      403 after authentication (refused by authorization, as designed)
+<a id="__codelineno-60-5" name="__codelineno-60-5" href="#__codelineno-60-5"></a>Orders       https://orders.example/     REFUSED       401: The signature key was not found
+<a id="__codelineno-60-6" name="__codelineno-60-6" href="#__codelineno-60-6"></a>Reports      https://reports.example/    UNREACHABLE   connection failed: Connection refused (reports.example:443)
+<a id="__codelineno-60-7" name="__codelineno-60-7" href="#__codelineno-60-7"></a>Shop         https://shop.example/       INCONCLUSIVE  401 for a reason other than the key: The issuer &#39;x&#39; is invalid
+<a id="__codelineno-60-8" name="__codelineno-60-8" href="#__codelineno-60-8"></a>
+<a id="__codelineno-60-9" name="__codelineno-60-9" href="#__codelineno-60-9"></a>1 of 4 Gateway(s) trust the new key. Do NOT switch AppManagement yet.
 </code></pre></div>
 <table>
 <thead>

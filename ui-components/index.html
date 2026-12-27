@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.58.0</strong> is the current release
+      <strong>Asdamir.Tools 2.59.1</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -2557,7 +2557,7 @@
 </tr>
 <tr>
 <td><code>DataExporter</code></td>
-<td>Export grids to <strong>Excel</strong> (ClosedXML), <strong>PDF</strong> (QuestPDF) and <strong>CSV</strong></td>
+<td>Export grids to <strong>Excel</strong> (ClosedXML), <strong>PDF</strong> (SkiaSharp) and <strong>CSV</strong></td>
 </tr>
 <tr>
 <td><code>IntPhone</code></td>
@@ -3294,6 +3294,13 @@ now tells a signed-out user to sign in (it used to say "no permission").</p>
 the signature pad, the retry monitor, the security dashboard and the scheduler monitor. Pass your own texts
 where they take parameters.</p>
 <h3 id="grid-export-copy-and-print-asdamirgrid">Grid export, copy and print (<code>AsdamirGrid</code>)<a class="headerlink" href="#grid-export-copy-and-print-asdamirgrid" title="Permanent link">&para;</a></h3>
+<p><strong>The PDF</strong> is an A4 landscape table: the title, the header band on every page, text that wraps, page numbers. It is drawn with
+<a href="https://github.com/mono/SkiaSharp">SkiaSharp</a> (MIT; no licence to buy, whatever the size of the company) and the Inter font
+embedded in the package, so Turkish and Russian text needs no font on the server; Windows, macOS and Linux (Alpine too) work
+without an extra package. A letter Inter does not have (Chinese, an emoji) is drawn with a font of the server when it has one, and
+as an empty box otherwise. Arabic and Hebrew are not shaped: use Excel or CSV for them. The package leaves SkiaSharp's debugger
+symbols and rarely used processors (riscv64, loongarch64, Android's bionic) out of your output; <code>AsdamirKeepAllSkiaSharpAssets=true</code>
+in the project keeps them. Publishing with <code>-r linux-x64</code> (or your system) copies one native library instead of ten.</p>
 <p>Since Web 2.10.1 the files of the export menu (CSV, Excel, PDF) leave through <code>IFileDownloadService</code>
 (above) instead of as base64 text in one script call; a host that registered <code>IExportService</code> by hand,
 without <code>AddUIServices()</code>, keeps the old way.</p>
