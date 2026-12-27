@@ -167,7 +167,7 @@ public static class AppCommand
         "FreeGatewayAppAdmin", "FreeGatewayPasswordChange", "ServerUsersPage", "ServerRolesPage", "ServerAppAdminPageCss", "ServerResetPasswordPage",
         // Program.cs sends an unknown address to it: the call without the page answers an empty 404.
         "ServerNotFoundPage",
-        // The second step: the Gateway half (relay / local) and the user's own "My security" page.
+        // The second step: the Gateway half (relay / local) and the user's own "Account security" page.
         "GatewaySecurityController", "FreeGatewaySecurityController", "FreeGatewaySecondStep", "ServerMySecurityPage", "ServerMySecurityPageCss",
         // A free-mode app runs itself: its menus, settings and texts.
         "FreeGatewaySelfManagement", "ServerMenusPage", "ServerSettingsPage", "ServerTextsPage",
@@ -588,7 +588,7 @@ public static class AppCommand
             // Free mode → local controllers that read the app's OWN DB + issue JWTs; commercial → proxies
             // to AppManagement. Same target filenames, different templates.
             ($"src/{gatewayProject}/Controllers/AuthController.cs",       isFreeMode ? "FreeGatewayAuthController" : "GatewayAuthController"),
-            // The signed-in person's own second step ("My security"): central in commercial mode, local in free mode.
+            // The signed-in person's own second step ("Account security"): central in commercial mode, local in free mode.
             ($"src/{gatewayProject}/Controllers/SecurityController.cs",   isFreeMode ? "FreeGatewaySecurityController" : "GatewaySecurityController"),
             ($"src/{gatewayProject}/Controllers/MenuController.cs",       isFreeMode ? "FreeGatewayMenuController" : "GatewayMenuController"),
             ($"src/{gatewayProject}/Controllers/LocalizationController.cs", isFreeMode ? "FreeGatewayLocalizationController" : "GatewayLocalizationController"),

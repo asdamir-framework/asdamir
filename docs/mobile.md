@@ -103,7 +103,7 @@ running the app's Gateway**, reachable from the device — not `localhost`. For 
   (light/dark), a **password show/hide eye**, and a **Forgot password** link. Posts to the Gateway.
 - **Second step** — the login card asks for the code, offers the other methods, and shows the authenticator set-up
   and the recovery codes when the sign-in requires them. See [below](#the-second-sign-in-step).
-- **My security** (`/my-security`, Tools 2.57.0+; in the drawer) — the signed-in person's own second step: its state,
+- **Account security** (`/my-security`, Tools 2.57.0+; in the drawer) — the signed-in person's own second step: its state,
   set-up, new recovery codes, removal. A set-up asks for the current password; new codes and removal ask for a code of
   the authenticator, or a recovery code.
 - **Forgot password** (`/forgot-password`) — emails a reset link via `gateway/auth/forgot-password`.
@@ -134,10 +134,10 @@ does all of it, against the same Gateway endpoints as the web pages, in both mod
   wrong code leaves the same key on screen. If the phone has no app that opens the address, the screen says so.
 - **Proving the second step one has.** An app that accepts only an authenticator (`TwoFactor:Methods`) still sends a code
   to somebody whose second step is SMS or e-mail. The screen says what the code is for (`SecondStep.ProofPrompt`); it
-  signs nobody in, and the set-up opens after it. *My security* does the same before a set-up: password, *Send a code to
+  signs nobody in, and the set-up opens after it. *Account security* does the same before a set-up: password, *Send a code to
   my phone*, the code, then the key.
 - **The recovery codes** are shown once, with a copy button. The session begins when the person says they are saved.
-- **An administrator who is only reminded** (`remind`) is taken to *My security* after signing in, as on the web.
+- **An administrator who is only reminded** (`remind`) is taken to *Account security* after signing in, as on the web.
 
 The key, the codes and the sign-in's token stay in the screen's memory: they are not stored and not logged. If the
 phone closes the app before the set-up is confirmed, signing in again starts a new set-up with a new key; delete the
@@ -212,8 +212,8 @@ firewall to the Gateway port.
   Gateway generated the same hour. They read the screen's text and the Gateway's database. Last run 2026-12-26, Android
   emulator (API 36) and iPhone simulator (iOS 27.2): sign-in, a wrong password, the drawer, sign-out ending the session, the
   dark theme; then with `enforce`: the set-up on screen, a wrong code keeping the key, the code computed from that key,
-  the recovery codes, no session before they are saved, the next sign-in with a recovery code, *My security*, and a session ended on the server
-  opening the sign-in screen. **Not run on a device yet:** the proof step, and the code boxes of *My security*; their
+  the recovery codes, no session before they are saved, the next sign-in with a recovery code, *Account security*, and a session ended on the server
+  opening the sign-in screen. **Not run on a device yet:** the proof step, and the code boxes of *Account security*; their
   screens are covered by the generated tests only.
 - **"Open in the authenticator app"** on the iPhone simulator opened Apple's Passwords app, and the set-up was still on
   screen on return. The Android emulator has no authenticator app: there the screen says so. **Not measured:** a real

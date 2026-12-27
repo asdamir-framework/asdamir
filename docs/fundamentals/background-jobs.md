@@ -4,16 +4,22 @@
 
 ## Introduction
 
-Asdamir runs background and scheduled work on **Hangfire**, with a thin framework layer that gives jobs a uniform contract, a DI-resolvable executor and a dashboard.
+Asdamir runs background and scheduled work on **Hangfire**, with a thin framework layer that gives jobs a uniform contract, a scheduler and a DI-resolvable executor.
 
 ## Registration
 
 ```csharp
-builder.Services.AddCoreHangfireJobs(builder.Configuration);
-...
-app.UseCoreHangfireApi();        // JSON monitoring endpoints
-app.UseCoreHangfireDashboard();  // Hangfire dashboard (guard it behind auth!)
+builder.Services.AddCoreHangfireJobs(options => options.AppQueue = "orders");   // scheduler + executor
+builder.Services.AddJob<NightlyReconcileJob>();                                 // each job type
+
+// Hangfire itself is the host's: its storage, and the server that runs the jobs.
+builder.Services.AddHangfire(c => c.UseSqlServerStorage(connectionString).UseCoreHangfireJobs());
+builder.Services.AddHangfireServer(o => o.Queues = new[] { "orders" });
 ```
+
+The framework ships no monitoring page of its own. Hangfire's dashboard can be mapped by the host
+(`app.UseHangfireDashboard`, package `Hangfire.AspNetCore`) — put it behind authorization. Hangfire has no storage for
+Oracle here; an app on Oracle uses [Background Runs](background-runs.md) or a hosted service.
 
 ## Writing a job
 

@@ -5,7 +5,7 @@
 @inject ILauncher Launcher
 @inject UiState Ui
 
-@* Setting up an authenticator app, used by the sign-in and by "My security". A phone cannot scan its own screen, so
+@* Setting up an authenticator app, used by the sign-in and by "Account security". A phone cannot scan its own screen, so
    the key opens in an authenticator app on THIS phone or is copied; the picture is for another phone. *@
 <h2 class="step-title">@Ui.T("SecondStep.Enrol.Title")</h2>
 @if (Required)

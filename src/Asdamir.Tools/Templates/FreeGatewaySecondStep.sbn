@@ -158,7 +158,7 @@ public sealed class SecondStepService : ISecondStepService
     /// <summary>What <see cref="ISecondStepService.VerifyAsync"/> answers as the method when the code only proved the
     /// second step the user already has.</summary>
     public const string ProvedMethod = "proved";
-    // A proof asked for by "My security" is not a sign-in: its token starts with this and completes none.
+    // A proof asked for by "Account security" is not a sign-in: its token starts with this and completes none.
     private const string ProofPrefix = "proof.";
     private static readonly TimeSpan PendingLifetime = TimeSpan.FromMinutes(10);
 

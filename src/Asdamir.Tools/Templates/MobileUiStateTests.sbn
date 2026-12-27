@@ -36,7 +36,7 @@ public sealed class UiStateTests
     public void A_text_shared_with_the_web_app_follows_the_gateway_under_its_own_key()
     {
         var ui = Ui();
-        ui.T("Security.Title").Should().Be("Güvenliğim", "the compiled copy, before the Gateway answered");
+        ui.T("Security.Title").Should().Be("Hesap güvenliği", "the compiled copy, before the Gateway answered");
 
         ui.ApplyCentral("tr-TR", new Dictionary<string, string> { ["Security.Title"] = "Hesap güvenliği", ["Security.NotOnThisApp"] = "x" });
 

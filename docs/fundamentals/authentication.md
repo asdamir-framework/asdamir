@@ -223,7 +223,7 @@ that app, never the admin pool):
 | `gateway/auth/twofactor/verify` | `api/admin/auth/app-twofactor/verify` | complete the second step → token pair |
 | `gateway/auth/twofactor/send` | `api/admin/auth/app-twofactor/send` | send a code by another accepted route (always 204) |
 | `gateway/auth/twofactor/enrol/start`, `…/confirm` | `api/admin/auth/app-twofactor/enrol/start`, `…/confirm` | the set-up a sign-in requires |
-| `gateway/security`, `gateway/security/…` | `api/admin/auth/app-security`, `…` | *My security*: status, set-up, new recovery codes, removal |
+| `gateway/security`, `gateway/security/…` | `api/admin/auth/app-security`, `…` | *Account security*: status, set-up, new recovery codes, removal |
 | `gateway/auth/refresh` | `api/admin/auth/app-refresh` | rotate the refresh token → fresh app-scoped token pair |
 | `gateway/auth/logout` | `api/admin/auth/app-logout` | sign-out: the refresh token is spent and nothing is issued for it (always 204) |
 | `gateway/auth/forgot-password` | `api/admin/auth/app-forgot-password` | request a reset link for **this app** (always 200) |
@@ -309,7 +309,7 @@ users or roles (`users.manage`, `roles.manage`) — an e-mail code is never acce
 recovery codes always are, whatever the app's own settings say. And with `TwoFactor:AdminFloor`:
 
 - `remind` (as shipped, also after an upgrade): an administrator without a second step **is let in** and told to set
-  one up — in the console by a mark on the *My security* link, in a generated app by being taken to that page after
+  one up — in the console by a mark on the *Account security* link, in a generated app by being taken to that page after
   sign-in.
 - `enforce`: an administrator without one **cannot enter** before setting one up, on the sign-in page itself.
 
@@ -322,7 +322,7 @@ the generated web app's sign-in page shows the set-up since Tools 2.56.0, the ge
 ([how to upgrade it](../mobile.md#upgrading-an-existing-mobile-app)). An earlier one can ask for a code but cannot show
 the set-up, so an administrator without a second step could not sign in on it.
 
-**Setting one up** (*My security*, in the profile menu — in the console the shield in the header; or during a sign-in that requires it): the page shows a QR
+**Setting one up** (*Account security*, in the profile menu — in the console the shield in the header; or during a sign-in that requires it): the page shows a QR
 picture and the same key as text; the person scans it and types one code, which proves the phone has the key. Until
 then the set-up answers nothing. At the next sign-in the page names the application on the phone; the other ways in (a
 recovery code, a sent code) stand under the button, after "Can't reach your phone?". Ten recovery codes are then shown **once**. On a phone the set-up opens in the authenticator app of the same phone, or the key is copied. Starting a set-up asks for the current
@@ -330,7 +330,7 @@ password; making new recovery codes or removing the authenticator asks for a fre
 be removed while any app the person uses requires a second step of them.
 
 **Another method is added only by someone who proves the one they have.** A person who already receives codes by SMS or
-e-mail types such a code before an authenticator is set up — on *My security*, and at a sign-in to an app that accepts
+e-mail types such a code before an authenticator is set up — on *Account security*, and at a sign-in to an app that accepts
 only an authenticator: that sign-in sends the code for the set-up alone (`secondStep.proofForEnrolment`), then shows the
 set-up, and issues nothing until the authenticator is confirmed. The password by itself never replaces or adds a second step.
 Whoever can no longer receive the code needs an administrator's reset.
@@ -352,7 +352,7 @@ the platform administrator's.
   answer and no audit entry carries it or a code.
 - **A challenge is bound to the sign-in surface that created it** — `console`, or `app:<code>` for a managed app — and
   to nothing else: a code for one can never complete another.
-- **A wrong answer counts toward account lockout** exactly like a wrong password — also one given on *My security* —
+- **A wrong answer counts toward account lockout** exactly like a wrong password — also one given on *Account security* —
   and the counter is cleared only when authentication is complete.
 - **Every attempt is decided once.** The wrong answers counted on the challenge and on the account, the code, the recovery
   code and the completed sign-in are settled in one database transaction: guesses sent at the same moment do not get
@@ -468,7 +468,7 @@ The anonymous auth endpoints are rate limited per client IP, each in its own buc
 |---|---|---|
 | `Login` | `login`, `app-login` | 5 per 60 s |
 | `TwoFactorSend` | `twofactor/verify`, `twofactor/send`, and the `app-` pair | 3 per 60 s |
-| `TwoFactorEnrol` | the set-up steps, at sign-in and on *My security* | 20 per 60 s |
+| `TwoFactorEnrol` | the set-up steps, at sign-in and on *Account security* | 20 per 60 s |
 | `Refresh` | `refresh`, `app-refresh` | 10 per 60 s |
 | `ForgotPassword` | `forgot-password` | 5 per 60 s |
 | `ResetPassword` | `reset-password` | 5 per 60 s |

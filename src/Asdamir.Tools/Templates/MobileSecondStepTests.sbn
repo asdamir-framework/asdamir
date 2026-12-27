@@ -18,7 +18,7 @@ using {{ SharedNamespace }}.Services;
 namespace {{ SharedNamespace }}.Tests;
 
 /// <summary>
-/// The second sign-in step and the "My security" page, as screens: rendered without a device, against a stand-in
+/// The second sign-in step and the "Account security" page, as screens: rendered without a device, against a stand-in
 /// Gateway that keeps what it was sent. Each refusal has the accepted case beside it.
 /// </summary>
 public sealed class SecondStepScreenTests : BunitContext

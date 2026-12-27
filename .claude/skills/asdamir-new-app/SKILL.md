@@ -87,7 +87,7 @@ Notes:
   product from the app, or from `--vault-provider` when there is no app folder.
 
 ## The second sign-in step (both modes, always generated)
-- Authenticator app + recovery codes + a sent code; *My security* (`/my-security`) in the profile menu. Seeded so that
+- Authenticator app + recovery codes + a sent code; *Account security* (`/my-security`) in the profile menu. Seeded so that
   nobody's sign-in changes: `TwoFactor:Required=none`; an administrator without one is taken to the page, not refused.
 - **Commercial:** apply `db/admin-onboarding/seed_second_step.sql` to the vault after `register_<app>.sql` (the same
   `db apply` does it). **Free:** the `…__freemode_second_step.sql` migration; keep the recovery codes — nobody outside the

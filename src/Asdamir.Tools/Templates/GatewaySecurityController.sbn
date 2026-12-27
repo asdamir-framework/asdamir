@@ -12,7 +12,7 @@ namespace {{ GatewayNamespace }}.Controllers;
 public sealed record SecurityRequest([StringLength(200)] string? CurrentPassword = null, [StringLength(64)] string? Code = null, [StringLength(64)] string? ProofToken = null);
 
 /// <summary>
-/// The signed-in person's own second step ("My security"): the authenticator app and the recovery codes.
+/// The signed-in person's own second step ("Account security"): the authenticator app and the recovery codes.
 /// The second step belongs to the PERSON and is kept centrally, so every call is passed to AppManagement
 /// with the caller's own token; this Gateway stores nothing of it. A set-up asks for the current password
 /// again (and for the code by SMS, of someone who has that second step), a change of what is set up for a code

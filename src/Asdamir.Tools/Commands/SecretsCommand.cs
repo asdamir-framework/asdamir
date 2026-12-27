@@ -168,7 +168,7 @@ public static class SecretsCommand
             if (vault) Console.WriteLine($"FailedSyncOps (queued secret pushes): {queued.Rotated} re-encrypted, {queued.AlreadyNew} already on new key, {queued.Total} total.");
             Console.WriteLine($"UserSecondSteps (authenticator keys): {totp.Rotated} re-encrypted, {totp.AlreadyNew} already on new key, {totp.Total} total.");
             if (totp.Total > 0)
-                Console.WriteLine("Note: recovery codes are stored as digests under the key and cannot be carried over: everyone with an authenticator makes new ones on \"My security\" (their authenticator keeps working).");
+                Console.WriteLine("Note: recovery codes are stored as digests under the key and cannot be carried over: everyone with an authenticator makes new ones on \"Account security\" (their authenticator keeps working).");
             if (plaintextSecrets > 0)
                 Console.WriteLine($"Note: {plaintextSecrets} secret setting(s) are stored as PLAINTEXT and were not part of this rotation. " +
                                   "Encrypt them with `asdamir secrets encrypt-plaintext` (under the key that will be live).");

@@ -18,7 +18,7 @@ public sealed record SecurityRequest([StringLength(200)] string? CurrentPassword
 /// <summary>A code was sent; it is given back with this value when the set-up starts.</summary>
 public sealed record SecurityProofResponse(string ProofToken);
 
-/// <summary>The caller's own second step, as the "My security" page shows it. Never a key, never a code.</summary>
+/// <summary>The caller's own second step, as the "Account security" page shows it. Never a key, never a code.</summary>
 public sealed record SecurityStatus(bool TotpEnrolled, DateTime? ConfirmedAtUtc, DateTime? LastUsedAtUtc, int RecoveryRemaining,
     bool Required, bool SetupDue, bool SmsOnFile, IReadOnlyList<string> AcceptedMethods, bool ProofRequired = false);
 
@@ -26,7 +26,7 @@ public sealed record SecurityStatus(bool TotpEnrolled, DateTime? ConfirmedAtUtc,
 public sealed record RecoveryCodesResponse(IReadOnlyList<string> RecoveryCodes);
 
 /// <summary>
-/// The signed-in user's own second step ("My security"): the authenticator app and the recovery codes, kept
+/// The signed-in user's own second step ("Account security"): the authenticator app and the recovery codes, kept
 /// in this app's own database (free mode). A set-up asks for the current password again — and for
 /// the delivered code, of someone who has that second step; what is set up changes only with a code of it. The key of an authenticator is answered once, by the set-up call, and by nothing afterwards.
 /// </summary>

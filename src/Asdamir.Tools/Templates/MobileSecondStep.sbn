@@ -32,7 +32,7 @@ public sealed record TotpSetup(string Secret, string OtpAuthUri, string QrSvg);
 /// <summary>A set-up confirmed during a sign-in: the recovery codes, and the value that completes the sign-in.</summary>
 public sealed record EnrolmentConfirmed(IReadOnlyList<string> RecoveryCodes, string Completion);
 
-/// <summary>Recovery codes made on the "My security" page. Shown once.</summary>
+/// <summary>Recovery codes made on the "Account security" page. Shown once.</summary>
 public sealed record RecoveryCodeList(IReadOnlyList<string> RecoveryCodes);
 
 /// <summary>The signed-in person's own second step. <c>ProofRequired</c>: a code is sent and typed before a set-up starts.</summary>

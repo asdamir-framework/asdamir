@@ -57,7 +57,7 @@ identity and a provisioning profile.
   key would not match the entry already made in the authenticator app), and `CompleteEnrolmentAsync` runs only after
   the person says the codes are saved. The Verify button comes before the other methods.
 - **A right code is not always a sign-in.** With `ProofForEnrolment` it proves the second step the person has, and the
-  set-up of an authenticator follows. On *My security*, what is set up changes only with a code of it, never with the
+  set-up of an authenticator follows. On *Account security*, what is set up changes only with a code of it, never with the
   password.
 - **Text is never written into markup.** Screen chrome comes from `UiState.T("key")` (three languages in
   `Services/UiState.cs` — add a key in all three; a key with a dot is shared with the web app); texts the Gateway owns come from

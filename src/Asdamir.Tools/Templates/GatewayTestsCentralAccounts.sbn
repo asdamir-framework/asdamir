@@ -33,7 +33,7 @@ public sealed class CentralAccountsTests
         factory.ControlPlaneCalls.All.Should().NotContain(c => c.Path.Contains("/users") || c.Path.Contains("/roles"));
     }
 
-    /// <summary>"My security": decided and stored centrally, relayed here.</summary>
+    /// <summary>"Account security": decided and stored centrally, relayed here.</summary>
     [Fact]
     public async Task The_second_step_is_relayed_under_the_callers_own_token()
     {

@@ -203,7 +203,7 @@ setup — see [free vs commercial mode](#asdamir-new-app-free-vs-commercial-mode
 | `new page <Name>` | A Blazor CRUD page (DataGrid + edit dialog + delete confirm) **plus** its localization seed (`localize_<plural>.sql`) and an idempotent, role-based **menu + permission seed** (`seed_menu_<plural>.sql`, AppId-scoped). `--icon` sets the nav icon. See [below](#asdamir-new-page-localization-menu-permission-seeds). |
 | `new feature <Name>` | **The one-command path for a complete CRUD feature** — an entity slice (Gateway) + a CRUD page (Server) + the menu/permission & localization seeds, in one go. Runs from the app root and **applies the entity migration automatically** (`--no-db` to skip); `--vault-connection` also applies the AsdamirVault menu/permission seed. See [below](#asdamir-new-feature). |
 | `new module <Name>` | A self-registering [module](fundamentals/modules.md) project |
-| `new mobile <Name>` | A .NET MAUI **Blazor Hybrid** app — `.Mobile` (Android host) + `.Mobile.Shared` (UI) + `.Mobile.Data` (SQLite) + tests. Login (with distinct failure messages; the whole second step — choice of method, authenticator set-up, recovery codes — Tools 2.57.0+), *My security*, change password, left nav drawer, dashboard; talks to the app's Gateway. The generated tests cover sign-in, the second step, token renewal and password change against a stand-in Gateway. See [Mobile App](mobile.md). |
+| `new mobile <Name>` | A .NET MAUI **Blazor Hybrid** app — `.Mobile` (Android host) + `.Mobile.Shared` (UI) + `.Mobile.Data` (SQLite) + tests. Login (with distinct failure messages; the whole second step — choice of method, authenticator set-up, recovery codes — Tools 2.57.0+), *Account security*, change password, left nav drawer, dashboard; talks to the app's Gateway. The generated tests cover sign-in, the second step, token renewal and password change against a stand-in Gateway. See [Mobile App](mobile.md). |
 | `add field <Name>` | Adds **one column**: patches the entity + DTO and writes + applies an **idempotent** `ALTER TABLE` (`--no-db` to skip). **A partial operation** — the stored procedures, repository, service, validator, page and localization are **not** updated, and until they are the new value is dropped on save. See [below](#asdamir-add-field-a-partial-operation). |
 
 **A generated app starts with its rules written down (Tools 2.16.0).** `new app` writes a `CLAUDE.md` at the
@@ -966,7 +966,7 @@ in the same go; the two share files.
    | File (`src/<App>.Server/Components/…`) | What is new |
    |---|---|
    | `Layout/DarkModeToggle.razor`, `Layout/LanguageSelector.razor`, `Layout/ThemeSelector.razor` | the label is `L["App.Shell.DarkMode"]`, `…Language`, `…Theme` |
-   | `Layout/MainLayout.razor` | the error bar reads `App.Shell.Error` / `Reload`; the profile menu's *My security* link |
+   | `Layout/MainLayout.razor` | the error bar reads `App.Shell.Error` / `Reload`; the profile menu's *Account security* link |
    | `Layout/NavMenu.razor` | the `payment` icon (the `"payment" => …` line) — without it a menu with that icon shows three dots |
    | `Pages/AccessDenied.razor` | the page's texts (`App.Denied.*`, `App.Shell.BackHome`) |
    | `Pages/ChangePassword.razor` | `OnSubmit=` in place of `OnValidSubmit=`: an empty or mismatched password says so |
@@ -1097,7 +1097,7 @@ Every generated app — both modes, no option — can ask for a second step afte
 | Generated tests | in `CentralAccountsTests.cs` | `SecondStepTests.cs` |
 
 As shipped nobody's sign-in changes: a person is asked only after setting an authenticator up. An administrator who has
-not is taken to *My security* after signing in, and may go on without. Set `TwoFactor:Required` to `admins` or `all` to
+not is taken to *Account security* after signing in, and may go on without. Set `TwoFactor:Required` to `admins` or `all` to
 make the step a condition: whoever has none sets it up on the sign-in page.
 
 In free mode the starter administrator is the only one who can reset a lost second step. Keep the recovery codes, or
@@ -1125,7 +1125,7 @@ of the same name and mode:
 6. Tests: copy `CentralAccountsTests.cs` (free: replace `AppAdministrationTests.cs`) and replace `SmokeFactory.cs` (one of
    your own: add the members named [above](#asdamir-new-app-who-manages-the-apps-users-and-roles), step 8); free also adds `SecondStepTests.cs` and
    replaces `TwoFactorSignInTests.cs` and `PasswordPolicyTests.cs`.
-7. `./restart-<app>.sh`; open *My security* from the profile menu.
+7. `./restart-<app>.sh`; open *Account security* from the profile menu.
 
 **The code page says where the code is (upgrade note, Tools 2.57.0).** The page used to put "Use a
 recovery code" between the code box and the button, so it read as the thing to do. It now names the authenticator
@@ -2808,7 +2808,7 @@ Pointed at an app from `asdamir new mobile` (a `src/<Name>.Mobile.Shared` projec
 | **PACKAGE PINS MISSING OR BEHIND** | Every package pin of the current template — not only `Asdamir.*` — that the app lacks or holds lower (the SQLitePCLRaw pins that close CVE-2025-6965). |
 | **MISSING FILES** | A service the screens rely on (`MobileAuthService`, `MobileApiClient`, `MobileLocalizationService`, `MobileMenu`, `ITokenStore`, `SecondStep`) or a generated test file the app does not have. A test file is the app's to extend: only its absence is reported. |
 | **DIFFERENT FROM THE CURRENT TEMPLATE** | One of those services that is not what the tool generates today (not a failure without `--strict`). |
-| **MISSING VALUES** | A line the current template marks as required, or a whole page that carries one — the second step's set-up on the login page, *My security*, the clipboard registration (Tools 2.57.0). |
+| **MISSING VALUES** | A line the current template marks as required, or a whole page that carries one — the second step's set-up on the login page, *Account security*, the clipboard registration (Tools 2.57.0). |
 | **NO PROJECT RULES** | No `CLAUDE.md`. |
 
 The same exit codes and the same `.asdamir/doctor-accepted.txt` apply. Measured on a mobile app generated by

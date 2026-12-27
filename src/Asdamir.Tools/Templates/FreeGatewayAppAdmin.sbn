@@ -694,13 +694,13 @@ public sealed class UsersController(IAppAdminRepository repository, IConfigurati
     }
 
     // Lost phone, no recovery code left: the authenticator and the recovery codes go, the delivered-code switch
-    // goes off and the user's sessions end. Your own is changed on "My security", which asks for the password.
+    // goes off and the user's sessions end. Your own is changed on "Account security", which asks for the password.
     [HttpPost("{id:int}/reset-second-step")]
     [AuditAction("users.reset-second-step", "User")]
     public async Task<IActionResult> ResetSecondStep(int id, CancellationToken ct)
     {
         if (id == CallerId)
-            return await RefuseAsync(409, "user.second_step_reset_self", "Your own second step is changed on the My security page.", ct);
+            return await RefuseAsync(409, "user.second_step_reset_self", "Your own second step is changed on the Account security page.", ct);
         try { if (await Repository.ResetSecondStepAsync(id, ct) == 0) return await UserNotFoundAsync(ct); }
         catch (RoleChangeRefusedException ex) { return await ChangeRefusedAsync(ex, ct); }
         sessions.End(id);

@@ -85,7 +85,7 @@ asdamir secrets rotate-key --apply    # one transaction
 ```
 
 Recovery codes are digests under the key and cannot be carried: everyone who uses an authenticator makes new ones on
-*My security*. Codes on their way to somebody stop working too; a new one is asked for.
+*Account security*. Codes on their way to somebody stop working too; a new one is asked for.
 
 ### Before you rotate: encrypt what is still plaintext
 
@@ -120,7 +120,7 @@ key is still read). The CLI writes under the SHA-256 key by default — `--kdf s
   re-encrypting — an affected user requests a new code.
 - **Recovery codes** are keyed digests too and cannot be carried to a new key. The authenticator keys themselves
   (`UserSecondSteps`) **are** carried by `rotate-key`, so everyone still signs in with their app; tell them to make
-  new recovery codes on *My security*. An older CLI does not know the table: rotating with it locks out everyone who
+  new recovery codes on *Account security*. An older CLI does not know the table: rotating with it locks out everyone who
   uses an authenticator until an administrator resets their second step.
 - **A free-mode app whose key was changed WITHOUT `rotate-key`**: no authenticator set up before can be read, and no
   recovery code matches. Put the old key back, run the rotation, then change the key. If the old key is lost, an

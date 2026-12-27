@@ -83,7 +83,7 @@
                             }
                             @if (!row.IsSelf)
                             {
-                                @* Their own second step is changed on "My security", which asks for the password. *@
+                                @* Their own second step is changed on "Account security", which asks for the password. *@
                                 <button type="button" class="asd-iconbtn @(Beyond(row) is null ? "" : "is-disabled")" data-action="reset-second-step" disabled="@(Beyond(row) is not null)" aria-label="@L["AppAdmin.Act.ResetSecondStep"].Value" title="@L["AppAdmin.Act.ResetSecondStep"].Value" @onclick="@(() => Ask(row, Pending.ResetSecondStep))">
                                     <AsdamirRowIcon Name="RowIcon.ResetSecondStep" />
                                 </button>

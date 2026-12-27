@@ -215,7 +215,7 @@ public sealed class AppAdministrationTests
         (await SendAsync(factory, "GET", "gateway/users", helpdesk)).StatusCode.Should().Be(HttpStatusCode.OK);
 
         await RefusedAsync(await SendAsync(factory, "POST", $"gateway/users/{Admin}/reset-second-step", AdminToken()), "user.second_step_reset_self");
-        store.SecondStepResets.Should().BeEmpty("their own second step is changed on \"My security\", which asks for the password");
+        store.SecondStepResets.Should().BeEmpty("their own second step is changed on \"Account security\", which asks for the password");
 
         (await SendAsync(factory, "POST", $"gateway/users/{Helpdesk}/reset-second-step", AdminToken())).StatusCode.Should().Be(HttpStatusCode.NoContent);
         store.SecondStepResets.Should().Equal(Helpdesk);
