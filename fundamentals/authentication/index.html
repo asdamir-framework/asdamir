@@ -2566,7 +2566,7 @@ that app, never the admin pool):</p>
 <tr>
 <td><code>gateway/security</code>, <code>gateway/security/…</code></td>
 <td><code>api/admin/auth/app-security</code>, <code>…</code></td>
-<td><em>My security</em>: status, set-up, new recovery codes, removal</td>
+<td><em>Account security</em>: status, set-up, new recovery codes, removal</td>
 </tr>
 <tr>
 <td><code>gateway/auth/refresh</code></td>
@@ -2723,7 +2723,7 @@ users or roles (<code>users.manage</code>, <code>roles.manage</code>) — an e-m
 recovery codes always are, whatever the app's own settings say. And with <code>TwoFactor:AdminFloor</code>:</p>
 <ul>
 <li><code>remind</code> (as shipped, also after an upgrade): an administrator without a second step <strong>is let in</strong> and told to set
-  one up — in the console by a mark on the <em>My security</em> link, in a generated app by being taken to that page after
+  one up — in the console by a mark on the <em>Account security</em> link, in a generated app by being taken to that page after
   sign-in.</li>
 <li><code>enforce</code>: an administrator without one <strong>cannot enter</strong> before setting one up, on the sign-in page itself.</li>
 </ul>
@@ -2735,14 +2735,14 @@ value so that an upgrade changes nobody's sign-in. <strong><code>enforce</code> 
 the generated web app's sign-in page shows the set-up since Tools 2.56.0, the generated mobile app's since Tools 2.57.0
 (<a href="../../mobile/#upgrading-an-existing-mobile-app">how to upgrade it</a>). An earlier one can ask for a code but cannot show
 the set-up, so an administrator without a second step could not sign in on it.</p>
-<p><strong>Setting one up</strong> (<em>My security</em>, in the profile menu — in the console the shield in the header; or during a sign-in that requires it): the page shows a QR
+<p><strong>Setting one up</strong> (<em>Account security</em>, in the profile menu — in the console the shield in the header; or during a sign-in that requires it): the page shows a QR
 picture and the same key as text; the person scans it and types one code, which proves the phone has the key. Until
 then the set-up answers nothing. At the next sign-in the page names the application on the phone; the other ways in (a
 recovery code, a sent code) stand under the button, after "Can't reach your phone?". Ten recovery codes are then shown <strong>once</strong>. On a phone the set-up opens in the authenticator app of the same phone, or the key is copied. Starting a set-up asks for the current
 password; making new recovery codes or removing the authenticator asks for a fresh code (or a recovery code). It cannot
 be removed while any app the person uses requires a second step of them.</p>
 <p><strong>Another method is added only by someone who proves the one they have.</strong> A person who already receives codes by SMS or
-e-mail types such a code before an authenticator is set up — on <em>My security</em>, and at a sign-in to an app that accepts
+e-mail types such a code before an authenticator is set up — on <em>Account security</em>, and at a sign-in to an app that accepts
 only an authenticator: that sign-in sends the code for the set-up alone (<code>secondStep.proofForEnrolment</code>), then shows the
 set-up, and issues nothing until the authenticator is confirmed. The password by itself never replaces or adds a second step.
 Whoever can no longer receive the code needs an administrator's reset.</p>
@@ -2762,7 +2762,7 @@ the platform administrator's.</p>
   answer and no audit entry carries it or a code.</li>
 <li><strong>A challenge is bound to the sign-in surface that created it</strong> — <code>console</code>, or <code>app:&lt;code&gt;</code> for a managed app — and
   to nothing else: a code for one can never complete another.</li>
-<li><strong>A wrong answer counts toward account lockout</strong> exactly like a wrong password — also one given on <em>My security</em> —
+<li><strong>A wrong answer counts toward account lockout</strong> exactly like a wrong password — also one given on <em>Account security</em> —
   and the counter is cleared only when authentication is complete.</li>
 <li><strong>Every attempt is decided once.</strong> The wrong answers counted on the challenge and on the account, the code, the recovery
   code and the completed sign-in are settled in one database transaction: guesses sent at the same moment do not get
@@ -2872,7 +2872,7 @@ verifies both kinds once it is on Core 2.9.0, but rewrites old hashes only after
 </tr>
 <tr>
 <td><code>TwoFactorEnrol</code></td>
-<td>the set-up steps, at sign-in and on <em>My security</em></td>
+<td>the set-up steps, at sign-in and on <em>Account security</em></td>
 <td>20 per 60 s</td>
 </tr>
 <tr>

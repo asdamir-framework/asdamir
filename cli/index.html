@@ -3537,7 +3537,7 @@ setup — see <a href="#asdamir-new-app-free-vs-commercial-mode">free vs commerc
 </tr>
 <tr>
 <td><code>new mobile &lt;Name&gt;</code></td>
-<td>A .NET MAUI <strong>Blazor Hybrid</strong> app — <code>.Mobile</code> (Android host) + <code>.Mobile.Shared</code> (UI) + <code>.Mobile.Data</code> (SQLite) + tests. Login (with distinct failure messages; the whole second step — choice of method, authenticator set-up, recovery codes — Tools 2.57.0+), <em>My security</em>, change password, left nav drawer, dashboard; talks to the app's Gateway. The generated tests cover sign-in, the second step, token renewal and password change against a stand-in Gateway. See <a href="../mobile/">Mobile App</a>.</td>
+<td>A .NET MAUI <strong>Blazor Hybrid</strong> app — <code>.Mobile</code> (Android host) + <code>.Mobile.Shared</code> (UI) + <code>.Mobile.Data</code> (SQLite) + tests. Login (with distinct failure messages; the whole second step — choice of method, authenticator set-up, recovery codes — Tools 2.57.0+), <em>Account security</em>, change password, left nav drawer, dashboard; talks to the app's Gateway. The generated tests cover sign-in, the second step, token renewal and password change against a stand-in Gateway. See <a href="../mobile/">Mobile App</a>.</td>
 </tr>
 <tr>
 <td><code>add field &lt;Name&gt;</code></td>
@@ -4402,7 +4402,7 @@ in the same go; the two share files.</p>
 </tr>
 <tr>
 <td><code>Layout/MainLayout.razor</code></td>
-<td>the error bar reads <code>App.Shell.Error</code> / <code>Reload</code>; the profile menu's <em>My security</em> link</td>
+<td>the error bar reads <code>App.Shell.Error</code> / <code>Reload</code>; the profile menu's <em>Account security</em> link</td>
 </tr>
 <tr>
 <td><code>Layout/NavMenu.razor</code></td>
@@ -4572,7 +4572,7 @@ one, and they never apply to the role <code>Admin</code> or to whoever holds it.
 </tbody>
 </table>
 <p>As shipped nobody's sign-in changes: a person is asked only after setting an authenticator up. An administrator who has
-not is taken to <em>My security</em> after signing in, and may go on without. Set <code>TwoFactor:Required</code> to <code>admins</code> or <code>all</code> to
+not is taken to <em>Account security</em> after signing in, and may go on without. Set <code>TwoFactor:Required</code> to <code>admins</code> or <code>all</code> to
 make the step a condition: whoever has none sets it up on the sign-in page.</p>
 <p>In free mode the starter administrator is the only one who can reset a lost second step. Keep the recovery codes, or
 make a second administrator: with neither, the way back is the database (delete the user's <code>UserSecondSteps</code> and
@@ -4598,7 +4598,7 @@ of the same name and mode:</p>
 <li>Tests: copy <code>CentralAccountsTests.cs</code> (free: replace <code>AppAdministrationTests.cs</code>) and replace <code>SmokeFactory.cs</code> (one of
    your own: add the members named <a href="#asdamir-new-app-who-manages-the-apps-users-and-roles">above</a>, step 8); free also adds <code>SecondStepTests.cs</code> and
    replaces <code>TwoFactorSignInTests.cs</code> and <code>PasswordPolicyTests.cs</code>.</li>
-<li><code>./restart-&lt;app&gt;.sh</code>; open <em>My security</em> from the profile menu.</li>
+<li><code>./restart-&lt;app&gt;.sh</code>; open <em>Account security</em> from the profile menu.</li>
 </ol>
 <p><strong>The code page says where the code is (upgrade note, Tools 2.57.0).</strong> The page used to put "Use a
 recovery code" between the code box and the button, so it read as the thing to do. It now names the authenticator
@@ -6350,7 +6350,7 @@ matches any finding <strong>fails</strong> — the list can only stay as long as
 </tr>
 <tr>
 <td><strong>MISSING VALUES</strong></td>
-<td>A line the current template marks as required, or a whole page that carries one — the second step's set-up on the login page, <em>My security</em>, the clipboard registration (Tools 2.57.0).</td>
+<td>A line the current template marks as required, or a whole page that carries one — the second step's set-up on the login page, <em>Account security</em>, the clipboard registration (Tools 2.57.0).</td>
 </tr>
 <tr>
 <td><strong>NO PROJECT RULES</strong></td>

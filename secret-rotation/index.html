@@ -2271,7 +2271,7 @@ Gateway's <code>Security:EncryptionKey</code>. Since Tools 2.59.0 the same comma
 <a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="c1"># 1) Set the NEW key on the Gateway (Security__EncryptionKey, or user-secrets in development) and start it.</span>
 </code></pre></div>
 <p>Recovery codes are digests under the key and cannot be carried: everyone who uses an authenticator makes new ones on
-<em>My security</em>. Codes on their way to somebody stop working too; a new one is asked for.</p>
+<em>Account security</em>. Codes on their way to somebody stop working too; a new one is asked for.</p>
 <h3 id="before-you-rotate-encrypt-what-is-still-plaintext">Before you rotate: encrypt what is still plaintext<a class="headerlink" href="#before-you-rotate-encrypt-what-is-still-plaintext" title="Permanent link">&para;</a></h3>
 <p><code>rotate-key</code> re-encrypts ciphertext. A secret setting that is stored as <strong>plaintext</strong> — saved before the
 console encrypted on save, or written by a seed or a script — is not ciphertext under any key:</p>
@@ -2299,7 +2299,7 @@ key is still read). The CLI writes under the SHA-256 key by default — <code>--
   re-encrypting — an affected user requests a new code.</li>
 <li><strong>Recovery codes</strong> are keyed digests too and cannot be carried to a new key. The authenticator keys themselves
   (<code>UserSecondSteps</code>) <strong>are</strong> carried by <code>rotate-key</code>, so everyone still signs in with their app; tell them to make
-  new recovery codes on <em>My security</em>. An older CLI does not know the table: rotating with it locks out everyone who
+  new recovery codes on <em>Account security</em>. An older CLI does not know the table: rotating with it locks out everyone who
   uses an authenticator until an administrator resets their second step.</li>
 <li><strong>A free-mode app whose key was changed WITHOUT <code>rotate-key</code></strong>: no authenticator set up before can be read, and no
   recovery code matches. Put the old key back, run the rotation, then change the key. If the old key is lost, an
