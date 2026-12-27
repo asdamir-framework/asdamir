@@ -203,7 +203,7 @@ public static class DbApplyCommand
                 Console.Error.WriteLine(DescribeEmptyMigrationsDirectory(migrations));
                 return ExitCodes.Usage;
             }
-            return await DbApplyOracle.RunAsync(connection, connectionSource, migrations, files);
+            return await DbApplyOracle.RunAsync(connection, connectionSource, migrations, files, askedByName: file is not null);
         }
 
         SqlConnectionStringBuilder builder;
@@ -319,15 +319,16 @@ public static class DbApplyCommand
             var applied = await GetAppliedAsync(conn);
             Console.WriteLine($"{applied.Count} migration(s) already applied; {files.Count} on disk.");
 
+            var journal = new ScriptJournal(migrations, applied, askedByName: file is not null);
             var ran = 0;
             var skipped = 0;
             foreach (var script in files)
             {
                 var checksum = Sha256(await File.ReadAllTextAsync(script.FullName));
-                if (applied.TryGetValue(script.Name, out var priorChecksum))
+                var answer = journal.Ask(script.Name, checksum);
+                if (answer != JournalAnswer.Run)
                 {
-                    if (priorChecksum is not null && !string.Equals(priorChecksum, checksum, StringComparison.OrdinalIgnoreCase))
-                        Console.WriteLine($"  ~ {script.Name} (already applied, but its content CHANGED since — not re-run; add a NEW migration instead)");
+                    if (ScriptJournal.Say(answer, script.Name) is { } line) Console.WriteLine(line);
                     skipped++;
                     continue;
                 }
@@ -370,7 +371,7 @@ public static class DbApplyCommand
                     return 1;
                 }
 
-                await RecordAppliedAsync(conn, script.Name, checksum);
+                await RecordAppliedAsync(conn, journal.IdOf(script.Name), checksum);
                 ran++;
             }
 

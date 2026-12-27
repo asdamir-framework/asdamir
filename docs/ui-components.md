@@ -65,6 +65,11 @@ light and dark skins; a hovered or selected row still stands out. Nothing to ena
 inside a wrapper (`<td><div class="asd-rowactions">…</div></td>`) — a `<td>` styled `display: flex` is no longer a
 table cell, and the row's bottom border breaks at that column.
 
+**The icon of a row button comes from the package (Web 2.24.0).** `<button type="button" class="asd-iconbtn danger"
+aria-label="…" title="…"><AsdamirRowIcon Name="RowIcon.Delete" /></button>`. `RowIcon` names the actions (view, edit,
+toggle, delete, roles, password, sign out, retry …); a page does not draw its own, so one action looks the same
+everywhere. `asdamir audit lint` checks it (AUD014).
+
 **A form written straight into a page.** A panel has no inner padding of its own (a modal's body does), so a
 form placed in a page's panel sits flush against the edge unless you pad it. Use the shared pieces instead of
 writing page CSS:

@@ -47,7 +47,7 @@ internal static class DbApplyOracle
     internal const string LockTable = "SchemaMigrationLock";
     private const int LockWaitSeconds = 60;
 
-    internal static async Task<int> RunAsync(string connection, string connectionSource, DirectoryInfo migrations, IReadOnlyList<FileInfo> files)
+    internal static async Task<int> RunAsync(string connection, string connectionSource, DirectoryInfo migrations, IReadOnlyList<FileInfo> files, bool askedByName = false)
     {
         OracleConnectionStringBuilder builder;
         try
@@ -106,16 +106,17 @@ internal static class DbApplyOracle
             }
             Console.WriteLine($"{applied.Count} migration(s) already applied; {files.Count} on disk.");
 
+            var journal = new ScriptJournal(migrations, applied, askedByName);
             var ran = 0;
             var skipped = 0;
             foreach (var file in files)
             {
                 var text = await File.ReadAllTextAsync(file.FullName);
                 var checksum = DbApplyCommand.Sha256(text);
-                if (applied.TryGetValue(file.Name, out var prior))
+                var answer = journal.Ask(file.Name, checksum);
+                if (answer != JournalAnswer.Run)
                 {
-                    if (prior is not null && !string.Equals(prior, checksum, StringComparison.OrdinalIgnoreCase))
-                        Console.WriteLine($"  ~ {file.Name} (already applied, but its content CHANGED since — not re-run; add a NEW migration instead)");
+                    if (ScriptJournal.Say(answer, file.Name) is { } line) Console.WriteLine(line);
                     skipped++;
                     continue;
                 }
@@ -176,7 +177,7 @@ internal static class DbApplyOracle
                     record.BindByName = true;
                     record.Transaction = tx;
                     record.CommandText = $"INSERT INTO {JournalTable} (Id, Checksum) VALUES (:id, :checksum)";
-                    record.Parameters.Add("id", OracleDbType.NVarchar2).Value = file.Name;
+                    record.Parameters.Add("id", OracleDbType.NVarchar2).Value = journal.IdOf(file.Name);
                     record.Parameters.Add("checksum", OracleDbType.Varchar2).Value = checksum;
                     await record.ExecuteNonQueryAsync();
                 }

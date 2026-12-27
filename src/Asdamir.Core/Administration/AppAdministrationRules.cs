@@ -23,8 +23,8 @@ public sealed record AppAdminRole(string Code, bool IsActive, IReadOnlyCollectio
 public sealed record AppAdminUser(int Id, bool IsActive, IReadOnlyCollection<string> RoleCodes);
 
 /// <summary>
-/// The rules that keep an app administrable by its own people, in one place: the control plane applies them
-/// for a commercial app and a free-mode app's Gateway applies them for itself, so both answer the same way.
+/// The rules that keep an app administrable by its own people. A free app's Gateway applies them to its Users and
+/// Roles pages; a normal app has no such pages — AppManagement's super admin manages it.
 /// <para><b>What they guarantee.</b> A change made on the app's Users or Roles page never (1) takes a
 /// management permission (<see cref="UsersManage"/>, <see cref="RolesManage"/>) away from the person making
 /// it, (2) makes that person passive, (3) leaves the app without an active user who holds BOTH management

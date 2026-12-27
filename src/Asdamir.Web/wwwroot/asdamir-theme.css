@@ -360,7 +360,7 @@ fluent-search::part(control) { color: var(--asd-ink); }
 
 /* Info / callout card — explanatory text presented as a card (accent left rule) */
 .asd-info-card {
-    width: 100%;
+    width: 100%; box-sizing: border-box;
     display: flex; align-items: flex-start; gap: 12px;
     background: var(--asd-surface); border: 1px solid var(--asd-border);
     border-left: 3px solid var(--asd-accent);
@@ -700,6 +700,8 @@ h1:focus { outline: none; }
 /* status pill (theme-agnostic; works light + dark) */
 .asd-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: .72rem; font-weight: 600; line-height: 1.5; }
 .asd-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: 0 0 6px; }
+/* Two in one cell: rendered without a space between them. */
+.asd-pill + .asd-pill { margin-left: 6px; }
 .asd-pill.ok      { color: var(--asd-success); background: color-mix(in srgb, var(--asd-success) 14%, transparent); }
 .asd-pill.err     { color: var(--asd-danger);  background: color-mix(in srgb, var(--asd-danger) 14%, transparent); }
 .asd-pill.warn    { color: var(--asd-warning); background: color-mix(in srgb, var(--asd-warning) 16%, transparent); }
@@ -873,6 +875,8 @@ h1:focus { outline: none; }
 /* Which zone the page's times are in (AsdamirTimeZoneNote): beside the breadcrumbs, or after a dialog's time. */
 .asd-zone-note { font-size: .76rem; color: var(--asd-ink-soft); }
 .asd-pagebar > .asd-zone-note { margin-left: auto; }
+/* Beside a value in running text: Razor drops the space between an expression and the note. */
+:where(p, dd) > .asd-zone-note { margin-left: .5em; }
 /* Lift the action group into its own stacking context ABOVE the sticky header (thead th is z-index:1).
    Without this, a first-row icon's UPWARD tooltip paints UNDER the header band. z-index here > 1 makes
    the whole group (and its tooltips) win over the header, so the top row's hint shows on top like every
@@ -946,7 +950,7 @@ h1:focus { outline: none; }
    .asd-input tokens; the label wrapper mirrors .asd-select-wrap so a TextArea and a Select line up. */
 .asd-textarea-wrap { display: flex; flex-direction: column; gap: 4px; }
 .asd-textarea-label { font-size: .72rem; font-weight: 600; color: var(--asd-ink-soft); }
-.asd-textarea { width: 100%; resize: vertical; line-height: 1.4; font-family: inherit; }
+.asd-textarea { box-sizing: border-box; width: 100%; resize: vertical; line-height: 1.4; font-family: inherit; }
 .asd-textarea:disabled { opacity: .45; cursor: not-allowed; }
 
 /* AsdamirSwitch — isolation toggle primitive. An accessible checkbox (role=switch) drawn as a sliding

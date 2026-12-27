@@ -19,8 +19,9 @@ its **own** database (single-tenant — this app *is* the tenant).
 | Users / roles / permissions / menus (+ their config & localization) | **this app's own database** (seeded by the free-mode migrations) |
 | This app's own business data | **this app's own database** (starts with a single `DemoItems` table) |
 
-Everything is local: to add a menu item, a user, a permission or a role, seed it into this app's own
-database (a migration under `db/migrations`). There is no AppManagement and no shared/central database.
+Everything is local, and the role `Admin` manages it in the app: `/users`, `/roles`, `/menus`, `/settings`, `/texts`,
+`/audit-trail`. What every installation of this app must have — a new page's permission, menu entry and texts — is
+seeded by a migration under `db/migrations`. There is no AppManagement and no shared/central database.
 
 ## First-time setup
 

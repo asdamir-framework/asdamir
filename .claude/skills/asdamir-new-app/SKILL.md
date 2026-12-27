@@ -93,23 +93,31 @@ Notes:
   `db apply` does it). **Free:** the `…__freemode_second_step.sql` migration; keep the recovery codes — nobody outside the
   app can reset the only administrator.
 
-## The app's own Users and Roles pages (both modes, always generated)
-- Authority has two worlds: the console is for the platform's super admin; **an app's administrator works
-  inside the app** on `/users` (`users.manage`) and `/roles` (`roles.manage`). Do not send an app's
-  administrator to the console, and do not create an app's users by SQL.
-- **Commercial:** apply `db/admin-onboarding/seed_app_administration.sql` to AsdamirVault **after**
-  `register_<app>.sql` (a new app: `asdamir db apply --migrations db/admin-onboarding` runs the folder in order). It
-  seeds the two permissions (granted to `Admin`), the two menu entries and the app's `App:PublicUrl` setting —
+## Who manages the app's users and roles (decided by the mode)
+- **Commercial: only AppManagement, by the super admin.** The app has no Users or Roles page, no `users.manage` /
+  `roles.manage` permission and no endpoint for them; its `Admin` holds every permission of the app's own work. Do not add
+  such a page, and do not create an app's users by SQL. An app of Tools 2.55.0–2.57.0 still has them: `asdamir app doctor`
+  lists the files, `asdamir app remove-administration` writes the vault script (`docs/cli.md`).
+- Apply `db/admin-onboarding/seed_app_address.sql` to AsdamirVault **after** `register_<app>.sql` (a new app:
+  `asdamir db apply --migrations db/admin-onboarding` runs the folder in order). It seeds the app's `App:PublicUrl` —
   set that to the app's real address: the reset mail links to `<App:PublicUrl>/reset-password`, and with no
-  usable address no mail is sent. The pages' texts, and the shell's, are in `seed_app_texts.sql` beside it.
+  usable address no mail is sent. The pages' and the shell's texts are in `seed_app_texts.sql` beside it.
 - **An app that is registered already: one file at a time** — `asdamir db apply --migrations db/admin-onboarding --file
   seed_app_texts.sql`. Without `--file` the folder's registration script may run again with its placeholder secret.
-- **Free:** nothing to do — the `…__freemode_app_administration.sql` migration is applied with the others. No
-  mail: the administrator sets a temporary password on the Users page.
-- Rules the pages enforce (do not work around them in a script or a test): nobody makes themselves passive or
+- **Free: the app itself**, on `/users` (`users.manage`) and `/roles` (`roles.manage`), over its own database — the
+  `…__freemode_app_administration.sql` migration is applied with the others. No mail: the administrator sets a temporary
+  password on the Users page.
+- Rules the free app's pages enforce (do not work around them in a script or a test): nobody makes themselves passive or
   takes a management permission from themselves; the app always keeps one active user with both management
   permissions; the role `Admin` cannot be deleted, made passive or lose a permission; a role somebody holds is
-  not deleted. Details: `docs/fundamentals/authorization.md` → "An app manages its own users and roles".
+  not deleted. Details: `docs/fundamentals/authorization.md` → "Who manages an app's users and roles".
+
+## A free-mode app's Menus, Settings and Texts pages (Tools 2.58.0)
+- Its `Admin` is its super admin: `/menus` (`menus.manage`), `/settings` (`settings.manage`), `/texts` (`texts.manage`), on
+  the app's own database, seeded by `…__freemode_self_management.sql`. Do not send that administrator to SQL.
+- A setting the app's own code reads is seeded by a migration and then shows on the page; there is no "new setting"
+  there. Protected keys (`Jwt:Key`, connection strings) are never listed. A menu's permission decides who sees the entry;
+  the page asks for its own. Details: `docs/cli.md` → "the app's own Menus, Settings and Texts pages".
 
 ## Billing (opt-in `--billing`)
 - **Off by default.** `asdamir new app MyPortal --billing` adds an **end-user payment page** (`/billing`):

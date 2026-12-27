@@ -26,6 +26,8 @@ namespace Asdamir.Tools.Commands;
 /// "known fixes": what the current templates produce IS the list.</para>
 /// <list type="bullet">
 /// <item><b>Framework-owned files</b> (the reference's manifest names them): missing, or different.</item>
+/// <item><b>Files to remove</b> (Tools 2.58.0): the Users and Roles pages of a normal app, which is managed from
+/// AppManagement only.</item>
 /// <item><b>Wiring</b>: every <c>app.Use…/Map…</c> and <c>.Add…(…)</c> call of the reference's
 /// <c>Program.cs</c> files, and the session cookie's name — a call the app's <c>Program.cs</c> lacks.</item>
 /// <item><b>Routes</b>: a <c>gateway/…</c> route the app's Server calls and its Gateway does not serve.</item>
@@ -263,6 +265,17 @@ public static class AppDoctorCommand
                 findings.Add(new("file", false, rel, "differs from what the current tool generates"));
         }
 
+        // 1b) The Users and Roles pages of a normal app (Tools 2.55.0 to 2.57.0): it is managed from AppManagement
+        //     only, and the reference has none of these files. Left in place the pages call an API that is gone.
+        //     A page of the app's own by that name does not ask for the two permissions and is not reported.
+        foreach (var rel in AppRemoveAdministrationCommand.Files(gateway, server).Where(f => !f.EndsWith(".css", StringComparison.Ordinal)))
+        {
+            var mine = Path.Combine(app, rel);
+            if (!File.Exists(mine) || File.Exists(Path.Combine(reference, rel))) continue;
+            if (Regex.IsMatch(File.ReadAllText(mine), @"\b(users|roles)\.manage\b"))
+                findings.Add(new("retired", true, rel, "a normal app's users and roles are managed in AppManagement; the current tool no longer generates this file"));
+        }
+
         // 2) Wiring in the two Program.cs files.
         foreach (var project in new[] { gateway, server })
         {
@@ -490,6 +503,8 @@ public static class AppDoctorCommand
             "the file is the app's own from then on; doctor never compares its content. An app that already keeps its rules elsewhere accepts this line with the reason.");
         Section("MISSING FILES", findings.Where(f => f.Kind == "file" && f.Missing),
             "generate a scratch app with the same name (asdamir new app <Name> --no-db --no-secrets --output <tmp>) and copy the file; then look for the wiring it needs below.");
+        Section("FILES TO REMOVE", findings.Where(f => f.Kind == "retired"),
+            "run `asdamir app remove-administration`: it writes the script that takes the two pages' menus and permissions out of the vault for this app, and lists every file to delete.");
         Section("MISSING MIGRATIONS", findings.Where(f => f.Kind == "migration"),
             "copy the file from a freshly generated app (asdamir new app <Name> --no-db --no-secrets --output <tmp>) into db/migrations, keeping its name, and run `asdamir db apply`.");
         Section("MISSING SECURITY VALUES", findings.Where(f => f.Kind == "value"),
@@ -508,10 +523,11 @@ public static class AppDoctorCommand
         Section("NOT CHECKED — template lines your Program.cs does not contain", findings.Where(f => f.Kind == "unchecked"),
             "doctor compares Program.cs by its calls and its marked values only. These lines of the current template are not in the app's, and nothing above judged them — read each against a freshly generated Program.cs. (Never a failure.)");
 
-        var missing = findings.Count(f => f.Missing);
+        var toRemove = findings.Count(f => f.Kind == "retired");
+        var missing = findings.Count(f => f.Missing) - toRemove;
         var different = findings.Count(f => f.Kind == "file" && !f.Missing);
         var notChecked = findings.Count(f => f.Kind == "unchecked");
-        Console.WriteLine($"{missing} missing, {different} different, {notChecked} not checked.");
+        Console.WriteLine($"{missing} missing, {different} different, {notChecked} not checked{(toRemove > 0 ? $", {toRemove} to remove" : "")}.");
         Console.WriteLine($"To accept a finding on purpose, copy its line into {AcceptedPath} followed by ' # ' and the reason.");
     }
 }

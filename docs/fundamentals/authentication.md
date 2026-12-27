@@ -246,8 +246,8 @@ no usable address (it must be absolute `https`, without user name, query or frag
 **no mail is sent**, a warning in the log names the setting, and nothing is issued; the request still answers 200. The link is good
 once and for an hour, a new request ends the previous link, the new password must meet the app's password
 policy (a refused password does not use the link up), and a successful reset ends every session of the user.
-Only an account that belongs to that app and may sign in to it gets a mail. The app's administrator can send
-the same mail from the Users page (it then says that an administrator sent it), or set a temporary password there.
+Only an account that belongs to that app and may sign in to it gets a mail. The super admin can send
+the same mail from AppManagement's Users page (it then says that an administrator sent it), or set a temporary password there.
 Every mail names the app, repeats the link as text, says how long it is valid and what to do if it was not expected.
 
 A Gateway generated before this release relays `forgot-password` to the console's endpoint, whose link opens
@@ -287,7 +287,7 @@ Two more belong to the **installation** (the console's own settings; in a free-m
 | `TwoFactor:Issuer` | the name an authenticator app shows beside the account | `Asdamir` |
 
 **The floor: an app can ask for more than the installation does, never for less.** For an administrator — a super
-admin, a holder of the app's `Admin` role (in the console also `AppAdmin`), or anyone who may manage the app's
+admin, a holder of the app's `Admin` role (in the console also `AppAdmin`), or anyone who may manage a free app's
 users or roles (`users.manage`, `roles.manage`) — an e-mail code is never accepted, the authenticator and the
 recovery codes always are, whatever the app's own settings say. And with `TwoFactor:AdminFloor`:
 
@@ -321,7 +321,7 @@ Whoever can no longer receive the code needs an administrator's reset.
 **Someone lost the phone and the codes:** an administrator resets the second step on the Users page. The
 authenticator and the recovery codes are removed, the delivered-code switch goes off, every session of the person
 ends, and the reset is in the audit trail. In the console a super admin may reset anyone but themselves, an
-operator who manages users may not reset another operator. The administrator of one app may reset only a person who
+operator who manages users may not reset another operator. An operator who manages one app's users may reset only a person who
 belongs to that app **alone** — the second step is shared, so resetting it for someone who also uses another app is
 the platform administrator's.
 

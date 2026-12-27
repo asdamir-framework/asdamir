@@ -78,6 +78,8 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
   `asd-field-control`, `asd-form-actions`. Every input carries an explicit `autocomplete`
   (`off` for data fields, `username` / `current-password` on sign-in).
 - **A `<td>` is never a flex box** — wrap row buttons in `<div class="asd-rowactions">`.
+- **An icon button never draws its own icon** (`audit lint`, `AUD014`): `<button class="asd-iconbtn danger" …><AsdamirRowIcon
+  Name="RowIcon.Delete" /></button>`. The same action has the same icon in every page and in AppManagement.
 - **A cell that can hold one long word with no space in it** (an e-mail, a reference, a key) carries
   `class="cell-long"` on the `<td>`, or one such value pushes the table past the window. With a `RowTemplate`
   the class goes on the `<td>` itself — a column's `CssClass` reaches only the header there.
@@ -123,6 +125,7 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
   (`@attribute [Authorize(Policy = "perm:orders.view")]`) and its controller asks for the same one;
   `perm:<code>` needs no registration (`AddPermissionPolicies()` in both `Program.cs` files). Try it with a
   signed-in user who lacks the permission: the page's address, and the API.
+{{ if IsFreeMode ~}}
 - **This app's users and roles are managed on its own `/users` and `/roles` pages** (permissions
   `users.manage`, `roles.manage`), by this app's administrators — not in another product's console and not by
   SQL. The pages, their Gateway endpoints and their rules are generated; do not edit them
@@ -130,16 +133,31 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
   adds a permission grants it to `Admin` in the same script (`new feature` / `new page` do). Nobody can make
   themselves passive or take a management permission from themselves, and the app is never left without an
   active administrator — a test or a script that needs such a state is wrong.
+- **Menus, settings and texts are managed on `/menus`, `/settings` and `/texts`** (`menus.manage`, `settings.manage`,
+  `texts.manage`), generated like the two pages above. A setting your own code reads is seeded by a migration (with its
+  type in `ValueType` and a `Description`) and appears on the Settings page; one that nothing reads is not seeded. The
+  entry of `/menus` is never passive, moved or deleted. A later migration must not overwrite a text or a setting that exists: an administrator may have changed it.
+{{ else ~}}
+- **This app's users and roles are managed in AppManagement only**, by the platform's administrator. The app has no
+  page, no endpoint and no permission for it: do not add one (`users.manage` and `roles.manage` do not belong in a
+  seed), and do not manage people by SQL. The role `Admin` holds every permission of this app's WORK: a seed that adds
+  a permission grants it to `Admin` in the same script (`new feature` / `new page` do). A new role is created and given
+  in AppManagement.
+{{ end ~}}
 - **Two permissions one person may not hold together** (who proposes never approves) are a separation rule: declare it in a
   script with `SeparationRule_Declare`, never as a check in a controller. The database refuses every change that would
   give one person or one role both sides, whoever writes it. The rules do not apply to `Admin`,
   who can do everything in the app: a seed grants `Admin` such a permission like any other.
 - **Nobody gives a permission they do not hold, and nobody acts on the account of somebody who holds more** (`Admin` counts as
+{{ if IsFreeMode ~}}
   holding all). `users.manage` alone does not make an administrator: a helpdesk role needs the permissions it hands
   out, one a separation rule names included.
+{{ else ~}}
+  holding all).
+{{ end ~}}
 - **The second sign-in step** (authenticator app, recovery codes, a sent code) is the settings `TwoFactor:Required` and
   `TwoFactor:Methods`, never code: do not write a second sign-in path, and never log or store a code or an
-  authenticator key. A user sets theirs up on `/my-security`; an administrator resets it on `/users`.
+  authenticator key. A user sets theirs up on `/my-security`; an administrator resets it on {{ if IsFreeMode }}`/users`{{ else }}AppManagement's Users page{{ end }}.
 - **An account is not access.** A person enters this app only while they hold an active role in it — by password,
   second step, token renewal and single sign-on alike. Never add a shortcut for an administrator, and create a
   test user with a role, or they cannot sign in.

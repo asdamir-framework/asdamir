@@ -64,59 +64,46 @@
                         @if (!row.IsExternal)
                         {
                             <button type="button" class="asd-iconbtn @(Beyond(row) is null ? "" : "is-disabled")" data-action="edit" disabled="@(Beyond(row) is not null)" aria-label="@L["Common.Edit"].Value" title="@L["Common.Edit"].Value" @onclick="@(() => OnEdit(row))">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+                                <AsdamirRowIcon Name="RowIcon.Edit" />
                             </button>
                         }
                         <button type="button" class="asd-iconbtn" data-action="roles" aria-label="@L["AppAdmin.Act.Roles"].Value" title="@L["AppAdmin.Act.Roles"].Value" @onclick="@(() => OnRoles(row))">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>
+                            <AsdamirRowIcon Name="RowIcon.Roles" />
                         </button>
                         @if (!row.IsExternal)
                         {
                             <button type="button" class="asd-iconbtn @(Beyond(row) is null ? "" : "is-disabled")" data-action="password" disabled="@(Beyond(row) is not null)" aria-label="@L["AppAdmin.Act.SetPassword"].Value" title="@L["AppAdmin.Act.SetPassword"].Value" @onclick="@(() => OnPassword(row))">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg>
+                                <AsdamirRowIcon Name="RowIcon.Password" />
                             </button>
-{{ if !IsFreeMode ~}}
-                            <button type="button" class="asd-iconbtn @(Beyond(row) is null ? "" : "is-disabled")" data-action="reset-mail" disabled="@(Beyond(row) is not null)" aria-label="@L["AppAdmin.Act.ResetMail"].Value" title="@L["AppAdmin.Act.ResetMail"].Value" @onclick="@(() => Ask(row, Pending.ResetMail))">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v12H3z"/><path d="M3 7l9 6 9-6"/></svg>
-                            </button>
-{{ end ~}}
                             @if (row.IsLocked)
                             {
                                 <button type="button" class="asd-iconbtn @(Beyond(row) is null ? "" : "is-disabled")" data-action="unlock" disabled="@(Beyond(row) is not null)" aria-label="@L["AppAdmin.Act.Unlock"].Value" title="@L["AppAdmin.Act.Unlock"].Value" @onclick="@(() => UnlockAsync(row))">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>
+                                    <AsdamirRowIcon Name="RowIcon.Unlock" />
                                 </button>
                             }
                             @if (!row.IsSelf)
                             {
                                 @* Their own second step is changed on "My security", which asks for the password. *@
                                 <button type="button" class="asd-iconbtn @(Beyond(row) is null ? "" : "is-disabled")" data-action="reset-second-step" disabled="@(Beyond(row) is not null)" aria-label="@L["AppAdmin.Act.ResetSecondStep"].Value" title="@L["AppAdmin.Act.ResetSecondStep"].Value" @onclick="@(() => Ask(row, Pending.ResetSecondStep))">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10 9l4 4M14 9l-4 4"/></svg>
+                                    <AsdamirRowIcon Name="RowIcon.ResetSecondStep" />
                                 </button>
                             }
                         }
                         <button type="button" class="asd-iconbtn @(Beyond(row) is null ? "" : "is-disabled")" data-action="end-sessions" disabled="@(Beyond(row) is not null)" aria-label="@L["AppAdmin.Act.EndSessions"].Value" title="@L["AppAdmin.Act.EndSessions"].Value" @onclick="@(() => Ask(row, Pending.EndSessions))">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
+                            <AsdamirRowIcon Name="RowIcon.SignOut" />
                         </button>
                         @if (row.IsActive)
                         {
                             <button type="button" class="asd-iconbtn danger @(Beyond(row) is null ? "" : "is-disabled")" data-action="passive" disabled="@(Beyond(row) is not null)" aria-label="@L["AppAdmin.Act.MakePassive"].Value" title="@L["AppAdmin.Act.MakePassive"].Value" @onclick="@(() => Ask(row, Pending.Passive))">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>
+                                <AsdamirRowIcon Name="RowIcon.Toggle" />
                             </button>
                         }
                         else
                         {
                             <button type="button" class="asd-iconbtn @(Beyond(row) is null ? "" : "is-disabled")" data-action="active" disabled="@(Beyond(row) is not null)" aria-label="@L["AppAdmin.Act.MakeActive"].Value" title="@L["AppAdmin.Act.MakeActive"].Value" @onclick="@(() => SetActiveAsync(row, true))">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>
+                                <AsdamirRowIcon Name="RowIcon.Toggle" />
                             </button>
                         }
-{{ if !IsFreeMode ~}}
-                        @if (!row.IsSelf)
-                        {
-                            <button type="button" class="asd-iconbtn danger @(Beyond(row) is null ? "" : "is-disabled")" data-action="remove" disabled="@(Beyond(row) is not null)" aria-label="@L["AppAdmin.Act.Remove"].Value" title="@L["AppAdmin.Act.Remove"].Value" @onclick="@(() => Ask(row, Pending.Remove))">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 12-5M16 18h6"/></svg>
-                            </button>
-                        }
-{{ end ~}}
                     </div>
                 </td>
             </RowTemplate>
@@ -124,33 +111,20 @@
     }
 </div>
 
-{{ if IsFreeMode ~}}
 @* New / edit. A new user gets an initial password (the app's password policy applies) and roles. *@
-{{ else ~}}
-@* New / edit. A person is added by e-mail and gets roles here. A person has one account for every app: when
-   they already have one they keep it (and its password), and the answer does not say so. *@
-{{ end ~}}
 <AsdamirModal Open="_editorOpen" OpenChanged="@(v => _editorOpen = v)" Title="@(_isNew ? L["AppAdmin.User.New"].Value : L["AppAdmin.User.Edit"].Value)">
     <ChildContent>
         <div class="asd-form-grid" data-dialog="user">
             @if (_isNew)
             {
                 <AsdamirTextInput @bind-Value="_draft.Email" Label="@L["AppAdmin.Col.Email"].Value" Required="true" maxlength="256" autocomplete="off" Class="asd-form-w" />
-{{ if !IsFreeMode ~}}
-                <div class="asd-field-hint">@L["AppAdmin.User.AddHint"]</div>
-{{ end ~}}
             }
             <AsdamirTextInput @bind-Value="_draft.Name" Label="@L["AppAdmin.Col.Name"].Value" Required="true" maxlength="100" autocomplete="off" Class="asd-form-w" />
             <AsdamirTextInput @bind-Value="_draft.PhoneNumber" Label="@L["AppAdmin.Col.Phone"].Value" maxlength="20" autocomplete="off" Class="asd-form-w" />
             @if (_isNew)
             {
-{{ if IsFreeMode ~}}
                 <AsdamirTextInput @bind-Value="_draft.Password" InputType="password" Label="@L["AppAdmin.User.Password"].Value" Required="true" maxlength="200" autocomplete="new-password" Class="asd-form-w" />
                 <div class="asd-field-hint">@L["AppAdmin.User.PasswordHint"]</div>
-{{ else ~}}
-                <AsdamirTextInput @bind-Value="_draft.Password" InputType="password" Label="@L["AppAdmin.User.PasswordOptional"].Value" maxlength="200" autocomplete="new-password" Class="asd-form-w" />
-                <div class="asd-field-hint">@L["AppAdmin.User.PasswordOptionalHint"]</div>
-{{ end ~}}
                 <div class="asd-field-label">@L["AppAdmin.Col.Roles"]</div>
                 <div class="appadmin-checks" data-list="roles">
                     @foreach (var role in _roleChoices)
@@ -391,20 +365,11 @@
         Pending.EndSessions => L["AppAdmin.Act.EndSessions"].Value,
         Pending.ResetMail => L["AppAdmin.Act.ResetMail"].Value,
         Pending.ResetSecondStep => L["AppAdmin.Act.ResetSecondStep"].Value,
-{{ if !IsFreeMode ~}}
-        Pending.Remove => L["AppAdmin.Act.Remove"].Value,
-{{ end ~}}
         _ => "",
     };
 
     private string ConfirmText() => _pending switch
     {
-{{ if !IsFreeMode ~}}
-        // Someone with access elsewhere too: what happens, happens in this app only — and the question says so.
-        Pending.Passive when _target?.IsExternal == true => string.Format(L["AppAdmin.Confirm.PassiveHere"].Value, _target?.Email),
-        Pending.EndSessions when _target?.IsExternal == true => string.Format(L["AppAdmin.Confirm.EndSessionsHere"].Value, _target?.Email),
-        Pending.Remove => string.Format(L["AppAdmin.Confirm.Remove"].Value, _target?.Email),
-{{ end ~}}
         Pending.Passive => string.Format(L["AppAdmin.Confirm.Passive"].Value, _target?.Email),
         Pending.EndSessions => string.Format(L["AppAdmin.Confirm.EndSessions"].Value, _target?.Email),
         Pending.ResetMail => string.Format(L["AppAdmin.Confirm.ResetMail"].Value, _target?.Email),
@@ -448,10 +413,6 @@
                 L["AppAdmin.Done.MailSent"].Value, () => _confirmOpen = false),
             Pending.ResetSecondStep => SendAsync(api => api.PostAsync($"gateway/users/{row.Id}/reset-second-step", null),
                 L["AppAdmin.Done.SecondStepReset"].Value, () => _confirmOpen = false),
-{{ if !IsFreeMode ~}}
-            Pending.Remove => SendAsync(api => api.DeleteAsync($"gateway/users/{row.Id}"),
-                L["AppAdmin.Done.Removed"].Value, () => _confirmOpen = false),
-{{ end ~}}
             _ => Task.CompletedTask,
         };
     }

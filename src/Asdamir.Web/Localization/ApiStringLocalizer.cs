@@ -113,6 +113,36 @@ public sealed class ApiStringLocalizer : IStringLocalizer
         _logger?.LogDebug("Localizer warmed: {Key} ({Count} keys)", key, map.Count);
     }
 
+    /// <summary>
+    /// Reads every supported culture's texts again and serves them from now on, to every user of this process —
+    /// for a page that has just changed a text. Nothing is replaced unless every culture was read: when one cannot
+    /// be (the texts' source is unreachable and answers nothing), the texts already in memory stay.
+    /// </summary>
+    /// <param name="ct">Token to cancel the reads.</param>
+    /// <returns>True when the new texts are served; false when the ones already in memory were kept.</returns>
+    public async Task<bool> RefreshAsync(CancellationToken ct = default)
+    {
+        // The service keeps what it read; without this the same texts would come back.
+        _localizationService.ClearCache();
+        var read = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+        foreach (var culture in _localizationService.SupportedCultures)
+        {
+            var result = await _localizationService.GetResourcesAsync(culture, ct).ConfigureAwait(false);
+            if (result.Count == 0)
+            {
+                _logger?.LogWarning("The texts of {Culture} could not be read again; the ones in memory are kept.", culture);
+                return false;
+            }
+            read[culture] = new Dictionary<string, string>(result);
+        }
+        foreach (var (culture, map) in read)
+        {
+            WarmedMaps[CacheKey(culture)] = map;
+            LatestMaps[LatestKey(culture)] = map;
+        }
+        return read.Count > 0;
+    }
+
     private Dictionary<string, string>? TryGetWarmedMap(CultureInfo culture)
         => WarmedMaps.TryGetValue(CacheKey(culture.Name), out var map) ? map
          : LatestMaps.TryGetValue(LatestKey(culture.Name), out var latest) ? latest

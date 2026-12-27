@@ -92,15 +92,15 @@
 
                 @if (AllowDownload)
                 {
-                    <button type="button" class="asd-iconbtn" @onclick="DownloadChart" title="Download Chart">📥</button>
+                    <button type="button" class="asd-iconbtn" @onclick="DownloadChart" title="Download Chart"><AsdamirRowIcon Name="RowIcon.Download" /></button>
                 }
                 @if (AllowFullscreen)
                 {
-                    <button type="button" class="asd-iconbtn" @onclick="ToggleFullscreen" title="Fullscreen">🔍</button>
+                    <button type="button" class="asd-iconbtn" @onclick="ToggleFullscreen" title="Fullscreen"><AsdamirRowIcon Name="RowIcon.FullScreen" /></button>
                 }
                 @if (AllowRefresh)
                 {
-                    <button type="button" class="asd-iconbtn" @onclick="RefreshChart" title="Refresh" disabled="@isRefreshing">🔄</button>
+                    <button type="button" class="asd-iconbtn" @onclick="RefreshChart" title="Refresh" disabled="@isRefreshing"><AsdamirRowIcon Name="RowIcon.Retry" /></button>
                 }
             }
         </div>

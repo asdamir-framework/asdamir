@@ -334,8 +334,12 @@ public static class RollbackAppCommand
         cmd.CommandText =
             "SET NOCOUNT ON; DECLARE @aid UNIQUEIDENTIFIER = (SELECT AppId FROM dbo.Apps WHERE Code = @code); " +
             "IF @aid IS NULL BEGIN SELECT 0; RETURN; END " +
-            "DECLARE @out TABLE (n INT); INSERT INTO @out EXEC dbo.App_Purge @aid; SELECT ISNULL((SELECT TOP 1 n FROM @out), 0);";
+            "DECLARE @out TABLE (n INT); INSERT INTO @out EXEC dbo.App_Purge @aid; " +
+            // The app's scripts are applied again when an app of this code is made again.
+            "IF OBJECT_ID(N'dbo.__SchemaMigrations') IS NOT NULL EXEC sp_executesql N'DELETE FROM dbo.__SchemaMigrations WHERE LEFT(Id, LEN(@p)) = @p', N'@p NVARCHAR(260)', @p = @prefix; " +
+            "SELECT ISNULL((SELECT TOP 1 n FROM @out), 0);";
         cmd.Parameters.AddWithValue("@code", appCode);
+        cmd.Parameters.AddWithValue("@prefix", appCode + "/");
         var result = await cmd.ExecuteScalarAsync();
         return result is int i ? i : 0;
     }

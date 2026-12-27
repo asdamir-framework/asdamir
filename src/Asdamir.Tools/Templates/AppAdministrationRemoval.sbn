@@ -1,0 +1,63 @@
+-- Takes the Users and Roles pages of {{ AppName }} out of the vault — written by
+-- `asdamir app remove-administration`.
+--
+-- A normal app's users and roles are managed in AppManagement, by the platform's administrator. An app generated
+-- by Tools 2.55.0 to 2.57.0 registered two pages of its own for that. This script removes, for THIS app only:
+--   the menus /users and /roles, with their menu-permission rows
+--   the grants of users.manage and roles.manage, to whichever role holds them
+--   the two permissions
+-- It touches no user, no role, no other permission and no other app. What it removed is printed. Run again, it
+-- finds nothing and says so.
+SET ANSI_NULLS ON;
+GO
+SET QUOTED_IDENTIFIER ON;
+GO
+
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+
+DECLARE @AppCode NVARCHAR(64) = N'{{ AppName }}';
+DECLARE @AppId UNIQUEIDENTIFIER = (SELECT AppId FROM dbo.Apps WHERE Code = @AppCode);
+IF @AppId IS NULL BEGIN RAISERROR('App "%s" is not registered in dbo.Apps; nothing was removed.', 16, 1, @AppCode); RETURN; END
+
+DECLARE @Perms TABLE (Id INT NOT NULL PRIMARY KEY);
+INSERT INTO @Perms (Id)
+SELECT Id FROM dbo.Permissions WHERE AppId = @AppId AND Name IN (N'users.manage', N'roles.manage');
+
+-- The two pages' own menus. A page of the app's own at the same address, behind another permission, is not one.
+DECLARE @Menus TABLE (Id INT NOT NULL PRIMARY KEY);
+INSERT INTO @Menus (Id)
+SELECT m.Id FROM dbo.Menus m
+ WHERE m.AppId = @AppId AND m.Url IN (N'/users', N'/roles')
+   AND (m.PermissionId IS NULL OR m.PermissionId IN (SELECT Id FROM @Perms));
+
+-- A menu that would be left pointing at something removed: decide about it first, in AppManagement.
+DECLARE @InTheWay NVARCHAR(400) = (
+    SELECT TOP (1) m.Name FROM dbo.Menus m
+     WHERE m.AppId = @AppId AND m.Id NOT IN (SELECT Id FROM @Menus)
+       AND (m.PermissionId IN (SELECT Id FROM @Perms) OR m.ParentId IN (SELECT Id FROM @Menus))
+     ORDER BY m.Id);
+IF @InTheWay IS NOT NULL
+BEGIN
+    RAISERROR('The menu "%s" uses users.manage or roles.manage, or hangs under one of the two pages. Change it in AppManagement (Menu Management) and run this again; nothing was removed.', 16, 1, @InTheWay);
+    RETURN;
+END
+
+DECLARE @UserMenus INT, @Grants INT, @MenuRows INT, @PermRows INT;
+BEGIN TRANSACTION;
+    DELETE FROM dbo.UserMenuPermissions WHERE MenuId IN (SELECT Id FROM @Menus);
+    SET @UserMenus = @@ROWCOUNT;
+    DELETE FROM dbo.RolePermissions WHERE PermissionId IN (SELECT Id FROM @Perms);
+    SET @Grants = @@ROWCOUNT;
+    DELETE FROM dbo.Menus WHERE Id IN (SELECT Id FROM @Menus);
+    SET @MenuRows = @@ROWCOUNT;
+    DELETE FROM dbo.Permissions WHERE Id IN (SELECT Id FROM @Perms);
+    SET @PermRows = @@ROWCOUNT;
+COMMIT TRANSACTION;
+
+PRINT CONCAT(@AppCode, N': removed ', @MenuRows, N' menu(s), ', @UserMenus, N' menu-permission row(s), ', @Grants, N' grant(s), ', @PermRows, N' permission(s).');
+IF EXISTS (SELECT 1 FROM dbo.SeparationRulePermissions WHERE AppId = @AppId AND PermissionCode IN (N'users.manage', N'roles.manage'))
+    PRINT 'Note: a separation rule of this app still names users.manage or roles.manage; it was left as it is.';
+IF EXISTS (SELECT 1 FROM dbo.Menus WHERE AppId = @AppId AND Url IN (N'/users', N'/roles'))
+    PRINT 'Note: a menu at /users or /roles is behind another permission; it was left as it is.';
+GO

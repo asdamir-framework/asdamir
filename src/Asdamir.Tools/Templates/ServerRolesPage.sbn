@@ -95,24 +95,24 @@
                 <td class="num">
                     <div class="asd-rowactions">
                         <button type="button" class="asd-iconbtn" data-action="edit" aria-label="@L["Common.Edit"].Value" title="@L["Common.Edit"].Value" @onclick="@(() => OnEdit(row))">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+                            <AsdamirRowIcon Name="RowIcon.Edit" />
                         </button>
                         @if (!row.IsProtected)
                         {
                             @if (row.IsActive)
                             {
                                 <button type="button" class="asd-iconbtn danger @(Held(row.Code) is null ? "" : "is-disabled")" data-action="passive" disabled="@(Held(row.Code) is not null)" aria-label="@Label(L["AppAdmin.Act.MakePassive"].Value, Held(row.Code))" title="@Label(L["AppAdmin.Act.MakePassive"].Value, Held(row.Code))" @onclick="@(() => Ask(row, Pending.Passive))">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>
+                                    <AsdamirRowIcon Name="RowIcon.Toggle" />
                                 </button>
                             }
                             else
                             {
                                 <button type="button" class="asd-iconbtn @(NotMine(row.Code) is null ? "" : "is-disabled")" data-action="active" disabled="@(NotMine(row.Code) is not null)" aria-label="@Label(L["AppAdmin.Act.MakeActive"].Value, NotMine(row.Code))" title="@Label(L["AppAdmin.Act.MakeActive"].Value, NotMine(row.Code))" @onclick="@(() => SetActiveAsync(row, true))">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>
+                                    <AsdamirRowIcon Name="RowIcon.Toggle" />
                                 </button>
                             }
                             <button type="button" class="asd-iconbtn danger @(Held(row.Code) is null ? "" : "is-disabled")" data-action="delete" disabled="@(Held(row.Code) is not null)" aria-label="@Label(L["Common.Delete"].Value, Held(row.Code))" title="@Label(L["Common.Delete"].Value, Held(row.Code))" @onclick="@(() => Ask(row, Pending.Delete))">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                <AsdamirRowIcon Name="RowIcon.Delete" />
                             </button>
                         }
                     </div>

@@ -183,6 +183,7 @@ internal static class OracleVault
             DECLARE
               v_app RAW(16);
               v_rows SYS_REFCURSOR;
+              v_journal NUMBER;
             BEGIN
               BEGIN
                 SELECT AppId INTO v_app FROM Apps WHERE Code = :code;
@@ -190,6 +191,11 @@ internal static class OracleVault
               END;
               App_Purge(p_appId => v_app, p_result => v_rows);
               CLOSE v_rows;
+              -- The app's scripts are applied again when an app of this code is made again.
+              SELECT COUNT(*) INTO v_journal FROM USER_TABLES WHERE TABLE_NAME = 'SCHEMAMIGRATIONS';
+              IF v_journal > 0 THEN
+                EXECUTE IMMEDIATE 'DELETE FROM SchemaMigrations WHERE SUBSTR(Id, 1, LENGTH(:p)) = :p2' USING :code || N'/', :code || N'/';
+              END IF;
               :purged := 1;
             END;
             """);

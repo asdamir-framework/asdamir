@@ -3,8 +3,8 @@
 -- Run against AsdamirVault AFTER register_{{ AppNameLower }}.sql. It gives the app
 --   TwoFactor:Required   who must use a second step in this app: none (whoever set one up) | admins | all
 --   TwoFactor:Methods    what the app accepts, comma separated: totp, recovery, sms, email
---   SecondStep.* / Security.* / AppAdmin.*SecondStep*   the texts of the sign-in page's second step, of the
---                        "My security" page and of the reset on the Users page (tr-TR / en-US / ru-RU)
+--   SecondStep.* / Security.*   the texts of the sign-in page's second step and of the "My security" page
+--                        (tr-TR / en-US / ru-RU)
 -- An app can ask for more than the installation does, never for less: the console's TwoFactor:AdminFloor
 -- setting applies to this app's administrators whatever stands here.
 -- Running it again changes no setting an operator has set (a row is added only when it is missing); a text

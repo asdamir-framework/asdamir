@@ -32,15 +32,16 @@ public static class StatusPageExtensions
     /// the page renders; the original status is put back when the response starts, unless the page chose another
     /// one. (Leaving the 404 in place does not work: without the feature the renderer discards a page that
     /// renders under a 404.) A response the caller receives has the same status as before.</para>
+    /// <para>A request that was not a GET is drawn as one, so a POST to an address that does not exist answers 404 too.</para>
     /// </summary>
     /// <param name="app">The application pipeline.</param>
     /// <returns><paramref name="app"/>, for chaining.</returns>
     public static IApplicationBuilder UseCompleteStatusPages(this IApplicationBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
-        return app.Use((context, next) =>
+        return app.Use(async (context, next) =>
         {
-            if (context.Features.Get<IStatusCodeReExecuteFeature>() is null) return next(context);
+            if (context.Features.Get<IStatusCodeReExecuteFeature>() is null) { await next(context); return; }
 
             var response = context.Response;
             var status = response.StatusCode;
@@ -55,7 +56,12 @@ public static class StatusPageExtensions
                 if (response.StatusCode == StatusCodes.Status200OK) response.StatusCode = status;
                 return Task.CompletedTask;
             });
-            return next(context);
+            // The page is drawn, not posted to. Run again as the POST it was, the request met the antiforgery check
+            // of the page and an unknown address answered 400 instead of 404.
+            var method = context.Request.Method;
+            if (!HttpMethods.IsGet(method) && !HttpMethods.IsHead(method)) context.Request.Method = HttpMethods.Get;
+            try { await next(context); }
+            finally { context.Request.Method = method; }
         });
     }
 }

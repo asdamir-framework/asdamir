@@ -197,6 +197,17 @@ public static class AuditRuleSet
             Rationale: "Inline style attributes bypass CSS isolation, are hard to theme/override, and defeat a strict Content-Security-Policy (a nonce cannot cover a style *attribute*). The house rule is co-located `.razor.css` (scoped) classes.",
             Fix: "Move the declaration to a class in the co-located `<Component>.razor.css` (or a shared theme sheet) and use `class=\"...\"`. For a genuine per-item DYNAMIC value, pass it through a CSS custom property — `style=\"--x:@value\"` (this form is exempt). A justified exception (e.g. a pre-boot loading screen shown before the app CSS loads) may suppress with `audit-lint:ignore AUD013`.")
         { FileExtensions = new[] { ".razor", ".sbn" } },
+
+        new AuditRule(
+            Id: "AUD014",
+            Severity: AuditSeverity.Error,
+            // An icon button (`asd-iconbtn`) whose content is its own <svg>, or a character used as a picture (✕, ▲, an
+            // emoji). `(?:(?!</\1>).)*?` stays inside the one element.
+            Pattern: new Regex(@"<(button|a)\b(?=(?:(?!</\1>).)*?asd-iconbtn)(?:(?!</\1>).)*?(?:<svg\b|>\s*[^\x00-\x7F]{1,3}\s*</\1>)", RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Singleline),
+            Title: "An icon button draws its own icon — use `<AsdamirRowIcon>`.",
+            Rationale: "One action has one icon in every page and every app. Drawings copied from page to page drift: \"delete\" had three different ones before the shared component existed.",
+            Fix: "Write `<AsdamirRowIcon Name=\"RowIcon.Delete\" />` inside the button (Asdamir.Web 2.24.0+). An action the `RowIcon` list does not name is added to the package, not drawn in the page.")
+        { FileExtensions = new[] { ".razor", ".sbn" }, WholeFile = true },
     };
 }
 

@@ -29,11 +29,13 @@ Expect `… files scanned, 0 findings at or above warning.`
   `new Microsoft.Data.SqlClient.SqlConnection(...)` also sidesteps the bare-pattern match.)
 - Sync-over-async (`.Result`/`.Wait()`), empty catch / swallowed exceptions, `[AllowAnonymous]` without a
   reason, secrets/PII in logs → fix them; these exist to catch real regressions.
-- **AUD013 — inline `style="…"` in `.razor`/`.sbn`** (the only markup rule; audit-lint also scans
+- **AUD013 — inline `style="…"` in `.razor`/`.sbn`** (audit-lint also scans
   `.razor`/`.sbn`, not just `.cs`): move the declaration to a co-located scoped `.razor.css` class. **Exempt:**
   the CSS-variable pattern `style="--x:@value"` (per-item dynamic value into scoped CSS) and a FluentUI
   `Style="…"` component parameter (capital `S`). Suppress only for a truly unavoidable case (e.g. a pre-boot
   loading placeholder) with a reason.
+- **AUD014 — an icon button that draws its own icon** (`<svg>` or a character inside `asd-iconbtn`): use
+  `<AsdamirRowIcon Name="RowIcon.…" />`; a missing action is added to `RowIcon` in Asdamir.Web, not drawn in the page.
 - **AUD015 — localization-completeness** (a **separate command**, `audit localization`, not a regex rule in
   `AuditRules.cs` — it's a cross-file check: `LocalizationScan.cs` + `LocalizationCheckCommand.cs`): a
   `L["Key"]`/`Localizer["Key"]` used in code whose key is **never seeded** (no `localize_*`/`register_*`/`seed_*`

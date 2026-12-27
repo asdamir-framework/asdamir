@@ -2,7 +2,7 @@
 --
 -- Run against the vault AFTER register_{{ AppNameLower }}.sql. It says what the SQL Server form says: the app's
 -- TwoFactor:Required and TwoFactor:Methods settings (only when the app has none) and the texts of the sign-in
--- page's second step, the "My security" page and the reset on the Users page, in three languages.
+-- page's second step and of the "My security" page, in three languages.
 SET DEFINE OFF
 
 DECLARE

@@ -163,12 +163,14 @@ public static class AppCommand
         "ServerAppUserSessionStore", "ServerAuthEndpoints", "ServerGatewayTokenAuthStateProvider",
         "ServerSessionTimeout", "ServerCultureCircuitHandler", "ServerLocalizationWarmup", "ServerThemeEndpoints",
         "RunTestsSh", "RestartSh",
-        // The app's own user and role administration: the Gateway half (relay / local) and the two pages.
-        "GatewayAppAdminController", "FreeGatewayAppAdmin", "ServerUsersPage", "ServerRolesPage", "ServerAppAdminPageCss", "ServerResetPasswordPage",
+        // A free-mode app's own user and role administration: the Gateway half and the two pages.
+        "FreeGatewayAppAdmin", "ServerUsersPage", "ServerRolesPage", "ServerAppAdminPageCss", "ServerResetPasswordPage",
         // Program.cs sends an unknown address to it: the call without the page answers an empty 404.
         "ServerNotFoundPage",
         // The second step: the Gateway half (relay / local) and the user's own "My security" page.
         "GatewaySecurityController", "FreeGatewaySecurityController", "FreeGatewaySecondStep", "ServerMySecurityPage", "ServerMySecurityPageCss",
+        // A free-mode app runs itself: its menus, settings and texts.
+        "FreeGatewaySelfManagement", "ServerMenusPage", "ServerSettingsPage", "ServerTextsPage",
     };
 
     /// <summary>Where a generated app records how it was generated (read by <c>asdamir app doctor</c>).</summary>
@@ -466,6 +468,7 @@ public static class AppCommand
             FreeModeAccessStamp = now.AddSeconds(-2).ToString("yyyyMMddHHmmss"),
             // The shell's texts, on their own (an app generated earlier copies this one file). Last: nothing reads them.
             FreeModeAppTextsStamp = now.AddSeconds(9).ToString("yyyyMMddHHmmss"),
+            FreeModeSelfManagementStamp = now.AddSeconds(10).ToString("yyyyMMddHHmmss"),
             // The proof of an existing second step, and sessions that stay ended: restates procedures of the files above.
             FreeModeProofStamp = now.AddSeconds(-1).ToString("yyyyMMddHHmmss"),
             // Free-mode (Model B) billing migrations — self-contained billing tables/procs/seed in THIS app's
@@ -559,12 +562,6 @@ public static class AppCommand
             ($"src/{serverProject}/Components/Pages/MySecurity.razor",         "ServerMySecurityPage"),
             ($"src/{serverProject}/Components/Pages/MySecurity.razor.css",     "ServerMySecurityPageCss"),
             ($"src/{serverProject}/Components/Pages/AccessDenied.razor",  "ServerAccessDeniedPage"),
-            // The app's OWN administration, in both modes: its administrator manages its users and roles here
-            // (permissions users.manage / roles.manage), not in AppManagement. The Gateway half differs by mode.
-            ($"src/{serverProject}/Components/Pages/Users.razor",         "ServerUsersPage"),
-            ($"src/{serverProject}/Components/Pages/Users.razor.css",     "ServerAppAdminPageCss"),
-            ($"src/{serverProject}/Components/Pages/Roles.razor",         "ServerRolesPage"),
-            ($"src/{serverProject}/Components/Pages/Roles.razor.css",     "ServerAppAdminPageCss"),
             ($"src/{serverProject}/Auth/AuthEndpoints.cs",                "ServerAuthEndpoints"),
             ($"src/{serverProject}/Auth/AppUserSessionStore.cs",          "ServerAppUserSessionStore"),
             // Keeps the `access_token` claim CURRENT (renews it via gateway/auth/refresh) — pages read it for
@@ -714,6 +711,12 @@ public static class AppCommand
                 {
                     TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeAuthority.sql")))),
                 });
+                var selfRows = OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeSelfManagement.sql"));
+                written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeSelfManagementStamp}__freemode_self_management.sql", "FreeModeSelfManagementOracle", new
+                {
+                    PermissionCalls = OracleSeed.Calls("perm", selfRows.Where(r => r.Length == 2)),
+                    TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(selfRows), onlyMissing: true),
+                });
             }
             else
             {
@@ -739,10 +742,25 @@ public static class AppCommand
             written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeSeparationStamp}__freemode_separation_of_duties.sql", "FreeModeSeparationOfDuties.sql");
             // Nobody gives more than they hold, nobody acts on somebody who holds more.
             written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeAuthorityStamp}__freemode_authority.sql", "FreeModeAuthority.sql");
+            // The app runs itself: the Menus, Settings and Texts pages' procedures, permissions, menu entries and texts.
+            written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeSelfManagementStamp}__freemode_self_management.sql", "FreeModeSelfManagement.sql");
             }
             // The Gateway half of the Users and Roles pages, over this app's own tables.
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/AppAdministration.cs", "FreeGatewayAppAdmin", model);
             written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/AppAdministrationTests.cs", "GatewayTestsFreeAppAdmin", model);
+            // The Users and Roles pages exist in a free app only: its own administrator manages its people here. A
+            // commercial app is managed from AppManagement and has neither the pages nor their permissions.
+            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/Users.razor", "ServerUsersPage", model);
+            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/Users.razor.css", "ServerAppAdminPageCss", model);
+            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/Roles.razor", "ServerRolesPage", model);
+            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/Roles.razor.css", "ServerAppAdminPageCss", model);
+            // The app's own menus, settings and texts: the Gateway half and the three pages. There is no control plane to do it.
+            written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/AppSelfManagement.cs", "FreeGatewaySelfManagement", model);
+            written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/AppSelfManagementTests.cs", "GatewayTestsFreeSelfManagement", model);
+            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/Menus.razor", "ServerMenusPage", model);
+            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/Settings.razor", "ServerSettingsPage", model);
+            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/Settings.razor.css", "ServerAppAdminPageCss", model);
+            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/Texts.razor", "ServerTextsPage", model);
             // Local identity data access (login/RBAC procs) — auto-registered by the Gateway's
             // DI-by-convention scan (IFreeIdentityRepository -> FreeIdentityRepository).
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/FreeIdentityRepository.cs", "FreeGatewayIdentityRepository", model);
@@ -776,10 +794,9 @@ public static class AppCommand
             written += WriteRendered(appRoot, $"db/admin-onboarding/register_{model.AppNameLower}.sql", vaultIsOracle ? "AppAdminOnboardingOracle" : "AppAdminOnboarding", model);
             // "Forgot password" exists where a reset mail can be sent: the control plane sends it. A free-mode
             // app has no mail transport, so it gets neither the page nor the link on its sign-in page.
-            // The app's own administration: the two permissions, the menus and App:PublicUrl (applied to the
-            // vault after the registration script), the pages' texts in a script of their own, and the Gateway half — a relay to
-            // AppManagement's app-administration API under the caller's own token.
-            written += WriteRendered(appRoot, "db/admin-onboarding/seed_app_administration.sql", vaultIsOracle ? "AppAdministrationSeedOracle" : "AppAdministrationSeed", model);
+            // App:PublicUrl (applied to the vault after the registration script). The app has no Users and Roles pages:
+            // a commercial app's people are managed in AppManagement, by the platform's administrator.
+            written += WriteRendered(appRoot, "db/admin-onboarding/seed_app_address.sql", vaultIsOracle ? "AppAddressSeedOracle" : "AppAddressSeed", model);
             // Texts only. The Oracle form's calls are the rows of the SQL Server form: one list for both products.
             written += WriteRendered(appRoot, "db/admin-onboarding/seed_app_texts.sql", vaultIsOracle ? "AppTextsSeedOracle" : "AppTextsSeed", new
             {
@@ -790,15 +807,14 @@ public static class AppCommand
             // migration (one list for both modes and both products); a refusal's sentence is AppManagement's own.
             var secondStepTexts = OracleSeed.Texts(OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeSecondStep.sql"))
                     .Concat(OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeSecondStepProof.sql"))))
-                .Where(r => !r[0].StartsWith("error.", StringComparison.Ordinal)).ToList();
+                .Where(r => !r[0].StartsWith("error.", StringComparison.Ordinal) && !r[0].StartsWith("AppAdmin.", StringComparison.Ordinal)).ToList();
             written += WriteRendered(appRoot, "db/admin-onboarding/seed_second_step.sql", vaultIsOracle ? "SecondStepSeedOracle" : "SecondStepSeed", new
             {
                 model.AppName, model.AppNameLower,
                 TextRows = OracleSeed.TsqlRows(secondStepTexts),
                 TextCalls = OracleSeed.Calls("text", secondStepTexts),
             });
-            written += WriteRendered(appRoot, $"src/{gatewayProject}/Controllers/AppAdministrationController.cs", "GatewayAppAdminController", model);
-            written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/AppAdministrationTests.cs", "GatewayTestsAppAdmin", model);
+            written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/CentralAccountsTests.cs", "GatewayTestsCentralAccounts", model);
             // The page the password-reset mail links to (the mail names THIS app and opens THIS app).
             written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/ResetPassword.razor", "ServerResetPasswordPage", model);
             written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/ResetPassword.razor.css", "ServerResetPasswordPageCss", model);
@@ -1021,8 +1037,8 @@ public static class AppCommand
         Console.WriteLine($"       asdamir secrets encrypt --value \"<a raw client secret, 20+ chars>\" --key \"<AppManagement's Security:EncryptionKey>\"");
         Console.WriteLine($"  {step++}. Register + seed in AppManagement: run db/admin-onboarding/register_{model.AppNameLower}.sql");
         Console.WriteLine($"     against AsdamirVault — registers the app + seeds its users/roles/permissions/menus/config/localization (AppId-scoped).");
-        Console.WriteLine($"     Then run db/admin-onboarding/seed_app_administration.sql the same way: the Users and Roles pages' permissions and menus,");
-        Console.WriteLine($"     and App:PublicUrl (where a password-reset mail links to) — seed_app_texts.sql: the pages' texts — and seed_second_step.sql: the second step's settings and texts.");
+        Console.WriteLine($"     Then run db/admin-onboarding/seed_app_address.sql the same way: App:PublicUrl,");
+        Console.WriteLine($"     where a password-reset mail links to — seed_app_texts.sql: the pages' texts — and seed_second_step.sql: the second step's settings and texts.");
         Console.WriteLine($"     `asdamir db apply --migrations db/admin-onboarding` runs them all, in order.");
         if (vaultIsOracle)
             Console.WriteLine($"     The vault is Oracle: asdamir db apply --provider oracle --migrations db/admin-onboarding   (connection in the ASDAMIR_VAULT_CONNECTION environment variable — this app's own connection is not used for that folder)");

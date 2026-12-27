@@ -52,6 +52,9 @@ public sealed class CentralAuditForwarder : BackgroundService, ICentralAuditWrit
     private readonly Channel<CentralAuditEntry> _queue;
     private readonly Lazy<SigningCredentials> _credentials;
     private readonly CancellationTokenSource _stopSending = new();
+    // Read once: a token stays usable after its source is disposed, `_stopSending.Token` throws. The host can
+    // dispose this instance while StopAsync is still waiting for the loop.
+    private readonly CancellationToken _stopSendingToken;
     private readonly CentralAuditSpool? _spool;
     // Wakes the loop. Capacity one, extra signals dropped: "there is work" needs saying once.
     private readonly Channel<bool> _wake = Channel.CreateBounded<bool>(
@@ -71,6 +74,7 @@ public sealed class CentralAuditForwarder : BackgroundService, ICentralAuditWrit
         _options = options.Value;
         _http = http;
         _logger = logger;
+        _stopSendingToken = _stopSending.Token;
         _queue = Channel.CreateBounded<CentralAuditEntry>(new BoundedChannelOptions(Math.Max(1, _options.QueueCapacity))
         {
             FullMode = BoundedChannelFullMode.Wait, // TryWrite then answers false when full: nothing is shed quietly
@@ -222,7 +226,7 @@ public sealed class CentralAuditForwarder : BackgroundService, ICentralAuditWrit
 
         const string why = "the host stopped before the control plane accepted them";
         using var flush = new CancellationTokenSource(_options.ShutdownFlush);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(flush.Token, _stopSending.Token);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(flush.Token, _stopSendingToken);
         var settled = false;
         while (!settled)
         {

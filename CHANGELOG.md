@@ -16,11 +16,11 @@ sentence that was, when this was written, three releases stale.
 | Package | Published on nuget.org | Next (in this repo) |
 | --- | --- | --- |
 | `Asdamir.Core` | `2.18.0` | — |
-| `Asdamir.Data` | `2.12.0` | — |
+| `Asdamir.Data` | `2.12.0` | `2.12.1` built, pending publish |
 | `Asdamir.Data.Oracle` | `1.0.2` | — |
 | `Asdamir.Payments` | `1.3.3` | — |
-| `Asdamir.Tools` | `2.57.0` | — |
-| `Asdamir.Web` | `2.23.0` | — |
+| `Asdamir.Tools` | `2.57.0` | `2.58.0` built, pending publish |
+| `Asdamir.Web` | `2.23.0` | `2.24.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
@@ -31,6 +31,41 @@ Gateway dev user-secrets + creates the DB + applies migrations; a profile menu +
 
 AppManagement (the commercial control plane) is not packed to NuGet — it ships as a compiled release for
 commercial customers.
+
+## [Data 2.12.1 · Web 2.24.0 · Tools 2.58.0] — 2026-12-27 — a normal app is managed in one place, a free app manages itself
+
+- **Data 2.12.1 — a Gateway that is disposed while it stops no longer fails its shutdown.** The central audit delivery
+  read a token of a source that was already disposed; the entries it still held were then not written to the log
+  either. Seen as an intermittent red of a generated app's own tests.
+
+- **One action, one icon, in every page and app.** `AsdamirRowIcon` + `RowIcon` (Web) hold the drawings of the row-action
+  buttons once; the console, the generated pages and the package's own components use them. "Delete" had four drawings,
+  "make passive" two. `audit lint` rule **AUD014** refuses an icon button that draws its own.
+  *Existing app:* its generated pages carry the old drawings, so `audit lint` goes red after the tool is updated:
+  raise Asdamir.Web to 2.24.0 and replace the `<svg>…</svg>` inside each `asd-iconbtn` with the named icon.
+- **A free-mode app manages its own menus, settings and texts.** Three pages for its `Admin`, on the app's own database (SQL
+  Server and Oracle): `/menus`, `/settings`, `/texts`, with the permissions `menus.manage`, `settings.manage` and
+  `texts.manage`. A passive parent hides its submenus, the Menus page itself cannot be lost, a setting is checked against what its
+  reader accepts and says when it applies, a secret is only ever replaced, a changed text is shown without a restart.
+  *Existing free-mode app:* one script, five files and a test to copy, then sign in again — `docs/cli.md`, "the app's own Menus, Settings and Texts pages".
+- `ApiStringLocalizer.RefreshAsync()` (Web) reads every language again and replaces the held texts only when all were read.
+- `AsdamirTextArea` no longer sticks out of its form on the right; two pills in one cell have a space between them.
+- A form posted to an address that does not exist answers 404 with the page, not 400 (Web, `UseCompleteStatusPages`); the
+  dashboard's welcome card no longer sticks out on the right; the time-zone note keeps a space before it.
+- **Two apps on one vault each get their scripts applied.** `db apply` recorded a script of `db/admin-onboarding` by its file
+  name, which is the same in every app (`seed_app_texts.sql`): the second app's counted as applied and its pages showed text
+  keys. It is recorded as `<app code>/<file>` now. A row an older tool left under the bare name still counts when the content is
+  the same; when it differs the script is reported as **NOT APPLIED**, and `--file <name>` applies it. `rollback app` removes the
+  app's journal rows, so an app made again under the same code is set up in full.
+- **A normal (commercial) app is managed only from AppManagement.** `new app` no longer writes Users and Roles pages, their
+  controller, permissions and menus for it; its `Admin` keeps every permission of the app's own work. A free app is
+  unchanged and keeps its pages. `seed_app_administration.sql` is now `seed_app_address.sql` (the app's address, for the
+  reset mail).
+- **AppManagement** does what those pages did for a normal app: a link to set a password, access to one app passive or active,
+  roles while creating a person, the separation rules of an app.
+  *Existing normal app:* its two pages stop working when the control plane is upgraded; nothing else in it changes.
+  `app doctor` lists the files to delete, **`app remove-administration`** writes the script that takes the menus, grants and
+  the two permissions out of the vault for that one app (`docs/cli.md`).
 
 ## [Tools 2.57.0] — 2026-12-27 — attacked, and hardened where it gave way
 

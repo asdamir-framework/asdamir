@@ -1,0 +1,66 @@
+-- Takes the Users and Roles pages of {{ AppName }} out of an ORACLE vault — written by
+-- `asdamir app remove-administration`.
+--
+-- It does what the SQL Server form does, for THIS app only: removes the menus /users and /roles with their
+-- menu-permission rows, the grants of users.manage and roles.manage, and the two permissions. It touches no user,
+-- no role, no other permission and no other app. What it removed is printed. Run again, it finds nothing and
+-- says so.
+SET DEFINE OFF
+
+DECLARE
+  v_code      NVARCHAR2(100) := N'{{ AppName }}';
+  v_appId     RAW(16);
+  v_users     NUMBER := -1;
+  v_roles     NUMBER := -1;
+  v_pages SYS.ODCINUMBERLIST;
+  v_inTheWay  NVARCHAR2(255);
+  v_userMenus NUMBER := 0;
+  v_grants    NUMBER;
+  v_menus     NUMBER := 0;
+  v_perms     NUMBER;
+  v_left      NUMBER;
+BEGIN
+  BEGIN
+    SELECT AppId INTO v_appId FROM Apps WHERE Code = v_code;
+  EXCEPTION WHEN NO_DATA_FOUND THEN
+    RAISE_APPLICATION_ERROR(-20001, 'App "' || v_code || '" is not registered in Apps; nothing was removed.');
+  END;
+
+  SELECT NVL(MAX(CASE WHEN Name = N'users.manage' THEN Id END), -1), NVL(MAX(CASE WHEN Name = N'roles.manage' THEN Id END), -1)
+    INTO v_users, v_roles
+    FROM Permissions WHERE AppId = v_appId AND Name IN (N'users.manage', N'roles.manage');
+
+  -- The two pages' own menus. A page of the app's own at the same address, behind another permission, is not one.
+  SELECT m.Id BULK COLLECT INTO v_pages FROM Menus m
+   WHERE m.AppId = v_appId AND m.Url IN (N'/users', N'/roles')
+     AND (m.PermissionId IS NULL OR m.PermissionId IN (v_users, v_roles));
+
+  -- A menu that would be left pointing at something removed: decide about it first, in AppManagement.
+  SELECT MAX(m.Name) INTO v_inTheWay FROM Menus m
+   WHERE m.AppId = v_appId AND m.Id NOT IN (SELECT COLUMN_VALUE FROM TABLE(v_pages))
+     AND (m.PermissionId IN (v_users, v_roles) OR m.ParentId IN (SELECT COLUMN_VALUE FROM TABLE(v_pages)));
+  IF v_inTheWay IS NOT NULL THEN
+    RAISE_APPLICATION_ERROR(-20002, 'The menu "' || v_inTheWay || '" uses users.manage or roles.manage, or hangs under one of the two pages. Change it in AppManagement (Menu Management) and run this again; nothing was removed.');
+  END IF;
+
+  DELETE FROM UserMenuPermissions WHERE MenuId IN (SELECT COLUMN_VALUE FROM TABLE(v_pages));
+  v_userMenus := SQL%ROWCOUNT;
+  DELETE FROM RolePermissions WHERE PermissionId IN (v_users, v_roles);
+  v_grants := SQL%ROWCOUNT;
+  DELETE FROM Menus WHERE Id IN (SELECT COLUMN_VALUE FROM TABLE(v_pages));
+  v_menus := SQL%ROWCOUNT;
+  DELETE FROM Permissions WHERE Id IN (v_users, v_roles);
+  v_perms := SQL%ROWCOUNT;
+
+  DBMS_OUTPUT.PUT_LINE(v_code || ': removed ' || v_menus || ' menu(s), ' || v_userMenus || ' menu-permission row(s), '
+    || v_grants || ' grant(s), ' || v_perms || ' permission(s).');
+  SELECT COUNT(*) INTO v_left FROM SeparationRulePermissions WHERE AppId = v_appId AND PermissionCode IN (N'users.manage', N'roles.manage');
+  IF v_left > 0 THEN
+    DBMS_OUTPUT.PUT_LINE('Note: a separation rule of this app still names users.manage or roles.manage; it was left as it is.');
+  END IF;
+  SELECT COUNT(*) INTO v_left FROM Menus WHERE AppId = v_appId AND Url IN (N'/users', N'/roles');
+  IF v_left > 0 THEN
+    DBMS_OUTPUT.PUT_LINE('Note: a menu at /users or /roles is behind another permission; it was left as it is.');
+  END IF;
+END;
+/
