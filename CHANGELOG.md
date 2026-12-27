@@ -19,7 +19,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.12.1` | — |
 | `Asdamir.Data.Oracle` | `1.0.2` | — |
 | `Asdamir.Payments` | `1.3.3` | — |
-| `Asdamir.Tools` | `2.57.0` | `2.58.0` built, pending publish |
+| `Asdamir.Tools` | `2.58.0` | — |
 | `Asdamir.Web` | `2.24.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
