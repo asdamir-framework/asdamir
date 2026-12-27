@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.57.0</strong> is the current release
+      <strong>Asdamir.Tools 2.58.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -2582,8 +2582,8 @@ no usable address (it must be absolute <code>https</code>, without user name, qu
 <strong>no mail is sent</strong>, a warning in the log names the setting, and nothing is issued; the request still answers 200. The link is good
 once and for an hour, a new request ends the previous link, the new password must meet the app's password
 policy (a refused password does not use the link up), and a successful reset ends every session of the user.
-Only an account that belongs to that app and may sign in to it gets a mail. The app's administrator can send
-the same mail from the Users page (it then says that an administrator sent it), or set a temporary password there.
+Only an account that belongs to that app and may sign in to it gets a mail. The super admin can send
+the same mail from AppManagement's Users page (it then says that an administrator sent it), or set a temporary password there.
 Every mail names the app, repeats the link as text, says how long it is valid and what to do if it was not expected.</p>
 <p>A Gateway generated before this release relays <code>forgot-password</code> to the console's endpoint, whose link opens
 the console; it changes with the upgrade (<code>asdamir app doctor</code> lists it).</p>
@@ -2666,7 +2666,7 @@ kinds it accepts.</p>
 </tbody>
 </table>
 <p><strong>The floor: an app can ask for more than the installation does, never for less.</strong> For an administrator — a super
-admin, a holder of the app's <code>Admin</code> role (in the console also <code>AppAdmin</code>), or anyone who may manage the app's
+admin, a holder of the app's <code>Admin</code> role (in the console also <code>AppAdmin</code>), or anyone who may manage a free app's
 users or roles (<code>users.manage</code>, <code>roles.manage</code>) — an e-mail code is never accepted, the authenticator and the
 recovery codes always are, whatever the app's own settings say. And with <code>TwoFactor:AdminFloor</code>:</p>
 <ul>
@@ -2697,7 +2697,7 @@ Whoever can no longer receive the code needs an administrator's reset.</p>
 <p><strong>Someone lost the phone and the codes:</strong> an administrator resets the second step on the Users page. The
 authenticator and the recovery codes are removed, the delivered-code switch goes off, every session of the person
 ends, and the reset is in the audit trail. In the console a super admin may reset anyone but themselves, an
-operator who manages users may not reset another operator. The administrator of one app may reset only a person who
+operator who manages users may not reset another operator. An operator who manages one app's users may reset only a person who
 belongs to that app <strong>alone</strong> — the second step is shared, so resetting it for someone who also uses another app is
 the platform administrator's.</p>
 <p><strong>What is guaranteed:</strong></p>

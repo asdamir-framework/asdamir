@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.57.0</strong> is the current release
+      <strong>Asdamir.Tools 2.58.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -2657,6 +2657,10 @@ with that class) tints every second row. The tint is derived from the active ski
 light and dark skins; a hovered or selected row still stands out. Nothing to enable. Lay out a row's buttons
 inside a wrapper (<code>&lt;td&gt;&lt;div class="asd-rowactions"&gt;…&lt;/div&gt;&lt;/td&gt;</code>) — a <code>&lt;td&gt;</code> styled <code>display: flex</code> is no longer a
 table cell, and the row's bottom border breaks at that column.</p>
+<p><strong>The icon of a row button comes from the package (Web 2.24.0).</strong> <code>&lt;button type="button" class="asd-iconbtn danger"
+aria-label="…" title="…"&gt;&lt;AsdamirRowIcon Name="RowIcon.Delete" /&gt;&lt;/button&gt;</code>. <code>RowIcon</code> names the actions (view, edit,
+toggle, delete, roles, password, sign out, retry …); a page does not draw its own, so one action looks the same
+everywhere. <code>asdamir audit lint</code> checks it (AUD014).</p>
 <p><strong>A form written straight into a page.</strong> A panel has no inner padding of its own (a modal's body does), so a
 form placed in a page's panel sits flush against the edge unless you pad it. Use the shared pieces instead of
 writing page CSS:</p>

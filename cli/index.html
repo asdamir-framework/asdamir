@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.57.0</strong> is the current release
+      <strong>Asdamir.Tools 2.58.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -1648,10 +1648,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#asdamir-new-app-the-apps-own-users-and-roles-pages" class="md-nav__link">
+  <a href="#asdamir-new-app-who-manages-the-apps-users-and-roles" class="md-nav__link">
     <span class="md-ellipsis">
       
-        asdamir new app: the app's own Users and Roles pages
+        asdamir new app: who manages the app's users and roles
       
     </span>
   </a>
@@ -1663,6 +1663,17 @@
     <span class="md-ellipsis">
       
         asdamir new app: the second sign-in step
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#asdamir-new-app-mode-free-the-apps-own-menus-settings-and-texts-pages-tools-2580" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        asdamir new app --mode free: the app's own Menus, Settings and Texts pages (Tools 2.58.0)
       
     </span>
   </a>
@@ -1986,6 +1997,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#db-apply-two-apps-on-one-vault" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        db apply: two apps on one vault
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#db-apply-one-script-file" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2037,6 +2059,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#app-remove-administration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        app remove-administration
+      
+    </span>
+  </a>
   
 </li>
       
@@ -2515,10 +2548,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#asdamir-new-app-the-apps-own-users-and-roles-pages" class="md-nav__link">
+  <a href="#asdamir-new-app-who-manages-the-apps-users-and-roles" class="md-nav__link">
     <span class="md-ellipsis">
       
-        asdamir new app: the app's own Users and Roles pages
+        asdamir new app: who manages the app's users and roles
       
     </span>
   </a>
@@ -2530,6 +2563,17 @@
     <span class="md-ellipsis">
       
         asdamir new app: the second sign-in step
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#asdamir-new-app-mode-free-the-apps-own-menus-settings-and-texts-pages-tools-2580" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        asdamir new app --mode free: the app's own Menus, Settings and Texts pages (Tools 2.58.0)
       
     </span>
   </a>
@@ -2853,6 +2897,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#db-apply-two-apps-on-one-vault" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        db apply: two apps on one vault
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#db-apply-one-script-file" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2904,6 +2959,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#app-remove-administration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        app remove-administration
+      
+    </span>
+  </a>
   
 </li>
       
@@ -3087,7 +3153,7 @@
 </tr>
 <tr>
 <td><code>Asdamir.Data</code></td>
-<td><code>2.12.0</code></td>
+<td><code>2.12.1</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -3102,12 +3168,12 @@
 </tr>
 <tr>
 <td><code>Asdamir.Tools</code></td>
-<td><code>2.57.0</code></td>
+<td><code>2.58.0</code></td>
 <td>—</td>
 </tr>
 <tr>
 <td><code>Asdamir.Web</code></td>
-<td><code>2.23.0</code></td>
+<td><code>2.24.0</code></td>
 <td>—</td>
 </tr>
 </tbody>
@@ -4104,11 +4170,16 @@ your AppManagement. That script is written for the database product the vault ru
 - The app's <strong>own</strong> database is chosen separately, with <a href="#asdamir-new-app-the-apps-own-database-on-oracle-db-oracle"><code>--db</code></a>.
 - Refused before anything is written (exit <code>64</code>): <code>--vault-provider oracle</code> with <code>--mode free</code> (a free-mode app
   has no vault — its own database is chosen with <code>--db</code>); any other value.</p>
-<h3 id="asdamir-new-app-the-apps-own-users-and-roles-pages"><code>asdamir new app</code>: the app's own Users and Roles pages<a class="headerlink" href="#asdamir-new-app-the-apps-own-users-and-roles-pages" title="Permanent link">&para;</a></h3>
-<p>Every generated app — both modes, no option — has a <strong>Users</strong> page (<code>/users</code>, permission <code>users.manage</code>) and a
-<strong>Roles</strong> page (<code>/roles</code>, permission <code>roles.manage</code>), so the app's administrator manages the app's people
-inside the app. The rules they enforce are in
-<a href="../fundamentals/authorization/#an-app-manages-its-own-users-and-roles">Authorization → An app manages its own users and roles</a>.</p>
+<h3 id="asdamir-new-app-who-manages-the-apps-users-and-roles"><code>asdamir new app</code>: who manages the app's users and roles<a class="headerlink" href="#asdamir-new-app-who-manages-the-apps-users-and-roles" title="Permanent link">&para;</a></h3>
+<p>The mode decides it:</p>
+<ul>
+<li><strong>A free app manages itself.</strong> It has a <strong>Users</strong> page (<code>/users</code>, permission <code>users.manage</code>) and a <strong>Roles</strong> page
+  (<code>/roles</code>, permission <code>roles.manage</code>) over its own database, for its own <code>Admin</code>. The rules they enforce are in
+  <a href="../fundamentals/authorization/#who-manages-an-apps-users-and-roles">Authorization → Who manages an app's users and roles</a>.</li>
+<li><strong>A normal (commercial) app is managed only from AppManagement, by the super admin.</strong> It has neither page, neither
+  permission and no endpoint for them. Its starter role <code>Admin</code> holds every permission of the app's own work.
+  <em>(Apps generated by Tools 2.55.0 to 2.57.0 have the two pages: see the upgrade note below.)</em></li>
+</ul>
 <table>
 <thead>
 <tr>
@@ -4120,72 +4191,89 @@ inside the app. The rules they enforce are in
 <tbody>
 <tr>
 <td>Server</td>
-<td><code>Components/Pages/Users.razor</code>, <code>Roles.razor</code>, <code>ResetPassword.razor</code></td>
+<td><code>Components/Pages/ResetPassword.razor</code></td>
 <td><code>Users.razor</code>, <code>Roles.razor</code></td>
 </tr>
 <tr>
 <td>Gateway</td>
-<td><code>Controllers/AppAdministrationController.cs</code> — relays <code>gateway/users/*</code>, <code>gateway/roles/*</code> to the control plane under the user's token</td>
-<td><code>Auth/AppAdministration.cs</code> — serves them from the app's own tables</td>
+<td>nothing: users and roles are changed on the console's own pages</td>
+<td><code>Auth/AppAdministration.cs</code> — serves <code>gateway/users/*</code>, <code>gateway/roles/*</code> from the app's own tables</td>
 </tr>
 <tr>
 <td>Seed</td>
-<td><code>db/admin-onboarding/seed_app_administration.sql</code>, applied to <strong>the vault</strong> after <code>register_&lt;app&gt;.sql</code></td>
-<td><code>db/migrations/V…__freemode_app_administration.sql</code>, applied to the app's own database with the others</td>
-</tr>
-<tr>
-<td>What the seed holds</td>
-<td>the two permissions and their grant to <code>Admin</code>, the two menu entries, the app's <code>App:PublicUrl</code> setting</td>
-<td>the two permissions, their grant, the menu entries, the pages' texts, <code>Roles.IsActive</code> and the <code>AppAdmin_*</code> procedures</td>
+<td><code>db/admin-onboarding/seed_app_address.sql</code>, applied to <strong>the vault</strong> after <code>register_&lt;app&gt;.sql</code>: the app's <code>App:PublicUrl</code> setting</td>
+<td><code>db/migrations/V…__freemode_app_administration.sql</code>: the two permissions, their grant to <code>Admin</code>, the menu entries, the pages' texts, <code>Roles.IsActive</code> and the <code>AppAdmin_*</code> procedures</td>
 </tr>
 <tr>
 <td>Texts</td>
-<td><code>db/admin-onboarding/seed_app_texts.sql</code> — texts only, in three languages: these pages, the reset page and the shell (theme / language / dark-mode controls, "access denied", "not found", "too many attempts")</td>
+<td><code>db/admin-onboarding/seed_app_texts.sql</code> — texts only, in three languages: the reset page and the shell (theme / language / dark-mode controls, "access denied", "not found", "too many attempts")</td>
 <td>the shell's: <code>db/migrations/V…__freemode_app_texts.sql</code></td>
 </tr>
 <tr>
 <td>Password reset</td>
-<td>a mail that names the app and opens the app's <code>/reset-password</code> page; or a temporary password set by the administrator</td>
+<td>a mail that names the app and opens the app's <code>/reset-password</code> page, asked for by the user or sent by the super admin</td>
 <td>a temporary password set by the administrator (no mail)</td>
 </tr>
 <tr>
 <td>Generated tests</td>
-<td><code>tests/&lt;App&gt;.Gateway.Tests/AppAdministrationTests.cs</code></td>
-<td>the same file, against an in-memory repository</td>
+<td><code>tests/&lt;App&gt;.Gateway.Tests/CentralAccountsTests.cs</code></td>
+<td><code>AppAdministrationTests.cs</code>, against an in-memory repository</td>
 </tr>
 </tbody>
 </table>
 <p>Commercial, a <strong>new</strong> app: <code>asdamir db apply --migrations db/admin-onboarding</code> runs all its scripts in order. If you
-run them by hand, run <code>seed_app_administration.sql</code> and <code>seed_app_texts.sql</code> after <code>register_&lt;app&gt;.sql</code> — without the
-first the app has no Users or Roles entry and its reset mail is not sent, without the second its pages show text keys.
-Both add only what is missing. In an app that is registered already apply <strong>one file at a time</strong> with
-<a href="#db-apply-one-script-file"><code>--file</code></a>. Set <code>App:PublicUrl</code> (App Config, under the app) to the
-address users open the app at; it is seeded with the Server's development address.</p>
+run them by hand, run <code>seed_app_address.sql</code> and <code>seed_app_texts.sql</code> after <code>register_&lt;app&gt;.sql</code> — without the first the
+app's reset mail is not sent, without the second its pages show text keys. Both add only what is missing. In an app that
+is registered already apply <strong>one file at a time</strong> with <a href="#db-apply-one-script-file"><code>--file</code></a>. Set <code>App:PublicUrl</code> (App
+Config, under the app) to the address users open the app at; it is seeded with the Server's development address.</p>
 <p>On Oracle (<code>--db oracle</code> for a free-mode app, <code>--vault-provider oracle</code> for a commercial one) the same files
 are written in their Oracle form.</p>
 <p><strong>Who may enter, and what the administrator manages.</strong> A person enters the app only with an active role in it.</p>
 <ul>
-<li><strong>Commercial:</strong> the person's account belongs to the installation and may be used in several apps; the Users
-  page manages who enters <em>this</em> app. <strong>New</strong> takes an exact e-mail and roles: an existing account becomes a
-  member, otherwise one is created — the answer is the same, and the person gets a mail either way. <strong>Remove
-  from the app</strong> takes the roles back and ends the person's sessions here. For a person who also has access
-  elsewhere the page shows a mark and offers roles, end sessions, passive and remove; their name, password and
-  lock are changed by themselves or by the platform's administrator. A super admin of the console does not
+<li><strong>Commercial:</strong> the person's account belongs to the installation and may be used in several apps. The super admin
+  adds people, gives them roles in each app and takes them out on the console's Users page. A super admin does not
   enter the app without a role in it. See
   <a href="../fundamentals/authorization/#one-identity-per-person-access-granted-per-app">Authorization → One identity per person</a>.</li>
 <li><strong>Free:</strong> the app is the only one, so its administrator manages the accounts themselves. The migration
   <code>V…__freemode_access_by_role.sql</code> makes sign-in, the second step, token renewal and single sign-on ask for
   an active role; it prints the active accounts that hold none — they cannot sign in until they are given one.</li>
 </ul>
+<p><strong>A normal app that still has the two pages (generated by Tools 2.55.0 to 2.57.0; upgrade note, Tools 2.58.0).</strong> The
+control plane first: from the release that carries <code>AsdamirVault_306</code> on it no longer answers these pages, so until the
+app is upgraded they show an error; everything else in the app works, and the migration changes no registered app. Then,
+in the app's folder:</p>
+<ol>
+<li>Raise the <code>Asdamir.*</code> pins, generate a fresh app of the same name and mode in another folder, and run
+   <code>asdamir app doctor</code>. It lists the pages and their controller under <strong>FILES TO REMOVE</strong>.</li>
+<li><code>asdamir app remove-administration</code> writes <code>db/admin-onboarding/remove_administration_&lt;app&gt;.sql</code> and prints the files to
+   delete and the command that applies the script (<a href="#app-remove-administration">below</a>). Nothing is deleted yet.</li>
+<li>Delete the listed files: Server <code>Users.razor</code>, <code>Roles.razor</code> and their style sheets; Gateway
+   <code>Controllers/AppAdministrationController.cs</code>; <code>tests/&lt;App&gt;.Gateway.Tests/AppAdministrationTests.cs</code>;
+   <code>db/admin-onboarding/seed_app_administration.sql</code>.</li>
+<li>Copy from the fresh app: <code>db/admin-onboarding/seed_app_address.sql</code>,
+   <code>tests/&lt;App&gt;.Gateway.Tests/CentralAccountsTests.cs</code>, and <code>SmokeFactory.cs</code> (one of your own can stay as it is).
+   <code>seed_app_address.sql</code> need not be applied: the app has its <code>App:PublicUrl</code>.</li>
+<li>Apply the script to the vault, and look at what it prints:</li>
+</ol>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_VAULT_CONNECTION</span><span class="o">=</span><span class="s2">&quot;&lt;connection string of the vault, read from a secret store&gt;&quot;</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--migrations<span class="w"> </span>db/admin-onboarding<span class="w"> </span>--file<span class="w"> </span>remove_administration_&lt;app&gt;.sql<span class="w">   </span><span class="c1"># Oracle vault: --provider oracle</span>
+</code></pre></div>
+<p>It removes, for this app only, the menus <code>/users</code> and <code>/roles</code>, the grants of <code>users.manage</code> and <code>roles.manage</code> and
+   the two permissions. No user and no role is touched, and <code>Admin</code> keeps everything else it holds.
+6. <code>CLAUDE.md</code> is your file: replace the rule <em>users and roles are managed on <code>/users</code> and <code>/roles</code></em> with the fresh
+   app's.
+7. Run the tests, then <code>./restart-&lt;app&gt;.sh</code>.</p>
+<p>A role that held only those two permissions gives nothing afterwards; whoever has no other role still signs in and sees
+an empty menu. Who managed the app's people in the app until now asks the super admin — or is given a console role with
+the Users page.</p>
 <p><strong>An app generated by Tools 2.54.0 or older (upgrade note).</strong> Raise the <code>Asdamir.*</code> pins to the ones this tool writes,
 generate a fresh app of the same name and mode in another folder, and run <code>asdamir app doctor</code> in yours. "Copy" and
 "replace" below mean: from the fresh app. Do the <a href="#asdamir-new-app-the-second-sign-in-step">second sign-in step</a>'s note
 in the same go; the two share files.</p>
 <ol>
-<li><strong>Copy the files doctor lists as missing.</strong> Server, <code>Components/Pages/</code>: <code>Users.razor</code>, <code>Roles.razor</code>,
-   <code>NotFound.razor</code>; commercial also <code>ResetPassword.razor</code>. Each with its <code>.razor.css</code> where it has one — <strong>doctor does
-   not list <code>ResetPassword.razor.css</code>.</strong> Gateway: <code>Controllers/AppAdministrationController.cs</code> (commercial) or
-   <code>Auth/AppAdministration.cs</code> (free).</li>
+<li><strong>Copy the files doctor lists as missing.</strong> Server, <code>Components/Pages/</code>: <code>NotFound.razor</code>; free also <code>Users.razor</code>
+   and <code>Roles.razor</code>; commercial also <code>ResetPassword.razor</code>. Each with its <code>.razor.css</code> where it has one — <strong>doctor does
+   not list <code>ResetPassword.razor.css</code>.</strong> Gateway, free: <code>Auth/AppAdministration.cs</code>.</li>
 <li><strong>Replace the files doctor lists as different:</strong> the Gateway's <code>Audit/</code> files (commercial: a relayed change is
    recorded once, by the control plane).</li>
 <li><strong><code>Program.cs</code>, by hand.</strong> Both tiers: <code>builder.Services.AddPermissionPolicies();</code> with
@@ -4243,32 +4331,31 @@ in the same go; the two share files.</p>
    (it asks for <code>perm:audit.view</code> itself), and delete <code>Pages/ForgotPassword.razor</code> and its style sheet — a free-mode app
    sends no reset mail, and the page said it had.
 6. <strong>The texts.</strong> Commercial: copy <code>db/admin-onboarding/seed_app_texts.sql</code> and apply that one file to the vault:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_VAULT_CONNECTION</span><span class="o">=</span><span class="s2">&quot;&lt;connection string of the vault, read from a secret store&gt;&quot;</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--migrations<span class="w"> </span>db/admin-onboarding<span class="w"> </span>--file<span class="w"> </span>seed_app_texts.sql<span class="w">        </span><span class="c1"># Oracle vault: --provider oracle</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_VAULT_CONNECTION</span><span class="o">=</span><span class="s2">&quot;&lt;connection string of the vault, read from a secret store&gt;&quot;</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--migrations<span class="w"> </span>db/admin-onboarding<span class="w"> </span>--file<span class="w"> </span>seed_app_texts.sql<span class="w">        </span><span class="c1"># Oracle vault: --provider oracle</span>
 </code></pre></div>
 <p>Free: copy the migration <code>V…__freemode_app_texts.sql</code> doctor lists. Both add only missing texts; one you translated
    stays. <code>asdamir audit localization --path src --path db</code> is clean when nothing is missing.
-7. <strong>The permissions and menus.</strong> Commercial: copy <code>db/admin-onboarding/seed_app_administration.sql</code> and apply it the
-   same way (<code>--file seed_app_administration.sql</code>). <strong>Doctor does not compare that folder, so steps 6 and 7 are on
-   you</strong>: without them the pages exist, show keys, and nobody holds their permissions. <strong>Do not run the whole folder
+7. <strong>The app's address, or the permissions and menus.</strong> Commercial: copy <code>db/admin-onboarding/seed_app_address.sql</code> and
+   apply it the same way (<code>--file seed_app_address.sql</code>), then set <code>App:PublicUrl</code> on the console. <strong>Doctor does not
+   compare that folder, so steps 6 and 7 are on you</strong>: without them pages show keys and no reset mail is sent. <strong>Do not run the whole folder
    and do not copy the fresh <code>register_&lt;app&gt;.sql</code></strong>: the vault may not have your registration script in its journal, and
    then it runs again with its placeholder secret and the starter administrator. Free: copy
    <code>V…__freemode_app_administration.sql</code> and <code>V…__freemode_access_by_role.sql</code>, then <code>asdamir db apply</code>.
-8. <strong>Tests.</strong> Copy <code>tests/&lt;App&gt;.Gateway.Tests/AppAdministrationTests.cs</code> and replace <code>SmokeFactory.cs</code>. If your app has
+8. <strong>Tests.</strong> Copy <code>tests/&lt;App&gt;.Gateway.Tests/CentralAccountsTests.cs</code> (free: <code>AppAdministrationTests.cs</code>) and replace <code>SmokeFactory.cs</code>. If your app has
    its own <code>SmokeFactory</code>, keep it and add what the generated tests use:
    - commercial — <code>ControlPlaneCalls</code> with <code>All</code> (method + path of each call to AppManagement) and
      <code>Authorizations</code> (path + the <code>Authorization</code> header it carried), <code>AuditEntries</code>, <code>SessionCutoffs</code>, all three
-     registered as singletons the stand-in writes to; and in the stand-in's answers: a path containing <code>/app-admin/</code>
-     answers <code>[]</code>, except with <code>/999</code> in it: <code>404</code> with <code>"errorKey":"user.not_found"</code>; a path containing
+     registered as singletons the stand-in writes to; and in the stand-in's answers: a path containing
      <code>/app-security</code>, or ending in <code>/app-forgot-password</code> or <code>/app-reset-password</code>, answers <code>{}</code>; <code>/app-localization</code>
      answers the list of texts your tests expect;
    - free — nothing: that <code>SmokeFactory</code> did not change.
 9. <strong>The project rules.</strong> <code>CLAUDE.md</code> is your file and doctor does not compare it. The fresh one has six new
    rules; copy those you want people and assistants to keep: <em>a menu entry that is not shown is not a
-   refusal</em>, <em>users and roles are managed on <code>/users</code> and <code>/roles</code></em>, <em>the second sign-in step is a setting</em>, <em>an account
+   refusal</em>, <em>who manages users and roles</em>, <em>the second sign-in step is a setting</em>, <em>an account
    is not access</em>, <em>a form says why it refused</em>, <em>a time is shown with <code>ToDisplayTime()</code></em>.
-10. <code>./restart-&lt;app&gt;.sh</code> (texts and menus are read at start), sign in as the administrator: Users and Roles are in the
-    menu.</p>
+10. <code>./restart-&lt;app&gt;.sh</code> (texts and menus are read at start), sign in as the administrator; free: Users and Roles are in
+    the menu.</p>
 <p><strong>Sign-in fixes for a free-mode app (Tools 2.57.0).</strong> Run <code>asdamir app doctor</code>; replace <code>Auth/AppAdministration.cs</code>
 if it lists it as different, and carry the three lines it lists for <code>Controllers/AuthController.cs</code> over from a fresh
 app (or replace the file, if you never changed it): <code>Refresh</code> takes <code>[FromServices] AppAdminSessions sessions</code> and refuses a session that was ended after it began;
@@ -4286,8 +4373,8 @@ take the files below from a freshly generated app of the same name and mode.</p>
    sends the caller's <code>Authorization</code> header on to the control plane; the sign-in page shows the set-up when the answer to
    a code is <code>secondStep.enrolmentRequired</code>.</li>
 <li>The texts need no script: <code>AsdamirVault_294</code> gives them to every app. Copy <code>db/admin-onboarding/seed_second_step.sql</code>
-   over the old one so that <code>asdamir audit localization</code> finds the new keys, and do <strong>not</strong> apply it again: <code>asdamir db
-   apply</code> does not re-run a file it has recorded, and run by hand it puts the seeded words back over texts you edited. Then
+   over the old one so that <code>asdamir audit localization</code> finds the new keys, and do <strong>not</strong> apply it again:
+   it would put the seeded words back over texts you edited. Then
    <code>./restart-&lt;app&gt;.sh</code>.</li>
 </ol>
 <p>Until then the app keeps working, with two readable refusals: someone <strong>with</strong> a second step cannot change the password in
@@ -4306,13 +4393,11 @@ SMS cannot set an authenticator up in an app that accepts only an authenticator.
 <li>Copy the test file <code>SecondStepTests.cs</code>, run the tests, <code>./restart-&lt;app&gt;.sh</code>.</li>
 </ol>
 <p><strong>From an app that already has these pages (generated by Tools 2.55.0) to access by membership.</strong> Run
-<code>asdamir app doctor</code> and replace the files it lists as different (<code>Users.razor</code>; the Gateway's
-<code>AppAdministrationController.cs</code> or, in free mode, <code>Auth/AppAdministration.cs</code>). Then:</p>
+<code>asdamir app doctor</code> and replace the files it lists as different (free: <code>Users.razor</code>, <code>Auth/AppAdministration.cs</code>; a
+commercial app's two pages go away instead, see the first upgrade note of this section). Then:</p>
 <ul>
-<li><strong>Commercial:</strong> the control plane first (it must carry <code>AsdamirVault_291</code>). The Users page has new texts: copy the
-  fresh app's <code>db/admin-onboarding/seed_app_texts.sql</code> and run <code>asdamir db apply --migrations db/admin-onboarding
-  --file seed_app_texts.sql</code>. It adds the texts the app lacks and leaves the others. An app generated before this release keeps its old
-  sentence for a person single sign-on does not let in; change <code>App.Login.Sso.NotLinked</code> on the console's
+<li><strong>Commercial:</strong> the control plane first (it must carry <code>AsdamirVault_291</code>). An app generated before this release keeps
+  its old sentence for a person single sign-on does not let in; change <code>App.Login.Sso.NotLinked</code> on the console's
   Localization screen if you want the new one.</li>
 <li><strong>Free:</strong> copy the migration doctor lists (<code>V…__freemode_access_by_role.sql</code>), <code>Auth/FreeIdentityRepository.cs</code>
   and <code>Controllers/AuthController.cs</code> (or, if you changed that file, the four lines doctor lists), and the
@@ -4320,10 +4405,8 @@ SMS cannot set an authenticator up in an app that accepts only an authenticator.
   <strong>before</strong> the new Gateway starts, and read what it prints: an active user with no active role can no longer
   sign in until one is given on the Users page.</li>
 </ul>
-<p>The control plane must be on the release that carries <code>AsdamirVault_281</code> for a commercial app's pages to
-work; an older one has no such endpoints and the pages show an error.</p>
-<p><strong>Separation of duties and "nobody gives more than they hold" (Tools 2.57.0).</strong> Two rules on the same
-pages; what they mean is in
+<p><strong>Separation of duties and "nobody gives more than they hold" (Tools 2.57.0).</strong> Two rules about
+who may be given what; what they mean is in
 <a href="../fundamentals/authorization/#separation-of-duties">Authorization → Separation of duties</a> and
 <a href="../fundamentals/authorization/#nobody-gives-more-than-they-hold">Nobody gives more than they hold</a>.</p>
 <p><strong>What changes for people, before you upgrade:</strong> a user who has <code>users.manage</code> but is not an <code>Admin</code> can no longer
@@ -4334,15 +4417,13 @@ permissions it hands out, or leave those changes to an <code>Admin</code>. The s
 one, and they never apply to the role <code>Admin</code> or to whoever holds it.</p>
 <ul>
 <li><strong>Commercial:</strong> the control plane first (<code>AsdamirVault_303</code>, <code>_304</code>, <code>_305</code>): from then on both rules hold for the app,
-  whatever version it is. For the pages to show them, replace <code>Users.razor</code>, <code>Users.razor.css</code>, <code>Roles.razor</code>, <code>Roles.razor.css</code>,
-  the Gateway's <code>AppAdministrationController.cs</code> and the test <code>AppAdministrationTests.cs</code> with a fresh app's, and
-  apply a fresh app's <code>db/admin-onboarding/seed_app_texts.sql</code> with <code>--file</code> (a text you already have is left as it is).</li>
+  whatever version it is. The console's Roles page shows an app's rules and what breaks them (Tools 2.58.0's control plane).</li>
 <li><strong>Free:</strong> raise the <code>Asdamir.*</code> pins in <code>Directory.Packages.props</code> to a fresh app's first (the new files need the newer
   <code>Asdamir.Core</code>); then replace the same page files, <code>Auth/AppAdministration.cs</code>, <code>Auth/SecondStep.cs</code> and <code>AppAdministrationTests.cs</code>, and copy the two
   migrations doctor lists (<code>V…__freemode_separation_of_duties.sql</code>, <code>V…__freemode_authority.sql</code>). Apply them
   <strong>before</strong> the new Gateway starts: it asks both on every change.</li>
 <li><strong>To declare a rule:</strong> a script of your own with <code>SeparationRule_Declare</code>, after the scripts that grant the permissions.
-  Read what it prints; put existing violations right on the Roles page or in the same script, by name. A later run of an old
+  Read what it prints; put existing violations right on the Roles page (a normal app: the console's) or in the same script, by name. A later run of an old
   seed that grants both sides to one role other than <code>Admin</code> is refused — correct that seed.</li>
 </ul>
 <h3 id="asdamir-new-app-the-second-sign-in-step"><code>asdamir new app</code>: the second sign-in step<a class="headerlink" href="#asdamir-new-app-the-second-sign-in-step" title="Permanent link">&para;</a></h3>
@@ -4360,8 +4441,8 @@ one, and they never apply to the role <code>Admin</code> or to whoever holds it.
 <tbody>
 <tr>
 <td>Server</td>
-<td><code>Components/Pages/MySecurity.razor</code> (<code>/my-security</code>, in the profile menu); the second step, the set-up and the recovery codes on <code>Login.razor</code>; the reset action on <code>Users.razor</code></td>
-<td>the same</td>
+<td><code>Components/Pages/MySecurity.razor</code> (<code>/my-security</code>, in the profile menu); the second step, the set-up and the recovery codes on <code>Login.razor</code>; a lost step is reset on the console's Users page</td>
+<td>the same pages; the reset action is on the app's own <code>Users.razor</code></td>
 </tr>
 <tr>
 <td>Gateway</td>
@@ -4385,7 +4466,7 @@ one, and they never apply to the role <code>Admin</code> or to whoever holds it.
 </tr>
 <tr>
 <td>Generated tests</td>
-<td>in <code>AppAdministrationTests.cs</code></td>
+<td>in <code>CentralAccountsTests.cs</code></td>
 <td><code>SecondStepTests.cs</code></td>
 </tr>
 </tbody>
@@ -4402,8 +4483,7 @@ of the same name and mode:</p>
 <ol>
 <li>Copy the files doctor lists as missing — Gateway: <code>Controllers/SecurityController.cs</code> (free also
    <code>Auth/SecondStep.cs</code>); Server: <code>Components/Pages/MySecurity.razor</code>, <code>MySecurity.razor.css</code>.</li>
-<li>Replace the files it lists as different — <code>Users.razor</code>, and in the Gateway
-   <code>Controllers/AppAdministrationController.cs</code> (commercial) or <code>Auth/AppAdministration.cs</code> (free).</li>
+<li>Replace the files it lists as different — free: <code>Users.razor</code> and the Gateway's <code>Auth/AppAdministration.cs</code>.</li>
 <li>Replace <code>Controllers/AuthController.cs</code>, <code>Components/Pages/Login.razor</code> <strong>and <code>Login.razor.css</code></strong> (free also
    <code>Auth/FreeIdentityRepository.cs</code>). If you changed one of them, carry over the parts doctor names instead:
    <code>method = req.Method</code> and the actions <code>SendSecondStepCode</code>, <code>StartEnrolment</code>, <code>ConfirmEnrolment</code> in the controller;
@@ -4415,8 +4495,8 @@ of the same name and mode:</p>
    that folder, and without it the new pages show English fallbacks or keys. <strong>Free:</strong> copy
    <code>db/migrations/V…__freemode_second_step.sql</code>, keeping its name, and run <code>asdamir db apply</code>. A setting the app already
    has stays; the texts of the second step (<code>SecondStep.*</code>, <code>Security.*</code>) take the seeded words.</li>
-<li>Tests: replace <code>AppAdministrationTests.cs</code> and <code>SmokeFactory.cs</code> (one of your own: add the members named
-   <a href="#asdamir-new-app-the-apps-own-users-and-roles-pages">above</a>, step 8); free also adds <code>SecondStepTests.cs</code> and
+<li>Tests: copy <code>CentralAccountsTests.cs</code> (free: replace <code>AppAdministrationTests.cs</code>) and replace <code>SmokeFactory.cs</code> (one of
+   your own: add the members named <a href="#asdamir-new-app-who-manages-the-apps-users-and-roles">above</a>, step 8); free also adds <code>SecondStepTests.cs</code> and
    replaces <code>TwoFactorSignInTests.cs</code> and <code>PasswordPolicyTests.cs</code>.</li>
 <li><code>./restart-&lt;app&gt;.sh</code>; open <em>My security</em> from the profile menu.</li>
 </ol>
@@ -4441,6 +4521,78 @@ accepted there. It cannot show the set-up, so leave <code>TwoFactor:Required</co
 upgraded.</p>
 <p><strong>The app has a phone app?</strong> It needs its own upgrade before a second step is required of its users:
 <a href="../mobile/#upgrading-an-existing-mobile-app">Mobile App → Upgrading an existing mobile app</a>.</p>
+<h3 id="asdamir-new-app-mode-free-the-apps-own-menus-settings-and-texts-pages-tools-2580"><code>asdamir new app --mode free</code>: the app's own Menus, Settings and Texts pages (Tools 2.58.0)<a class="headerlink" href="#asdamir-new-app-mode-free-the-apps-own-menus-settings-and-texts-pages-tools-2580" title="Permanent link">&para;</a></h3>
+<p>A free-mode app has no console beside it: <strong>its <code>Admin</code> role is its super admin</strong>, and what that role needs is in the
+app, on the app's own database (SQL Server or Oracle). Beside Users, Roles and the Audit Trail there are three pages,
+each behind its own permission, granted to <code>Admin</code> only:</p>
+<table>
+<thead>
+<tr>
+<th>Page</th>
+<th>Permission</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/menus</code></td>
+<td><code>menus.manage</code></td>
+<td>every menu, passive ones and submenus included: add, edit (name, icon, address, order, parent, permission), make passive / active, delete. The navigation of whoever saves changes at once; everybody else sees it when they next open the app</td>
+</tr>
+<tr>
+<td><code>/settings</code></td>
+<td><code>settings.manage</code></td>
+<td>the rows of <code>AppConfigurations</code>: change a value, make a setting passive (the app's default applies) and active again. Each says what it is for and <strong>when a change applies</strong></td>
+</tr>
+<tr>
+<td><code>/texts</code></td>
+<td><code>texts.manage</code></td>
+<td>every text of the screens in Turkish, English and Russian: search, "only missing translations", edit, add, delete one that was added here</td>
+</tr>
+</tbody>
+</table>
+<p>The page and its Gateway endpoints (<code>gateway/menus</code>, <code>gateway/settings</code>, <code>gateway/texts</code>) ask for the same permission. Every
+change is in the audit trail with the old and the new value; for a secret it says only that it was replaced.</p>
+<p><strong>Menus.</strong>
+- A passive menu hides what is under it; those menus stay active and come back with it. The list says <em>Parent is passive</em>.
+- A menu that has menus under it is <strong>not deleted</strong> (they would come back on their own): delete or move them first.
+- <strong>The entry of the Menus page itself is always there</strong>: it cannot be passive, deleted, put under another menu, or get
+  another address or permission. So no administrator can lock everybody out of the page.
+- The address is a page of this app (<code>/orders</code>) or empty for a menu that only groups others; two menus cannot have one
+  address, and a menu cannot be put under itself or under a menu below it.
+- <strong>The permission of a menu decides who sees the entry, not who may open the page</strong> — the page asks for its own
+  permission. Making a menu passive or deleting it therefore takes nobody's access away, and gives nobody any.
+- The name shown is the text <code>Menu.&lt;Address&gt;</code> when there is one (the dialog names the key); the name typed here is
+  shown for a menu without it.</p>
+<p><strong>Settings.</strong>
+- There is no "new setting": a row nothing reads would answer "saved" and do nothing. The rows are the ones the app is
+  generated with, and the ones your own scripts seed.
+- A value is checked against what its reader accepts (a range, a list, an https address), also when a passive setting is made active.
+  For a row of your own code the check is the row's type (<code>ValueType</code>), and the page says that when it applies is up to the app's code.
+- A <strong>secret</strong> is typed, never shown and never returned; it is stored encrypted with <code>Security:EncryptionKey</code>.
+- The keys the framework protects (<code>Jwt:Key</code>, <code>Security:EncryptionKey</code>, <code>ConnectionStrings:*</code>, …) are neither listed nor accepted.
+- <code>Authentication:*</code> and <code>TwoFactor:*</code> can be changed only by somebody who holds <strong>every</strong> permission of the app: whoever
+  points sign-in at an identity provider of their own can sign in as anybody.
+- A change applies at once in the Gateway that saved it, and within five minutes in others of the same app. The two
+  token lifetimes (<code>Jwt:AccessTokenLifetimeMinutes</code>, <code>Jwt:RefreshTokenLifetimeDays</code>) apply after a restart, and say so.</p>
+<p><strong>Texts.</strong>
+- All three languages are required, and a place that is filled in (<code>{0}</code>) must stay in each of them.
+- A saved text is shown at once by the Server that saved it (<code>ApiStringLocalizer.RefreshAsync</code>, Web 2.24.0); if the app
+  runs on several Servers, the others show it after a restart. The page says so.
+- A text the app came with can be changed, not deleted. A script that is applied again does not undo a changed text.</p>
+<p><strong>An existing free-mode app (upgrade note, from Tools 2.57.0).</strong> Do the notes of
+the releases in between first; the app needs Asdamir.Web 2.24.0. <code>asdamir app doctor</code> lists every file named here except the test.
+1. Generate a fresh app of the same name, mode and database (<code>--mode free</code>, and <code>--db oracle</code> if yours is on Oracle) in another folder, and copy from it:
+   Gateway <code>Auth/AppSelfManagement.cs</code>; Server <code>Components/Pages/Menus.razor</code>, <code>Settings.razor</code>, <code>Settings.razor.css</code>,
+   <code>Texts.razor</code>; <code>db/migrations/V…__freemode_self_management.sql</code>; the test <code>tests/&lt;App&gt;.Gateway.Tests/AppSelfManagementTests.cs</code>.
+   No line of <code>Program.cs</code> changes.
+2. Replace <code>Components/Pages/Users.razor</code> and <code>Roles.razor</code>, which doctor lists as different (the icons).
+3. An app that already has a page of its own at <code>/menus</code>, <code>/settings</code> or <code>/texts</code> keeps one of the two: two pages with
+   one address stop the Server. The script adds no second menu for an address that has one.
+4. <code>asdamir db apply</code> (it adds what is missing and changes no menu, setting or text of the app), then <code>./restart-&lt;app&gt;.sh</code>.
+5. The administrators <strong>sign out and in again</strong>: a permission is in the token they were given at sign-in.</p>
+<p>Measured on an untouched 2.57.0 app (<code>packaging/measure-upgrade.sh --mode free</code>): its tests, the four audits and doctor are
+clean after these steps.</p>
 <h3 id="asdamir-new-app-what-a-hostile-caller-can-send-tools-2570"><code>asdamir new app</code>: what a hostile caller can send (Tools 2.57.0)<a class="headerlink" href="#asdamir-new-app-what-a-hostile-caller-can-send-tools-2570" title="Permanent link">&para;</a></h3>
 <p>A generated app refuses or neutralises input a caller chose: a form planted in a page posts to the app only
 (<code>form-action 'self'</code>), a return address outside the site goes home, a logged value cannot start a log line of its own,
@@ -4484,8 +4636,8 @@ fails at once, with the reason on the Outbox page, instead of being tried again.
 <li><strong>An address that is no page</strong> answers the app's own page with status 404 and the user's whole menu. The two lines
   belong together in <code>Program.cs</code>, in this order:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="n">app</span><span class="p">.</span><span class="n">UseStatusCodePagesWithReExecute</span><span class="p">(</span><span class="s">&quot;/not-found&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">createScopeForStatusCodePages</span><span class="p">:</span><span class="w"> </span><span class="k">true</span><span class="p">);</span>
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="n">app</span><span class="p">.</span><span class="n">UseCompleteStatusPages</span><span class="p">();</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="n">app</span><span class="p">.</span><span class="n">UseStatusCodePagesWithReExecute</span><span class="p">(</span><span class="s">&quot;/not-found&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">createScopeForStatusCodePages</span><span class="p">:</span><span class="w"> </span><span class="k">true</span><span class="p">);</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="n">app</span><span class="p">.</span><span class="n">UseCompleteStatusPages</span><span class="p">();</span>
 </code></pre></div>
 <p>Without the second ASP.NET Core sends the page before its components have loaded their data, and the menu holds the
   Dashboard entry alone. Without <code>createScopeForStatusCodePages</code> a page that calls <code>NavigationManager.NotFound()</code> itself
@@ -4567,7 +4719,7 @@ is <strong>off</strong> (<code>Authentication:Mode = Forms</code>) until the app
 <p><code>new app</code> takes an opt-in <strong><code>--billing</code></strong> flag (off by default). Without it a generated app is exactly as
 before — not a single billing file is emitted. With it, the app gains an <strong>end-user payment page</strong> so an
 app's own users can subscribe/pay:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>asdamir<span class="w"> </span>new<span class="w"> </span>app<span class="w"> </span>MyApp<span class="w"> </span>--billing<span class="w"> </span>--yes
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>asdamir<span class="w"> </span>new<span class="w"> </span>app<span class="w"> </span>MyApp<span class="w"> </span>--billing<span class="w"> </span>--yes
 </code></pre></div>
 <p><code>--billing</code> works in <strong>both</strong> modes; the wiring differs:</p>
 <ul>
@@ -4761,11 +4913,11 @@ old behaviour and prints what to add; <code>asdamir app doctor</code> lists the 
 reads <code>Policy = "perm:X"</code> as a required permission, like <code>RequireClaim("perm", "X")</code>, in controllers and
 pages. The free-mode Audit Trail page asks for <code>perm:audit.view</code> the same way, and the Payment page and its
 Gateway endpoints (<code>--billing</code>) for <code>perm:billing.view</code>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="nb">cd</span><span class="w"> </span>MyApp<span class="w">                                   </span><span class="c1"># the app root — the entity migration is applied automatically</span>
-<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>asdamir<span class="w"> </span>new<span class="w"> </span>feature<span class="w"> </span>Supplier<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="w">  </span>--fields<span class="w"> </span><span class="s2">&quot;Name:string,Phone:string,Email:string&quot;</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="w">  </span>--route<span class="w"> </span>/suppliers<span class="w"> </span>--icon<span class="w"> </span>truck<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="w">  </span>--vault-connection<span class="w"> </span><span class="s2">&quot;Server=localhost;Database=AsdamirVault;User Id=sa;Password=&lt;pwd&gt;;TrustServerCertificate=True&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="nb">cd</span><span class="w"> </span>MyApp<span class="w">                                   </span><span class="c1"># the app root — the entity migration is applied automatically</span>
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>asdamir<span class="w"> </span>new<span class="w"> </span>feature<span class="w"> </span>Supplier<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="w">  </span>--fields<span class="w"> </span><span class="s2">&quot;Name:string,Phone:string,Email:string&quot;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="w">  </span>--route<span class="w"> </span>/suppliers<span class="w"> </span>--icon<span class="w"> </span>truck<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="w">  </span>--vault-connection<span class="w"> </span><span class="s2">&quot;Server=localhost;Database=AsdamirVault;User Id=sa;Password=&lt;pwd&gt;;TrustServerCertificate=True&quot;</span>
 </code></pre></div>
 <p><strong>Fail-fast:</strong> if the entity step fails the page is <strong>not</strong> generated — fix the error and re-run
 (generation is idempotent: existing files are skipped, never overwritten). "Fails" includes <strong>the entity
@@ -4782,8 +4934,8 @@ appear until you restart. (In commercial mode, apply the AsdamirVault seeds firs
 project itself (the nearest <code>.sln</code>, then <code>src/&lt;App&gt;.Gateway</code>) and writes the entity slice + create/sample-seed
 migrations <strong>there</strong>. Running it from inside the Gateway directory still works (backward-compatible); pass
 <code>--output</code> / <code>--gateway-dir</code> to point it elsewhere.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="nb">cd</span><span class="w"> </span>MyApp<span class="w">                                              </span><span class="c1"># the app root — no cd into src/…</span>
-<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>asdamir<span class="w"> </span>new<span class="w"> </span>entity<span class="w"> </span>Supplier<span class="w"> </span>--fields<span class="w"> </span><span class="s2">&quot;Name:string,Phone:string&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="nb">cd</span><span class="w"> </span>MyApp<span class="w">                                              </span><span class="c1"># the app root — no cd into src/…</span>
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>asdamir<span class="w"> </span>new<span class="w"> </span>entity<span class="w"> </span>Supplier<span class="w"> </span>--fields<span class="w"> </span><span class="s2">&quot;Name:string,Phone:string&quot;</span>
 </code></pre></div>
 <p>By default it <strong>also applies</strong> the create + sample-seed migrations immediately, through the same journaled
 <code>db apply</code> runner — resolving the connection from the <strong>Gateway user-secret</strong> <code>ConnectionStrings:Default</code>
@@ -4815,8 +4967,8 @@ DataAnnotations ones. It used to be generated and never invoked. Its rules: a re
 <code>NotEmpty</code>. <strong>No rule is emitted for <code>bool</code>, <code>int</code>, <code>long</code> or <code>decimal</code></strong> — <code>NotEmpty</code> rejects a type's
 default, i.e. <code>false</code> and <code>0</code>, which are ordinary values (an inactive record, a zero quantity).</p>
 <h3 id="asdamir-add-field-a-partial-operation"><code>asdamir add field</code> — a PARTIAL operation<a class="headerlink" href="#asdamir-add-field-a-partial-operation" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="nb">cd</span><span class="w"> </span>MyApp
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>asdamir<span class="w"> </span>add<span class="w"> </span>field<span class="w"> </span>Supplier<span class="w"> </span>--field<span class="w"> </span><span class="s2">&quot;TaxNo:string?&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="nb">cd</span><span class="w"> </span>MyApp
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>asdamir<span class="w"> </span>add<span class="w"> </span>field<span class="w"> </span>Supplier<span class="w"> </span>--field<span class="w"> </span><span class="s2">&quot;TaxNo:string?&quot;</span>
 </code></pre></div>
 <p><code>add field</code> does three things and <strong>says, on every run, what it did not do</strong>:</p>
 <table>
@@ -4932,10 +5084,10 @@ state — which the generated Server keeps renewed (see
 <p>Exit codes: <code>0</code>, <code>1</code> (free mode: the seed apply was attempted and <strong>failed</strong>), <code>64</code> (usage).</p>
 <h2 id="audit-lint"><code>audit-lint</code><a class="headerlink" href="#audit-lint" title="Permanent link">&para;</a></h2>
 <p><code>audit-lint</code> scans source for the framework's anti-pattern rule set (sync-over-async, silent failures, leaked API surface, unsafe defaults, …) and <strong>fails on any error/warning</strong>. Run it locally before pushing (CI runs it too when enabled).</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>lint<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--min-severity<span class="w"> </span>warning
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>lint<span class="w"> </span>--path<span class="w"> </span>AppManagement/src<span class="w"> </span>--min-severity<span class="w"> </span>warning
-<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="c1"># or both trees in one run (Tools 2.36.1+; a file reachable from both is read once):</span>
-<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>lint<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--path<span class="w"> </span>AppManagement/src
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>lint<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--min-severity<span class="w"> </span>warning
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>lint<span class="w"> </span>--path<span class="w"> </span>AppManagement/src<span class="w"> </span>--min-severity<span class="w"> </span>warning
+<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="c1"># or both trees in one run (Tools 2.36.1+; a file reachable from both is read once):</span>
+<a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>lint<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--path<span class="w"> </span>AppManagement/src
 </code></pre></div>
 <p><code>--path/-p</code> is <strong>repeatable</strong> (Tools 2.36.1+), like <code>audit permissions</code> and <code>audit seeds</code> — before, a second
 <code>--path</code> was a usage error, so the four audit commands needed two different command lines.</p>
@@ -4970,6 +5122,10 @@ code now does it.</p>
 <td>Matches an authorization flag set to <code>true</code> <strong>inside a <code>catch</code> block</strong> (with or without an exception declaration or a <code>when</code> filter).</td>
 </tr>
 <tr>
+<td><strong>AUD014</strong> (icon button)</td>
+<td>New in Tools 2.58.0: an <code>asd-iconbtn</code> button or link that draws its own <code>&lt;svg&gt;</code>, or uses a character as a picture (✕, an emoji). Use <code>&lt;AsdamirRowIcon Name="RowIcon.Delete" /&gt;</code> from Asdamir.Web 2.24.0.</td>
+</tr>
+<tr>
 <td>every rule</td>
 <td>A first-line <code>// &lt;auto-generated&gt;</code> comment <strong>no longer exempts the file.</strong></td>
 </tr>
@@ -4978,7 +5134,7 @@ code now does it.</p>
 <p><strong>AUD005 and AUD010 could never fire.</strong> Both were written as multi-line patterns and matched one line at a
 time, so on normally formatted code they reported zero for as long as the gate existed — indistinguishable
 from a clean tree. They, and the two widened rules, are now matched over the whole file, and every rule
-(AUD001–AUD013) has a test that plants its violation and a set of look-alikes that must stay quiet.</p>
+(AUD001–AUD014) has a test that plants its violation and a set of look-alikes that must stay quiet.</p>
 <p>The <code>// &lt;auto-generated&gt;</code> skip was a universal off-switch: any file, hand-written or not, opted out of every
 rule with one comment line that nobody greps for. Generated code is still code that ships — if a template
 emits an anti-pattern, the template is what gets fixed.</p>
@@ -5017,8 +5173,8 @@ against every key <strong>seeded</strong> in the tree. It carries two rules:</p>
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>localization<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--min-severity<span class="w"> </span>warning
-<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>localization<span class="w"> </span>--path<span class="w"> </span>.<span class="w"> </span>--format<span class="w"> </span>json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>localization<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--min-severity<span class="w"> </span>warning
+<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>localization<span class="w"> </span>--path<span class="w"> </span>.<span class="w"> </span>--format<span class="w"> </span>json
 </code></pre></div>
 <p><strong>What it collects.</strong></p>
 <ul>
@@ -5074,14 +5230,14 @@ key or a blank, with a green gate.</p>
 cultures. The in-memory mirror is required <strong>in addition</strong>, never <strong>instead</strong> (the framework rule that the
 two must mirror each other is unchanged — this adds a requirement, it does not replace one).</p>
 <p>Two failure kinds, deliberately distinguished because they have different fixes:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>[ERROR] AUD019: localization key SQL backing (an in-memory mirror is not a SQL seed)
-<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>    src/Pages/Orders.razor:14
-<a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a>      localization key &#39;Page.Orders.Title&#39; has NO SQL seed — it resolves only from an in-memory seed
-<a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a>      (the `Persistence:UseInMemory` mirror), which is NOT what `db apply` runs. …
-<a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a>    src/Pages/Orders.razor:21
-<a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a>      localization key &#39;Field.Orders.Quantity&#39; is SQL-seeded only in [tr-TR, en-US]; missing [ru-RU] in
-<a id="__codelineno-23-7" name="__codelineno-23-7" href="#__codelineno-23-7"></a>      SQL. An in-memory seed covers the gap, so AUD015 is green — but the live database is short those
-<a id="__codelineno-23-8" name="__codelineno-23-8" href="#__codelineno-23-8"></a>      cultures and will render the raw key there. …
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>[ERROR] AUD019: localization key SQL backing (an in-memory mirror is not a SQL seed)
+<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>    src/Pages/Orders.razor:14
+<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a>      localization key &#39;Page.Orders.Title&#39; has NO SQL seed — it resolves only from an in-memory seed
+<a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a>      (the `Persistence:UseInMemory` mirror), which is NOT what `db apply` runs. …
+<a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a>    src/Pages/Orders.razor:21
+<a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a>      localization key &#39;Field.Orders.Quantity&#39; is SQL-seeded only in [tr-TR, en-US]; missing [ru-RU] in
+<a id="__codelineno-24-7" name="__codelineno-24-7" href="#__codelineno-24-7"></a>      SQL. An in-memory seed covers the gap, so AUD015 is green — but the live database is short those
+<a id="__codelineno-24-8" name="__codelineno-24-8" href="#__codelineno-24-8"></a>      cultures and will render the raw key there. …
 </code></pre></div>
 <p><strong>No overlap with AUD015, by construction.</strong> A key seeded <strong>nowhere</strong> is already AUD015's "used but never
 seeded", so AUD019 stays quiet for it — one key, one finding, one fix. AUD019 fires exactly on the keys
@@ -5130,17 +5286,17 @@ a policy in <code>.cs</code> code (<code>RequireClaim("perm", "X")</code> / <cod
 <code>RequireAssertion(ctx =&gt; …)</code>) — and, since Tools 2.55.0, every permission policy named on an attribute in
 <code>.cs</code> <strong>or <code>.razor</code></strong> (<code>[Authorize(Policy = "perm:X")]</code>) — against the codes the tree's SQL seeds <strong>supply</strong> — the <code>Name</code>s inserted into
 <code>dbo.Permissions</code> plus the role codes in <code>dbo.Roles</code> / <code>dbo.UserAppRoles</code>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="c1"># Point one --path at the policies (src) and one at the seeds (db):</span>
-<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>permissions<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--path<span class="w"> </span>db
-<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>permissions<span class="w"> </span>--path<span class="w"> </span>.<span class="w"> </span>--format<span class="w"> </span>json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="c1"># Point one --path at the policies (src) and one at the seeds (db):</span>
+<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>permissions<span class="w"> </span>--path<span class="w"> </span>src<span class="w"> </span>--path<span class="w"> </span>db
+<a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>permissions<span class="w"> </span>--path<span class="w"> </span>.<span class="w"> </span>--format<span class="w"> </span>json
 </code></pre></div>
 <p>A required <code>perm</code> found in <strong>neither</strong> the supplied permission codes nor the role codes is an <strong>AUD016
 error</strong>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>[ERROR] AUD016: permission/policy completeness
-<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>    src/App.Gateway/Program.cs:128
-<a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a>      Gateway policy requires perm &#39;reconciliation.typo-run&#39; but no seed defines it as a permission or
-<a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a>      role code — the app-login token can never carry it (guaranteed 403). Seed it in dbo.Permissions
-<a id="__codelineno-25-5" name="__codelineno-25-5" href="#__codelineno-25-5"></a>      (+ grant it to a role) or fix the policy.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>[ERROR] AUD016: permission/policy completeness
+<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>    src/App.Gateway/Program.cs:128
+<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a>      Gateway policy requires perm &#39;reconciliation.typo-run&#39; but no seed defines it as a permission or
+<a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a>      role code — the app-login token can never carry it (guaranteed 403). Seed it in dbo.Permissions
+<a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a>      (+ grant it to a role) or fix the policy.
 </code></pre></div>
 <p><code>--path/-p</code> is <strong>repeatable</strong> — pass it once per tree so the policies (<code>src</code>) and the seeds (<code>db</code>) both
 fall under the scan; the supplied codes are unioned across all paths. The SQL scan is deliberately
@@ -5171,21 +5327,21 @@ Both were fixed by teaching the scanner, but that is an infinite race: a third s
 <code>audit seeds</code> ends it from the other side by constraining the <strong>input</strong>. It carries two rules: <strong>AUD018</strong> — a
 localization seed may be written in exactly ONE approved way — and <strong>AUD017</strong> (<a href="#aud017-a-permission-grant-may-not-be-a-like-pattern">below</a>),
 the same principle applied to permission grants. Anything else fails the build.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>seeds<span class="w"> </span>--path<span class="w"> </span>AppManagement/db<span class="w"> </span>--path<span class="w"> </span>src
+<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a>dotnet<span class="w"> </span>run<span class="w"> </span>--project<span class="w"> </span>src/Asdamir.Tools<span class="w"> </span>--<span class="w"> </span>audit<span class="w"> </span>seeds<span class="w"> </span>--path<span class="w"> </span>AppManagement/db<span class="w"> </span>--path<span class="w"> </span>src
 </code></pre></div>
 <p>A write inside a routine's body is the writer's own implementation and is not a seed. In a SQL Server script
 the routine is its batch (<code>GO</code>); in an Oracle script (Tools 2.39.1+) it is the PL/SQL unit, which ends at a
 line holding only <code>/</code> — so <code>CREATE OR REPLACE PROCEDURE … /</code> is exempt and a raw write after that line is not.</p>
 <p><strong>The canonical form</strong> — a <code>@Seed</code> table variable of <code>(N'Key', N'&lt;culture&gt;', N'Value')</code> tuples, fed through
 <code>dbo.LocalizationResource_UpsertValue</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="k">DECLARE</span><span class="w"> </span><span class="o">@</span><span class="n">Seed</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="p">([</span><span class="k">Key</span><span class="p">]</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="n">Culture</span><span class="p">]</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="n">Value</span><span class="p">]</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="k">MAX</span><span class="p">));</span>
-<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="o">@</span><span class="n">Seed</span><span class="w"> </span><span class="p">([</span><span class="k">Key</span><span class="p">],[</span><span class="n">Culture</span><span class="p">],[</span><span class="n">Value</span><span class="p">])</span><span class="w"> </span><span class="k">VALUES</span>
-<a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a><span class="w">    </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;Page.Title&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;tr-TR&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Başlık&#39;</span><span class="p">),</span>
-<a id="__codelineno-27-4" name="__codelineno-27-4" href="#__codelineno-27-4"></a><span class="w">    </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;Page.Title&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;en-US&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Title&#39;</span><span class="p">),</span>
-<a id="__codelineno-27-5" name="__codelineno-27-5" href="#__codelineno-27-5"></a><span class="w">    </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;Page.Title&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;ru-RU&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Заголовок&#39;</span><span class="p">);</span>
-<a id="__codelineno-27-6" name="__codelineno-27-6" href="#__codelineno-27-6"></a><span class="c1">-- … cursor over @Seed …</span>
-<a id="__codelineno-27-7" name="__codelineno-27-7" href="#__codelineno-27-7"></a><span class="k">EXEC</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">LocalizationResource_UpsertValue</span><span class="w"> </span><span class="o">@</span><span class="n">appId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="n">SelfApp</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="k">key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="k">Key</span><span class="p">,</span>
-<a id="__codelineno-27-8" name="__codelineno-27-8" href="#__codelineno-27-8"></a><span class="w">     </span><span class="o">@</span><span class="n">category</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;UI&#39;</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="n">culture</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="n">Culture</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="n">Value</span><span class="p">;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="k">DECLARE</span><span class="w"> </span><span class="o">@</span><span class="n">Seed</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="p">([</span><span class="k">Key</span><span class="p">]</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="mi">200</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="n">Culture</span><span class="p">]</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="mi">20</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="n">Value</span><span class="p">]</span><span class="w"> </span><span class="n">NVARCHAR</span><span class="p">(</span><span class="k">MAX</span><span class="p">));</span>
+<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="o">@</span><span class="n">Seed</span><span class="w"> </span><span class="p">([</span><span class="k">Key</span><span class="p">],[</span><span class="n">Culture</span><span class="p">],[</span><span class="n">Value</span><span class="p">])</span><span class="w"> </span><span class="k">VALUES</span>
+<a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a><span class="w">    </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;Page.Title&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;tr-TR&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Başlık&#39;</span><span class="p">),</span>
+<a id="__codelineno-28-4" name="__codelineno-28-4" href="#__codelineno-28-4"></a><span class="w">    </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;Page.Title&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;en-US&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Title&#39;</span><span class="p">),</span>
+<a id="__codelineno-28-5" name="__codelineno-28-5" href="#__codelineno-28-5"></a><span class="w">    </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;Page.Title&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;ru-RU&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Заголовок&#39;</span><span class="p">);</span>
+<a id="__codelineno-28-6" name="__codelineno-28-6" href="#__codelineno-28-6"></a><span class="c1">-- … cursor over @Seed …</span>
+<a id="__codelineno-28-7" name="__codelineno-28-7" href="#__codelineno-28-7"></a><span class="k">EXEC</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">LocalizationResource_UpsertValue</span><span class="w"> </span><span class="o">@</span><span class="n">appId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="n">SelfApp</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="k">key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="k">Key</span><span class="p">,</span>
+<a id="__codelineno-28-8" name="__codelineno-28-8" href="#__codelineno-28-8"></a><span class="w">     </span><span class="o">@</span><span class="n">category</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;UI&#39;</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="n">culture</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="n">Culture</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="n">Value</span><span class="p">;</span>
 </code></pre></div>
 <p><strong>Why this one and not a plain tuple <code>INSERT</code>/<code>MERGE</code>.</strong> The proc is not a stylistic wrapper: it maps the
 SelfApp GUID to <code>AppId = NULL</code> (the console scope) before the MERGE, and it owns the table shape
@@ -5219,7 +5375,7 @@ canonical writer is itself a <code>MERGE</code> on the table, and T-SQL requires
 so the exemption is decided per batch.</p>
 <h3 id="aud017-a-permission-grant-may-not-be-a-like-pattern">AUD017 — a permission grant may not be a <code>LIKE</code> pattern<a class="headerlink" href="#aud017-a-permission-grant-may-not-be-a-like-pattern" title="Permanent link">&para;</a></h3>
 <p>Same command, same idea applied to <strong>authorization</strong>. A grant written as</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="k">JOIN</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Permissions</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="k">LIKE</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;%.read&#39;</span><span class="w">      </span><span class="c1">-- ❌ AUD017</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="k">JOIN</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Permissions</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="k">LIKE</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;%.read&#39;</span><span class="w">      </span><span class="c1">-- ❌ AUD017</span>
 </code></pre></div>
 <p>does not say what it grants. The set is whatever the catalogue holds when the statement runs, so <strong>both</strong>
 directions are silent: add a permission next year whose code ends in <code>.read</code> and it is granted to that role
@@ -5227,11 +5383,11 @@ retroactively — nobody edited a grant, no review saw it, and AUD016 cannot cro
 supplies <strong>no names</strong>; conversely a permission that does <em>not</em> match is never granted, which surfaces as a
 403 nobody wrote down (<code>ent.agentaudit.verify</code> does not end in <code>.read</code>). A grant is an authorization
 decision, so it must be a reviewable list:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="k">WHERE</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="k">IN</span><span class="w"> </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;ent.agentaudit.read&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;ent.agentaudit.verify&#39;</span><span class="p">)</span><span class="w">   </span><span class="c1">-- ✅</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="k">WHERE</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">Name</span><span class="w"> </span><span class="k">IN</span><span class="w"> </span><span class="p">(</span><span class="n">N</span><span class="s1">&#39;ent.agentaudit.read&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;ent.agentaudit.verify&#39;</span><span class="p">)</span><span class="w">   </span><span class="c1">-- ✅</span>
 </code></pre></div>
 <p><strong>AUD017 reads <code>.cs</code> as well as <code>.sql</code>, and it had to.</strong> The rule was built for SQL and was blind to C#, so
 the in-memory stores kept doing exactly what it forbids:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="na">[&quot;AppAdmin&quot;]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">catalogue</span><span class="p">.</span><span class="n">All</span><span class="p">.</span><span class="n">Where</span><span class="p">(</span><span class="n">p</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">EndsWith</span><span class="p">(</span><span class="s">&quot;.read&quot;</span><span class="p">)).</span><span class="n">ToArray</span><span class="p">()</span><span class="w">   </span><span class="c1">// ❌ AUD017</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="na">[&quot;AppAdmin&quot;]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">catalogue</span><span class="p">.</span><span class="n">All</span><span class="p">.</span><span class="n">Where</span><span class="p">(</span><span class="n">p</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">EndsWith</span><span class="p">(</span><span class="s">&quot;.read&quot;</span><span class="p">)).</span><span class="n">ToArray</span><span class="p">()</span><span class="w">   </span><span class="c1">// ❌ AUD017</span>
 </code></pre></div>
 <p>That is the same authorization decision, written in another language. When a ledger permission ending in
 <code>.read</code> was later added to the catalogue, it joined that role <strong>retroactively and silently</strong> — a grant the
@@ -5240,7 +5396,7 @@ database has never held. <em>A gate built in one language and left absent in ano
 <code>EndsWith</code> / <code>StartsWith</code> / <code>Contains</code> <strong>and</strong> whose receiver is named after permissions, a catalogue or a
 grant. Filtering file paths or culture codes by suffix is ordinary code and is not flagged — a rule that
 produces noise gets suppressed, which is worse than no rule. Write the list:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="na">[&quot;AppAdmin&quot;]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s">&quot;appconfig.read&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;apps.read&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;audit.read&quot;</span><span class="p">,</span><span class="w"> </span><span class="cm">/* … */</span><span class="p">]</span><span class="w">   </span><span class="c1">// ✅</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="na">[&quot;AppAdmin&quot;]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s">&quot;appconfig.read&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;apps.read&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;audit.read&quot;</span><span class="p">,</span><span class="w"> </span><span class="cm">/* … */</span><span class="p">]</span><span class="w">   </span><span class="c1">// ✅</span>
 </code></pre></div>
 <p>The rule fires only on a <strong>statement that writes</strong> <code>dbo.Permissions</code> or <code>dbo.RolePermissions</code> while
 containing a <code>LIKE</code>. A read-path <code>SELECT … WHERE Name LIKE @Category + '%'</code> in a lookup proc is legitimate;
@@ -5273,14 +5429,14 @@ live database and survive only as an archive (<a href="../fundamentals/agent-aud
 closed component that produced it, the assurance would collapse to <em>"trust the vendor"</em>, and a system's own
 clean report about itself is not audit evidence. So the verifier lives in <strong><code>Asdamir.Core</code> (open core, LGPL)</strong>
 and this command is its front end.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="c1"># UNANCHORED — proves the archive has not been altered; proves nothing about where it came from</span>
-<a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./segment.zip
-<a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a>
-<a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a><span class="c1"># ANCHORED — additionally proves these rows ARE the segment folded from that ledger</span>
-<a id="__codelineno-32-5" name="__codelineno-32-5" href="#__codelineno-32-5"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./segment.zip<span class="w"> </span>--expected-digest<span class="w"> </span>&lt;FoldSegmentDigest<span class="w"> </span>from<span class="w"> </span>the<span class="w"> </span>tombstone&gt;
-<a id="__codelineno-32-6" name="__codelineno-32-6" href="#__codelineno-32-6"></a>
-<a id="__codelineno-32-7" name="__codelineno-32-7" href="#__codelineno-32-7"></a><span class="c1"># machine-readable</span>
-<a id="__codelineno-32-8" name="__codelineno-32-8" href="#__codelineno-32-8"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./unpacked-dir<span class="w"> </span>--json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="c1"># UNANCHORED — proves the archive has not been altered; proves nothing about where it came from</span>
+<a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./segment.zip
+<a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a>
+<a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a><span class="c1"># ANCHORED — additionally proves these rows ARE the segment folded from that ledger</span>
+<a id="__codelineno-33-5" name="__codelineno-33-5" href="#__codelineno-33-5"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./segment.zip<span class="w"> </span>--expected-digest<span class="w"> </span>&lt;FoldSegmentDigest<span class="w"> </span>from<span class="w"> </span>the<span class="w"> </span>tombstone&gt;
+<a id="__codelineno-33-6" name="__codelineno-33-6" href="#__codelineno-33-6"></a>
+<a id="__codelineno-33-7" name="__codelineno-33-7" href="#__codelineno-33-7"></a><span class="c1"># machine-readable</span>
+<a id="__codelineno-33-8" name="__codelineno-33-8" href="#__codelineno-33-8"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./unpacked-dir<span class="w"> </span>--json
 </code></pre></div>
 <p><code>--path</code> takes either the <code>.zip</code> container or a <strong>directory</strong> holding the two entries.</p>
 <p>The rule fires only on a <strong>statement that writes</strong> <code>dbo.Permissions</code> or <code>dbo.RolePermissions</code> while
@@ -5312,14 +5468,14 @@ live database and survive only as an archive (<a href="../fundamentals/agent-aud
 closed component that produced it, the assurance would collapse to <em>"trust the vendor"</em>, and a system's own
 clean report about itself is not audit evidence. So the verifier lives in <strong><code>Asdamir.Core</code> (open core, LGPL)</strong>
 and this command is its front end.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="c1"># UNANCHORED — proves the archive has not been altered; proves nothing about where it came from</span>
-<a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./segment.zip
-<a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a>
-<a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a><span class="c1"># ANCHORED — additionally proves these rows ARE the segment folded from that ledger</span>
-<a id="__codelineno-33-5" name="__codelineno-33-5" href="#__codelineno-33-5"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./segment.zip<span class="w"> </span>--expected-digest<span class="w"> </span>&lt;FoldSegmentDigest<span class="w"> </span>from<span class="w"> </span>the<span class="w"> </span>tombstone&gt;
-<a id="__codelineno-33-6" name="__codelineno-33-6" href="#__codelineno-33-6"></a>
-<a id="__codelineno-33-7" name="__codelineno-33-7" href="#__codelineno-33-7"></a><span class="c1"># machine-readable</span>
-<a id="__codelineno-33-8" name="__codelineno-33-8" href="#__codelineno-33-8"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./unpacked-dir<span class="w"> </span>--json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="c1"># UNANCHORED — proves the archive has not been altered; proves nothing about where it came from</span>
+<a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./segment.zip
+<a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a>
+<a id="__codelineno-34-4" name="__codelineno-34-4" href="#__codelineno-34-4"></a><span class="c1"># ANCHORED — additionally proves these rows ARE the segment folded from that ledger</span>
+<a id="__codelineno-34-5" name="__codelineno-34-5" href="#__codelineno-34-5"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./segment.zip<span class="w"> </span>--expected-digest<span class="w"> </span>&lt;FoldSegmentDigest<span class="w"> </span>from<span class="w"> </span>the<span class="w"> </span>tombstone&gt;
+<a id="__codelineno-34-6" name="__codelineno-34-6" href="#__codelineno-34-6"></a>
+<a id="__codelineno-34-7" name="__codelineno-34-7" href="#__codelineno-34-7"></a><span class="c1"># machine-readable</span>
+<a id="__codelineno-34-8" name="__codelineno-34-8" href="#__codelineno-34-8"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-archive<span class="w"> </span>--path<span class="w"> </span>./unpacked-dir<span class="w"> </span>--json
 </code></pre></div>
 <p><code>--path</code> takes either the <code>.zip</code> container or a <strong>directory</strong> holding the two entries.</p>
 <h3 id="the-two-claims-never-blurred-read-this-before-quoting-a-result">The two claims, never blurred — read this before quoting a result<a class="headerlink" href="#the-two-claims-never-blurred-read-this-before-quoting-a-result" title="Permanent link">&para;</a></h3>
@@ -5429,7 +5585,7 @@ and <a href="../fundamentals/agent-audit-canonicalization-v1/">Canonicalization 
 <a href="../fundamentals/agent-audit-golden-vectors-v1.json">golden vectors</a> let you check your own implementation before
 pointing it at real data. That it is <em>optional</em> is the point.</p>
 <h2 id="audit-verify-signatures-check-agent-signatures-in-a-live-ledger"><code>audit verify-signatures</code> — check agent signatures in a live ledger<a class="headerlink" href="#audit-verify-signatures-check-agent-signatures-in-a-live-ledger" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-signatures<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;AsdamirVault connstr&gt;&quot;</span><span class="w"> </span><span class="o">[</span>--app-code<span class="w"> </span>&lt;Code&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--tenant<span class="w"> </span>&lt;id&gt;<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>verify-signatures<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;AsdamirVault connstr&gt;&quot;</span><span class="w"> </span><span class="o">[</span>--app-code<span class="w"> </span>&lt;Code&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--tenant<span class="w"> </span>&lt;id&gt;<span class="o">]</span>
 </code></pre></div>
 <p>On an Oracle vault add <code>--vault-provider oracle</code> (Tools 2.47.0); the connection string is then an Oracle one,
 from <code>--connection</code> or <code>ASDAMIR_VAULT_CONNECTION</code>.</p>
@@ -5458,12 +5614,12 @@ seed file but was <strong>never applied</strong> to the running database (someon
 correct in the repo, yet the raw key still renders live. <code>localization verify</code> closes that gap: it collects
 the <code>(key, culture)</code> pairs the tree's SQL seeds <strong>define</strong> (same parser as <code>audit localization</code>), queries the
 live <code>dbo.LocalizationResource</code> for the app, and <strong>diffs</strong> the two.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="c1"># Resolve the AppId from the app&#39;s Code:</span>
-<a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a>asdamir<span class="w"> </span>localization<span class="w"> </span>verify<span class="w"> </span>--path<span class="w"> </span>.<span class="w"> </span>--server<span class="w"> </span>localhost<span class="w"> </span>--database<span class="w"> </span>MyAppDb<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a><span class="w">  </span>--user<span class="w"> </span>&lt;login&gt;<span class="w"> </span>--password<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span>--app-code<span class="w"> </span>MyApp
-<a id="__codelineno-35-4" name="__codelineno-35-4" href="#__codelineno-35-4"></a>
-<a id="__codelineno-35-5" name="__codelineno-35-5" href="#__codelineno-35-5"></a><span class="c1"># …or pass the AppId directly, and a full connection string:</span>
-<a id="__codelineno-35-6" name="__codelineno-35-6" href="#__codelineno-35-6"></a>asdamir<span class="w"> </span>localization<span class="w"> </span>verify<span class="w"> </span>--path<span class="w"> </span>.<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;connstr&gt;&quot;</span><span class="w"> </span>--app-id<span class="w"> </span>&lt;guid&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="c1"># Resolve the AppId from the app&#39;s Code:</span>
+<a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a>asdamir<span class="w"> </span>localization<span class="w"> </span>verify<span class="w"> </span>--path<span class="w"> </span>.<span class="w"> </span>--server<span class="w"> </span>localhost<span class="w"> </span>--database<span class="w"> </span>MyAppDb<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a><span class="w">  </span>--user<span class="w"> </span>&lt;login&gt;<span class="w"> </span>--password<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span>--app-code<span class="w"> </span>MyApp
+<a id="__codelineno-36-4" name="__codelineno-36-4" href="#__codelineno-36-4"></a>
+<a id="__codelineno-36-5" name="__codelineno-36-5" href="#__codelineno-36-5"></a><span class="c1"># …or pass the AppId directly, and a full connection string:</span>
+<a id="__codelineno-36-6" name="__codelineno-36-6" href="#__codelineno-36-6"></a>asdamir<span class="w"> </span>localization<span class="w"> </span>verify<span class="w"> </span>--path<span class="w"> </span>.<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;connstr&gt;&quot;</span><span class="w"> </span>--app-id<span class="w"> </span>&lt;guid&gt;
 </code></pre></div>
 <p>Options: <code>--path/-p</code> (where the seed files are), the connection flags copied from <code>db apply</code>
 (<code>--connection/-c</code>, <code>--server/-S</code>, <code>--database/-d</code>, <code>--user/-U</code>, <code>--password/-P</code>), one of <code>--app-code</code> /
@@ -5495,25 +5651,30 @@ retried on the next run.</p>
   '&lt;server&gt;' — connection from &lt;source&gt;</code> (the command line, the Gateway user-secret <strong>with the project path
   it was read from</strong>, or the environment variable) and the migrations directory.</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="c1"># Preferred — no SQL password on the command line: set the Gateway user-secret once, then apply.</span>
-<a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a><span class="c1"># db apply resolves ConnectionStrings:Default from the Gateway user-secret (see &quot;Connection resolution&quot; below).</span>
-<a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--create-database<span class="w"> </span>--migrations<span class="w"> </span>db/migrations
-<a id="__codelineno-36-4" name="__codelineno-36-4" href="#__codelineno-36-4"></a>
-<a id="__codelineno-36-5" name="__codelineno-36-5" href="#__codelineno-36-5"></a><span class="c1"># Or pass connection details explicitly (SQL auth):</span>
-<a id="__codelineno-36-6" name="__codelineno-36-6" href="#__codelineno-36-6"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--server<span class="w"> </span>localhost<span class="w"> </span>--database<span class="w"> </span>MyAppDb<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-36-7" name="__codelineno-36-7" href="#__codelineno-36-7"></a><span class="w">  </span>--user<span class="w"> </span>&lt;login&gt;<span class="w"> </span>--password<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span>--create-database<span class="w"> </span>--migrations<span class="w"> </span>db/migrations
-<a id="__codelineno-36-8" name="__codelineno-36-8" href="#__codelineno-36-8"></a>
-<a id="__codelineno-36-9" name="__codelineno-36-9" href="#__codelineno-36-9"></a><span class="c1"># Or a full connection string (e.g. from a secret); on Windows you may omit --user for integrated auth:</span>
-<a id="__codelineno-36-10" name="__codelineno-36-10" href="#__codelineno-36-10"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;connstr&gt;&quot;</span><span class="w"> </span>--migrations<span class="w"> </span>db/migrations
+<div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a><span class="c1"># Preferred — no SQL password on the command line: set the Gateway user-secret once, then apply.</span>
+<a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a><span class="c1"># db apply resolves ConnectionStrings:Default from the Gateway user-secret (see &quot;Connection resolution&quot; below).</span>
+<a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--create-database<span class="w"> </span>--migrations<span class="w"> </span>db/migrations
+<a id="__codelineno-37-4" name="__codelineno-37-4" href="#__codelineno-37-4"></a>
+<a id="__codelineno-37-5" name="__codelineno-37-5" href="#__codelineno-37-5"></a><span class="c1"># Or pass connection details explicitly (SQL auth):</span>
+<a id="__codelineno-37-6" name="__codelineno-37-6" href="#__codelineno-37-6"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--server<span class="w"> </span>localhost<span class="w"> </span>--database<span class="w"> </span>MyAppDb<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-37-7" name="__codelineno-37-7" href="#__codelineno-37-7"></a><span class="w">  </span>--user<span class="w"> </span>&lt;login&gt;<span class="w"> </span>--password<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span>--create-database<span class="w"> </span>--migrations<span class="w"> </span>db/migrations
+<a id="__codelineno-37-8" name="__codelineno-37-8" href="#__codelineno-37-8"></a>
+<a id="__codelineno-37-9" name="__codelineno-37-9" href="#__codelineno-37-9"></a><span class="c1"># Or a full connection string (e.g. from a secret); on Windows you may omit --user for integrated auth:</span>
+<a id="__codelineno-37-10" name="__codelineno-37-10" href="#__codelineno-37-10"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;connstr&gt;&quot;</span><span class="w"> </span>--migrations<span class="w"> </span>db/migrations
 </code></pre></div>
 <p>Options: <code>--connection/-c</code> (full string, wins over the parts), <code>--server/-S</code>, <code>--database/-d</code>,
 <code>--user/-U</code> + <code>--password/-P</code> (SQL auth — omit for Windows integrated), <code>--migrations/-m</code>,
 <code>--create-database</code>, <code>--provider</code> (<code>sqlserver</code>, the default, or <code>oracle</code> — see below), <code>--file</code> (one script — see
 next). If an already-applied migration's file content later changes, the runner warns and
 <strong>does not</strong> re-run it — add a new migration instead.</p>
+<h3 id="db-apply-two-apps-on-one-vault"><code>db apply</code>: two apps on one vault<a class="headerlink" href="#db-apply-two-apps-on-one-vault" title="Permanent link">&para;</a></h3>
+<p>The scripts of <code>db/admin-onboarding</code> go to the one AsdamirVault, and every app has files of the same names. They are
+recorded as <code>&lt;app code&gt;/&lt;file name&gt;</code> (Tools 2.58.0); the code is the one the folder's scripts name. A row an older tool left
+under the bare file name counts as this app's when the content is the same. When it differs, nobody can tell whose it was: the
+script is <strong>not</strong> applied and the run says <code>NOT APPLIED</code>. If this app never had it, apply it with <code>--file &lt;name&gt;</code>.</p>
 <h3 id="db-apply-one-script-file"><code>db apply</code>: one script (<code>--file</code>)<a class="headerlink" href="#db-apply-one-script-file" title="Permanent link">&para;</a></h3>
 <p><code>--file &lt;name&gt;</code> applies one script of the directory and leaves the others alone — not run, not journaled:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--migrations<span class="w"> </span>db/admin-onboarding<span class="w"> </span>--file<span class="w"> </span>seed_app_texts.sql
+<div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--migrations<span class="w"> </span>db/admin-onboarding<span class="w"> </span>--file<span class="w"> </span>seed_app_texts.sql
 </code></pre></div>
 <p>It is for <code>db/admin-onboarding</code> of an app that is registered already. The runner knows only the scripts in the
 database's journal, so a registration script that was run another way (<code>sqlcmd</code>, SSMS) is new to it, and applying the
@@ -5526,8 +5687,8 @@ folder. Both providers. For an app's own <code>db/migrations</code> run the fold
 commercial app's registration script (<a href="#asdamir-new-app-an-asdamirvault-on-oracle-vault-provider"><code>--vault-provider oracle</code></a>,
 Tools 2.40.0), the scripts of generated apps are SQL Server scripts today — an Oracle schema of your own is
 built from scripts you write.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ConnectionStrings__Default</span><span class="o">=</span><span class="s1">&#39;User Id=&lt;user&gt;;Password=&lt;pwd&gt;;Data Source=//&lt;host&gt;:1521/&lt;service&gt;&#39;</span>
-<a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--provider<span class="w"> </span>oracle<span class="w"> </span>--migrations<span class="w"> </span>db/migrations/Oracle
+<div class="highlight"><pre><span></span><code><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ConnectionStrings__Default</span><span class="o">=</span><span class="s1">&#39;User Id=&lt;user&gt;;Password=&lt;pwd&gt;;Data Source=//&lt;host&gt;:1521/&lt;service&gt;&#39;</span>
+<a id="__codelineno-39-2" name="__codelineno-39-2" href="#__codelineno-39-2"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--provider<span class="w"> </span>oracle<span class="w"> </span>--migrations<span class="w"> </span>db/migrations/Oracle
 </code></pre></div>
 <ul>
 <li><strong>Connection:</strong> a full <code>--connection</code>, or the fallbacks described below. <code>--server</code>, <code>--database</code>, <code>--user</code>,
@@ -5575,8 +5736,8 @@ string and apply the migrations to that app's database. With no <code>.sln</code
 the folder itself is examined; an app with more than one <code>*.Gateway.csproj</code> resolves to nothing (pass explicit
 flags) rather than to "the first one found".</p>
 <p><strong>So a command with no password in it is possible for any database</strong>, the control plane's included:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ConnectionStrings__Default</span><span class="o">=</span><span class="s2">&quot;&lt;connection string, read from a secret store&gt;&quot;</span>
-<a id="__codelineno-39-2" name="__codelineno-39-2" href="#__codelineno-39-2"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--migrations<span class="w"> </span>&lt;migrations<span class="w"> </span>folder&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ConnectionStrings__Default</span><span class="o">=</span><span class="s2">&quot;&lt;connection string, read from a secret store&gt;&quot;</span>
+<a id="__codelineno-40-2" name="__codelineno-40-2" href="#__codelineno-40-2"></a>asdamir<span class="w"> </span>db<span class="w"> </span>apply<span class="w"> </span>--migrations<span class="w"> </span>&lt;migrations<span class="w"> </span>folder&gt;
 </code></pre></div>
 <p>The <code>Target:</code> line printed before anything is applied names the database and says the connection came from
 the environment. The "Provide --database …" error names this variable since Tools 2.9.1.</p>
@@ -5616,10 +5777,10 @@ the table is <strong>not</strong> framework-owned, <strong>and</strong> there is
 confirmation says why, and the <code>DROP TABLE</code> to run by hand (if it really is yours) is printed. A
 framework-owned table is kept whatever evidence exists — for such a name the entity's <code>CREATE TABLE</code> was
 skipped by its <code>IF OBJECT_ID</code> guard, so the table that exists is the framework's.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a>asdamir<span class="w"> </span>rollback<span class="w"> </span>Supplier<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-40-2" name="__codelineno-40-2" href="#__codelineno-40-2"></a><span class="w">  </span>--output<span class="w"> </span>.<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-40-3" name="__codelineno-40-3" href="#__codelineno-40-3"></a><span class="w">  </span>-S<span class="w"> </span>localhost<span class="w"> </span>-d<span class="w"> </span>AppDb<span class="w"> </span>-U<span class="w"> </span>sa<span class="w"> </span>-P<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-40-4" name="__codelineno-40-4" href="#__codelineno-40-4"></a><span class="w">  </span>--vault-connection<span class="w"> </span><span class="s2">&quot;Server=localhost;Database=AsdamirVault;User Id=sa;Password=&lt;pwd&gt;;TrustServerCertificate=True&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a>asdamir<span class="w"> </span>rollback<span class="w"> </span>Supplier<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-41-2" name="__codelineno-41-2" href="#__codelineno-41-2"></a><span class="w">  </span>--output<span class="w"> </span>.<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-41-3" name="__codelineno-41-3" href="#__codelineno-41-3"></a><span class="w">  </span>-S<span class="w"> </span>localhost<span class="w"> </span>-d<span class="w"> </span>AppDb<span class="w"> </span>-U<span class="w"> </span>sa<span class="w"> </span>-P<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-41-4" name="__codelineno-41-4" href="#__codelineno-41-4"></a><span class="w">  </span>--vault-connection<span class="w"> </span><span class="s2">&quot;Server=localhost;Database=AsdamirVault;User Id=sa;Password=&lt;pwd&gt;;TrustServerCertificate=True&quot;</span>
 </code></pre></div>
 <p>Options: <code>&lt;Name&gt;</code>, <code>--output</code>/<code>-o</code> (app root), <code>--gateway-dir</code>/<code>--server-dir</code> (overrides),
 <code>--connection</code>/<code>-c</code> or <code>--server</code>/<code>-S</code>+<code>--database</code>/<code>-d</code>+<code>--user</code>/<code>-U</code>+<code>--password</code>/<code>-P</code> (app DB),
@@ -5669,10 +5830,10 @@ before touching anything. Works in <strong>both</strong> modes (detected from th
   hidden entirely in free-mode teardown — <strong>and</strong> when the mode can't be determined (the app directory is already
   gone), unless you pass <code>--vault-connection</code> explicitly (then it's shown + acted on, in any mode).</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a>asdamir<span class="w"> </span>rollback<span class="w"> </span>app<span class="w"> </span>CustomerOrders<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-41-2" name="__codelineno-41-2" href="#__codelineno-41-2"></a><span class="w">  </span>--output<span class="w"> </span>~/src/asdamirgenerated<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-41-3" name="__codelineno-41-3" href="#__codelineno-41-3"></a><span class="w">  </span>-S<span class="w"> </span>localhost<span class="w"> </span>-U<span class="w"> </span>sa<span class="w"> </span>-P<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-41-4" name="__codelineno-41-4" href="#__codelineno-41-4"></a><span class="w">  </span>--vault-connection<span class="w"> </span><span class="s2">&quot;Server=localhost;Database=AsdamirVault;User Id=sa;Password=&lt;pwd&gt;;TrustServerCertificate=True&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-42-1" name="__codelineno-42-1" href="#__codelineno-42-1"></a>asdamir<span class="w"> </span>rollback<span class="w"> </span>app<span class="w"> </span>CustomerOrders<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-42-2" name="__codelineno-42-2" href="#__codelineno-42-2"></a><span class="w">  </span>--output<span class="w"> </span>~/src/asdamirgenerated<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-42-3" name="__codelineno-42-3" href="#__codelineno-42-3"></a><span class="w">  </span>-S<span class="w"> </span>localhost<span class="w"> </span>-U<span class="w"> </span>sa<span class="w"> </span>-P<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-42-4" name="__codelineno-42-4" href="#__codelineno-42-4"></a><span class="w">  </span>--vault-connection<span class="w"> </span><span class="s2">&quot;Server=localhost;Database=AsdamirVault;User Id=sa;Password=&lt;pwd&gt;;TrustServerCertificate=True&quot;</span>
 </code></pre></div>
 <p>Options: <code>&lt;Name&gt;</code>, <code>--output</code>/<code>-o</code> (the app's parent dir OR the app dir itself), <code>--connection</code>/<code>-c</code> or
 <code>--server</code>/<code>-S</code>+<code>--database</code>/<code>-d</code>+<code>--user</code>/<code>-U</code>+<code>--password</code>/<code>-P</code> (app DB), <code>--vault-connection</code> (commercial),
@@ -5693,26 +5854,41 @@ before touching anything. Works in <strong>both</strong> modes (detected from th
 <li>It's a subcommand, so the bare <code>rollback &lt;Feature&gt;</code> form is unaffected (only a feature literally named
   <code>app</code> is shadowed by <code>rollback app</code>).</li>
 </ul>
+<h2 id="app-remove-administration"><code>app remove-administration</code><a class="headerlink" href="#app-remove-administration" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-43-1" name="__codelineno-43-1" href="#__codelineno-43-1"></a>asdamir<span class="w"> </span>app<span class="w"> </span>remove-administration<span class="w"> </span><span class="o">[</span>--path<span class="w"> </span>&lt;app<span class="w"> </span>folder&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--app-code<span class="w"> </span>&lt;code&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>--vault-provider<span class="w"> </span>sqlserver<span class="p">|</span>oracle<span class="o">]</span>
+</code></pre></div>
+<p>For a normal app that still has the Users and Roles pages of Tools 2.55.0 to 2.57.0 (new ones do not). It writes
+<code>db/admin-onboarding/remove_administration_&lt;app&gt;.sql</code> for the app's vault product and lists the files to delete and the
+command that applies the script. <strong>It deletes no file and opens no database.</strong> <code>--app-code</code> is the app's code in the
+vault when it differs from the app's name. Exit <code>64</code>, nothing written: not a generated app, a free-mode app (its pages
+are how it is managed), an invalid code.</p>
+<p>The script removes, for that one app: the menus <code>/users</code> and <code>/roles</code> with their menu-permission rows, every grant of
+<code>users.manage</code> and <code>roles.manage</code>, and the two permissions — in one transaction, and prints how many of each. It
+touches no user, no role, no other permission, no other app. It can run again (it then removes nothing; <code>db apply</code> skips
+a script it has applied). It stops
+without a change when the code is not registered, and when another menu of the app uses one of the two permissions or
+hangs under one of the two pages: decide about that menu in AppManagement first. A menu at <code>/users</code> or <code>/roles</code> behind
+a permission of the app's own is left, and said so; so is a separation rule that names one of the two codes.</p>
 <h2 id="app-register"><code>app register</code><a class="headerlink" href="#app-register" title="Permanent link">&para;</a></h2>
 <p>Registers a managed app into a company's AppManagement database — an <code>Apps</code> row, <strong>not</strong> a new
 database — by calling the running AdminConsole.Api (<code>POST /api/admin/apps</code>). Auth and at-rest
 secret encryption are delegated to the API, so the CLI stays credential- and crypto-free.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-42-1" name="__codelineno-42-1" href="#__codelineno-42-1"></a>asdamir<span class="w"> </span>app<span class="w"> </span>register<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-42-2" name="__codelineno-42-2" href="#__codelineno-42-2"></a><span class="w">  </span>--api<span class="w"> </span>https://admin-api.example.com/<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-42-3" name="__codelineno-42-3" href="#__codelineno-42-3"></a><span class="w">  </span>--token<span class="w"> </span>&lt;SuperAdmin<span class="w"> </span>JWT<span class="w"> </span>from<span class="w"> </span>an<span class="w"> </span>authenticated<span class="w"> </span>console<span class="w"> </span>session&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-42-4" name="__codelineno-42-4" href="#__codelineno-42-4"></a><span class="w">  </span>--code<span class="w"> </span>acme.portal<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-42-5" name="__codelineno-42-5" href="#__codelineno-42-5"></a><span class="w">  </span>--display-name<span class="w"> </span><span class="s2">&quot;Acme Portal&quot;</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-42-6" name="__codelineno-42-6" href="#__codelineno-42-6"></a><span class="w">  </span>--gateway-url<span class="w"> </span>https://gw.acme.example.com/<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-42-7" name="__codelineno-42-7" href="#__codelineno-42-7"></a><span class="w">  </span>--client-secret<span class="w"> </span>&lt;client_credentials<span class="w"> </span>secret&gt;<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-42-8" name="__codelineno-42-8" href="#__codelineno-42-8"></a><span class="w">  </span><span class="o">[</span>--environment<span class="w"> </span>Production<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-44-1" name="__codelineno-44-1" href="#__codelineno-44-1"></a>asdamir<span class="w"> </span>app<span class="w"> </span>register<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-44-2" name="__codelineno-44-2" href="#__codelineno-44-2"></a><span class="w">  </span>--api<span class="w"> </span>https://admin-api.example.com/<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-44-3" name="__codelineno-44-3" href="#__codelineno-44-3"></a><span class="w">  </span>--token<span class="w"> </span>&lt;SuperAdmin<span class="w"> </span>JWT<span class="w"> </span>from<span class="w"> </span>an<span class="w"> </span>authenticated<span class="w"> </span>console<span class="w"> </span>session&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-44-4" name="__codelineno-44-4" href="#__codelineno-44-4"></a><span class="w">  </span>--code<span class="w"> </span>acme.portal<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-44-5" name="__codelineno-44-5" href="#__codelineno-44-5"></a><span class="w">  </span>--display-name<span class="w"> </span><span class="s2">&quot;Acme Portal&quot;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-44-6" name="__codelineno-44-6" href="#__codelineno-44-6"></a><span class="w">  </span>--gateway-url<span class="w"> </span>https://gw.acme.example.com/<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-44-7" name="__codelineno-44-7" href="#__codelineno-44-7"></a><span class="w">  </span>--client-secret<span class="w"> </span>&lt;client_credentials<span class="w"> </span>secret&gt;<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-44-8" name="__codelineno-44-8" href="#__codelineno-44-8"></a><span class="w">  </span><span class="o">[</span>--environment<span class="w"> </span>Production<span class="o">]</span>
 </code></pre></div>
 <p>Exit codes: <code>0</code> ok · <code>1</code> API/HTTP error (401/403/unreachable/non-2xx) · <code>64</code> usage (see <a href="#exit-codes-normative-and-the-same-model-for-every-command">Exit codes — NORMATIVE</a>). The
 company is taken from the token's <code>company</code> claim. See the AppManagement console's multi-company (firma) operation.</p>
 <h2 id="app-doctor-what-an-older-app-is-missing"><code>app doctor</code> — what an older app is missing<a class="headerlink" href="#app-doctor-what-an-older-app-is-missing" title="Permanent link">&para;</a></h2>
 <p>A fix made in a template reaches only the apps generated afterwards. <code>app doctor</code> tells an app generated by
 an earlier tool what it lacks compared with what this tool generates today:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-43-1" name="__codelineno-43-1" href="#__codelineno-43-1"></a>asdamir<span class="w"> </span>app<span class="w"> </span>doctor<span class="w">                      </span><span class="c1"># in the app&#39;s root (the folder holding src/ and the .sln)</span>
-<a id="__codelineno-43-2" name="__codelineno-43-2" href="#__codelineno-43-2"></a>asdamir<span class="w"> </span>app<span class="w"> </span>doctor<span class="w"> </span>--path<span class="w"> </span>../Orders<span class="w">     </span><span class="c1"># or point at it</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-45-1" name="__codelineno-45-1" href="#__codelineno-45-1"></a>asdamir<span class="w"> </span>app<span class="w"> </span>doctor<span class="w">                      </span><span class="c1"># in the app&#39;s root (the folder holding src/ and the .sln)</span>
+<a id="__codelineno-45-2" name="__codelineno-45-2" href="#__codelineno-45-2"></a>asdamir<span class="w"> </span>app<span class="w"> </span>doctor<span class="w"> </span>--path<span class="w"> </span>../Orders<span class="w">     </span><span class="c1"># or point at it</span>
 </code></pre></div>
 <p>It is <strong>read-only</strong>. It generates a reference app with the same name, mode and options into a temporary
 folder — through the very code path of <code>new app</code>, so there is no hand-kept list of "known fixes": what the
@@ -5742,6 +5918,10 @@ current templates produce <em>is</em> the list — and compares:</p>
 <td>A <code>gateway/…</code> route the app's Server calls and its Gateway has no route for. The caller usually falls back to a default without an error, so nothing shows until someone looks for the behaviour.</td>
 </tr>
 <tr>
+<td><strong>FILES TO REMOVE</strong> (Tools 2.58.0)</td>
+<td>A normal app's own Users and Roles pages, their controller, tests and seed: such an app is managed in AppManagement (<a href="#app-remove-administration"><code>app remove-administration</code></a>). A page of yours with one of those names that does not ask for <code>users.manage</code> / <code>roles.manage</code> is not listed.</td>
+</tr>
+<tr>
 <td><strong>MISSING BROWSER HELPERS</strong></td>
 <td>A <code>window.asd…</code> helper the current <code>App.razor</code> defines and the app's does not.</td>
 </tr>
@@ -5767,7 +5947,7 @@ that merely <em>differs</em> does not fail unless you pass <code>--strict</code>
 is neglect or a decision.</p>
 <p><strong>Accepting a finding on purpose.</strong> Copy its line from the report into <code>.asdamir/doctor-accepted.txt</code>,
 followed by <code>#</code> and the reason:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-44-1" name="__codelineno-44-1" href="#__codelineno-44-1"></a>src/Orders.Gateway/Controllers/BackgroundRunsController.cs :: the current tool generates this file; the app does not have it # jobs are started through our own api/shipments endpoint
+<div class="highlight"><pre><span></span><code><a id="__codelineno-46-1" name="__codelineno-46-1" href="#__codelineno-46-1"></a>src/Orders.Gateway/Controllers/BackgroundRunsController.cs :: the current tool generates this file; the app does not have it # jobs are started through our own api/shipments endpoint
 </code></pre></div>
 <p>An accepted finding is listed and not counted. A line with no reason is ignored, and a line that no longer
 matches any finding <strong>fails</strong> — the list can only stay as long as what it excuses.</p>
@@ -5869,10 +6049,10 @@ refuses and rolls back, <strong>naming every such row</strong> (before Tools 2.3
 was written under some other key: replace it (an app's client secret: rotate it in the console), then run
 again.</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-45-1" name="__codelineno-45-1" href="#__codelineno-45-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_OLD_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;current key&gt;&#39;</span>
-<a id="__codelineno-45-2" name="__codelineno-45-2" href="#__codelineno-45-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_NEW_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;new 32+ char key&gt;&#39;</span>
-<a id="__codelineno-45-3" name="__codelineno-45-3" href="#__codelineno-45-3"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>rotate-key<span class="w"> </span>--server<span class="w"> </span>&lt;sql&gt;<span class="w"> </span>--database<span class="w"> </span>AsdamirVault<span class="w"> </span>--user<span class="w"> </span>&lt;login&gt;<span class="w"> </span>--password<span class="w"> </span>&lt;pwd&gt;<span class="w">          </span><span class="c1"># dry-run</span>
-<a id="__codelineno-45-4" name="__codelineno-45-4" href="#__codelineno-45-4"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>rotate-key<span class="w"> </span>--server<span class="w"> </span>&lt;sql&gt;<span class="w"> </span>--database<span class="w"> </span>AsdamirVault<span class="w"> </span>--user<span class="w"> </span>&lt;login&gt;<span class="w"> </span>--password<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span>--apply<span class="w">  </span><span class="c1"># commit</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-47-1" name="__codelineno-47-1" href="#__codelineno-47-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_OLD_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;current key&gt;&#39;</span>
+<a id="__codelineno-47-2" name="__codelineno-47-2" href="#__codelineno-47-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_NEW_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;new 32+ char key&gt;&#39;</span>
+<a id="__codelineno-47-3" name="__codelineno-47-3" href="#__codelineno-47-3"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>rotate-key<span class="w"> </span>--server<span class="w"> </span>&lt;sql&gt;<span class="w"> </span>--database<span class="w"> </span>AsdamirVault<span class="w"> </span>--user<span class="w"> </span>&lt;login&gt;<span class="w"> </span>--password<span class="w"> </span>&lt;pwd&gt;<span class="w">          </span><span class="c1"># dry-run</span>
+<a id="__codelineno-47-4" name="__codelineno-47-4" href="#__codelineno-47-4"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>rotate-key<span class="w"> </span>--server<span class="w"> </span>&lt;sql&gt;<span class="w"> </span>--database<span class="w"> </span>AsdamirVault<span class="w"> </span>--user<span class="w"> </span>&lt;login&gt;<span class="w"> </span>--password<span class="w"> </span>&lt;pwd&gt;<span class="w"> </span>--apply<span class="w">  </span><span class="c1"># commit</span>
 </code></pre></div>
 <p>Connection flags match <code>db apply</code> (<code>--connection</code> / <code>--server</code>+<code>--database</code>+<code>--user</code>+<code>--password</code>; omit
 <code>--user</code> for Windows integrated auth). Keys/salts: <code>--old-key</code>/<code>--new-key</code> (+ <code>--old-salt</code>/<code>--new-salt</code>)
@@ -5895,9 +6075,9 @@ it too since Core 2.12.0; before, both ignored it, so leave the salt empty to us
 secrets saved before the console started encrypting on save, or written directly by a seed or a script.
 <strong>Dry-run by default</strong> — it lists the setting names it would change; <code>--apply</code> commits in one transaction.
 Values are never printed.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-46-1" name="__codelineno-46-1" href="#__codelineno-46-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;the deployment&#39;</span>s<span class="w"> </span>Security:EncryptionKey&gt;<span class="err">&#39;</span>
-<a id="__codelineno-46-2" name="__codelineno-46-2" href="#__codelineno-46-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt-plaintext<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;vault connection string&gt;&quot;</span><span class="w">           </span><span class="c1"># dry-run: names only</span>
-<a id="__codelineno-46-3" name="__codelineno-46-3" href="#__codelineno-46-3"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt-plaintext<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;vault connection string&gt;&quot;</span><span class="w"> </span>--apply<span class="w">   </span><span class="c1"># commit</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-48-1" name="__codelineno-48-1" href="#__codelineno-48-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;the deployment&#39;</span>s<span class="w"> </span>Security:EncryptionKey&gt;<span class="err">&#39;</span>
+<a id="__codelineno-48-2" name="__codelineno-48-2" href="#__codelineno-48-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt-plaintext<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;vault connection string&gt;&quot;</span><span class="w">           </span><span class="c1"># dry-run: names only</span>
+<a id="__codelineno-48-3" name="__codelineno-48-3" href="#__codelineno-48-3"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt-plaintext<span class="w"> </span>--connection<span class="w"> </span><span class="s2">&quot;&lt;vault connection string&gt;&quot;</span><span class="w"> </span>--apply<span class="w">   </span><span class="c1"># commit</span>
 </code></pre></div>
 <table>
 <thead>
@@ -5930,10 +6110,10 @@ a second run changes nothing. A non-secret setting is never touched.</p>
 <code>v2:</code> (AES-256-GCM) form existed — in <code>Apps.EncryptedClientSecret</code> and the secret <code>AppConfigurations</code> rows, and
 with <code>--apply</code> rewrites them as <code>v2:</code> in one transaction. <strong>Dry-run by default</strong>: it names the rows (an app's
 code, a setting's key), never a value.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-47-1" name="__codelineno-47-1" href="#__codelineno-47-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_VAULT_CONNECTION</span><span class="o">=</span><span class="s1">&#39;&lt;vault connection string&gt;&#39;</span>
-<a id="__codelineno-47-2" name="__codelineno-47-2" href="#__codelineno-47-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;the deployment&#39;</span>s<span class="w"> </span>Security:EncryptionKey&gt;<span class="err">&#39;</span>
-<a id="__codelineno-47-3" name="__codelineno-47-3" href="#__codelineno-47-3"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>upgrade-legacy<span class="w">            </span><span class="c1"># dry-run: names only</span>
-<a id="__codelineno-47-4" name="__codelineno-47-4" href="#__codelineno-47-4"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>upgrade-legacy<span class="w"> </span>--apply<span class="w">    </span><span class="c1"># rewrite as v2</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-49-1" name="__codelineno-49-1" href="#__codelineno-49-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_VAULT_CONNECTION</span><span class="o">=</span><span class="s1">&#39;&lt;vault connection string&gt;&#39;</span>
+<a id="__codelineno-49-2" name="__codelineno-49-2" href="#__codelineno-49-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;the deployment&#39;</span>s<span class="w"> </span>Security:EncryptionKey&gt;<span class="err">&#39;</span>
+<a id="__codelineno-49-3" name="__codelineno-49-3" href="#__codelineno-49-3"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>upgrade-legacy<span class="w">            </span><span class="c1"># dry-run: names only</span>
+<a id="__codelineno-49-4" name="__codelineno-49-4" href="#__codelineno-49-4"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>upgrade-legacy<span class="w"> </span>--apply<span class="w">    </span><span class="c1"># rewrite as v2</span>
 </code></pre></div>
 <table>
 <thead>
@@ -5967,8 +6147,8 @@ console's <code>(self-managed)</code> marker and ciphertext under another key ar
 <p>Encrypts a value with <code>Security:EncryptionKey</code> and prints the <code>v2:</code> ciphertext — to seed an encrypted
 <code>AppConfigurations</code> value or a <code>v2:</code> Companies connection string. (There is no <code>decrypt</code> — it never prints
 a stored secret back.)</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-48-1" name="__codelineno-48-1" href="#__codelineno-48-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;key&gt;&#39;</span>
-<a id="__codelineno-48-2" name="__codelineno-48-2" href="#__codelineno-48-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt<span class="w"> </span>--value<span class="w"> </span><span class="s1">&#39;the-plaintext&#39;</span><span class="w">     </span><span class="c1"># or: echo &#39;the-plaintext&#39; | asdamir secrets encrypt</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-50-1" name="__codelineno-50-1" href="#__codelineno-50-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ASDAMIR_ENCRYPTION_KEY</span><span class="o">=</span><span class="s1">&#39;&lt;key&gt;&#39;</span>
+<a id="__codelineno-50-2" name="__codelineno-50-2" href="#__codelineno-50-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>encrypt<span class="w"> </span>--value<span class="w"> </span><span class="s1">&#39;the-plaintext&#39;</span><span class="w">     </span><span class="c1"># or: echo &#39;the-plaintext&#39; | asdamir secrets encrypt</span>
 </code></pre></div>
 <p><strong><code>--kdf sha256|sha512</code> (Tools 2.34.0) — on every <code>secrets</code> command that WRITES a value</strong> (<code>encrypt</code>,
 <code>encrypt-plaintext</code>, <code>rotate-key</code>, <code>upgrade-legacy</code>): which PBKDF2 key the value is encrypted under. Reading
@@ -5979,8 +6159,8 @@ accepts both. The default is <code>sha256</code> because the reader is a control
 <p>Generates an EC P-256 key pair for <code>ES256</code> token signing. The <strong>private</strong> key is the issuer's
 <code>Jwt:SigningKeyPem</code>; the <strong>public</strong> key is every validating host's <code>Jwt:PublicKeyPem</code>. See
 <a href="../fundamentals/authentication/#signing-keys-symmetric-or-asymmetric">Authentication → Signing keys</a>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-49-1" name="__codelineno-49-1" href="#__codelineno-49-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w"> </span>--out<span class="w"> </span>./keys<span class="w">   </span><span class="c1"># writes jwt-signing-key.pem (owner-only) + jwt-public-key.pem</span>
-<a id="__codelineno-49-2" name="__codelineno-49-2" href="#__codelineno-49-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w">                </span><span class="c1"># prints both PEMs instead</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-51-1" name="__codelineno-51-1" href="#__codelineno-51-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w"> </span>--out<span class="w"> </span>./keys<span class="w">   </span><span class="c1"># writes jwt-signing-key.pem (owner-only) + jwt-public-key.pem</span>
+<a id="__codelineno-51-2" name="__codelineno-51-2" href="#__codelineno-51-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w">                </span><span class="c1"># prints both PEMs instead</span>
 </code></pre></div>
 <p>With <code>--out</code>, existing key files are not overwritten unless <code>--force</code> is passed (replacing a signing key
 in use invalidates every token it signed). Exit codes: <code>0</code> written/printed · <code>1</code> generation or I/O failure ·
@@ -5991,19 +6171,19 @@ before AppManagement starts signing with a new <code>Jwt:SigningKeyPem</code>, i
 whether it already trusts that key. For each <strong>active</strong> row of <code>dbo.Apps</code> (the control plane's own row is
 skipped) it signs one short-lived token with the new key and sends <strong>one</strong> GET to the app's Gateway. Nothing
 is written — no database row, no configuration, no file.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-50-1" name="__codelineno-50-1" href="#__codelineno-50-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w"> </span>--out<span class="w"> </span>./keys<span class="w">                       </span><span class="c1"># step 1: the NEW pair</span>
-<a id="__codelineno-50-2" name="__codelineno-50-2" href="#__codelineno-50-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>check-gateways<span class="w"> </span>--key-file<span class="w"> </span>./keys/jwt-signing-key.pem<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-50-3" name="__codelineno-50-3" href="#__codelineno-50-3"></a><span class="w">  </span>--connection<span class="w"> </span><span class="s2">&quot;Server=&lt;sql&gt;;Database=AsdamirVault;User ID=&lt;login&gt;;Password=&lt;pwd&gt;;TrustServerCertificate=true&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-52-1" name="__codelineno-52-1" href="#__codelineno-52-1"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>new-signing-key<span class="w"> </span>--out<span class="w"> </span>./keys<span class="w">                       </span><span class="c1"># step 1: the NEW pair</span>
+<a id="__codelineno-52-2" name="__codelineno-52-2" href="#__codelineno-52-2"></a>asdamir<span class="w"> </span>secrets<span class="w"> </span>check-gateways<span class="w"> </span>--key-file<span class="w"> </span>./keys/jwt-signing-key.pem<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-52-3" name="__codelineno-52-3" href="#__codelineno-52-3"></a><span class="w">  </span>--connection<span class="w"> </span><span class="s2">&quot;Server=&lt;sql&gt;;Database=AsdamirVault;User ID=&lt;login&gt;;Password=&lt;pwd&gt;;TrustServerCertificate=true&quot;</span>
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-51-1" name="__codelineno-51-1" href="#__codelineno-51-1"></a>Probing with the key in --key-file (kid H7Y7OZSAGxVo…) — iss &#39;asdamir-adminconsole-api&#39;, aud &#39;asdamir-adminconsole-clients&#39;, GET gateway/admin/audittrail?limit=1
-<a id="__codelineno-51-2" name="__codelineno-51-2" href="#__codelineno-51-2"></a>
-<a id="__codelineno-51-3" name="__codelineno-51-3" href="#__codelineno-51-3"></a>APP          GATEWAY URL                 RESULT        DETAIL
-<a id="__codelineno-51-4" name="__codelineno-51-4" href="#__codelineno-51-4"></a>Billing      https://billing.example/    ACCEPTED      403 after authentication (refused by authorization, as designed)
-<a id="__codelineno-51-5" name="__codelineno-51-5" href="#__codelineno-51-5"></a>Orders       https://orders.example/     REFUSED       401: The signature key was not found
-<a id="__codelineno-51-6" name="__codelineno-51-6" href="#__codelineno-51-6"></a>Reports      https://reports.example/    UNREACHABLE   connection failed: Connection refused (reports.example:443)
-<a id="__codelineno-51-7" name="__codelineno-51-7" href="#__codelineno-51-7"></a>Shop         https://shop.example/       INCONCLUSIVE  401 for a reason other than the key: The issuer &#39;x&#39; is invalid
-<a id="__codelineno-51-8" name="__codelineno-51-8" href="#__codelineno-51-8"></a>
-<a id="__codelineno-51-9" name="__codelineno-51-9" href="#__codelineno-51-9"></a>1 of 4 Gateway(s) trust the new key. Do NOT switch AppManagement yet.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-53-1" name="__codelineno-53-1" href="#__codelineno-53-1"></a>Probing with the key in --key-file (kid H7Y7OZSAGxVo…) — iss &#39;asdamir-adminconsole-api&#39;, aud &#39;asdamir-adminconsole-clients&#39;, GET gateway/admin/audittrail?limit=1
+<a id="__codelineno-53-2" name="__codelineno-53-2" href="#__codelineno-53-2"></a>
+<a id="__codelineno-53-3" name="__codelineno-53-3" href="#__codelineno-53-3"></a>APP          GATEWAY URL                 RESULT        DETAIL
+<a id="__codelineno-53-4" name="__codelineno-53-4" href="#__codelineno-53-4"></a>Billing      https://billing.example/    ACCEPTED      403 after authentication (refused by authorization, as designed)
+<a id="__codelineno-53-5" name="__codelineno-53-5" href="#__codelineno-53-5"></a>Orders       https://orders.example/     REFUSED       401: The signature key was not found
+<a id="__codelineno-53-6" name="__codelineno-53-6" href="#__codelineno-53-6"></a>Reports      https://reports.example/    UNREACHABLE   connection failed: Connection refused (reports.example:443)
+<a id="__codelineno-53-7" name="__codelineno-53-7" href="#__codelineno-53-7"></a>Shop         https://shop.example/       INCONCLUSIVE  401 for a reason other than the key: The issuer &#39;x&#39; is invalid
+<a id="__codelineno-53-8" name="__codelineno-53-8" href="#__codelineno-53-8"></a>
+<a id="__codelineno-53-9" name="__codelineno-53-9" href="#__codelineno-53-9"></a>1 of 4 Gateway(s) trust the new key. Do NOT switch AppManagement yet.
 </code></pre></div>
 <table>
 <thead>
