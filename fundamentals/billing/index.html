@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.56.0</strong> is the current release
+      <strong>Asdamir.Tools 2.57.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -1879,7 +1879,8 @@ emitted and a generated app is byte-identical to one scaffolded without it.</p>
 <li><strong>Paddle — Merchant of Record (default).</strong> Card / Apple Pay / Google Pay via Paddle's hosted checkout.
   Paddle is the <strong>Merchant of Record</strong>, so tax/VAT and invoicing are handled by Paddle (pass-through — the
   framework is not in the money path). Each tenant connects its <strong>own</strong> Paddle account; checkout redirects to
-  that tenant's Paddle hosted page. Webhooks are <strong>signature-verified</strong> before any subscription state changes.</li>
+  that tenant's Paddle hosted page. Webhooks are <strong>signature-verified</strong> before any subscription state changes, and a
+  body over 1 MB is refused (<code>413</code>) before it is read.</li>
 <li><strong>Crypto — default-off.</strong> A crypto rail exists behind the same <code>IPaymentProvider</code> contract but ships
   <strong>disabled</strong> (<code>Payment:Crypto:Enabled=false</code>) and is not Merchant-of-Record. Keep it off unless your
   finance/legal setup explicitly allows it.</li>

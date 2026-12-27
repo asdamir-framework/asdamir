@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.56.0</strong> is the current release
+      <strong>Asdamir.Tools 2.57.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -1083,6 +1083,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-time-zone-of-what-is-shown" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The time zone of what is shown
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#see-also" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1901,6 +1912,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-time-zone-of-what-is-shown" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The time zone of what is shown
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#see-also" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2040,6 +2062,29 @@ inherited those same strings. <code>AsdamirVault_137</code> completes 080; the s
 <code>LocalizationScopeIntegrationTests</code> and by an E2E guard that fails any page showing a raw key.</p>
 <h2 id="cultures">Cultures<a class="headerlink" href="#cultures" title="Permanent link">&para;</a></h2>
 <p>The framework's error-translation fallbacks cover <code>tr</code>, <code>en</code> and <code>ru</code>; add cultures by seeding their rows in the localization store.</p>
+<h2 id="the-time-zone-of-what-is-shown">The time zone of what is shown<a class="headerlink" href="#the-time-zone-of-what-is-shown" title="Permanent link">&para;</a></h2>
+<p>Times are stored in UTC and shown in one zone per application, set with <code>Display:TimeZoneId</code> (an IANA id such as
+<code>Europe/Berlin</code>; it works on Windows and Linux alike, and so does a Windows id) in the UI host's <code>appsettings.json</code>. A
+generated app's file is written with <code>Europe/Istanbul</code>; <strong>without the setting the zone is UTC</strong>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1">// Program.cs, after builder.Build()</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">DisplayTime</span><span class="p">.</span><span class="n">Configure</span><span class="p">(</span><span class="n">app</span><span class="p">.</span><span class="n">Configuration</span><span class="p">[</span><span class="n">DisplayTime</span><span class="p">.</span><span class="n">ConfigurationKey</span><span class="p">],</span><span class="w"> </span><span class="n">app</span><span class="p">.</span><span class="n">Logger</span><span class="p">);</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>@using Asdamir.Web.Localization
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>&lt;td&gt;@row.CreatedUtc.ToDisplayTime().ToString(&quot;dd.MM.yyyy HH:mm&quot;)&lt;/td&gt;
+</code></pre></div>
+<p>Do not use <code>ToLocalTime()</code> in a page: it is the zone of the machine the server runs on, and a container runs in UTC.
+An id the machine does not know is a warning in the log at start, and the zone is UTC. The zone is the application's, not
+each user's.</p>
+<ul>
+<li><strong>Say which zone it is.</strong> <code>&lt;AsdamirTimeZoneNote /&gt;</code> writes <code>Times: Europe/Berlin (UTC+01:00)</code> (key <code>TimeZone.Note</code>);
+  <code>&lt;AsdamirPageBar ShowTimeZone="true" …&gt;</code> puts it in the page's header.</li>
+<li><strong>A grid column over a time</strong> sets <code>IsInstant = true</code>: the cell, the search, the copy and the exported file hold the time
+  in the zone, and the file's header names it.</li>
+<li><strong>A date filter</strong> sends the day's own limits: <code>DisplayTime.StartOfDayUtc(from)</code> and, exclusive,
+  <code>DisplayTime.StartOfDayUtc(to.AddDays(1))</code> — right also on the day the clock changes.</li>
+<li><strong>A business date</strong> (an invoice date, a birthday) has no zone and is not converted.</li>
+<li><strong>A file your API writes</strong> is the API's to label: it does not know the UI host's setting.</li>
+</ul>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../error-handling/">Error Handling</a> — localized error messages share the same translation pipeline</li>

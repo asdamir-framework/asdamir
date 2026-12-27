@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.56.0</strong> is the current release
+      <strong>Asdamir.Tools 2.57.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -2474,7 +2474,7 @@ the Gateway rejects every token.</p>
 <ul>
 <li>Refresh tokens are <strong>SHA-256 hashed before storage</strong> — the raw token never touches the database.</li>
 <li><strong>Rotation on use:</strong> every refresh issues a new token and invalidates the old one. The spend is <strong>atomic</strong> — when two requests present the same token at once, exactly one is rotated.</li>
-<li><strong>Reuse detection:</strong> presenting an already-rotated token revokes the user's entire token tree (theft response). The loser of a concurrent race is a second spend like any other and is handled the same way, so a client must serialize its own refreshes (one refresh in flight per session).</li>
+<li><strong>Reuse detection:</strong> presenting an already-rotated token revokes the user's entire token tree (theft response) — and, in the management app, ends the access tokens already issued to that person too (<code>AsdamirVault_293</code>): whoever holds a copy of the one may hold the other. A spent token of a session that was ended already is only refused, so one old copy cannot end the person's later sessions. The loser of a concurrent race is a second spend like any other and is handled the same way, so a client must serialize its own refreshes (one refresh in flight per session).</li>
 <li><strong>A session has a maximum lifetime</strong> (Tools 2.22.0, <code>AsdamirVault_217</code>). A refresh token is single-use and
   every renewal issues a new one, so without a limit a session that keeps renewing never ends. Each session
   carries the moment of its sign-in; a renewal hands that moment on to the next token, and a renewal is
@@ -2493,6 +2493,10 @@ the Gateway rejects every token.</p>
   must work after it expired), accepts only a token of this app, and always answers 204. If the Gateway
   cannot be reached the user is still signed out locally and the failure is logged. An app generated before
   2.21.0 only forgets the tokens on its own side until it is upgraded (<code>asdamir app doctor</code> lists it).</li>
+<li><strong>An ended session is not renewed</strong> (<code>AsdamirVault_293</code>). Ending all of a person's sessions writes the moment
+  first and revokes the refresh tokens after it; a session that started before that moment is refused at its
+  next renewal, also when a renewal running at the same instant stored its new token after the revocation. A
+  free-mode Gateway asks the same of its own list of ended sessions.</li>
 <li><strong>Context binding:</strong> a refresh token is redeemable only where it was issued — a console token at the console refresh endpoint, an app token at that app's <code>app-refresh</code>.</li>
 <li>Expiry is checked against <code>DateTime.UtcNow</code>.</li>
 </ul>
@@ -2500,7 +2504,8 @@ the Gateway rejects every token.</p>
 <ul>
 <li><code>POST api/admin/auth/logout</code> takes an optional <code>{ "refreshToken": "…" }</code> body. <strong>With</strong> it, only that session's refresh token is revoked (the user's other browsers/devices stay signed in); <strong>without</strong> a body, every refresh token of the user is revoked ("sign out everywhere").</li>
 <li>An administrator <strong>resetting a user's password</strong> or <strong>deactivating a user</strong> revokes all of that user's refresh tokens and ends their live console sessions immediately — the account stops working at once rather than when its tokens expire. Re-activating a user grants nothing back; they sign in again.</li>
-<li>A self-service password reset (<code>reset-password</code>) and a password change also revoke every refresh token of the user.</li>
+<li>A self-service password reset (<code>reset-password</code>) and a password change end every session of the user the same way: the refresh tokens are revoked and the access tokens issued before that moment are refused — by the console at once, by a managed app's Gateway within about 30 seconds, by a free-mode Gateway at once. The person signs in again with the new password.</li>
+<li>Changing the password does not clear the count of failed attempts: the password alone is not a completed sign-in, so wrong second-step codes keep counting until a sign-in is finished. In a free-mode app a wrong <em>current</em> password counts like a wrong sign-in, and a locked account is refused with the same answer.</li>
 </ul>
 <h2 id="per-app-login-mobile-token-flow">Per-app login (mobile token flow)<a class="headerlink" href="#per-app-login-mobile-token-flow" title="Permanent link">&para;</a></h2>
 <p>Managed apps (web + mobile) don't own users — identity is <strong>central</strong>. Each app's Gateway proxies
@@ -2573,11 +2578,13 @@ and routes to <code>/login</code>. See <a href="../../mobile/">Mobile App</a>.</
 (<code>&lt;App:PublicUrl&gt;/reset-password?token=…</code>, generated into the Server) — an app's user is never sent to the
 management console, where they have no account. <code>App:PublicUrl</code> is a setting of the app (App Config; seeded by
 <code>new app</code> with the Server's development address — set it to the app's real address before it sends mail). With
-no usable address <strong>no mail is sent</strong> and nothing is issued; the request still answers 200. The link is good
+no usable address (it must be absolute <code>https</code>, without user name, query or fragment; <code>http</code> only for <code>localhost</code>)
+<strong>no mail is sent</strong>, a warning in the log names the setting, and nothing is issued; the request still answers 200. The link is good
 once and for an hour, a new request ends the previous link, the new password must meet the app's password
 policy (a refused password does not use the link up), and a successful reset ends every session of the user.
 Only an account that belongs to that app and may sign in to it gets a mail. The app's administrator can send
-the same mail from the Users page, or set a temporary password there.</p>
+the same mail from the Users page (it then says that an administrator sent it), or set a temporary password there.
+Every mail names the app, repeats the link as text, says how long it is valid and what to do if it was not expected.</p>
 <p>A Gateway generated before this release relays <code>forgot-password</code> to the console's endpoint, whose link opens
 the console; it changes with the upgrade (<code>asdamir app doctor</code> lists it).</p>
 <p><strong>Free mode</strong> sends no mail. Its password reset is the administrator's <em>set a temporary password</em> on the
@@ -2672,13 +2679,21 @@ recovery codes always are, whatever the app's own settings say. And with <code>T
 set an authenticator up during the sign-in, and nothing is issued until it is confirmed. (An app that leaves <code>totp</code>
 out of its methods has no set-up to offer: there, someone with no phone number and no accepted method is refused —
 administrators excepted, for whom the authenticator always counts.) <code>remind</code> is the shipped
-value so that an upgrade changes nobody's sign-in; switch to <code>enforce</code> once your administrators are set up <strong>and every app has the new sign-in page</strong>: an app generated
-earlier, and the generated mobile app, can ask for a code but cannot show the set-up.</p>
+value so that an upgrade changes nobody's sign-in. <strong><code>enforce</code> is safe once every app and every phone app is upgraded</strong>:
+the generated web app's sign-in page shows the set-up since Tools 2.56.0, the generated mobile app's since Tools 2.57.0
+(<a href="../../mobile/#upgrading-an-existing-mobile-app">how to upgrade it</a>). An earlier one can ask for a code but cannot show
+the set-up, so an administrator without a second step could not sign in on it.</p>
 <p><strong>Setting one up</strong> (<em>My security</em>, in the profile menu — in the console the shield in the header; or during a sign-in that requires it): the page shows a QR
 picture and the same key as text; the person scans it and types one code, which proves the phone has the key. Until
-then the set-up answers nothing. Ten recovery codes are then shown <strong>once</strong>. Starting a set-up asks for the current
-password; making new recovery codes or removing the authenticator asks for the password or a fresh code. It cannot
+then the set-up answers nothing. At the next sign-in the page names the application on the phone; the other ways in (a
+recovery code, a sent code) stand under the button, after "Can't reach your phone?". Ten recovery codes are then shown <strong>once</strong>. On a phone the set-up opens in the authenticator app of the same phone, or the key is copied. Starting a set-up asks for the current
+password; making new recovery codes or removing the authenticator asks for a fresh code (or a recovery code). It cannot
 be removed while any app the person uses requires a second step of them.</p>
+<p><strong>Another method is added only by someone who proves the one they have.</strong> A person who already receives codes by SMS or
+e-mail types such a code before an authenticator is set up — on <em>My security</em>, and at a sign-in to an app that accepts
+only an authenticator: that sign-in sends the code for the set-up alone (<code>secondStep.proofForEnrolment</code>), then shows the
+set-up, and issues nothing until the authenticator is confirmed. The password by itself never replaces or adds a second step.
+Whoever can no longer receive the code needs an administrator's reset.</p>
 <p><strong>Someone lost the phone and the codes:</strong> an administrator resets the second step on the Users page. The
 authenticator and the recovery codes are removed, the delivered-code switch goes off, every session of the person
 ends, and the reset is in the audit trail. In the console a super admin may reset anyone but themselves, an
@@ -2697,6 +2712,14 @@ the platform administrator's.</p>
   to nothing else: a code for one can never complete another.</li>
 <li><strong>A wrong answer counts toward account lockout</strong> exactly like a wrong password — also one given on <em>My security</em> —
   and the counter is cleared only when authentication is complete.</li>
+<li><strong>Every attempt is decided once.</strong> The wrong answers counted on the challenge and on the account, the code, the recovery
+  code and the completed sign-in are settled in one database transaction: guesses sent at the same moment do not get
+  past the lock, and a recovery code is not spent by a sign-in that was refused.</li>
+<li><strong>A changed or reset password, and ending someone's sessions, cancel sign-ins that are waiting for their second step.</strong></li>
+<li><strong>A password an app's administrator chose does not leave a second step behind.</strong> What was set up while the account
+  carried such a password is removed when the owner takes the account back (a mailed reset link, or a password set by the
+  platform administrator); it is audited (<code>twofactor.removed</code>, with the reason), and the person is told by e-mail. A
+  set-up made before that password stays.</li>
 <li>Challenge tokens are CSPRNG values, a challenge accepts a limited number of answers, and a sent code lives <strong>180
   seconds</strong> by default (<code>Security.Otp.TtlMinutes</code>, clamped to 30 s – 30 min). A set-up during a sign-in gets ten
   minutes.</li>
@@ -2889,7 +2912,7 @@ either mode from Tools 2.37.0 (see <code>docs/cli.md</code> → <em>single sign-
 </tr>
 <tr>
 <td><code>Authentication:Sso:UserClaim</code></td>
-<td>The claim matched to an account on first sign-in — default <code>preferred_username</code>; <code>upn</code> or <code>email</code></td>
+<td>The claim matched to an account on first sign-in — default <code>preferred_username</code>; <code>upn</code> or <code>email</code>. An address the provider marks <code>email_verified: false</code> is not read: it names nobody (a provider that does not send the claim, such as Entra ID, is read as before)</td>
 </tr>
 </tbody>
 </table>

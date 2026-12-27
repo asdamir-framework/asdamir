@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.56.0</strong> is the current release
+      <strong>Asdamir.Tools 2.57.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -1581,6 +1581,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-second-sign-in-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The second sign-in step
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The second sign-in step">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#upgrading-an-existing-mobile-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading an existing mobile app
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#build-run" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1793,6 +1821,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-second-sign-in-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The second sign-in step
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The second sign-in step">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#upgrading-an-existing-mobile-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading an existing mobile app
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#build-run" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1897,7 +1953,7 @@ permissions all come from AppManagement through the Gateway).</p>
 <tr>
 <td><code>&lt;Name&gt;.Mobile.Shared.Tests</code></td>
 <td><code>net10.0</code></td>
-<td>xUnit tests: the token store contract, and (Tools 2.20.0+) sign-in, two-step sign-in, token renewal and password change against a stand-in Gateway</td>
+<td>xUnit tests: the token store contract, and (Tools 2.20.0+) sign-in, the second sign-in step and its screens, token renewal and password change against a stand-in Gateway</td>
 </tr>
 </tbody>
 </table>
@@ -1920,9 +1976,8 @@ running the app's Gateway</strong>, reachable from the device — not <code>loca
   or <code>5xx</code>). Before, the last four were all "invalid username or password" — and an account with two-step
   sign-in could not sign in at all, because the Gateway answers it with a token for the second step and no
   session tokens. The app now asks for the code and posts it to <code>gateway/auth/twofactor/verify</code>.
-  The code may come from an authenticator app or an SMS — whichever the account's first method is. The phone app does
-  not offer the other methods (a recovery code, an e-mail) and cannot show the authenticator set-up: a person of whom
-  the app requires a second step sets it up once in the web application, then signs in on the phone.</li>
+  Up to Tools 2.56.0 that code box was all there was: no other method, no authenticator set-up. The whole second
+  step is on the phone since Tools 2.57.0 — see <a href="#the-second-sign-in-step">The second sign-in step</a>.</li>
 <li><strong>iOS</strong> (Tools 2.28.0). <code>new mobile</code> writes an iOS head (<code>Platforms/iOS</code>: <code>AppDelegate</code>, the scene delegate,
   <code>Info.plist</code>, the keychain entitlement SecureStorage needs). It is opt-in — <code>-p:IncludeIos=true</code> — because
   with iOS in the target list a Mac without the iOS workload cannot even restore the app:
@@ -1930,16 +1985,15 @@ running the app's Gateway</strong>, reachable from the device — not <code>loca
   The simulator build is signed ad hoc (no Apple certificate); a device needs the team's signing identity and a
   provisioning profile. The iOS 27 SDK refuses an app without the UIKit scene lifecycle (MT7199), so <code>Info.plist</code>
   declares one. The framework's scaffold suite builds the iOS head on every run where the workload is installed.
-  <strong>Measured (2026-12-14, iPhone 18 Pro simulator, iOS 27.2):</strong> it installs and the sign-in screen renders,
-  inside the safe area. <strong>Not measured on iOS:</strong> signing in, the drawer, sign-out — the emulator script drives
-  Android only (iOS has no <code>adb input</code>), and the dark theme's status-bar icons are an Android-only setting.</li>
-<li><strong>The screens' texts are kept centrally</strong> (Tools 2.27.0). The 36 texts of the app's own screens (sign-in,
-  two-step code, forgotten password, password change, drawer) are <code>Mobile.&lt;key&gt;</code> rows: globally for every
-  managed app (<code>AsdamirVault_222</code>, the scope all apps inherit) and in a free-mode app's own seed. The app asks
+  What was run on a simulator is listed under <a href="#what-is-and-is-not-verified">What is and is not verified</a>.</li>
+<li><strong>The screens' texts are kept centrally</strong> (Tools 2.27.0). The 48 texts of the app's own screens (sign-in,
+  second step, forgotten password, password change, drawer) are <code>Mobile.&lt;key&gt;</code> rows: globally for every
+  managed app (<code>AsdamirVault_222</code> and <code>_301</code>, the scope all apps inherit) and in a free-mode app's own seed. The app asks
   its Gateway for them — before sign-in too — and uses the copy compiled into <code>Services/UiState.cs</code> only when
   the Gateway has not answered (offline, or the first moment). A wording is changed in the database, not by
   reinstalling every phone; an app that wants its own wording upserts the key under its AppId. A key added to
-  <code>UiState</code> must be seeded in both places (<code>MobileScreenTextIsSeededTests</code>).</li>
+  <code>UiState</code> must be seeded in both places (<code>MobileScreenTextIsSeededTests</code>). A key with a dot in it
+  (<code>SecondStep.Sent</code>, <code>Security.Title</code>) is a text shared with the web pages and is read under that very name.</li>
 <li><strong><code>asdamir app doctor</code> reads a mobile app</strong> (Tools 2.26.0): it lists the services, generated tests, package
   pins and silenced advisories that differ from what the current tool generates — the way a fix made in a
   mobile template reaches an app generated earlier. See <code>docs/cli.md</code>.</li>
@@ -1948,8 +2002,7 @@ running the app's Gateway</strong>, reachable from the device — not <code>loca
   and removes the <code>NuGetAuditSuppress</code> line for GHSA-2m69-gcr7-jv3q.</li>
 <li><strong>The API client has its own tests</strong> (Tools 2.25.0): the token on every call, one renewal when it is
   refused and the call repeated, the sign-out when renewal is refused too, five calls refused at once renewing
-  once, "offline answers nothing and signs nobody out", and the saved copy shown when the connection is gone.
-  53 generated tests in all.</li>
+  once, "offline answers nothing and signs nobody out", and the saved copy shown when the connection is gone.</li>
 <li><strong>The app has its project rules</strong> (Tools 2.25.0): <code>CLAUDE.md</code> and <code>.claude/memory/README.md</code> are written
   by <code>new mobile</code> — which service owns what (calls, tokens, sign-in, the drawer), text never in markup,
   offline as a state, a screen looked at on an emulator before it is called done.</li>
@@ -1983,19 +2036,75 @@ running the app's Gateway</strong>, reachable from the device — not <code>loca
 <ul>
 <li><strong>Login</strong> (<code>/login</code>) — INSPINIA-styled card with a <strong>language selector</strong> (TR/EN/RU), <strong>theme toggle</strong>
   (light/dark), a <strong>password show/hide eye</strong>, and a <strong>Forgot password</strong> link. Posts to the Gateway.</li>
-<li><strong>Two-step sign-in</strong> — when the account requires it, the login card asks for the code that was sent
-  (<code>autocomplete="one-time-code"</code>) and has its own "wrong or expired code" message.</li>
+<li><strong>Second step</strong> — the login card asks for the code, offers the other methods, and shows the authenticator set-up
+  and the recovery codes when the sign-in requires them. See <a href="#the-second-sign-in-step">below</a>.</li>
+<li><strong>My security</strong> (<code>/my-security</code>, Tools 2.57.0+; in the drawer) — the signed-in person's own second step: its state,
+  set-up, new recovery codes, removal. A set-up asks for the current password; new codes and removal ask for a code of
+  the authenticator, or a recovery code.</li>
 <li><strong>Forgot password</strong> (<code>/forgot-password</code>) — emails a reset link via <code>gateway/auth/forgot-password</code>.</li>
 <li><strong>Change password</strong> (<code>/change-password</code>, Tools 2.20.0+; in the drawer) — current password, new password
   twice. The rule for the new password is the app's password policy, applied by the Gateway: a refusal is
   shown in the Gateway's own words, in the language the screen is in. A change ends every session of the
-  user, so the app returns to the login screen.</li>
+  user, so the app returns to the login screen. Somebody with a second step needs a live session beside the password
+  (the app sends its token): if the token ran out while the screen was open, the app renews it and repeats the call once.
+  When the session cannot be renewed, the app opens the sign-in screen; it no longer says the password is wrong.</li>
 <li><strong>App shell</strong> (authed) — a top <strong>app bar</strong> (hamburger + brand) and a <strong>left navigation drawer</strong> that
   reads the menu items from the <strong>DB</strong> (<code>gateway/menu</code> → AsdamirVault <code>dbo.Menus</code>, AppId-scoped,
   filtered by the user's permissions), with the signed-in user and a logout.</li>
 <li><strong>Dashboard</strong> (<code>/</code>) — mirrors the web app's dashboard: a welcome card + stat cards, every label from
   DB localization and the DemoItems count from real business data (<code>gateway/demo-items</code>).</li>
 </ul>
+<h2 id="the-second-sign-in-step">The second sign-in step<a class="headerlink" href="#the-second-sign-in-step" title="Permanent link">&para;</a></h2>
+<p>Tools 2.57.0. What a second step is, and the settings that ask for one, are in
+<a href="../fundamentals/authentication/#two-factor-authentication-2fa">Authentication → Two-factor authentication</a>. The phone
+does all of it, against the same Gateway endpoints as the web pages, in both modes:</p>
+<ul>
+<li><strong>The code.</strong> The box, then the button. Below, under a question, the other methods the Gateway offers this person:
+  the authenticator app, a recovery code, a code by SMS or e-mail. Choosing SMS or e-mail asks the Gateway to send one,
+  and it can be asked for again. A method the app has no screen for is not offered.</li>
+<li><strong>The set-up during a sign-in</strong> (<code>TwoFactor:Required</code>, or <code>TwoFactor:AdminFloor</code> = <code>enforce</code>). A phone cannot scan
+  its own screen, so the screen has a button that opens the set-up (the <code>otpauth://</code> address) in an authenticator app
+  <strong>on this phone</strong>, and the key as text with a copy button. The QR picture is behind <em>Scan with another phone</em>. A
+  wrong code leaves the same key on screen. If the phone has no app that opens the address, the screen says so.</li>
+<li><strong>Proving the second step one has.</strong> An app that accepts only an authenticator (<code>TwoFactor:Methods</code>) still sends a code
+  to somebody whose second step is SMS or e-mail. The screen says what the code is for (<code>SecondStep.ProofPrompt</code>); it
+  signs nobody in, and the set-up opens after it. <em>My security</em> does the same before a set-up: password, <em>Send a code to
+  my phone</em>, the code, then the key.</li>
+<li><strong>The recovery codes</strong> are shown once, with a copy button. The session begins when the person says they are saved.</li>
+<li><strong>An administrator who is only reminded</strong> (<code>remind</code>) is taken to <em>My security</em> after signing in, as on the web.</li>
+</ul>
+<p>The key, the codes and the sign-in's token stay in the screen's memory: they are not stored and not logged. If the
+phone closes the app before the set-up is confirmed, signing in again starts a new set-up with a new key; delete the
+unfinished entry in the authenticator app.</p>
+<p><strong><code>enforce</code> is safe for a phone app</strong> once the app (Gateway and Server) and the phone app installed on the
+administrators' phones both have the second step. An older phone app can only ask for a code: an administrator without
+one could not get in on it.</p>
+<h3 id="upgrading-an-existing-mobile-app">Upgrading an existing mobile app<a class="headerlink" href="#upgrading-an-existing-mobile-app" title="Permanent link">&para;</a></h3>
+<p>For an app generated by Tools 2.56.0 or earlier. Its Gateway must have the second step already
+(<a href="../cli/#asdamir-new-app-the-second-sign-in-step">the web app's upgrade note</a>). Generate a fresh app of the same name
+(<code>asdamir new mobile &lt;Name&gt; --output &lt;tmp&gt;</code>), run <code>asdamir app doctor</code> in the old one, and copy from the fresh one:</p>
+<ol>
+<li><strong>The files doctor lists as missing:</strong> <code>Services/SecondStep.cs</code>, <code>Pages/MySecurity.razor</code>,
+   <code>Components/AuthenticatorSetup.razor</code>, <code>Components/RecoveryCodes.razor</code> (in <code>src/&lt;Name&gt;.Mobile.Shared</code>), and the test
+   file <code>SecondStepScreenTests.cs</code>.</li>
+<li><strong>The services it lists as different:</strong> <code>MobileAuthService.cs</code>, <code>MobileApiClient.cs</code>.</li>
+<li><strong><code>Pages/Login.razor</code> and <code>Services/UiState.cs</code>.</strong> If you changed one, carry your change over to the new file.</li>
+<li><strong><code>wwwroot/css/app.css</code></strong> in <code>src/&lt;Name&gt;.Mobile</code>: the block that begins with <em>The second sign-in step</em>. <strong>Doctor
+   does not list the style sheet.</strong></li>
+<li><strong>Three lines in <code>MauiProgram.cs</code>:</strong> add <code>AddSingleton(Clipboard.Default)</code> and <code>AddSingleton(Launcher.Default)</code>
+   (without them the sign-in screen fails when the set-up is to be shown), and change <code>AddSingleton&lt;MobileApiClient&gt;()</code> to
+   <code>AddScoped&lt;MobileApiClient&gt;()</code>. As a singleton the client could not open the sign-in screen: when the session had
+   ended on the server, the app stayed on an empty page until it was closed and opened again.</li>
+<li><strong>The drawer link</strong> to <code>/my-security</code> in <code>Layout/MainLayout.razor</code>, beside the one to <code>/change-password</code>.</li>
+<li><strong><code>bunit</code>:</strong> the pin in <code>Directory.Packages.props</code> and the reference in the test project's <code>.csproj</code>.</li>
+<li>The phone app and its Gateway go together: the Gateway of the same Tools release asks for a code where the older one
+   asked for the password. Update the Gateway first, then the phones. Until a phone is updated, <em>New codes</em> and <em>Remove</em>
+   are refused on it (use the web page), and so is a set-up by somebody with SMS codes.</li>
+<li>Run <code>asdamir app doctor</code> again (nothing missing), <code>dotnet test tests/&lt;Name&gt;.Mobile.Shared.Tests</code>, then build and
+   install the app on the phones.</li>
+</ol>
+<p>The texts: a managed app inherits them from the control plane (<code>AsdamirVault_301</code>). A free-mode app shows the compiled
+copy of the twelve new <code>Mobile.*</code> texts; to change a wording centrally, add the row in a migration of its own.</p>
 <h2 id="build-run">Build &amp; run<a class="headerlink" href="#build-run" title="Permanent link">&para;</a></h2>
 <p>The MAUI Android workload and an Android SDK platform are required:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># 1. MAUI workload</span>
@@ -2021,16 +2130,20 @@ Release) so the device can reach the dev Gateway over HTTPS. For a physical devi
 firewall to the Gateway port.</p>
 <h3 id="what-is-and-is-not-verified">What is and is not verified<a class="headerlink" href="#what-is-and-is-not-verified" title="Permanent link">&para;</a></h3>
 <ul>
-<li><code>dotnet test tests/&lt;Name&gt;.Mobile.Shared.Tests</code> runs anywhere (no device, no workload): 22 tests.</li>
+<li><code>dotnet test tests/&lt;Name&gt;.Mobile.Shared.Tests</code> runs anywhere (no device, no workload): 87 tests, the second step's screens among them.</li>
 <li>The framework's own suite builds the generated Android head on every run where the <code>maui-android</code> workload
   is installed, and says loudly when it is not.</li>
-<li><strong>Run once by hand on an emulator (2026-12-13, Android 15 / API 35, arm64), against a free-mode Gateway
-  generated the same hour:</strong> the login screen renders; a wrong password shows the credentials message; the
-  right one opens the dashboard with its texts and the demo count read from the Gateway; the drawer lists the
-  menu from the database; the change-password screen shows the Gateway's own refusal ("Parola en az 8 karakter
-  olmalı.") in the screen's language. That run found three visual defects no test could see (fixed in Tools
-  2.20.1): the page drew under the status bar and the gesture bar, the logo was a fixed "G", the closed drawer
-  showed a grey band. <strong>No test repeats this run</strong> — it is a measurement of one day, not a gate.</li>
+<li><strong>Run on a device image before a release of these templates</strong>, by two scripts of the framework, against a free-mode
+  Gateway generated the same hour. They read the screen's text and the Gateway's database. Last run 2026-12-26, Android
+  emulator (API 36) and iPhone simulator (iOS 27.2): sign-in, a wrong password, the drawer, sign-out ending the session, the
+  dark theme; then with <code>enforce</code>: the set-up on screen, a wrong code keeping the key, the code computed from that key,
+  the recovery codes, no session before they are saved, the next sign-in with a recovery code, <em>My security</em>, and a session ended on the server
+  opening the sign-in screen. <strong>Not run on a device yet:</strong> the proof step, and the code boxes of <em>My security</em>; their
+  screens are covered by the generated tests only.</li>
+<li><strong>"Open in the authenticator app"</strong> on the iPhone simulator opened Apple's Passwords app, and the set-up was still on
+  screen on return. The Android emulator has no authenticator app: there the screen says so. <strong>Not measured:</strong> a real
+  phone, Google Authenticator or Microsoft Authenticator receiving the address, and a code by SMS or e-mail on a device
+  (the generated tests cover that screen).</li>
 <li><strong>Edge to edge.</strong> <code>MainPage.xaml</code> sets <code>SafeAreaEdges="All"</code>: the web view keeps clear of the system bars,
   and the strips above and below take the page's background. Since Tools 2.27.1 they follow the theme
   (<code>MainPage.xaml.cs</code> listens to <code>UiState</code>), and on Android the status-bar and navigation-bar icons turn light
@@ -2038,9 +2151,6 @@ firewall to the Gateway port.</p>
 <li><strong>A debug build keeps its assemblies outside the APK</strong> (fast deployment): <code>adb shell pm clear &lt;app id&gt;</code>
   removes them and the app then exits at start with "No assemblies found". Reinstall, or build with
   <code>-p:EmbedAssembliesIntoApk=true</code>.</li>
-<li>The screen texts of login / two-step / forgot / change password are a table compiled into the app
-  (<code>UiState</code>, tr / en / ru), not the app's central localization: an operator cannot change them, and they are
-  available before the first call to the Gateway. The dashboard's texts do come from the Gateway.</li>
 </ul>
 <h2 id="conventions">Conventions<a class="headerlink" href="#conventions" title="Permanent link">&para;</a></h2>
 <ul>

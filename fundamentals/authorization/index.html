@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.56.0</strong> is the current release
+      <strong>Asdamir.Tools 2.57.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -830,6 +830,28 @@
     <span class="md-ellipsis">
       
         An app manages its own users and roles
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#separation-of-duties" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Separation of duties
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#nobody-gives-more-than-they-hold" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Nobody gives more than they hold
       
     </span>
   </a>
@@ -1924,6 +1946,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#separation-of-duties" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Separation of duties
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#nobody-gives-more-than-they-hold" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Nobody gives more than they hold
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#authorization-audit" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2145,7 +2189,7 @@ Asdamir.Core; each refusal is a <code>409</code> with a sentence in the user's l
 <td><code>appadmin.admin_role_protected</code></td>
 </tr>
 <tr>
-<td>The role <code>Admin</code> cannot lose a permission (it may gain one)</td>
+<td>The role <code>Admin</code> cannot lose a permission (it may gain one), those a <a href="#separation-of-duties">separation rule</a> names included</td>
 <td><code>appadmin.admin_role_full</code></td>
 </tr>
 <tr>
@@ -2183,10 +2227,96 @@ administrator at the same instant are not serialized against each other.</p>
 <blockquote>
 <p><strong>Upgrade note (an app generated before this release).</strong> See
 <a href="../../cli/#app-doctor-what-an-older-app-is-missing"><code>asdamir app doctor</code></a>: it lists the files to copy from a
-freshly generated app. A commercial app additionally applies <code>db/admin-onboarding/seed_app_administration.sql</code>
-to the vault; a free-mode app applies the new <code>…__freemode_app_administration.sql</code> migration to its own
+freshly generated app. A commercial app additionally applies <code>seed_app_texts.sql</code> and
+<code>seed_app_administration.sql</code> of <code>db/admin-onboarding</code> to the vault, one file at a time (<code>db apply --file</code>); a free-mode app applies the new <code>…__freemode_app_administration.sql</code> migration to its own
 database.</p>
 </blockquote>
+<h2 id="separation-of-duties">Separation of duties<a class="headerlink" href="#separation-of-duties" title="Permanent link">&para;</a></h2>
+<p>Some permissions must not meet in one person: who proposes a payment never approves one. An app can declare
+<strong>separation rules</strong>. A rule has a code and two sides, each a set of permission codes; one person may not hold a
+permission from both. A rule is part of the app's design: a script of the app declares it, no page edits it,
+and the app's Roles page shows it. An app that declares none behaves as if the feature were not there.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1">-- free mode: a migration of the app, on its own database</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">EXEC</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">SeparationRule_Declare</span><span class="w"> </span><span class="o">@</span><span class="n">code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;maker-checker&#39;</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Who proposes never approves&#39;</span><span class="p">,</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">     </span><span class="o">@</span><span class="n">sideAJson</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;[&quot;order.propose&quot;]&#39;</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="n">sideBJson</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;[&quot;order.approve&quot;]&#39;</span><span class="p">;</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="c1">-- commercial: a script under db/admin-onboarding, on the vault; @appId is the app&#39;s</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="k">DECLARE</span><span class="w"> </span><span class="o">@</span><span class="n">appId</span><span class="w"> </span><span class="n">UNIQUEIDENTIFIER</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="n">AppId</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">Apps</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">Code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Shop&#39;</span><span class="p">);</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="k">EXEC</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">SeparationRule_Declare</span><span class="w"> </span><span class="o">@</span><span class="n">appId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">@</span><span class="n">appId</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="n">code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;maker-checker&#39;</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;Who proposes never approves&#39;</span><span class="p">,</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">     </span><span class="o">@</span><span class="n">sideAJson</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;[&quot;order.propose&quot;]&#39;</span><span class="p">,</span><span class="w"> </span><span class="o">@</span><span class="n">sideBJson</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="s1">&#39;[&quot;order.approve&quot;]&#39;</span><span class="p">;</span>
+</code></pre></div>
+<p>On Oracle the procedure has the same name and arguments with the prefix <code>p_</code> (<code>p_code =&gt; N'maker-checker'</code>).
+Seed the texts <code>Duty.&lt;code&gt;</code>, <code>Duty.&lt;code&gt;.A</code> and <code>Duty.&lt;code&gt;.B</code> in the app's languages: they are the rule's and
+the sides' names on the page and in a refusal (without them the description and the codes are shown).
+Declaring again with other sides replaces the rule; <code>SeparationRule_Remove</code> ends it.</p>
+<p><strong>Where it is decided.</strong> In the database, in the transaction of the change itself, so every way to end up with
+both sides meets the same rule: giving a role, changing a role's permissions while somebody holds it together with
+another, a role that would hold both sides on its own, making a passive role or a passive membership active, the
+console's screens, a seed or registration script, a statement typed by hand. Changes that could collide are
+put one after the other, so two at the same instant cannot slip through. The refusal is a <code>409</code>
+(<code>separation.conflict</code>) that names the rule, both sides and the permissions that collide, in the user's language;
+it is in the audit trail as a failure.</p>
+<p><strong>The rules do not apply to <code>Admin</code>.</strong> The app's <code>Admin</code> can do everything in the app: the role holds every permission,
+those a rule names included, and a person who holds it may hold any other role beside it. Neither is refused or
+listed. That needs the role <code>Admin</code> to be active and actively held <strong>in this app</strong>; <code>Admin</code> of another app is an
+ordinary user here. So <code>Admin</code> is not a role to hand to somebody who works as maker or checker. Taking <code>Admin</code> away
+is never refused by a rule; if the roles the person keeps break one, the Roles page lists it from then on.</p>
+<p><strong>What already breaks a rule when it is declared stays.</strong> Nothing is taken away silently: the declaring script
+prints each violation, the Roles page lists it, and no new one is accepted. Taking a permission or a role away is
+always possible, and so is a change that does not add to the conflict.</p>
+<p><strong>What the rule cannot see</strong></p>
+<ul>
+<li><strong>One human with two accounts.</strong> The rule compares accounts. Whether two accounts are one person is decided when
+  people are added, not here.</li>
+<li><strong>An administrator who acts as somebody else.</strong> Whoever holds <code>users.manage</code> can set a temporary password for a
+  person whose account belongs to this app and sign in as them. The trail has the entry
+  (<code>appadmin.user.password</code>; free mode <code>users.password</code>) with the administrator's name, but the sign-in that
+  follows is recorded under the other person's. The person is <strong>not</strong> made to change that password at the next
+  sign-in. Where it matters, send the reset mail instead of setting a password, require a
+  <a href="../authentication/">second sign-in step</a>, and read those entries.</li>
+<li><strong>One duty after the other.</strong> Taking the maker's role from a person and giving them the checker's is allowed; both
+  steps are in the trail. A check that the approver of one record is not its proposer is still the app's own.</li>
+</ul>
+<h2 id="nobody-gives-more-than-they-hold">Nobody gives more than they hold<a class="headerlink" href="#nobody-gives-more-than-they-hold" title="Permanent link">&para;</a></h2>
+<p>Inside an app, <code>users.manage</code> and <code>roles.manage</code> open the pages; they do not make their holder an administrator:</p>
+<table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Allowed when</th>
+<th>Otherwise</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>give a role · create a role or add a permission to one · make a passive role active</td>
+<td>the caller holds every permission it gives</td>
+<td><code>403</code> <code>authority.grant</code></td>
+</tr>
+<tr>
+<td>take a role from a person · take a permission from a role, make it passive, delete it · name, phone, password, unlock, second step, end sessions, passive, active, remove from the app</td>
+<td>nobody it touches holds a permission in the app that the caller does not</td>
+<td><code>403</code> <code>authority.target</code></td>
+</tr>
+</tbody>
+</table>
+<p>The sentence names the permissions the caller is missing, and the refused attempt is in the audit trail. The pages show
+the same beforehand: the reason is on the person's row and beside the role, and what would be refused cannot be
+clicked.</p>
+<ul>
+<li><strong>What the caller holds</strong> is read from the database inside the change's own transaction — active roles of an active
+  membership — not from their token. A passive role gives the caller nothing; the other person's passive roles do
+  count, because an activation would bring them back.</li>
+<li><strong>Oneself is never "somebody who holds more"</strong>: people may change their own account and end their own sessions. Nobody can
+  give <em>themselves</em> more either.</li>
+<li><strong>The role <code>Admin</code> counts as holding every permission of the app</strong>, also one that was never granted to it.
+  Every other role gives what it holds, whatever it is called: managing users and roles is not enough to hand out a duty.</li>
+<li><strong>The console:</strong> a super admin is not limited. Any other operator acts in an app with the rights they have through a
+  role <strong>in that app</strong>. An operator who holds the console's Users page and no role in the app that covers its roles can
+  look, and cannot give them: administering an app is done in the app, or by the super admin.</li>
+<li>Ending somebody's sessions, resetting their second step and sending a reset mail through the control plane are asked
+  immediately before the change, not in one transaction with it.</li>
+</ul>
 <h2 id="authorization-audit">Authorization audit<a class="headerlink" href="#authorization-audit" title="Permanent link">&para;</a></h2>
 <p>Authorization decisions (grants and denials) can be written to the audit trail for security review — see <a href="../audit-logging/">Audit Logging</a>.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>

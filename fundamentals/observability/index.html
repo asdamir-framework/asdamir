@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.56.0</strong> is the current release
+      <strong>Asdamir.Tools 2.57.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -1298,6 +1298,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#secrets-and-forged-lines-in-the-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Secrets and forged lines in the log
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#database-log-sink-app-log-service" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1818,6 +1829,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#secrets-and-forged-lines-in-the-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Secrets and forged lines in the log
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#database-log-sink-app-log-service" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1922,15 +1944,33 @@
 <p>Log levels per namespace are controlled from configuration, e.g.:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>&quot;Serilog&quot;: { &quot;MinimumLevel&quot;: { &quot;Override&quot;: { &quot;Asdamir.AdminConsole.Api.Outbox.Worker&quot;: &quot;Debug&quot; } } }
 </code></pre></div>
+<p><strong>One entry, one line start.</strong> A value in a log message and the text of an exception may come from a caller. Values are
+written on one line (<code>SecretRedactionEnricher</code>); an exception's lines are indented and their control characters shown as
+text when the console and file sinks are wired through <code>SeparateEntries</code>, so no message can start a line that reads like
+an entry of its own:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">.</span><span class="n">WriteTo</span><span class="p">.</span><span class="n">SeparateEntries</span><span class="p">(</span><span class="n">to</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">to</span><span class="p">.</span><span class="n">File</span><span class="p">(</span><span class="s">&quot;logs/app-.log&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">rollingInterval</span><span class="p">:</span><span class="w"> </span><span class="n">RollingInterval</span><span class="p">.</span><span class="n">Day</span><span class="p">))</span>
+</code></pre></div>
+<p>The framework's bootstrap and every generated host are wired this way.</p>
 <h2 id="correlation-ids">Correlation IDs<a class="headerlink" href="#correlation-ids" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddCorrelationIdAccessor</span><span class="p">();</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">builder</span><span class="p">.</span><span class="n">Services</span><span class="p">.</span><span class="n">AddCorrelationIdAccessor</span><span class="p">();</span>
 </code></pre></div>
 <p>A correlation-ID middleware assigns/propagates an id per request and pushes it into the Serilog <code>LogContext</code>. <code>CorrelationIdForwardingHandler</code> attaches it to outbound <code>HttpClient</code> calls, and it appears in ProblemDetails responses — so one id ties the UI request, the API logs and the downstream call together.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">public</span><span class="w"> </span><span class="k">sealed</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nf">MyService</span><span class="p">(</span><span class="n">ICorrelationIdAccessor</span><span class="w"> </span><span class="n">correlation</span><span class="p">)</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="p">{</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="k">public</span><span class="w"> </span><span class="k">void</span><span class="w"> </span><span class="nf">Work</span><span class="p">()</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">_logger</span><span class="p">.</span><span class="n">LogInformation</span><span class="p">(</span><span class="s">&quot;processing {CorrelationId}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">correlation</span><span class="p">.</span><span class="n">CorrelationId</span><span class="p">);</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">public</span><span class="w"> </span><span class="k">sealed</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nf">MyService</span><span class="p">(</span><span class="n">ICorrelationIdAccessor</span><span class="w"> </span><span class="n">correlation</span><span class="p">)</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="p">{</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="k">public</span><span class="w"> </span><span class="k">void</span><span class="w"> </span><span class="nf">Work</span><span class="p">()</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">_logger</span><span class="p">.</span><span class="n">LogInformation</span><span class="p">(</span><span class="s">&quot;processing {CorrelationId}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">correlation</span><span class="p">.</span><span class="n">CorrelationId</span><span class="p">);</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="p">}</span>
 </code></pre></div>
+<h2 id="secrets-and-forged-lines-in-the-log">Secrets and forged lines in the log<a class="headerlink" href="#secrets-and-forged-lines-in-the-log" title="Permanent link">&para;</a></h2>
+<p><code>SecretRedactionEnricher</code> (Asdamir.Core) does two things to every event before it is written:</p>
+<ul>
+<li>a property whose <strong>name</strong> says it is a secret (<code>password</code>, <code>token</code>, <code>secret</code>, <code>apikey</code>, <code>authorization</code>, …) is
+  written as <code>***REDACTED***</code>;</li>
+<li>a line break or control character inside a <strong>text value</strong> is written as an escape (<code>\n</code>, <code>\u001B</code>). A name or a header a
+  caller chose therefore cannot start a line that reads like an entry of its own. An exception's own text keeps its
+  lines.</li>
+</ul>
+<p>The generated Gateway and Server and the console's API use it. In your own host, add it last:
+<code>.Enrich.With(new SecretRedactionEnricher())</code>.</p>
 <h2 id="database-log-sink-app-log-service">Database log sink &amp; app log service<a class="headerlink" href="#database-log-sink-app-log-service" title="Permanent link">&para;</a></h2>
 <p><code>IAppLogService</code> writes application log entries to the database (with a Serilog fallback), powering the AdminConsole's log views without scraping files.</p>
 <h2 id="central-error-visibility-for-generated-apps-the-forward-sink">Central error visibility for generated apps (the forward sink)<a class="headerlink" href="#central-error-visibility-for-generated-apps-the-forward-sink" title="Permanent link">&para;</a></h2>
@@ -1946,8 +1986,8 @@
 <li><strong>Batched and bounded.</strong> Events go through an in-memory queue (async <code>System.Threading.Channels</code>) and are posted in batches; when the queue is full the oldest entry is dropped (with a one-time warning) rather than blocking the caller.</li>
 </ul>
 <p><strong>Configuration.</strong> The forward is on by default and opt-out per app:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>// appsettings.json — generated Gateway
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>&quot;AppLog&quot;: { &quot;ForwardToCentral&quot;: true }   // set false to keep logs local only
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>// appsettings.json — generated Gateway
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>&quot;AppLog&quot;: { &quot;ForwardToCentral&quot;: true }   // set false to keep logs local only
 </code></pre></div>
 <p><strong>Free mode (self-contained apps)</strong> has no control plane to forward to, so only <strong>Console + File</strong> are wired — there is no forward sink.</p>
 <h2 id="distributed-tracing-metrics-opentelemetry">Distributed tracing &amp; metrics (OpenTelemetry)<a class="headerlink" href="#distributed-tracing-metrics-opentelemetry" title="Permanent link">&para;</a></h2>
@@ -1959,11 +1999,11 @@
 <p>Everything is exported over <strong>OTLP</strong> to any collector (OpenTelemetry Collector, Jaeger, Tempo, Prometheus via the collector, Grafana, Azure Monitor, …).</p>
 <h3 id="enabling-it-opt-in">Enabling it (opt-in)<a class="headerlink" href="#enabling-it-opt-in" title="Permanent link">&para;</a></h3>
 <p>Tracing/metrics turn on <strong>only when an OTLP endpoint is configured</strong>, so local/dev/test runs without a collector stay quiet:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>// appsettings.json (or env)
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>&quot;OpenTelemetry&quot;: {
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>  &quot;ServiceName&quot;: &quot;my-app-gateway&quot;,        // optional; defaults to the assembly/project name
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>  &quot;Otlp&quot;: { &quot;Endpoint&quot;: &quot;http://otel-collector:4317&quot; }
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>// appsettings.json (or env)
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>&quot;OpenTelemetry&quot;: {
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>  &quot;ServiceName&quot;: &quot;my-app-gateway&quot;,        // optional; defaults to the assembly/project name
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>  &quot;Otlp&quot;: { &quot;Endpoint&quot;: &quot;http://otel-collector:4317&quot; }
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>}
 </code></pre></div>
 <p>The standard <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> environment variable is honoured too (handy for k8s sidecar/collector injection) — set either one. Empty/unset = OpenTelemetry is not registered (Serilog logging is unaffected).</p>
 <h3 id="whats-wired">What's wired<a class="headerlink" href="#whats-wired" title="Permanent link">&para;</a></h3>
