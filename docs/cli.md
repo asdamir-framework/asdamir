@@ -997,8 +997,10 @@ take the files below from a freshly generated app of the same name and mode.
 2. Replace `Controllers/AuthController.cs` and `Login.razor`, or carry over the parts doctor names: `ChangePassword`
    sends the caller's `Authorization` header on to the control plane; the sign-in page shows the set-up when the answer to
    a code is `secondStep.enrolmentRequired`.
-3. Copy `db/admin-onboarding/seed_second_step.sql` over the old one and apply it to the vault (it adds the new texts and
-   changes none that exist), then `./restart-<app>.sh`.
+3. The texts need no script: `AsdamirVault_294` gives them to every app. Copy `db/admin-onboarding/seed_second_step.sql`
+   over the old one so that `asdamir audit localization` finds the new keys, and do **not** apply it again: `asdamir db
+   apply` does not re-run a file it has recorded, and run by hand it puts the seeded words back over texts you edited. Then
+   `./restart-<app>.sh`.
 
 Until then the app keeps working, with two readable refusals: someone **with** a second step cannot change the password in
 the app (their old page sends no evidence of the session; *Forgot password* works), and someone who receives codes by
