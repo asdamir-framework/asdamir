@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Localization;
 namespace {{ ServerNamespace }}.Auth;
 
 /// <summary>
-/// Topbar preference endpoints — persist the chosen INSPINIA skin, dark/light mode and UI
+/// Topbar preference endpoints — persist the chosen skin, dark/light mode and UI
 /// culture in cookies (read by App.razor → &lt;html data-skin / data-bs-theme&gt; + request
 /// localization). Each redirects back so the full page re-renders with the new theme/culture.
 /// </summary>

@@ -33,9 +33,9 @@
     private sealed record ThemeOpt(string Key, string Name, string Color);
     private readonly ThemeOpt[] _themes =
     {
-        new("pixel", "Pixel", "#8e7fe0"), new("modern", "Modern", "#5e6cc1"),
-        new("material", "Material", "#3c7de1"), new("saas", "SaaS", "#7754f6"),
-        new("galaxy", "Galaxy", "#6575f5"), new("luxe", "Luxe", "#1c9390"),
-        new("neon", "Neon", "#3f5098"), new("retro", "Retro", "#c0552b"),
+        new("pixel", "Iris", "#6b58cc"), new("modern", "Indigo", "#4c60c4"),
+        new("material", "Ocean", "#2769c6"), new("saas", "Violet", "#7540dd"),
+        new("galaxy", "Cobalt", "#475dd6"), new("luxe", "Mint", "#127a75"),
+        new("neon", "Navy", "#354891"), new("retro", "Terra", "#c0552b"),
     };
 }

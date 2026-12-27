@@ -15,7 +15,7 @@ memory `2026-06-14-notification-service-real`.
 > the menu by hand. See `asdamir-new-feature`.
 
 ## Theme + components come FROM the framework — apps consume, never copy (rule)
-The whole visual identity is the **INSPINIA "Pixel" theme**, and it lives in **ONE place**: the
+The whole visual identity is the **Asdamir theme** (palettes of our own), and it lives in **ONE place**: the
 `Asdamir.Web` package ships it as a static web asset **`_content/Asdamir.Web/asdamir-theme.css`** (the
 palette/tokens `:root`/`--asd-*`, the full `.asd-*` design system — buttons/tables/panels/pills/toolbars —,
 self-hosted Inter fonts under `_content/Asdamir.Web/fonts/`, global FluentUI element theming, the
@@ -60,7 +60,7 @@ markup + classes on every page:
   app's `app.css`. An app's `app.css` is overrides-only.
 - **Two border tokens, not one — `--asd-border-field` for anything the user OPERATES, `--asd-border-strong`
   for decoration.** A control's boundary (input, button, pager box, dropzone) must reach **≥3:1** against the
-  surface behind it (WCAG 2.1 SC 1.4.11); `--asd-border-strong` is `#e3e8f1` = **1.23:1** on white, so using
+  surface behind it (WCAG 2.1 SC 1.4.11); `--asd-border-strong` is `#dee1eb` = **1.31:1** on white, so using
   it on a field makes a perfectly rendered input read as "there is no box here" (that is a real, reported
   bug, not a hypothetical). Panels/cards/table rules/modals/toasts keep `--asd-border-strong`. A new skin
   that re-tones one token **must** re-tone the other in the same block — `ThemeFieldBorderContrastTests`

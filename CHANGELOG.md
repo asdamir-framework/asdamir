@@ -19,12 +19,23 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.12.1` | — |
 | `Asdamir.Data.Oracle` | `1.0.2` | — |
 | `Asdamir.Payments` | `1.3.3` | — |
-| `Asdamir.Tools` | `2.59.1` | — |
-| `Asdamir.Web` | `2.25.0` | — |
+| `Asdamir.Tools` | `2.59.1` | `2.60.0` built, pending publish |
+| `Asdamir.Web` | `2.25.0` | `2.26.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
 <!-- published-versions:end -->
+
+## [Web 2.26.0 · Tools 2.60.0] — unreleased — the themes have values of their own
+
+- **Every colour of the shared theme is chosen for Asdamir** (Web): page, surfaces, borders, text, sidebar, the accents of the
+  themes and dark mode. The names people read are new: Iris, Indigo, Ocean, Violet, Cobalt, Mint, Navy, Terra, Night. The stored
+  keys (`pixel`, `modern`, `material`, `saas`, `galaxy`, `luxe`, `neon`, `retro`, `dark`) are unchanged, so nobody's choice is lost.
+- **Easier to read:** white text on a button is at least 4.5:1 on every light theme (it was 3.4:1 on the default one); in dark mode
+  each theme has a lighter accent for links and labels. Mint and Terra have row stripes in their own tone.
+- `AsdamirThemeProvider`'s accents and its default (`#6b58cc`) follow. The Inter font's licence (`fonts/OFL.txt`) is in the package.
+- *Existing app:* the colours come with Web 2.26.0. Its theme menu keeps the old names and dots until you copy the `_themes` list
+  from a new app's `ThemeSelector.razor`. An app that sets `--asd-accent` in its own `app.css` keeps that colour.
 
 **What the recent releases contain** — history, not a statement of the current version: (Web `2.1.0`: the FluentUI-**isolation facades, batch 2** — 11 more components (`AsdamirSelect`/`Stack`/`TextArea`/`Switch`/`Checkbox`/`DatePicker`/`RadioGroup`+`Radio`/`MessageBar`/`Label`/`Spacer`/`Anchor`) so caller-side raw `<Fluent*>` component usage is now 0. Web `2.0.2`: additive `Required`+`Class` on the input components. Web `2.0.0`: the FluentUI-**isolation facades** — callers no longer reference `Microsoft.FluentUI.*`; **BREAKING**, the notification service was renamed — see the entries below. Web `1.6.0` added the `AsdamirTextInput` + `AsdamirNumberInput<T>` input components. Earlier: central error visibility for generated apps — the `AppLogForwardSink`. Earlier: the shared INSPINIA theme as a static web asset + chrome components in Web `1.4.0`–`1.5.3`, the `audit permissions` / AUD016 gate — see the Tools 1.4.1 entry below; the `IBackgroundJobHandler` run-context — see the 1.5.0 entry below; the Gateway background-run primitive + the localization-completeness gate landed in 1.4.0). Earlier: **Tools `1.3.15`** (generated SQL bracket-quotes every table/column identifier so reserved-word field names stay valid, and the generated `run-tests.sh` keeps a Docker-free default run; generated apps enforce a nonce-based CSP + ship an audit trail; `new entity`/`new page`/`new feature`/`add field` run from the app root + auto-apply the generated migration, with `--no-db` to skip, and print a restart reminder after applying; generated apps bind the auth cookie to a server-side session registry so a restart / re-create ends the session; `rollback app` reads the DB connection from the Gateway user-secret + hides the vault line when the mode is undetermined; generated `restart-<app>.sh` frees the port; `new app` is generate → run: writes the
 Gateway dev user-secrets + creates the DB + applies migrations; a profile menu + self-service change-password page in BOTH modes, and the forced first-login change-password flow removed). Data `1.2.1`'s FeatureManager value-type fallback fix shipped **inside Data `1.3.0`** (never published separately).

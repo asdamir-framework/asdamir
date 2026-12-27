@@ -38,7 +38,7 @@
     width: 1.25rem;
     height: 1.25rem;
     border: 3px solid var(--asd-border, #d8d8e2);
-    border-top-color: var(--asd-accent, #8e7fe0);
+    border-top-color: var(--asd-accent, #6b58cc);
     border-radius: 50%;
     animation: asd-spin .8s linear infinite;
 }
@@ -67,7 +67,7 @@
     border-radius: 10px;
     background: var(--asd-surface, #fff);
     color: var(--asd-ink);
-    border-left: 4px solid var(--asd-accent, #8e7fe0);
+    border-left: 4px solid var(--asd-accent, #6b58cc);
     box-shadow: 0 6px 20px rgba(0, 0, 0, .18);
 }
 

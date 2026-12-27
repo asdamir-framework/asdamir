@@ -11,7 +11,7 @@
     <meta name="google" content="notranslate" />
     <base href="/" />
     <!-- Fingerprinted (@Assets) so rebuilds bust the browser cache.
-         asdamir-theme.css = the SHARED INSPINIA "Pixel" theme, shipped ONCE by the Asdamir.Web package and
+         asdamir-theme.css = the SHARED theme, shipped ONCE by the Asdamir.Web package and
            served as a static web asset — every Asdamir app links it; it is NEVER copied per app.
          app.css = this app's THIN overrides only (accent/brand) — NOT the design system.
          {{ ServerProject }}.styles.css = the component-scoped bundle (login card, shell, dashboard). -->

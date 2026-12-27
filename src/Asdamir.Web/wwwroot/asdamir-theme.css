@@ -34,8 +34,7 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 /* ───────────────────────────────────────────────────────────────────────────
-   Asdamir SHARED THEME (INSPINIA "Pixel"-inspired: indigo accent, soft surfaces,
-   light content + dark sidebar) — the ONE source of truth for every Asdamir app.
+   Asdamir SHARED THEME (soft surfaces, light content + dark sidebar) — the ONE source of truth for every Asdamir app.
    Shipped by the Asdamir.Web package and served as a static web asset at
    `_content/Asdamir.Web/asdamir-theme.css`; AppManagement AND every generated app
    LINK this file — they do NOT copy it. Only global concerns live here
@@ -45,15 +44,15 @@
    app's own thin `app.css` linked AFTER this file. No inline styles.
    ──────────────────────────────────────────────────────────────────────────── */
 :root {
-    /* INSPINIA v5.0 "Pixel" theme — exact source values. */
-    --asd-bg: #f5f6fa;
+    /* Iris, the default palette. Every value is chosen for Asdamir and measured: text >= 4.5:1, control boundaries >= 3:1. */
+    --asd-bg: #f3f4f8;
     --asd-surface: #ffffff;
-    --asd-surface-muted: #f4f5f9;      /* Pixel topbar search bg */
-    --asd-border: #edf2f9;
-    --asd-border-strong: #e3e8f1;
+    --asd-surface-muted: #eef1f8;
+    --asd-border: #e9ebf2;
+    --asd-border-strong: #dee1eb;
     /* --asd-border-field: THE BOUNDARY OF AN INTERACTIVE CONTROL (input, button, pager box, dropzone).
        WCAG 2.1 SC 1.4.11 requires >= 3:1 against the adjacent surface for such a boundary, and
-       --asd-border-strong is a DECORATIVE tone (1.23:1 on white) that does not meet it — a field then
+       --asd-border-strong is a DECORATIVE tone (1.31:1 on white) that does not meet it — a field then
        reads as "there is no input box here", which is exactly how it was reported. The two tokens are
        therefore NOT interchangeable: decorative structure (panel, card, table rule, modal, toast) keeps
        --asd-border-strong; anything the user operates uses --asd-border-field. Every skin that overrides
@@ -62,19 +61,19 @@
     --asd-border-field: #868da4;              /* 3.30:1 on #ffffff */
     --asd-tab-line: rgba(60, 70, 100, .26);   /* visible tab outline on any skin */
 
-    /* Pixel sidebar (data-menu-color="gradient" = muted blue→purple) */
-    --asd-sidebar-1: #625997;
-    --asd-sidebar-2: #465a85;
-    --asd-sidebar-fg: #afb1db;
-    --asd-sidebar-fg-dim: #9092c0;
-    --asd-sidebar-hover-bg: rgba(219, 236, 255, .05);
-    --asd-sidebar-hover-fg: #d6d8ff;
-    --asd-sidebar-active-bg: rgba(219, 236, 255, .12);
-    --asd-sidebar-active-fg: #d6d8ff;
+    /* Sidebar: a two-stop gradient */
+    --asd-sidebar-1: #4a3f84;
+    --asd-sidebar-2: #33456f;
+    --asd-sidebar-fg: #c9c8ea;
+    --asd-sidebar-fg-dim: #a9a8d2;
+    --asd-sidebar-hover-bg: rgba(255, 255, 255, .07);
+    --asd-sidebar-hover-fg: #efeefc;
+    --asd-sidebar-active-bg: rgba(255, 255, 255, .14);
+    --asd-sidebar-active-fg: #ffffff;
 
-    --asd-accent: #8e7fe0;             /* Pixel primary */
-    --asd-accent-hover: #786bbe;
-    --asd-accent-soft: #f0edfc;
+    --asd-accent: #6b58cc;
+    --asd-accent-hover: #5946b3;
+    --asd-accent-soft: #eeebfb;
 
     /* Semantic status palette — the single source for success/warning/danger across pills, the retry
        monitor, the notification toasts, etc. (they used to hardcode slightly-different shades and drift). */
@@ -82,23 +81,23 @@
     --asd-warning: #cc8a00;
     --asd-danger:  #d9534f;
 
-    --asd-ink: #1e2230;          /* INSPINIA-vivid: a touch blacker for crisp, lively text */
-    --asd-ink-soft: #7a7f99;
+    --asd-ink: #1c212e;
+    --asd-ink-soft: #646b82;
     --asd-scrollbar: #b3b9c8;          /* themed scrollbar thumb (light) */
     --asd-radius: 12px;
     --asd-radius-sm: 8px;
-    --asd-shadow: 0 1px 9px rgba(34, 7, 31, .05);
+    --asd-shadow: 0 1px 8px rgba(24, 29, 48, .06);
 
     --asd-font: 'Inter', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
     --body-font: var(--asd-font);   /* FluentUI components read --body-font → unified font */
 
-    /* FluentUI accent → Pixel primary */
-    --accent-base-color: #8e7fe0;
-    --accent-fill-rest: #8e7fe0;
-    --accent-fill-hover: #786bbe;
-    --accent-fill-active: #6a5db0;
-    --accent-foreground-rest: #786bbe;
-    --accent-foreground-hover: #6a5db0;
+    /* FluentUI accent = the palette's accent */
+    --accent-base-color: #6b58cc;
+    --accent-fill-rest: #6b58cc;
+    --accent-fill-hover: #5946b3;
+    --accent-fill-active: #4a3996;
+    --accent-foreground-rest: #5946b3;
+    --accent-foreground-hover: #4a3996;
 
     /* Framework UI component tokens (Asdamir.Web.UI DataGrid etc.) mapped to the --asd theme so the
        components render themed in light AND dark (their design-tokens.css isn't served here). */
@@ -108,101 +107,111 @@
     --ui-border-default: var(--asd-border-strong);
     --ui-text-primary: var(--asd-ink);
     --ui-shadow-sm: var(--asd-shadow);
-    --ui-shadow-lg: 0 8px 24px rgba(34, 7, 31, .14);
+    --ui-shadow-lg: 0 8px 24px rgba(24, 29, 48, .15);
     --ui-border-radius-lg: var(--asd-radius);
     --ui-space-1: 4px;  --ui-space-2: 8px;  --ui-space-3: 12px; --ui-space-4: 16px;
     --ui-space-6: 24px; --ui-space-10: 40px; --ui-space-12: 48px;
     --ui-z-fullscreen: 1035; --ui-z-popover: 1060;
 }
 
-/* ── Selectable INSPINIA themes (accent + body-bg + sidebar). :root above = Pixel
-   (default). Each html[data-skin] overrides the palette; the topbar Theme picker
-   sets data-skin via the asd_skin cookie. Values from INSPINIA v5.0 source. ───── */
+/* ── Selectable themes (accent + page background + sidebar). :root above is Iris, the default. Each
+   html[data-skin] overrides the palette; the topbar Theme picker sets data-skin through the asd_skin cookie.
+   The keys are the ones users' cookies already hold, so they stay; the names people read are in the comments. ── */
+/* Indigo */
 html[data-skin="modern"] {
-    --asd-accent: #5e6cc1; --asd-accent-hover: #4f5cb0; --asd-accent-soft: #eef0fb;
-    --asd-bg: #f7f6f7;
-    --asd-sidebar-1: #5e6cc1; --asd-sidebar-2: #46529e; --asd-sidebar-fg: #d6d9ef;
-    --accent-base-color: #5e6cc1; --accent-fill-rest: #5e6cc1; --accent-fill-hover: #4f5cb0; --accent-fill-active: #46529e; --accent-foreground-rest: #4f5cb0; --accent-foreground-hover: #46529e;
+    --asd-accent: #4c60c4; --asd-accent-hover: #3e50aa; --asd-accent-soft: #ebeefa;
+    --asd-bg: #f4f5f8;
+    --asd-sidebar-1: #475ab4; --asd-sidebar-2: #33417f; --asd-sidebar-fg: #d8def4;
+    --accent-base-color: #4c60c4; --accent-fill-rest: #4c60c4; --accent-fill-hover: #3e50aa; --accent-fill-active: #33438f; --accent-foreground-rest: #3e50aa; --accent-foreground-hover: #33438f;
 }
+/* Ocean */
 html[data-skin="material"] {
-    --asd-accent: #3c7de1; --asd-accent-hover: #2f6ac4; --asd-accent-soft: #eaf2fc;
-    --asd-bg: #f3f3f4;
-    --asd-sidebar-1: #3c7de1; --asd-sidebar-2: #295ba8; --asd-sidebar-fg: #d3e3f7;
-    --accent-base-color: #3c7de1; --accent-fill-rest: #3c7de1; --accent-fill-hover: #2f6ac4; --accent-fill-active: #295ba8; --accent-foreground-rest: #2f6ac4; --accent-foreground-hover: #295ba8;
+    --asd-accent: #2769c6; --asd-accent-hover: #1f57a7; --asd-accent-soft: #e7f0fb;
+    --asd-bg: #f1f4f8;
+    --asd-sidebar-1: #2660b0; --asd-sidebar-2: #1c4580; --asd-sidebar-fg: #d2e2f6;
+    --accent-base-color: #2769c6; --accent-fill-rest: #2769c6; --accent-fill-hover: #1f57a7; --accent-fill-active: #194888; --accent-foreground-rest: #1f57a7; --accent-foreground-hover: #194888;
 }
+/* Violet */
 html[data-skin="saas"] {
-    --asd-accent: #7754f6; --asd-accent-hover: #6443d0; --asd-accent-soft: #f0ecfe;
-    --asd-bg: #f9fbfd;
-    --asd-sidebar-1: #7754f6; --asd-sidebar-2: #5736bd; --asd-sidebar-fg: #ddd3fb;
-    --accent-base-color: #7754f6; --accent-fill-rest: #7754f6; --accent-fill-hover: #6443d0; --accent-fill-active: #5736bd; --accent-foreground-rest: #6443d0; --accent-foreground-hover: #5736bd;
+    --asd-accent: #7540dd; --asd-accent-hover: #6231c0; --asd-accent-soft: #f1eafd;
+    --asd-bg: #f7f8fc;
+    --asd-sidebar-1: #663bc6; --asd-sidebar-2: #472a90; --asd-sidebar-fg: #dfd5f9;
+    --accent-base-color: #7540dd; --accent-fill-rest: #7540dd; --accent-fill-hover: #6231c0; --accent-fill-active: #50279d; --accent-foreground-rest: #6231c0; --accent-foreground-hover: #50279d;
 }
-/* Galaxy — cool cosmic skin: periwinkle content bg so the page-title strip reads distinctly against
-   the white topbar (INSPINIA's #fdfdfd was too white → info strip blended in). */
+/* Cobalt */
 html[data-skin="galaxy"] {
-    --asd-accent: #6575f5; --asd-accent-hover: #5462d0; --asd-accent-soft: #e8ebfb;
-    --asd-bg: #eceffb; --asd-border: #e0e4f5; --asd-border-strong: #d3d9ef;
+    --asd-accent: #475dd6; --asd-accent-hover: #394dba; --asd-accent-soft: #e6eafc;
+    --asd-bg: #eaeefa; --asd-border: #dfe4f5; --asd-border-strong: #d1d8ee;
     --asd-border-field: #8288a6;   /* 3.49:1 on #ffffff */
-    --asd-sidebar-1: #193146; --asd-sidebar-2: #1e5262; --asd-sidebar-fg: #c5c8de;
-    --accent-base-color: #6575f5; --accent-fill-rest: #6575f5; --accent-fill-hover: #5462d0; --accent-fill-active: #4a56bd; --accent-foreground-rest: #5462d0; --accent-foreground-hover: #4a56bd;
+    --asd-sidebar-1: #1b2f4c; --asd-sidebar-2: #25566a; --asd-sidebar-fg: #c8d2e2;
+    --accent-base-color: #475dd6; --accent-fill-rest: #475dd6; --accent-fill-hover: #394dba; --accent-fill-active: #2f409b; --accent-foreground-rest: #394dba; --accent-foreground-hover: #2f409b;
 }
-/* Luxe — faint mint/green tinted surfaces (like Retro's subtle warm tint), matching its teal accent. */
+/* Mint */
 html[data-skin="luxe"] {
-    --asd-accent: #1c9390; --asd-accent-hover: #167673; --asd-accent-soft: #e6f4f3;
-    --asd-bg: #dcefe4; --asd-surface: #f6fcf8; --asd-border: #cfe6da; --asd-border-strong: #bcdccb;
+    --asd-accent: #127a75; --asd-accent-hover: #0e6561; --asd-accent-soft: #e2f3f1;
+    --asd-bg: #dcefe4; --asd-surface: #f6fcf8; --asd-surface-muted: #e6f3eb; --asd-border: #cfe6da; --asd-border-strong: #bcdccb;
     --asd-border-field: #71907f;   /* 3.37:1 on #f6fcf8 */
-    --asd-sidebar-1: #2e2e40; --asd-sidebar-2: #3d395e; --asd-sidebar-fg: #c5c8de;
-    --accent-base-color: #1c9390; --accent-fill-rest: #1c9390; --accent-fill-hover: #167673; --accent-fill-active: #115c5a; --accent-foreground-rest: #167673; --accent-foreground-hover: #115c5a;
+    --asd-ink-soft: #5b6472;
+    --asd-sidebar-1: #24303b; --asd-sidebar-2: #2f4b51; --asd-sidebar-fg: #c5d2d4;
+    --accent-base-color: #127a75; --accent-fill-rest: #127a75; --accent-fill-hover: #0e6561; --accent-fill-active: #0a514e; --accent-foreground-rest: #0e6561; --accent-foreground-hover: #0a514e;
 }
+/* Navy */
 html[data-skin="neon"] {
-    --asd-accent: #3f5098; --asd-accent-hover: #34427e; --asd-accent-soft: #ebedf5;
-    --asd-bg: #f2f2f7;
-    --asd-sidebar-1: #195274; --asd-sidebar-2: #3b215c; --asd-sidebar-fg: #c5c8de;
-    --accent-base-color: #3f5098; --accent-fill-rest: #3f5098; --accent-fill-hover: #34427e; --accent-fill-active: #2b3768; --accent-foreground-rest: #34427e; --accent-foreground-hover: #2b3768;
+    --asd-accent: #354891; --asd-accent-hover: #2a3a78; --asd-accent-soft: #e9ecf6;
+    --asd-bg: #f0f2f7;
+    --asd-sidebar-1: #1c4a69; --asd-sidebar-2: #352559; --asd-sidebar-fg: #c8cce0;
+    --accent-base-color: #354891; --accent-fill-rest: #354891; --accent-fill-hover: #2a3a78; --accent-fill-active: #212f62; --accent-foreground-rest: #2a3a78; --accent-foreground-hover: #212f62;
 }
-/* Retro — custom warm skin (preferred over INSPINIA's blue): terracotta accent + sepia surfaces. */
+/* Terra — warm: terracotta accent + sepia surfaces. */
 html[data-skin="retro"] {
     --asd-accent: #c0552b; --asd-accent-hover: #a8471f; --asd-accent-soft: #f7ece6;
-    --asd-bg: #f3efe7; --asd-surface: #fffdf9; --asd-border: #ece4d7; --asd-border-strong: #ddd2bf;
+    --asd-bg: #f3efe7; --asd-surface: #fffdf9; --asd-surface-muted: #f5eee2; --asd-border: #ece4d7; --asd-border-strong: #ddd2bf;
     --asd-border-field: #948877;   /* 3.42:1 on #fffdf9 */
     --asd-sidebar-1: #3a2f28; --asd-sidebar-2: #54453a; --asd-sidebar-fg: #d8cabd;
     --accent-base-color: #c0552b; --accent-fill-rest: #c0552b; --accent-fill-hover: #a8471f; --accent-fill-active: #8f3b18; --accent-foreground-rest: #a8471f; --accent-foreground-hover: #8f3b18;
 }
-/* Dark — a FULL dark theme (dark bg + surfaces + sidebar), not just a dark sidebar. Mirrors the
-   dark-mode palette; AppTheme also flips FluentUI to Dark mode for this skin. */
+/* Night — a FULL dark theme (background + surfaces + sidebar). AppTheme also flips FluentUI to Dark mode for this skin. */
 html[data-skin="dark"] {
-    --asd-accent: #8e7fe0; --asd-accent-hover: #786bbe;
-    --asd-accent-soft: color-mix(in srgb, var(--asd-accent) 22%, transparent);
-    --asd-bg: #17181e; --asd-surface: #1b1c22; --asd-surface-muted: #252630;
-    --asd-border: #2c2d38; --asd-border-strong: #343541;
-    --asd-border-field: #6f7281;   /* 3.56:1 on #1b1c22 */
+    --asd-accent: #7c6be0; --asd-accent-hover: #8f80ea;
+    --asd-bg: #13161d; --asd-surface: #1a1e27; --asd-surface-muted: #232834;
+    --asd-border: #2b303d; --asd-border-strong: #363c4b;
+    --asd-border-field: #737a8e;   /* 3.89:1 on #1a1e27 */
     --asd-tab-line: rgba(255, 255, 255, .18);
-    --asd-ink: #e3e5ea; --asd-ink-soft: #9aa0aa;
-    --asd-shadow: 0 0 30px rgba(0, 0, 0, .3);
-    --asd-sidebar-1: #1e1f27; --asd-sidebar-2: #1e1f27; --asd-sidebar-fg: #8495ab;
+    --asd-ink: #e4e7ee; --asd-ink-soft: #9da4b3;
+    --asd-scrollbar: #4b5162;
+    --asd-shadow: 0 2px 16px rgba(0, 0, 0, .32);
+    --asd-sidebar-1: #1c202a; --asd-sidebar-2: #1c202a; --asd-sidebar-fg: #909eb5;
+    --asd-accent-soft: color-mix(in srgb, var(--asd-accent) 22%, transparent);
     color-scheme: dark;
-    --accent-base-color: #8e7fe0; --accent-fill-rest: #8e7fe0; --accent-fill-hover: #786bbe; --accent-fill-active: #6a5db0; --accent-foreground-rest: #786bbe; --accent-foreground-hover: #6a5db0;
+    --accent-base-color: #7c6be0; --accent-fill-rest: #7c6be0; --accent-fill-hover: #8f80ea; --accent-fill-active: #6a59cc; --accent-foreground-rest: #a99df2; --accent-foreground-hover: #bdb3f6;
 }
 
-/* ── Dark mode (data-bs-theme="dark") — INSPINIA dark surfaces. Accent + sidebar
-   come from the selected skin; here we darken content surfaces + the sidebar. ─── */
+/* ── Dark mode (data-bs-theme="dark"): the accent comes from the selected theme; the surfaces, the text and
+   the sidebar go dark here. ─── */
 html[data-bs-theme="dark"] {
-    --asd-bg: #17181e;
-    --asd-surface: #1b1c22;
-    --asd-surface-muted: #252630;
-    --asd-border: #2c2d38;
-    --asd-border-strong: #343541;
-    --asd-border-field: #6f7281;                                      /* 3.56:1 on #1b1c22 */
-    --asd-tab-line: rgba(255, 255, 255, .18);                         /* visible tab outline on dark */
-    --asd-accent-soft: color-mix(in srgb, var(--asd-accent) 22%, transparent);  /* dark-safe accent tint */
-    --asd-ink: #e3e5ea;
-    --asd-ink-soft: #9aa0aa;
-    --asd-scrollbar: #4a4e5e;          /* themed scrollbar thumb (dark) */
-    --asd-shadow: 0 0 30px rgba(0, 0, 0, .3);
-    --asd-sidebar-1: #1e1f27;
-    --asd-sidebar-2: #1e1f27;
-    --asd-sidebar-fg: #8495ab;
+    --asd-accent: #7c6be0; --asd-accent-hover: #8f80ea;
+    --accent-foreground-rest: #a99df2; --accent-foreground-hover: #bdb3f6;
+    --asd-bg: #13161d; --asd-surface: #1a1e27; --asd-surface-muted: #232834;
+    --asd-border: #2b303d; --asd-border-strong: #363c4b;
+    --asd-border-field: #737a8e;   /* 3.89:1 on #1a1e27 */
+    --asd-tab-line: rgba(255, 255, 255, .18);
+    --asd-ink: #e4e7ee; --asd-ink-soft: #9da4b3;
+    --asd-scrollbar: #4b5162;
+    --asd-shadow: 0 2px 16px rgba(0, 0, 0, .32);
+    --asd-sidebar-1: #1c202a; --asd-sidebar-2: #1c202a; --asd-sidebar-fg: #909eb5;
+    --asd-accent-soft: color-mix(in srgb, var(--asd-accent) 22%, transparent);
     color-scheme: dark;
 }
+
+/* In dark mode each theme's accent is a step lighter: it is also a text colour there (links, labels). Both the accent on
+   the surface and white on the accent stay at 4:1 or better. */
+html[data-bs-theme="dark"][data-skin="modern"] { --asd-accent: #6778cd; --asd-accent-hover: #7c8bd4; --accent-foreground-rest: #a4aee1; --accent-foreground-hover: #bbc2e8; }
+html[data-bs-theme="dark"][data-skin="material"] { --asd-accent: #4780cf; --asd-accent-hover: #6192d6; --accent-foreground-rest: #91b3e2; --accent-foreground-hover: #acc6e9; }
+html[data-bs-theme="dark"][data-skin="saas"] { --asd-accent: #9166e4; --asd-accent-hover: #a07be8; --accent-foreground-rest: #bda3ef; --accent-foreground-hover: #cebaf3; }
+html[data-bs-theme="dark"][data-skin="galaxy"] { --asd-accent: #6477dd; --asd-accent-hover: #7a8ae2; --accent-foreground-rest: #a2adeb; --accent-foreground-hover: #b9c2f0; }
+html[data-bs-theme="dark"][data-skin="luxe"] { --asd-accent: #318b87; --asd-accent-hover: #4e9b98; --accent-foreground-rest: #83b9b7; --accent-foreground-hover: #a2cbc9; }
+html[data-bs-theme="dark"][data-skin="neon"] { --asd-accent: #707db1; --asd-accent-hover: #848fbc; --accent-foreground-rest: #a9b1d0; --accent-foreground-hover: #bfc4dc; }
+html[data-bs-theme="dark"][data-skin="retro"] { --asd-accent: #c5633c; --asd-accent-hover: #cd7957; --accent-foreground-rest: #dca18a; --accent-foreground-hover: #e5b9a7; }
 
 html, body {
     margin: 0;                      /* the browser's own 8px would frame every page of a host without bootstrap */
@@ -232,7 +241,7 @@ a, .btn-link { color: var(--asd-accent); text-decoration: none; }
 a:hover { color: var(--asd-accent-hover); }
 
 /* Refined heading scale (FluentLabel Typo=H1..H6 renders these elements). FluentUI's
-   default ramp is oversized for an admin UI; tame to INSPINIA-like sizes. */
+   default ramp is oversized for an admin UI; tame to moderate sizes. */
 h1, h2, h3, h4, h5, h6 {
     font-family: inherit;
     color: var(--asd-ink);
@@ -459,7 +468,7 @@ fluent-search::part(control) { color: var(--asd-ink); }
 
 /* ── Forms / validation ─────────────────────────────────────────────────── */
 .btn:focus, .btn:active:focus, .form-control:focus, .form-check-input:focus {
-    box-shadow: 0 0 0 .1rem #fff, 0 0 0 .25rem rgba(91, 110, 225, .5);
+    box-shadow: 0 0 0 .1rem #fff, 0 0 0 .25rem color-mix(in srgb, var(--asd-accent) 60%, transparent);
 }
 h1:focus { outline: none; }
 .valid.modified:not([type=checkbox]) { outline: 1px solid #26b050; }
@@ -635,7 +644,7 @@ h1:focus { outline: none; }
     border-radius: var(--asd-radius); box-shadow: var(--asd-shadow); overflow: visible;
 }
 
-/* ════════════════ INSPINIA-style page layout (breadcrumb head, flat panels, plain tables) ════════════════ */
+/* ════════════════ Page layout (breadcrumb head, flat panels, plain tables) ════════════════ */
 /* Page head — title + small subtitle on the left, breadcrumb on the right (sits under the topbar). */
 .asd-pagehead { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 2px 0 2px; }
 .asd-pagehead-l { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -648,13 +657,13 @@ h1:focus { outline: none; }
 .asd-crumbs .sep { opacity: .45; }
 .asd-crumbs .cur { color: var(--asd-ink); font-weight: 500; }
 
-/* Flat content panel (subtle INSPINIA card) with optional head/foot */
-.asd-panel { background: var(--asd-surface); border: 1px solid var(--asd-border); border-radius: var(--asd-radius); box-shadow: 0 1px 2px rgba(34, 7, 31, .04); overflow: visible; }
+/* Flat content panel  with optional head/foot */
+.asd-panel { background: var(--asd-surface); border: 1px solid var(--asd-border); border-radius: var(--asd-radius); box-shadow: 0 1px 2px rgba(24, 29, 48, .04); overflow: visible; }
 .asd-panel-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--asd-border); }
 .asd-panel-head .grow { flex: 1 1 auto; }
 .asd-panel-foot { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--asd-border); font-size: .82rem; color: var(--asd-ink-soft); }
 
-/* INSPINIA-style data table */
+/* data table */
 /* overflow:visible (not auto/scroll) so an action icon's UPWARD tooltip on the FIRST row isn't clipped
    by the wrap's top edge — CSS ::after tooltips can't escape an overflow:auto ancestor. The page scrolls
    instead of the table; the sticky header still sticks (to the page). Rows are paginated so height stays
@@ -778,7 +787,7 @@ h1:focus { outline: none; }
 .asd-grid-refresh { padding: 8px 10px; }
 .asd-grid-refresh:hover:not(:disabled) { border-color: var(--asd-accent); color: var(--asd-accent); }
 .asd-grid-refresh .asd-spin { animation: asd-reconnect-spin .8s linear infinite; }
-/* grid search box (right-aligned, INSPINIA-style label + input) */
+/* grid search box (right-aligned, label + input) */
 .asd-grid-searchwrap { display: inline-flex; align-items: center; gap: 8px; }
 .asd-grid-searchlbl { font-size: .85rem; color: var(--asd-ink-soft); white-space: nowrap; }
 
@@ -795,7 +804,7 @@ h1:focus { outline: none; }
     border: 2px solid var(--asd-border-strong, #c9c2b8); border-top-color: var(--asd-accent, #c0552b);
     animation: asd-reconnect-spin .8s linear infinite; }
 @keyframes asd-reconnect-spin { to { transform: rotate(360deg); } }
-/* round icon action button (INSPINIA eye/edit/trash style) */
+/* round icon action button (eye / edit / trash) */
 .asd-iconbtn {
     position: relative;
     width: 32px; height: 32px; border-radius: 50%; border: none; cursor: pointer;
@@ -857,17 +866,17 @@ h1:focus { outline: none; }
 .asd-toptip[data-tip]:focus-visible::after { opacity: 1; }
 .asd-toptip-left[data-tip]::after { right: auto; left: 0; }
 
-/* INSPINIA page-title bar — flush under the topbar, full width. Rendered as the page's first element;
+/* page-title bar — flush under the topbar, full width. Rendered as the page's first element;
    negative margins cancel .page's padding (24px 26px) so it spans edge-to-edge under the topbar. */
 .asd-pagebar {
     margin: -24px -26px 20px -26px;
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    padding: 8px 26px;   /* slim INSPINIA page-title strip */
-    /* a tone BETWEEN the white topbar and the gray content (INSPINIA page-title strip). */
+    padding: 8px 26px;   /* slim page-title strip */
+    /* a tone BETWEEN the white topbar and the gray content (page-title strip). */
     background: color-mix(in srgb, var(--asd-surface) 55%, var(--asd-bg));
     border-bottom: 1px solid var(--asd-border-strong);
 }
-/* small + uppercase like INSPINIA "ROLES"; !important beats the global h1 scale (1.5rem). */
+/* small + uppercase like "ROLES"; !important beats the global h1 scale (1.5rem). */
 .asd-pagebar-title { margin: 0; font-size: .8rem !important; font-weight: 600 !important; letter-spacing: .4px; text-transform: uppercase; color: var(--asd-ink); }
 /* Optional one-line description under a page title (normal case, muted) — e.g. Apps explaining that
    actions apply to the app selected in the top-bar. */

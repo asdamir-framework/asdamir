@@ -16,7 +16,7 @@
 .asd-ni-label {
     font-size: .78rem;
     font-weight: 600;
-    color: var(--asd-ink-soft, #7a7f99);
+    color: var(--asd-ink-soft, #646b82);
 }
 
 /* Required marker: a red asterisk after the label, matching the FluentUI field it replaces. */

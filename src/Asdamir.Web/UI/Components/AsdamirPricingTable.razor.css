@@ -1,4 +1,4 @@
-/* AsdamirPricing — scoped, theme-aware (reads the global --asd-* tokens). INSPINIA-style cards. */
+/* AsdamirPricing — scoped, theme-aware (reads the global --asd-* tokens). cards. */
 
 .asd-pricing {
     display: grid;

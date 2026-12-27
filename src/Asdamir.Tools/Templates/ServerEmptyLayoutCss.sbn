@@ -13,7 +13,7 @@
     display: grid; place-items: center;
     min-width: 30px; height: 30px; padding: 0 8px; border-radius: 9px;
     background: var(--asd-accent); color: #fff; font-weight: 800; font-size: 12px;
-    box-shadow: 0 4px 12px rgba(91, 110, 225, .4);
+    box-shadow: 0 3px 10px color-mix(in srgb, var(--asd-accent) 35%, transparent);
 }
 /* Fill the area below the topbar so the login card centers in it. */
 .auth-body { flex: 1; display: flex; }

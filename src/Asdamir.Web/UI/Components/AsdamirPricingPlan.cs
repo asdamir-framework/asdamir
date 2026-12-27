@@ -12,7 +12,7 @@ namespace Asdamir.Web.UI.Components;
 
 /// <summary>
 /// One pricing tier for the <c>AsdamirPricing</c> component. Dependency-light data holder — the component
-/// renders a responsive row of these as INSPINIA-style pricing cards.
+/// renders a responsive row of these as pricing cards.
 /// </summary>
 public sealed class AsdamirPricingPlan
 {

@@ -24,9 +24,9 @@
 @code {
     /// <summary>
     /// The accent hex used before the first client read, and the fallback when the active skin has no
-    /// entry in <see cref="Accents"/>. Defaults to the Pixel accent (<c>#8e7fe0</c>).
+    /// entry in <see cref="Accents"/>. Defaults to the Iris accent (<c>#6b58cc</c>).
     /// </summary>
-    [Parameter] public string DefaultAccent { get; set; } = "#8e7fe0";
+    [Parameter] public string DefaultAccent { get; set; } = "#6b58cc";
 
     /// <summary>
     /// Optional override of the skin→accent-hex map. When <see langword="null"/> (the default) the
@@ -39,13 +39,13 @@
     private IJSObjectReference? _module;
 
     private DesignThemeModes _mode = DesignThemeModes.Light;
-    private string _accent = "#8e7fe0";
+    private string _accent = "#6b58cc";
 
     // Same accent map as the topbar Theme picker / app.css skins — single source for every app.
     private static readonly Dictionary<string, string> Accents = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["pixel"] = "#8e7fe0", ["modern"] = "#5e6cc1", ["material"] = "#3c7de1", ["saas"] = "#7754f6",
-        ["galaxy"] = "#6575f5", ["luxe"] = "#1c9390", ["neon"] = "#3f5098", ["retro"] = "#c0552b", ["dark"] = "#8e7fe0",
+        ["pixel"] = "#6b58cc", ["modern"] = "#4c60c4", ["material"] = "#2769c6", ["saas"] = "#7540dd",
+        ["galaxy"] = "#475dd6", ["luxe"] = "#127a75", ["neon"] = "#354891", ["retro"] = "#c0552b", ["dark"] = "#7c6be0",
     };
 
     /// <inheritdoc/>

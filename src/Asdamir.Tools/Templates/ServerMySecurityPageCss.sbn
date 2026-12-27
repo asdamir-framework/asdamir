@@ -4,7 +4,7 @@
 .login-card {
     width: min(440px, 100%);
     background: var(--asd-surface, #fff);
-    border: 1px solid var(--asd-border-strong, #e3e8f1);
+    border: 1px solid var(--asd-border-strong, #dee1eb);
     border-radius: var(--asd-radius, 12px);
     box-shadow: 0 14px 44px rgba(20, 24, 48, .12);
     padding: 34px 32px 30px;
@@ -14,11 +14,11 @@
 .login-logo {
     display: grid; place-items: center;
     min-width: 44px; height: 44px; padding: 0 12px; border-radius: 12px;
-    background: var(--asd-accent, #8e7fe0); color: #fff;
+    background: var(--asd-accent, #6b58cc); color: #fff;
     font-weight: 800; font-size: 13px; letter-spacing: 1px;
 }
 .login-title { margin: 4px 0 0; font-size: 1.25rem !important; }
-.login-sub { margin: 0; color: var(--asd-ink-soft, #7a7f99); font-size: .85rem; }
+.login-sub { margin: 0; color: var(--asd-ink-soft, #646b82); font-size: .85rem; }
 .login-error {
     background: rgba(217, 83, 79, .1); border: 1px solid rgba(217, 83, 79, .35);
     color: #c44542; border-radius: var(--asd-radius-sm, 8px); padding: 10px 12px; font-size: .85rem;
@@ -33,22 +33,22 @@
 }
 .sec-head { margin: 6px 0 0; font-size: 1rem; }
 .login-field { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
-.login-field label { font-size: .8rem; font-weight: 600; color: var(--asd-ink, #1e2230); }
+.login-field label { font-size: .8rem; font-weight: 600; color: var(--asd-ink, #1c212e); }
 .login-field ::deep input {
     height: 40px; padding: 0 12px; font: inherit;
     border: 1px solid var(--asd-border-field, #868da4); border-radius: var(--asd-radius-sm, 8px);
-    background: var(--asd-surface, #fff); color: var(--asd-ink, #1e2230);
+    background: var(--asd-surface, #fff); color: var(--asd-ink, #1c212e);
 }
 .login-submit { width: 100%; justify-content: center; text-decoration: none; }
 .sec-actions { display: flex; gap: 10px; }
-.sec-qr { align-self: center; width: 200px; padding: 8px; background: #fff; border: 1px solid var(--asd-border-strong, #e3e8f1); border-radius: var(--asd-radius-sm, 8px); }
+.sec-qr { align-self: center; width: 200px; padding: 8px; background: #fff; border: 1px solid var(--asd-border-strong, #dee1eb); border-radius: var(--asd-radius-sm, 8px); }
 .sec-qr ::deep svg { display: block; width: 100%; height: auto; }
 .sec-secret {
     align-self: center; padding: 8px 10px; letter-spacing: 1px; font-size: .82rem; word-break: break-all;
-    background: var(--asd-surface-muted, #f4f6fb); border: 1px solid var(--asd-border-strong, #e3e8f1); border-radius: var(--asd-radius-sm, 8px);
+    background: var(--asd-surface-muted, #f4f6fb); border: 1px solid var(--asd-border-strong, #dee1eb); border-radius: var(--asd-radius-sm, 8px);
 }
 .sec-recovery {
     list-style: none; margin: 0; padding: 12px 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .86rem;
-    border: 1px solid var(--asd-border-strong, #e3e8f1); border-radius: var(--asd-radius-sm, 8px);
+    border: 1px solid var(--asd-border-strong, #dee1eb); border-radius: var(--asd-radius-sm, 8px);
 }

@@ -95,11 +95,11 @@ running the app's Gateway**, reachable from the device — not `localhost`. For 
 - **DB-backed localization:** `MobileLocalizationService` pulls all keys for a culture from
   `gateway/localization/all?culture=…` (served from `dbo.LocalizationResource`). No `.resx`.
 - **Theme + culture** are held in `UiState` (singleton, persisted via `Preferences`); `MainLayout`
-  applies the theme class. INSPINIA `--asd-*` tokens (light + `.theme-dark`).
+  applies the theme class. Asdamir `--asd-*` tokens (light + `.theme-dark`).
 
 ## Screens
 
-- **Login** (`/login`) — INSPINIA-styled card with a **language selector** (TR/EN/RU), **theme toggle**
+- **Login** (`/login`) — Asdamir-styled card with a **language selector** (TR/EN/RU), **theme toggle**
   (light/dark), a **password show/hide eye**, and a **Forgot password** link. Posts to the Gateway.
 - **Second step** — the login card asks for the code, offers the other methods, and shows the authenticator set-up
   and the recovery codes when the sign-in requires them. See [below](#the-second-sign-in-step).
