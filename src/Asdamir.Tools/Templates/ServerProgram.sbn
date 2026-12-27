@@ -22,17 +22,23 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Logging — Console + File (Serilog). This is the UI tier: per the layered rule it never touches a
 // database, so there is NO DB sink here (the Gateway/API tier owns DB logging via dbo.AppLog).
+{{ if IsFreeMode ~}}
+// Warnings and errors are also SENT to the Gateway, for the Error Monitoring page (Services/ErrorLogSender.cs).
+{{ end ~}}
 // Page errors are surfaced by the Blazor error boundary + UseExceptionHandler("/Error") below.
 // preserveStaticLogger: this host logs to its own logger, not the process-wide Serilog.Log.Logger — otherwise
 // several hosts in one process (test factories) write into each other's sinks and disposing one silences the
 // rest. Nothing here uses the static Log.* API.
-builder.Host.UseSerilog((ctx, lc) => lc
+builder.Host.UseSerilog((ctx, {{ if IsFreeMode }}services, {{ end }}lc) => lc
     .MinimumLevel.Information()
     .MinimumLevel.Override("Microsoft", Serilog.Events.LogEventLevel.Warning)
     .Enrich.FromLogContext()
     .Enrich.WithProperty("App", "{{ ServerProject }}")
     // A secret-named value is redacted, and a value with line breaks stays on its own line.
     .Enrich.With(new Asdamir.Core.ErrorHandling.Logging.SecretRedactionEnricher()) // asdamir:doctor require "SecretRedactionEnricher"
+{{ if IsFreeMode ~}}
+    .WriteTo.Sink(services.GetRequiredService<{{ ServerNamespace }}.Services.ErrorLogSender>()) // asdamir:doctor require ".Services.ErrorLogSender>()"
+{{ end ~}}
     .WriteTo.SeparateEntries(to => to.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}"))
     // SeparateEntries: a line break in an exception's message (it often quotes what a caller sent) starts no entry.
     .WriteTo.SeparateEntries(to => to.File("logs/{{ AppNameLower }}-ui-.log", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7)), // asdamir:doctor require "WriteTo.SeparateEntries("
@@ -141,6 +147,11 @@ builder.Services.AddHttpClient("AdminApi", c => c.BaseAddress = new Uri(gatewayU
     .ForwardClientAddress()
     .AddHttpMessageHandler<{{ ServerNamespace }}.Auth.GatewayRefusalHandler>();
 
+{{ if IsFreeMode ~}}
+// This Server's own warnings and errors, on their way to the Gateway (no user's request: no user's address or token).
+{{ ServerNamespace }}.Services.ErrorLogSenderRegistration.AddErrorLogSender(builder.Services, gatewayUrl);
+
+{{ end ~}}
 // DB-backed UI localization, consumed from the framework: the app's strings live CENTRALLY in
 // AppManagement (LocalizationResource scoped to this app's AppId). AddFrameworkLocalization wires
 // the HTTP client (gateway/localization/* → AppManagement); ApiStringLocalizer serves L["Key"]

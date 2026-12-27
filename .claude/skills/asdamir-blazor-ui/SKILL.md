@@ -10,7 +10,7 @@ memory `2026-06-14-notification-service-real`.
 
 > **Scaffolding a page is more than `.razor`.** `asdamir new page` (and `asdamir new feature`) emit not
 > just `<Plural>List.razor` + `<Name>EditorDialog.razor` but also `db/admin-onboarding/seed_menu_<plural>.sql`
-> (a role-based menu + `<plural>.view` permission seed) and `localize_<plural>.sql` — apply both to
+> (a role-based menu + the `<plural>.view` / `<plural>.manage` permissions) and `localize_<plural>.sql` — apply both to
 > **AsdamirVault**. So a generated page already ships its nav-menu entry + permission; you don't register
 > the menu by hand. See `asdamir-new-feature`.
 

@@ -161,6 +161,74 @@ public sealed class SecondStepTests
     }
 
     [Fact]
+    public async Task An_authenticator_key_the_server_cannot_open_is_said_so_and_a_recovery_code_still_signs_in()
+    {
+        var store = new FakeIdentity();
+        store.Enrol(Key);
+        store.WriteKeyWith("another-encryption-key-the-app-had-before-0123");
+        using var factory = Host(store);
+        var client = factory.CreateClient();
+
+        var answer = await VerifyAsync(client, await LoginAsync(client), "totp", "123456");
+
+        answer.StatusCode.Should().Be(HttpStatusCode.BadRequest, "it is neither a wrong code (401) nor a fault (500)");
+        (await answer.Content.ReadAsStringAsync()).Should().Contain("\"errorKey\":\"auth.second_step_unreadable\"");
+        store.Failures.Should().Be(0, "nobody guessed anything: no attempt is counted against the person");
+
+        // What the person still has: a recovery code.
+        (await VerifyAsync(client, await LoginAsync(client), "recovery", store.RecoveryCode)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task A_password_an_administrator_chose_opens_only_the_change_of_it()
+    {
+        var store = new FakeIdentity { ChosenByAnAdministrator = true, Permissions = ["users.manage"] };
+        using var factory = Host(store);
+        var client = factory.CreateClient();
+        var login = await LoginAsync(client);
+
+        login.PasswordChangeRequired.Should().BeTrue();
+        login.Tokens!.RefreshToken.Should().BeEmpty("nothing to renew it with");
+        store.OpenSessions.Should().Be(0);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.Tokens.AccessToken);
+        foreach (var path in new[] { "gateway/security", "gateway/menu", "gateway/users" })
+        {
+            var refused = await client.GetAsync(path);
+            refused.StatusCode.Should().Be(HttpStatusCode.Forbidden, path);
+            (await refused.Content.ReadAsStringAsync()).Should().Contain("\"errorKey\":\"auth.password_change_required\"", path);
+        }
+
+        // Typing the administrator's password again keeps nothing secret.
+        (await ChangeAsync(client, Password, Password)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        store.PasswordChanges.Should().Be(0);
+        (await ChangeAsync(client, Password)).StatusCode.Should().Be(HttpStatusCode.OK);
+        store.ChosenByAnAdministrator.Should().BeFalse();
+
+        // The control: with a password of their own the same person gets a session and what their roles give.
+        login = await LoginAsync(client);
+        login.PasswordChangeRequired.Should().BeFalse();
+        login.Tokens!.RefreshToken.Should().NotBeEmpty();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.Tokens.AccessToken);
+        (await client.GetAsync("gateway/security")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task The_second_step_comes_before_the_change_of_an_administrators_password()
+    {
+        var store = new FakeIdentity { ChosenByAnAdministrator = true };
+        store.Enrol(Key);
+        using var factory = Host(store);
+        var client = factory.CreateClient();
+        var login = await LoginAsync(client);
+        login.Tokens.Should().BeNull("the second step is not skipped");
+
+        var done = await (await VerifyAsync(client, login, "recovery", store.RecoveryCode)).Content.ReadFromJsonAsync<Login>();
+
+        done!.PasswordChangeRequired.Should().BeTrue();
+        done.Tokens!.RefreshToken.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Guessing_the_current_password_with_a_borrowed_session_locks_the_account()
     {
         var store = new FakeIdentity();
@@ -204,8 +272,8 @@ public sealed class SecondStepTests
         (await client.GetAsync("gateway/security")).StatusCode.Should().Be(HttpStatusCode.OK, "the sign-in that follows at once is not affected");
     }
 
-    private static Task<HttpResponseMessage> ChangeAsync(HttpClient client, string current)
-        => client.PostAsJsonAsync("gateway/auth/change-password", new { currentPassword = current, newPassword = "Another-Horse-10" });
+    private static Task<HttpResponseMessage> ChangeAsync(HttpClient client, string current, string next = "Another-Horse-10")
+        => client.PostAsJsonAsync("gateway/auth/change-password", new { currentPassword = current, newPassword = next });
 
     [Theory]
     [InlineData("enforce", "Admin", true)]
@@ -366,7 +434,7 @@ public sealed class SecondStepTests
             });
         });
 
-    private sealed record Login(bool RequiresTwoFactor, string? TwoFactorToken, Tokens? Tokens, StepInfo? SecondStep);
+    private sealed record Login(bool RequiresTwoFactor, string? TwoFactorToken, Tokens? Tokens, StepInfo? SecondStep, bool PasswordChangeRequired = false);
     private sealed record Tokens(string AccessToken, string RefreshToken);
     private sealed record StepInfo(IReadOnlyList<string> Methods, string? Method, bool EnrolmentRequired, bool SetupDue, bool ProofForEnrolment = false);
     private sealed record Setup(string Secret, string OtpAuthUri, string QrSvg);
@@ -433,7 +501,12 @@ public sealed class SecondStepTests
         }
         public Task ResetFailedLoginsAsync(int userId, CancellationToken ct) { Failures = 0; return Task.CompletedTask; }
         public int PasswordChanges { get; private set; }
-        public Task ChangePasswordAsync(int userId, string newHash, CancellationToken ct) { PasswordChanges++; return Task.CompletedTask; }
+        public Task ChangePasswordAsync(int userId, string newHash, CancellationToken ct) { PasswordChanges++; ChosenByAnAdministrator = false; return Task.CompletedTask; }
+        public bool ChosenByAnAdministrator { get; set; }
+        public Task<bool> PasswordChangeDueAsync(int userId, CancellationToken ct) => Task.FromResult(ChosenByAnAdministrator);
+        public int OpenSessions => _refresh.Count;
+        /// <summary>The stored key as another Security:EncryptionKey wrote it.</summary>
+        public void WriteKeyWith(string key) => SecretEnc = new CryptographyService(key).Encrypt(Totp.GenerateSecret());
         public Task RehashPasswordAsync(int userId, string newHash, CancellationToken ct) => Task.CompletedTask;
         public Task RevokeAllRefreshTokensAsync(int userId, CancellationToken ct) => Task.CompletedTask;
         public Task<IReadOnlyList<string>> GetPermissionsAsync(int userId, CancellationToken ct) => Task.FromResult(Permissions);

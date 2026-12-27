@@ -36,8 +36,11 @@ asdamir secrets rotate-key --server <sql> --database AsdamirVault --user <login>
 # 3) Deploy the NEW key as Security:EncryptionKey, restart AppManagement. Token cache evicts on 401.
 ```
 Not covered by the tool (do manually): `appsettings.json` Companies connection strings (`v2:`-prefixed —
-re-encrypt with `asdamir secrets encrypt`) and each managed app's own `IsEncrypted=1` config (run
-`rotate-key` against that app's DB too).
+re-encrypt with `asdamir secrets encrypt`).
+
+**A free-mode app (Tools 2.59.0):** the same `rotate-key` / `encrypt-plaintext` / `upgrade-legacy`, with that app's
+`ConnectionStrings:Default` in `ASDAMIR_VAULT_CONNECTION`; it carries the secret settings and the authenticator keys. Stop the
+Gateway, `--apply`, set the new key on the Gateway, start it. Recovery codes are made anew by each person.
 
 ## Jwt:SigningKeyPem (ES256, 2.0 line) — issuer only
 `asdamir secrets new-signing-key --out <dir>` generates the pair. The private key goes to the ISSUER's

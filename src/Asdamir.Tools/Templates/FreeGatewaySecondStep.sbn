@@ -339,8 +339,20 @@ public sealed class SecondStepService : ISecondStepService
             return new SecondStepAnswer(RecoveryDigest: RecoveryCodes.Digest(_config["Security:EncryptionKey"], userId, code ?? string.Empty));
         // Nothing is spent here: the store accepts the step, once, with the answer it belongs to.
         return await _identity.GetTotpAsync(userId, ct) is { IsConfirmed: true } enrolment
-               && Totp.Verify(_crypto.Decrypt(enrolment.SecretEnc), code, DateTimeOffset.UtcNow, enrolment.LastAcceptedStep, out var step)
+               && Totp.Verify(Readable(enrolment.SecretEnc, userId), code, DateTimeOffset.UtcNow, enrolment.LastAcceptedStep, out var step)
             ? new SecondStepAnswer(Step: step) : default;
+    }
+
+    // A key this installation cannot open (Security:EncryptionKey was replaced without `asdamir secrets rotate-key`) is
+    // not a wrong code: the person is told what they can do, no attempt is spent, and the log names the cause.
+    private string Readable(string secretEnc, int userId)
+    {
+        try { return _crypto.Decrypt(secretEnc); }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Security.Cryptography.CryptographicException or FormatException)
+        {
+            throw new Asdamir.Core.ErrorHandling.Domain.DomainException("auth.second_step_unreadable",
+                $"The authenticator key of user {userId} cannot be decrypted with Security:EncryptionKey. Restore the key it was written with, or reset the user's second step.", ex);
+        }
     }
 
     public async Task<bool> ProveAsync(int userId, string? code, CancellationToken ct)
@@ -388,7 +400,7 @@ public sealed class SecondStepService : ISecondStepService
     // The unconfirmed enrolment a code is right for, and the code's time step.
     private async Task<(long Step, string SecretEnc)?> PendingStepAsync(int userId, string? code, CancellationToken ct)
         => await _identity.GetTotpAsync(userId, ct) is { IsConfirmed: false } pending // asdamir:doctor require "is { IsConfirmed: false } pending"
-           && Totp.Verify(_crypto.Decrypt(pending.SecretEnc), code, DateTimeOffset.UtcNow, null, out var step) ? (step, pending.SecretEnc) : null;
+           && Totp.Verify(Readable(pending.SecretEnc, userId), code, DateTimeOffset.UtcNow, null, out var step) ? (step, pending.SecretEnc) : null;
 
     private (IReadOnlyList<string> Codes, IReadOnlyList<string> Digests) NewRecoveryCodes(int userId)
     {

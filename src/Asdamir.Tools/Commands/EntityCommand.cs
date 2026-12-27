@@ -83,10 +83,14 @@ public static class EntityCommand
             "--permission",
             description: "Permission code the controller requires (e.g. orders.view): a signed-in user without it gets 403. Empty (default) = any signed-in user. `new feature` passes '<plural>.view', the permission its menu seed creates.",
             getDefaultValue: () => "");
+        var managePermissionOpt = new Option<string>(
+            "--manage-permission",
+            description: "Permission code the controller requires for create, change and delete, on top of --permission. Default: the --permission code with '.view' replaced by '.manage' (orders.view → orders.manage); a code that does not end in '.view' opens the writes too.",
+            getDefaultValue: () => "");
 
         var entityCmd = new Command("entity", "Generate a complete entity slice (POCO + DTO + repo + service + controller + tests + migration) and apply the migration.")
         {
-            nameArg, fieldsOpt, outputOpt, namespaceOpt, noDbOpt, applyOpt, connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, permissionOpt,
+            nameArg, fieldsOpt, outputOpt, namespaceOpt, noDbOpt, applyOpt, connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, permissionOpt, managePermissionOpt,
         };
 
         entityCmd.SetHandler(async ctx =>
@@ -103,7 +107,8 @@ public static class EntityCommand
                 ctx.ParseResult.GetValueForOption(databaseOpt) ?? "",
                 ctx.ParseResult.GetValueForOption(userOpt) ?? "",
                 ctx.ParseResult.GetValueForOption(passwordOpt) ?? "",
-                permission: ctx.ParseResult.GetValueForOption(permissionOpt) ?? "");
+                permission: ctx.ParseResult.GetValueForOption(permissionOpt) ?? "",
+                managePermission: ctx.ParseResult.GetValueForOption(managePermissionOpt) ?? "");
         });
         return entityCmd;
     }
@@ -132,9 +137,10 @@ public static class EntityCommand
     /// <param name="password">Password for <paramref name="user"/>.</param>
     /// <param name="restartHint">Print the restart reminder after a successful apply.</param>
     /// <param name="permission">Permission code the controller requires, or empty for "any signed-in user".</param>
+    /// <param name="managePermission">Permission code create, change and delete require as well; empty = derived from <paramref name="permission"/> (<see cref="PermissionPolicies.ManageCodeFor"/>).</param>
     /// <returns>The exit code.</returns>
     internal static async Task<int> RunAsync(string name, string fieldsRaw, DirectoryInfo output, string nsOverride,
-        bool noDb, bool requireApply, string connection, string server, string database, string user, string password, bool restartHint = true, string permission = "")
+        bool noDb, bool requireApply, string connection, string server, string database, string user, string password, bool restartHint = true, string permission = "", string managePermission = "")
     {
         if (!NameArgument.IsValid(name))
         {
@@ -146,6 +152,20 @@ public static class EntityCommand
         {
             Console.Error.WriteLine($"--permission '{permission}' is not a valid permission code — letters, digits, '.', '-' and '_' only (e.g. orders.view).");
             return ExitCodes.Usage;
+        }
+
+        if (!string.IsNullOrWhiteSpace(managePermission))
+        {
+            if (string.IsNullOrWhiteSpace(permission))
+            {
+                Console.Error.WriteLine("--manage-permission needs --permission: it is asked for on top of the permission that opens the reads. Nothing was written.");
+                return ExitCodes.Usage;
+            }
+            if (!System.Text.RegularExpressions.Regex.IsMatch(managePermission, @"^[A-Za-z0-9_.-]+$"))
+            {
+                Console.Error.WriteLine($"--manage-permission '{managePermission}' is not a valid permission code — letters, digits, '.', '-' and '_' only (e.g. orders.manage).");
+                return ExitCodes.Usage;
+            }
         }
 
         if (requireApply && noDb)
@@ -225,6 +245,8 @@ public static class EntityCommand
         if (!string.IsNullOrWhiteSpace(permission) && !requiresPermission)
             Console.WriteLine($"  ! {PermissionPolicies.MissingNote(permission)}");
 
+        var writePermission = !string.IsNullOrWhiteSpace(managePermission) ? managePermission : PermissionPolicies.ManageCodeFor(permission);
+
         // The product of the app's own database (recorded by `new app --db`): it decides the migration's dialect.
         var appDbIsOracle = AppCommand.DatabaseIsOracle(FeatureCommand.FindAppRoot(output));
 
@@ -246,6 +268,11 @@ public static class EntityCommand
             // registration would answer 500 for an unknown policy, so there the controller keeps [Authorize].
             Permission = permission,
             HasPermission = requiresPermission,
+            // What create, change and delete ask for on top of it. The same code = one permission for everything.
+            ManagePermission = writePermission,
+            HasManagePermission = requiresPermission && !string.Equals(writePermission, permission, StringComparison.Ordinal),
+            // The app its Gateway accepts tokens for (the generated tests sign one); the .sln carries the name.
+            AppName = AppNameOf(output),
             Fields = fields,
             GeneratedAtUtc = DateTime.UtcNow.ToString("u"),
             // ms precision (…fff) so two entities scaffolded in the same second get distinct, ordered
@@ -374,6 +401,12 @@ public static class EntityCommand
         "Migration" or "EntitySeed" or "MigrationOracle" or "EntitySeedOracle" => "Migration",
         _ => template,
     };
+
+    // The app's name as `new app` gave it: the .sln's file name (it is the `app_code` its Gateway accepts).
+    private static string AppNameOf(DirectoryInfo projectDir)
+        => FeatureCommand.FindAppRoot(projectDir) is { } root
+            ? Path.GetFileNameWithoutExtension(Directory.GetFiles(root, "*.sln").First())
+            : "";
 
     // Finds the conventional test project for the project the entity is scaffolded into: walk up to the
     // app root (the nearest ancestor containing a 'tests' folder) and look for tests/<ProjectDir>.Tests.

@@ -164,7 +164,7 @@
     private static readonly string[] Drawn =
     {
         "list", "home", "dashboard", "apps", "building", "database", "globe", "health", "history", "key", "lock-shield",
-        "mail", "payment", "people", "rule", "settings", "shield-key", "table_settings", "upload",
+        "mail", "payment", "people", "rule", "settings", "shield-key", "table_settings", "upload", "warning",
     };
 
     private List<MenuRow> _items = new();

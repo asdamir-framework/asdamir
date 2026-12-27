@@ -37,7 +37,7 @@ public sealed record SsoCompleteRequest([Required] string Code, [Required] strin
 public sealed record ChangePasswordRequest([Required] string CurrentPassword, [Required] string NewPassword); // asdamir:doctor require "[Required] string NewPassword"
 
 public sealed record AppProfileDto(int Id, string Email, string Name, string AppCode, IReadOnlyList<string> Permissions);
-public sealed record AppLoginResponse(bool RequiresTwoFactor, string? TwoFactorToken, TokenResponseDto? Tokens, AppProfileDto? User, SecondStepInfo? SecondStep = null);
+public sealed record AppLoginResponse(bool RequiresTwoFactor, string? TwoFactorToken, TokenResponseDto? Tokens, AppProfileDto? User, SecondStepInfo? SecondStep = null, bool PasswordChangeRequired = false);
 
 /// <summary>
 /// Local auth for this free-mode app. Login verifies credentials against the app's own DB and mints a JWT
@@ -153,7 +153,7 @@ public sealed class AuthController : ControllerBase
         // The wrong-attempt counter is cleared only when the sign-in is COMPLETE. Cleared at the password step it
         // would let whoever holds the password try second-step codes without ever locking the account.
         await _identity.ResetFailedLoginsAsync(user.Id, ct);
-        var issued = await IssueAsync(user, ct);
+        var issued = await OpenAsync(user, ct); // asdamir:doctor require "var issued = await OpenAsync(user, ct)"
         return Ok(state.SetupDue ? issued with { SecondStep = new SecondStepInfo([], null, false, true) } : issued);
     }
 
@@ -188,7 +188,7 @@ public sealed class AuthController : ControllerBase
         if (await _identity.GetLockedUntilUtcAsync(user.Id, ct) is { } lockedUntil && lockedUntil > DateTime.UtcNow) // asdamir:doctor require "GetLockedUntilUtcAsync(user.Id, ct) is { } lockedUntil"
             return Unauthorized(new { error = "Invalid or expired code" });
         await _identity.ResetFailedLoginsAsync(user.Id, ct);
-        return Ok(await IssueAsync(user, ct));
+        return Ok(await OpenAsync(user, ct)); // asdamir:doctor require "Ok(await OpenAsync(user, ct))"
     }
 
     // A delivered code for the sign-in in progress (the app's ITwoFactorCodeSender). Always the same answer.
@@ -460,6 +460,11 @@ public sealed class AuthController : ControllerBase
         var failed = policy.Check(req.NewPassword);
         if (failed.Count > 0) return await PasswordRefusalAsync(policy, failed[0], ct);
 
+        // The password an administrator chose is not kept by typing it again.
+        if (req.NewPassword == req.CurrentPassword && await _identity.PasswordChangeDueAsync(userId, ct)) // asdamir:doctor require "req.NewPassword == req.CurrentPassword"
+            return await KeyedRefusalAsync(StatusCodes.Status422UnprocessableEntity, "password.same_as_current",
+                "The new password must be different from the one the administrator set.", ct);
+
         var newHash = _crypto.HashPassword(req.NewPassword);
         await _identity.ChangePasswordAsync(userId, newHash, ct);
         // Every session ends now: the access tokens issued before this moment too, not only their renewal.
@@ -519,6 +524,16 @@ public sealed class AuthController : ControllerBase
         if (lang.StartsWith("en", StringComparison.OrdinalIgnoreCase)) return "en-US";
         if (lang.StartsWith("ru", StringComparison.OrdinalIgnoreCase)) return "ru-RU";
         return "tr-TR";
+    }
+
+    // What a completed password sign-in opens: a session — or, with a password an administrator chose, only the change
+    // of it (Auth/PasswordChange.cs). Single sign-on uses no password of this app and does not ask.
+    private async Task<AppLoginResponse> OpenAsync(UserAuth user, CancellationToken ct)
+    {
+        if (!await _identity.PasswordChangeDueAsync(user.Id, ct)) return await IssueAsync(user, ct);
+        _logger.LogInformation("Sign-in of user {UserId} opens the password change only: an administrator chose the password", user.Id);
+        return new AppLoginResponse(false, null, PasswordChange.Tokens(_jwt, user, AppCode),
+            new AppProfileDto(user.Id, user.Email, user.Name, AppCode, []), PasswordChangeRequired: true);
     }
 
     /// <param name="session">Given by a renewal: the sign-in's moment and the limit, so the new refresh token

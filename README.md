@@ -31,7 +31,7 @@ Asdamir gives you two things at once:
 
 <!-- published-versions:begin — GENERATED from src/Asdamir.Tools/published-versions.json by
      packaging/sync-published-versions.sh. Do NOT hand-edit: edit the manifest and re-run. -->
-> Status: stable. Open-core packages on nuget.org — `Asdamir.Core` `2.18.0`, `Asdamir.Data` `2.12.1`, `Asdamir.Data.Oracle` `1.0.2`, `Asdamir.Payments` `1.3.3`, `Asdamir.Tools` `2.58.0`, `Asdamir.Web` `2.24.0`. Production-ready; semantic versioning —
+> Status: stable. Open-core packages on nuget.org — `Asdamir.Core` `2.18.0`, `Asdamir.Data` `2.12.1`, `Asdamir.Data.Oracle` `1.0.2`, `Asdamir.Payments` `1.3.3`, `Asdamir.Tools` `2.59.0`, `Asdamir.Web` `2.25.0`. Production-ready; semantic versioning —
 > breaking changes bump the major. The production-readiness features below are in place.
 <!-- published-versions:end -->
 
@@ -236,7 +236,7 @@ Suppress a single finding with `// audit-lint:ignore AUDxxx` (+ a reason); whole
 
 ## Tech stack
 
-.NET 10 · Blazor + Microsoft FluentUI · Dapper · Hangfire · Serilog · OpenTelemetry · Polly · FluentValidation · MailKit · Twilio · ClosedXML · QuestPDF · System.CommandLine · xUnit + bUnit + FluentAssertions.
+.NET 10 · Blazor + Microsoft FluentUI · Dapper · Hangfire · Serilog · OpenTelemetry · Polly · FluentValidation · MailKit · Twilio · ClosedXML · SkiaSharp · System.CommandLine · xUnit + bUnit + FluentAssertions.
 
 ---
 

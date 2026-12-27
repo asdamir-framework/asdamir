@@ -35,6 +35,8 @@ to the new key. The CLI does the re-encryption pass in one transaction.
 
 - `dbo.Apps.EncryptedClientSecret` (every registered app's client secret)
 - `dbo.AppConfigurations` rows where `IsEncrypted = 1`
+- the authenticator keys of the second sign-in step (`dbo.UserSecondSteps.SecretEnc`)
+- a secret setting's push still waiting to be retried (`dbo.FailedSyncOps`)
 
 It is a **dry-run by default** (decrypt + re-encrypt + verify in memory, no writes); `--apply` commits.
 It is **idempotent** — rows already on the new key are detected and skipped, so an interrupted run is
@@ -66,6 +68,25 @@ asdamir secrets rotate-key --server <sql> --database AsdamirVault --user <login>
 Auth flags work like `db apply`: `--connection "<connstr>"` (wins over the parts) or
 `--server/--database/--user/--password`; omit `--user` on Windows for integrated auth.
 
+### A free-mode app's own key
+
+A free-mode app keeps its secret settings and its people's authenticator keys in **its own** database, under its own
+Gateway's `Security:EncryptionKey`. Since Tools 2.59.0 the same command carries them (SQL Server, and Oracle with
+`--vault-provider oracle`):
+
+```bash
+# 0) Back up the app's database. Stop the app's Gateway: between --apply and the new key it can read none of these values.
+export ASDAMIR_VAULT_CONNECTION="<the app's ConnectionStrings:Default>"
+export ASDAMIR_OLD_ENCRYPTION_KEY='<current Security:EncryptionKey of the Gateway>'
+export ASDAMIR_NEW_ENCRYPTION_KEY='<new 32+ char key>'
+asdamir secrets rotate-key            # dry-run: what would be carried; a value neither key opens is named
+asdamir secrets rotate-key --apply    # one transaction
+# 1) Set the NEW key on the Gateway (Security__EncryptionKey, or user-secrets in development) and start it.
+```
+
+Recovery codes are digests under the key and cannot be carried: everyone who uses an authenticator makes new ones on
+*My security*. Codes on their way to somebody stop working too; a new one is asked for.
+
 ### Before you rotate: encrypt what is still plaintext
 
 `rotate-key` re-encrypts ciphertext. A secret setting that is stored as **plaintext** — saved before the
@@ -94,8 +115,6 @@ key is still read). The CLI writes under the SHA-256 key by default — `--kdf s
 
 - **Companies connection strings in `appsettings.json`** (multi-company catalog, `v2:`-prefixed): produce
   new ciphertext under the new key with `asdamir secrets encrypt` and paste it in.
-- **Managed apps' own encrypted config** in their own databases: run `rotate-key` against each app's DB
-  too if it stores `IsEncrypted=1` values (the column/table names are the same).
 - **Sign-in codes that are waiting to be entered**: a two-factor code is stored as a digest keyed by
   `Security:EncryptionKey`, so the codes open at the moment the key changes stop verifying. Nothing needs
   re-encrypting — an affected user requests a new code.
@@ -103,9 +122,9 @@ key is still read). The CLI writes under the SHA-256 key by default — `--kdf s
   (`UserSecondSteps`) **are** carried by `rotate-key`, so everyone still signs in with their app; tell them to make
   new recovery codes on *My security*. An older CLI does not know the table: rotating with it locks out everyone who
   uses an authenticator until an administrator resets their second step.
-- **A free-mode app** has no rotation command for its own database: after its `Security:EncryptionKey` changes, every
-  authenticator set up before stops working. Reset the affected users' second step on the Users page (keep one
-  administrator without one, or sign that administrator in and remove it first).
+- **A free-mode app whose key was changed WITHOUT `rotate-key`**: no authenticator set up before can be read, and no
+  recovery code matches. Put the old key back, run the rotation, then change the key. If the old key is lost, an
+  administrator resets each person's second step on the Users page.
 
 ---
 

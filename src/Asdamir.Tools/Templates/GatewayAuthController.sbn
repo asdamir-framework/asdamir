@@ -7,9 +7,10 @@ using {{ GatewayNamespace }}.Audit;
 
 namespace {{ GatewayNamespace }}.Controllers;
 
-public sealed record LoginRequest([Required, EmailAddress] string Email, [Required] string Password);
+// PasswordChange: the caller can send the person on to set a password of their own (this app's sign-in page can).
+public sealed record LoginRequest([Required, EmailAddress] string Email, [Required] string Password, bool PasswordChange = false);
 // Method: totp | sms | email | recovery | enrolment. Left out = the method the sign-in started with.
-public sealed record TwoFactorVerifyRequest([Required] string TwoFactorToken, [Required] string Code, string? Method = null);
+public sealed record TwoFactorVerifyRequest([Required] string TwoFactorToken, [Required] string Code, string? Method = null, bool PasswordChange = false);
 public sealed record SecondStepRequest([Required] string TwoFactorToken, string? Method = null, string? Code = null);
 public sealed record ForgotPasswordRequest([Required, EmailAddress] string Email);
 public sealed record ResetPasswordRequest([Required, StringLength(200)] string Token, [Required, StringLength(200)] string NewPassword);
@@ -59,13 +60,13 @@ public sealed class AuthController : ControllerBase
     [AuditAction("auth.login", "User")]
     public Task<IActionResult> Login([FromBody] LoginRequest req, CancellationToken ct)
         => ProxyAsync(req.Email, "api/admin/auth/app-login",
-            new { email = req.Email, password = req.Password, appCode = AppCode }, ct);
+            new { email = req.Email, password = req.Password, appCode = AppCode, passwordChange = req.PasswordChange }, ct); // asdamir:doctor require "password = req.Password, appCode = AppCode, passwordChange = req.PasswordChange"
 
     [HttpPost("twofactor/verify")]
     [AuditAction("auth.twofactor", "User")]
     public Task<IActionResult> VerifyTwoFactor([FromBody] TwoFactorVerifyRequest req, CancellationToken ct)
         => ProxyAsync(null, "api/admin/auth/app-twofactor/verify",
-            new { twoFactorToken = req.TwoFactorToken, code = req.Code, method = req.Method, appCode = AppCode }, ct); // asdamir:doctor require "method = req.Method, appCode = AppCode"
+            new { twoFactorToken = req.TwoFactorToken, code = req.Code, method = req.Method, appCode = AppCode, passwordChange = req.PasswordChange }, ct); // asdamir:doctor require "method = req.Method, appCode = AppCode, passwordChange = req.PasswordChange"
 
     // The second step is the PERSON's (set up once, used in every app); this app's settings in AppManagement
     // (TwoFactor:Required, TwoFactor:Methods) decide whether it is asked for here and which methods count.

@@ -103,6 +103,10 @@ own.** A token carries one app's codes only. When access ends (membership passiv
 identity passive) the sessions end in the same request — through `MembershipEnd`, never by hand. Before an app's
 administrator changes the ACCOUNT (password, name, lock), ask `IIdentityStore.BelongsToAppAloneAsync(userId, appId)`.
 In a **free-mode** app the same check is an active role (`HasActiveRoleAsync`).
+A password an administrator chose there opens only the change of it (Tools 2.59.0): the token carries the one marker
+`password_change_required` and `PasswordChange.UseRequiredPasswordChange(app)` refuses the rest. **A new sign-in path with a
+password returns through `OpenAsync`**, which asks `PasswordChangeDueAsync`. A new write that can take administration
+away passes `takes: true` to `AskedAsync` (counted under the lock, before and after).
 
 **Rate limits** — every anonymous auth endpoint carries `[RateLimitPolicy]` (per IP, own bucket,
 `RateLimiting:<Bucket>:PermitLimit`/`WindowSeconds`): Login 5/60, TwoFactorSend 3/60, TwoFactorEnrol 20/60, Refresh 10/60,
@@ -144,6 +148,10 @@ In a **free-mode** app the same check is an active role (`HasActiveRoleAsync`).
   `AuditRefusalMiddleware` (in the generated Gateway) records the ones refused first (401/403). It must stay
   registered BEFORE `UseGlobalExceptionHandling()`. When an action or filter refuses, return `Forbid()`/a 403
   result — never a 200 with an error body, which the trail would record as a success.
+- **Reading and writing are two permissions.** A generated feature's controller asks for
+  `perm:<plural>.view` as a whole and its create / change / delete actions for `perm:<plural>.manage` as well
+  (both needed; Tools 2.59.0+). The page hides the buttons by the same claim, which it reads at sign-in; the
+  API is what refuses. The app's Admin role holds both, always.
 - **A free-mode app reads its trail on its own page** (`/audit-trail` → `GET gateway/audittrail`, policy
   `AuditView` = permission `audit.view`; Tools 2.9.0+). `gateway/admin/audittrail` takes a service token only.
 - **Don't take the security headers out of a generated app.** The Gateway calls `app.UseApiSecurityHeaders()`

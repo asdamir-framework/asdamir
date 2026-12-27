@@ -270,6 +270,7 @@ public static class AppSettingRules
         ["Password:RequireLowercase"] = new(Switch),
         ["Password:RequireDigit"] = new(Switch),
         ["Password:RequireSymbol"] = new(Switch),
+        ["ErrorLog:RetentionDays"] = new(Whole, 1, 3650),
         ["Authentication:Mode"] = new(Choice, Options: ["Forms", "Sso", "Both"], FullRightsOnly: true),
         ["Authentication:Sso:DisplayName"] = new(Text, MayBeEmpty: true, FullRightsOnly: true),
         ["Authentication:Sso:Authority"] = new(Address, MayBeEmpty: true, FullRightsOnly: true),

@@ -9,9 +9,6 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU LGPL for more details.
 
 using ClosedXML.Excel;
-using QuestPDF.Fluent;
-using QuestPDF.Helpers;
-using QuestPDF.Infrastructure;
 using System.ComponentModel;
 using System.Reflection;
 using System.Text;
@@ -20,17 +17,10 @@ namespace Asdamir.Web.UI.Services;
 
 /// <summary>
 /// Enterprise export service implementation
-/// Uses: ClosedXML for Excel, QuestPDF for PDF
+/// Uses: ClosedXML for Excel, SkiaSharp for PDF
 /// </summary>
 public sealed class ExportService : IExportService
 {
-    /// <summary>Creates the service and registers the QuestPDF Community license used for PDF export.</summary>
-    public ExportService()
-    {
-        // QuestPDF license configuration (Community license - free for non-commercial)
-        QuestPDF.Settings.License = LicenseType.Community;
-    }
-
     /// <summary>
     /// Export to Excel using ClosedXML with advanced formatting
     /// Features: Header styling, auto-filter, freeze panes, alternating rows, borders
@@ -234,57 +224,16 @@ public sealed class ExportService : IExportService
         });
     }
 
-    /// <summary>Column-aware PDF export (QuestPDF, landscape table with a header band).</summary>
-    public async Task<byte[]> ExportToPdfAsync(IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<object?>> rows, string title = "Report")
+    /// <summary>Column-aware PDF export: a landscape table with a header band on every page.</summary>
+    public Task<byte[]> ExportToPdfAsync(IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<object?>> rows, string title = "Report")
+        => Task.Run(() => PdfTableWriter.Write(headers, [.. rows.Select(row => (IReadOnlyList<string>)[.. row.Select(PdfText)])], title));
+
+    private static string PdfText(object? value) => value switch
     {
-        return await Task.Run(() =>
-        {
-            var rowList = rows.ToList();
-            var document = Document.Create(container =>
-            {
-                container.Page(page =>
-                {
-                    page.Size(PageSizes.A4.Landscape());
-                    page.Margin(1.5f, Unit.Centimetre);
-                    page.PageColor(Colors.White);
-                    page.DefaultTextStyle(x => x.FontSize(8));
-
-                    page.Header().Text(title).SemiBold().FontSize(16).FontColor(Colors.Blue.Medium);
-
-                    page.Content().PaddingVertical(0.5f, Unit.Centimetre).Table(table =>
-                    {
-                        table.ColumnsDefinition(columns =>
-                        {
-                            foreach (var _ in headers) columns.RelativeColumn();
-                        });
-
-                        table.Header(header =>
-                        {
-                            foreach (var h in headers)
-                                header.Cell().Background(Colors.Blue.Medium).Padding(4)
-                                      .Text(h).FontColor(Colors.White).SemiBold();
-                        });
-
-                        foreach (var row in rowList)
-                        {
-                            for (int c = 0; c < headers.Count; c++)
-                            {
-                                var v = c < row.Count ? row[c] : null;
-                                var text = v switch { null => "", DateTime dt => dt.ToString("yyyy-MM-dd HH:mm"), _ => v.ToString() ?? "" };
-                                table.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).Text(text);
-                            }
-                        }
-                    });
-
-                    page.Footer().AlignCenter().Text(x =>
-                    {
-                        x.Span("Sayfa "); x.CurrentPageNumber(); x.Span(" / "); x.TotalPages();
-                    });
-                });
-            });
-            return document.GeneratePdf();
-        });
-    }
+        null => "",
+        DateTime dt => dt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+        _ => value.ToString() ?? "",
+    };
 
     /// <summary>
     /// Check if type is numeric
@@ -302,89 +251,15 @@ public sealed class ExportService : IExportService
     }
 
     /// <summary>
-    /// Export to PDF using QuestPDF
+    /// Export to PDF: one column per property of <typeparamref name="T"/>, on portrait pages
     /// </summary>
-    public async Task<byte[]> ExportToPdfAsync<T>(IEnumerable<T> data, string title = "Report", string? fileName = null) where T : class
-    {
-        return await Task.Run(() =>
+    public Task<byte[]> ExportToPdfAsync<T>(IEnumerable<T> data, string title = "Report", string? fileName = null) where T : class
+        => Task.Run(() =>
         {
             var properties = typeof(T).GetProperties();
-            var dataList = data.ToList();
-
-            var document = Document.Create(container =>
-            {
-                container.Page(page =>
-                {
-                    page.Size(PageSizes.A4);
-                    page.Margin(2, Unit.Centimetre);
-                    page.PageColor(Colors.White);
-                    page.DefaultTextStyle(x => x.FontSize(10));
-
-                    // Header
-                    page.Header()
-                        .Text(title)
-                        .SemiBold().FontSize(20).FontColor(Colors.Blue.Medium);
-
-                    // Content
-                    page.Content()
-                        .PaddingVertical(1, Unit.Centimetre)
-                        .Table(table =>
-                        {
-                            // Columns
-                            table.ColumnsDefinition(columns =>
-                            {
-                                foreach (var prop in properties)
-                                {
-                                    columns.RelativeColumn();
-                                }
-                            });
-
-                            // Header
-                            table.Header(header =>
-                            {
-                                foreach (var prop in properties)
-                                {
-                                    header.Cell().Element(CellStyle).Text(GetDisplayName(prop)).SemiBold();
-                                }
-
-                                QuestPDF.Infrastructure.IContainer CellStyle(QuestPDF.Infrastructure.IContainer container)
-                                {
-                                    return container.BorderBottom(1).BorderColor(Colors.Grey.Lighten2).PaddingVertical(5);
-                                }
-                            });
-
-                            // Rows
-                            foreach (var item in dataList)
-                            {
-                                foreach (var prop in properties)
-                                {
-                                    var value = prop.GetValue(item);
-                                    table.Cell().Element(CellStyle).Text(value?.ToString() ?? "");
-                                }
-
-                                QuestPDF.Infrastructure.IContainer CellStyle(QuestPDF.Infrastructure.IContainer container)
-                                {
-                                    return container.BorderBottom(1).BorderColor(Colors.Grey.Lighten3).PaddingVertical(5);
-                                }
-                            }
-                        });
-
-                    // Footer
-                    page.Footer()
-                        .AlignCenter()
-                        .Text(x =>
-                        {
-                            x.Span("Page ");
-                            x.CurrentPageNumber();
-                            x.Span(" of ");
-                            x.TotalPages();
-                        });
-                });
-            });
-
-            return document.GeneratePdf();
+            return PdfTableWriter.Write([.. properties.Select(GetDisplayName)],
+                [.. data.Select(item => (IReadOnlyList<string>)[.. properties.Select(p => p.GetValue(item)?.ToString() ?? "")])], title, landscape: false);
         });
-    }
 
     /// <summary>
     /// Export to CSV (simple, no dependencies). Text cells that a spreadsheet would evaluate as a formula

@@ -6,6 +6,7 @@
 @inject Asdamir.Web.Localization.ApiStringLocalizer L
 @inject {{ ServerNamespace }}.Auth.AppUserSessionStore Sessions
 @using System.ComponentModel.DataAnnotations
+@using Asdamir.Web.Http
 @using System.IdentityModel.Tokens.Jwt
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Authentication
@@ -234,7 +235,7 @@
         _error = null;
         var gateway = HttpFactory.CreateClient("gatewayNoAuth");
         var resp = await gateway.PostAsJsonAsync("gateway/auth/login",
-            new { email = Credentials!.Email, password = Credentials!.Password });
+            new { email = Credentials!.Email, password = Credentials!.Password, passwordChange = true }); // asdamir:doctor require "passwordChange = true"
 
         if (resp.StatusCode == System.Net.HttpStatusCode.Conflict) { _error = L["App.Login.Sso.FormsOff"]; return; }
         // Too many attempts from this address (the Gateway's or the control plane's limiter): say THAT. Telling
@@ -244,6 +245,7 @@
 
         var body = await resp.Content.ReadFromJsonAsync<LoginResponse>();
         if (body is null) { _error = L["App.Login.Failed"]; return; }
+        if (SetOwnPassword(body)) return; // asdamir:doctor require "if (SetOwnPassword(body)) return;"
 
         if (body.RequiresTwoFactor)
         {
@@ -274,11 +276,10 @@
         _error = null;
         _awaitingTwoFactor = true;
         TwoFactor!.Method = Known(TwoFactor.Method) ?? "sms";
-        var gateway = HttpFactory.CreateClient("gatewayNoAuth");
-        var resp = await gateway.PostAsJsonAsync("gateway/auth/twofactor/verify",
-            new { twoFactorToken = TwoFactor.Token, code = TwoFactor.Code.Trim(), method = TwoFactor.Method }); // asdamir:doctor require "method = TwoFactor.Method"
+        var resp = await SpeakingGateway().PostAsJsonAsync("gateway/auth/twofactor/verify",
+            new { twoFactorToken = TwoFactor.Token, code = TwoFactor.Code.Trim(), method = TwoFactor.Method, passwordChange = true }); // asdamir:doctor require "method = TwoFactor.Method, passwordChange = true"
 
-        if (!resp.IsSuccessStatusCode) { _error = Refusal(resp); TwoFactor.Code = ""; return; }
+        if (!resp.IsSuccessStatusCode) { _error = await RefusalAsync(resp); TwoFactor.Code = ""; return; }
         var body = await resp.Content.ReadFromJsonAsync<LoginResponse>();
         // This app wants an authenticator app and the person had another second step: that one is proved now, so
         // the set-up may start under the same sign-in. Nobody is signed in by it.
@@ -288,6 +289,7 @@
             await StartSetupAsync(TwoFactor.Token);
             return;
         }
+        if (body is not null && SetOwnPassword(body)) return;
         if (body?.Tokens is null) { _error = L["App.Login.Failed"]; return; }
         await EstablishSessionAsync(body);
     }
@@ -321,13 +323,13 @@
         _error = null;
         _awaitingTwoFactor = true;
         var token = Enrol!.Token;
-        var resp = await HttpFactory.CreateClient("gatewayNoAuth").PostAsJsonAsync("gateway/auth/twofactor/enrol/confirm",
+        var resp = await SpeakingGateway().PostAsJsonAsync("gateway/auth/twofactor/enrol/confirm",
             new { twoFactorToken = token, code = Enrol.Code.Trim() });
         var done = resp.IsSuccessStatusCode ? await resp.Content.ReadFromJsonAsync<EnrolConfirmed>() : null;
         if (done is null)
         {
             // The same key again, so the entry already made in the authenticator app keeps working.
-            _error = Refusal(resp);
+            _error = await RefusalAsync(resp);
             Enrol.Code = "";
             if (PendingSetups.TryGetValue(token, out var kept)) _setup = kept.Setup;
             else await StartSetupAsync(token);
@@ -343,8 +345,9 @@
     {
         _error = null;
         var resp = await HttpFactory.CreateClient("gatewayNoAuth").PostAsJsonAsync("gateway/auth/twofactor/verify",
-            new { twoFactorToken = Finish!.Token, code = Finish.Completion, method = "enrolment" });
+            new { twoFactorToken = Finish!.Token, code = Finish.Completion, method = "enrolment", passwordChange = true });
         var body = resp.IsSuccessStatusCode ? await resp.Content.ReadFromJsonAsync<LoginResponse>() : null;
+        if (body is not null && SetOwnPassword(body)) return;
         if (body?.Tokens is null)
         {
             // The set-up itself is done; too many requests in a minute says so and the button can be pressed again.
@@ -355,9 +358,39 @@
         await EstablishSessionAsync(body);
     }
 
-    // Too many attempts is not a wrong code: say which it is.
-    private string Refusal(HttpResponseMessage resp)
-        => resp.StatusCode == System.Net.HttpStatusCode.TooManyRequests ? L["App.Login.TooMany"] : L["SecondStep.ErrCode"];
+{{ if IsFreeMode }}    // Neither too many attempts nor an authenticator key the server cannot read (it answers with its own sentence and
+    // an errorKey) is a wrong code: say which it is.
+    private async Task<string> RefusalAsync(HttpResponseMessage resp)
+        => resp.StatusCode == System.Net.HttpStatusCode.TooManyRequests ? L["App.Login.TooMany"]
+            : (await resp.Content.ReadAsStringAsync()).Contains("\"errorKey\":\"auth.", StringComparison.Ordinal) // asdamir:doctor require "errorKey"
+                ? await resp.ToUserMessageAsync(L)
+            : L["SecondStep.ErrCode"];
+{{ else }}    // Neither too many attempts nor an authenticator key the server cannot read (409, with its own sentence) is a
+    // wrong code: say which it is.
+    private async Task<string> RefusalAsync(HttpResponseMessage resp) => resp.StatusCode switch
+    {
+        System.Net.HttpStatusCode.TooManyRequests => L["App.Login.TooMany"],
+        System.Net.HttpStatusCode.Conflict => await resp.ToUserMessageAsync(L), // asdamir:doctor require "HttpStatusCode.Conflict => await resp.ToUserMessageAsync(L)"
+        _ => L["SecondStep.ErrCode"],
+    };
+{{ end }}
+    // The Gateway words its refusals in the language this page is shown in.
+    private HttpClient SpeakingGateway()
+    {
+        var gateway = HttpFactory.CreateClient("gatewayNoAuth");
+        gateway.DefaultRequestHeaders.AcceptLanguage.Add(new System.Net.Http.Headers.StringWithQualityHeaderValue(
+            System.Globalization.CultureInfo.CurrentUICulture.Name));
+        return gateway;
+    }
+
+    // The sign-in was right and somebody else typed this password: nothing opens before the person has set their own.
+    // The answer carries the single-use token of this app's reset page.
+    private bool SetOwnPassword(LoginResponse body)
+    {
+        if (string.IsNullOrWhiteSpace(body.PasswordChangeToken)) return false;
+        Nav.NavigateTo($"/reset-password?first=1&token={Uri.EscapeDataString(body.PasswordChangeToken)}", forceLoad: true);
+        return true;
+    }
 
     /// <summary>Signs the session in (<see cref="{{ ServerNamespace }}.Auth.AuthEndpoints.EstablishAsync"/>, shared with single sign-on).</summary>
     private async Task EstablishSessionAsync(LoginResponse body)
@@ -392,7 +425,7 @@
 
     public sealed record TokenPair(string AccessToken, string RefreshToken, DateTime ExpiresAtUtc, DateTime RefreshExpiresAtUtc);
     public sealed record SecondStepInfo(IReadOnlyList<string>? Methods, string? Method, bool EnrolmentRequired, bool SetupDue, bool ProofForEnrolment = false);
-    public sealed record LoginResponse(bool RequiresTwoFactor, string? TwoFactorToken, TokenPair? Tokens, SecondStepInfo? SecondStep = null);
+    public sealed record LoginResponse(bool RequiresTwoFactor, string? TwoFactorToken, TokenPair? Tokens, SecondStepInfo? SecondStep = null, string? PasswordChangeToken = null);
     public sealed record TotpSetup(string Secret, string OtpAuthUri, string QrSvg);
     public sealed record EnrolConfirmed(IReadOnlyList<string> RecoveryCodes, string Completion);
     public sealed record SignInMethods(bool Forms, bool Sso, string? DisplayName);

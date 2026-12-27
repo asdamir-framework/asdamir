@@ -77,79 +77,82 @@ internal static class OracleVault
     private static int Number(OracleParameter parameter)
         => Convert.ToInt32(parameter.Value.ToString(), System.Globalization.CultureInfo.InvariantCulture);
 
+    // The feature's permissions of ONE app; a subquery (not a variable), because a feature has one or two.
+    private const string FeaturePermissions = "SELECT Id FROM Permissions WHERE Name IN (:v, :m) AND AppId = v_app";
+
     /// <summary>What a feature has in the vault — every count scoped to the app.</summary>
-    public static async Task<(bool appRegistered, bool permExists, int menuCount, int grantCount)> ProbeFeatureAsync(
-        string connection, string appCode, string permissionName)
+    /// <param name="connection">The vault's connection string.</param>
+    /// <param name="appCode">The app's code.</param>
+    /// <param name="viewPerm">The permission that opens the page.</param>
+    /// <param name="managePerm">The permission that opens its writes.</param>
+    public static async Task<(bool appRegistered, int permCount, int menuCount, int grantCount)> ProbeFeatureAsync(
+        string connection, string appCode, string viewPerm, string managePerm)
     {
         await using var conn = await OpenAsync(connection);
         await using var cmd = Command(conn,
-            """
+            $"""
             DECLARE
               v_app RAW(16);
-              v_perm NUMBER(10);
             BEGIN
-              :registered := 0; :permission := 0; :menus := 0; :grants := 0;
+              :registered := 0; :permissions := 0; :menus := 0; :grants := 0;
               BEGIN
                 SELECT AppId INTO v_app FROM Apps WHERE Code = :code;
               EXCEPTION WHEN NO_DATA_FOUND THEN RETURN;
               END;
               :registered := 1;
-              BEGIN
-                SELECT Id INTO v_perm FROM Permissions WHERE Name = :name AND AppId = v_app;
-              EXCEPTION WHEN NO_DATA_FOUND THEN RETURN;
-              END;
-              :permission := 1;
-              SELECT COUNT(*) INTO :menus FROM Menus WHERE PermissionId = v_perm AND AppId = v_app;
-              SELECT COUNT(*) INTO :grants FROM RolePermissions WHERE PermissionId = v_perm;
+              SELECT COUNT(*) INTO :permissions FROM Permissions WHERE Name IN (:v, :m) AND AppId = v_app;
+              SELECT COUNT(*) INTO :menus FROM Menus WHERE PermissionId IN ({FeaturePermissions}) AND AppId = v_app;
+              SELECT COUNT(*) INTO :grants FROM RolePermissions WHERE PermissionId IN ({FeaturePermissions});
             END;
             """);
         cmd.Parameters.Add("code", OracleDbType.NVarchar2).Value = appCode;
-        cmd.Parameters.Add("name", OracleDbType.NVarchar2).Value = permissionName;
+        cmd.Parameters.Add("v", OracleDbType.NVarchar2).Value = viewPerm;
+        cmd.Parameters.Add("m", OracleDbType.NVarchar2).Value = managePerm;
         var registered = cmd.Parameters.Add("registered", OracleDbType.Int32, System.Data.ParameterDirection.Output);
-        var permission = cmd.Parameters.Add("permission", OracleDbType.Int32, System.Data.ParameterDirection.Output);
+        var permissions = cmd.Parameters.Add("permissions", OracleDbType.Int32, System.Data.ParameterDirection.Output);
         var menus = cmd.Parameters.Add("menus", OracleDbType.Int32, System.Data.ParameterDirection.Output);
         var grants = cmd.Parameters.Add("grants", OracleDbType.Int32, System.Data.ParameterDirection.Output);
         await cmd.ExecuteNonQueryAsync();
-        return (Number(registered) == 1, Number(permission) == 1, Number(menus), Number(grants));
+        return (Number(registered) == 1, Number(permissions), Number(menus), Number(grants));
     }
 
     /// <summary>
-    /// Removes a feature's menu, permission and grants from the vault — the app's own only, children first, in
+    /// Removes a feature's menu, permissions and grants from the vault — the app's own only, children first, in
     /// one transaction. Answers the number of rows removed, or -1 when the app is not registered.
     /// </summary>
-    public static async Task<int> RemoveFeatureAsync(string connection, string appCode, string permissionName)
+    /// <param name="connection">The vault's connection string.</param>
+    /// <param name="appCode">The app's code.</param>
+    /// <param name="viewPerm">The permission that opens the page.</param>
+    /// <param name="managePerm">The permission that opens its writes.</param>
+    public static async Task<int> RemoveFeatureAsync(string connection, string appCode, string viewPerm, string managePerm)
     {
         await using var conn = await OpenAsync(connection);
         await using var tx = conn.BeginTransaction();
         await using var cmd = Command(conn,
-            """
+            $"""
             DECLARE
               v_app RAW(16);
-              v_perm NUMBER(10);
               v_count NUMBER := 0;
             BEGIN
               BEGIN
                 SELECT AppId INTO v_app FROM Apps WHERE Code = :code;
               EXCEPTION WHEN NO_DATA_FOUND THEN :removed := -1; RETURN;
               END;
-              BEGIN
-                SELECT Id INTO v_perm FROM Permissions WHERE Name = :name AND AppId = v_app;
-              EXCEPTION WHEN NO_DATA_FOUND THEN :removed := 0; RETURN;
-              END;
-              DELETE FROM UserMenuPermissions WHERE MenuId IN (SELECT Id FROM Menus WHERE PermissionId = v_perm AND AppId = v_app);
+              DELETE FROM UserMenuPermissions WHERE MenuId IN (SELECT Id FROM Menus WHERE PermissionId IN ({FeaturePermissions}) AND AppId = v_app);
               v_count := v_count + SQL%ROWCOUNT;
-              DELETE FROM RolePermissions WHERE PermissionId = v_perm;
+              DELETE FROM RolePermissions WHERE PermissionId IN ({FeaturePermissions});
               v_count := v_count + SQL%ROWCOUNT;
-              DELETE FROM Menus WHERE PermissionId = v_perm AND AppId = v_app;
+              DELETE FROM Menus WHERE PermissionId IN ({FeaturePermissions}) AND AppId = v_app;
               v_count := v_count + SQL%ROWCOUNT;
-              DELETE FROM Permissions WHERE Id = v_perm AND AppId = v_app;
+              DELETE FROM Permissions WHERE Name IN (:v, :m) AND AppId = v_app;
               v_count := v_count + SQL%ROWCOUNT;
               :removed := v_count;
             END;
             """);
         cmd.Transaction = tx;
         cmd.Parameters.Add("code", OracleDbType.NVarchar2).Value = appCode;
-        cmd.Parameters.Add("name", OracleDbType.NVarchar2).Value = permissionName;
+        cmd.Parameters.Add("v", OracleDbType.NVarchar2).Value = viewPerm;
+        cmd.Parameters.Add("m", OracleDbType.NVarchar2).Value = managePerm;
         var removed = cmd.Parameters.Add("removed", OracleDbType.Int32, System.Data.ParameterDirection.Output);
         await cmd.ExecuteNonQueryAsync();
         await tx.CommitAsync();

@@ -104,6 +104,13 @@ public static class PageCommand
         }
         output = new DirectoryInfo(serverDir);   // the page + dialog are written here; the seeds resolve the app root from it
 
+        if (IsFreeModeApp(FeatureCommand.FindAppRoot(output)) && ReservedEntityNames.TryGetPermissionReason(name, out var takenReason))
+        {
+            Console.Error.WriteLine($"'{name}' cannot be a page of this app: {takenReason}");
+            Console.Error.WriteLine("Pick a name specific to your domain (e.g. PlantSetting). Nothing was written.");
+            return ExitCodes.Usage;
+        }
+
         IReadOnlyList<FieldSpec> fields;
         try
         {
@@ -166,10 +173,12 @@ public static class PageCommand
         // Program.cs does not register the permission policies (generated before Tools 2.55.0) cannot answer
         // such a policy name, so there the page keeps the old "any signed-in user" policy — and says so.
         var permissionCode = pluralLower + ".view";
+        var manageCode = PermissionPolicies.ManageCodeFor(permissionCode);
+        var policiesRegistered = PermissionPolicies.Registered(output.FullName);
         var resolvedPolicy = policy;
         if (string.IsNullOrWhiteSpace(resolvedPolicy))
         {
-            if (PermissionPolicies.Registered(output.FullName)) resolvedPolicy = "perm:" + permissionCode;
+            if (policiesRegistered) resolvedPolicy = "perm:" + permissionCode;
             else
             {
                 resolvedPolicy = "AdminAccess";
@@ -187,6 +196,10 @@ public static class PageCommand
             Route = resolvedRoute,
             MenuKey = MenuKeyFromUrl(resolvedRoute),
             Policy = resolvedPolicy,
+            // The page's buttons (new, edit, delete) are shown to who holds this; its API refuses everybody else.
+            // Not in an app without the permission policies: there every signed-in user may write.
+            ManagePermission = manageCode,
+            HasManagePermission = policiesRegistered,
             Icon = string.IsNullOrWhiteSpace(icon) ? "list" : icon,
             Fields = fieldViews,
             ApiPath = $"api/{pluralLower}",
@@ -274,6 +287,8 @@ public static class PageCommand
         Console.WriteLine();
         OutputFormatter.PrintGroupedFiles(rows);
         Console.WriteLine();
+        if (policiesRegistered)
+            Console.WriteLine($"  permissions: {permissionCode} (open and read) · {manageCode} (create, change, delete) — the seed gives the Admin role both");
         if (isFree)
         {
             // Free-mode menu/localization seeds are journaled migrations in the app's OWN db/migrations —

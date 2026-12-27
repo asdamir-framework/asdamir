@@ -60,7 +60,7 @@ public static class UIExtensions
         // ⭐ Global search service - Enterprise-wide search across all modules
         services.AddScoped<Services.IGlobalSearchService, Services.GlobalSearchService>();
         
-        // Export service - Multi-format export (Excel with ClosedXML, PDF with QuestPDF, CSV)
+        // Export service - Multi-format export (Excel with ClosedXML, PDF with SkiaSharp, CSV)
         services.AddScoped<Services.IExportService, Services.ExportService>();
         
         // Theme service - Dark/light mode management

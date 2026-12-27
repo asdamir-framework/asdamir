@@ -3,8 +3,8 @@
 --
 -- Run this ONCE against the AsdamirVault schema (AppManagement's control-plane database), NOT this app's own
 -- database, after the app is registered:  asdamir db apply --provider oracle --migrations db/admin-onboarding   (vault connection: $ASDAMIR_VAULT_CONNECTION)
--- It registers the page's nav menu row + a role-based view permission, scoped by this app's AppId, and grants
--- that permission to the app's Admin role. Running it again changes nothing. Assign the page to other
+-- It registers the page's nav menu row + its two permissions (view, manage), scoped by this app's AppId, and grants
+-- both to the app's Admin role. Running it again changes nothing. Assign the page to other
 -- roles/users from the AppManagement UI.
 SET DEFINE OFF
 
@@ -13,6 +13,7 @@ DECLARE
   v_code   NVARCHAR2(100) := N'{{ AppCode }}';
   v_appId  RAW(16);
   v_permId NUMBER(10);
+  v_manageId NUMBER(10);
   v_roleId NUMBER(10);
   v_n      NUMBER;
 
@@ -24,12 +25,16 @@ BEGIN
     RAISE_APPLICATION_ERROR(-20001, 'App "' || v_code || '" is not registered in Apps - register it (run register_*.sql) before seeding the page menu.');
   END;
 
-  -- 1) View permission (the role-based visibility gate).
+  -- 1) The page's two permissions: .view opens the page and its reads, .manage opens create, change and delete
+  --    (together with .view; on its own it opens nothing). A role gets them separately.
   MERGE INTO Permissions t USING (SELECT N'{{ EntityPluralLower }}.view' AS Name FROM dual) s ON (t.Name = s.Name AND t.AppId = v_appId)
   WHEN NOT MATCHED THEN INSERT (Name, Description, AppId) VALUES (N'{{ EntityPluralLower }}.view', N'View the {{ EntityPlural }} page', v_appId);
   SELECT Id INTO v_permId FROM Permissions WHERE Name = N'{{ EntityPluralLower }}.view' AND AppId = v_appId;
+  MERGE INTO Permissions t USING (SELECT N'{{ EntityPluralLower }}.manage' AS Name FROM dual) s ON (t.Name = s.Name AND t.AppId = v_appId)
+  WHEN NOT MATCHED THEN INSERT (Name, Description, AppId) VALUES (N'{{ EntityPluralLower }}.manage', N'Create, change and delete on the {{ EntityPlural }} page', v_appId);
+  SELECT Id INTO v_manageId FROM Permissions WHERE Name = N'{{ EntityPluralLower }}.manage' AND AppId = v_appId;
 
-  -- 2) Admin role (created by `new app`; guarded here in case it is missing) + grant it this permission.
+  -- 2) Admin role (created by `new app`; guarded here in case it is missing) + grant it BOTH: Admin does all of this app's work.
   SELECT COUNT(*) INTO v_n FROM Roles WHERE Name = N'Admin' AND AppId = v_appId;
   IF v_n = 0 THEN
     INSERT INTO Roles (Name, Description, AppId) VALUES (N'Admin', N'Full administrative access', v_appId);
@@ -39,6 +44,10 @@ BEGIN
   IF v_n = 0 THEN
     INSERT INTO RolePermissions (RoleId, PermissionId) VALUES (v_roleId, v_permId);
   END IF;
+  SELECT COUNT(*) INTO v_n FROM RolePermissions WHERE RoleId = v_roleId AND PermissionId = v_manageId;
+  IF v_n = 0 THEN
+    INSERT INTO RolePermissions (RoleId, PermissionId) VALUES (v_roleId, v_manageId);
+  END IF;
 
   -- 3) Nav menu row (guarded by the view permission; placed after the app's existing menus).
   SELECT COUNT(*) INTO v_n FROM Menus WHERE Url = N'{{ Route }}' AND AppId = v_appId;
@@ -47,6 +56,6 @@ BEGIN
     SELECT N'{{ EntityPlural }}', N'{{ EntityPlural }} page', N'{{ Icon }}', N'{{ Route }}', NVL(MAX("Order"), 0) + 1, 1, 1, v_permId, v_appId, N'asdamir'
       FROM Menus WHERE AppId = v_appId;
   END IF;
-  DBMS_OUTPUT.PUT_LINE('Page menu + permission seeded for {{ EntityName }} ({{ Route }}) - Admin role: {{ EntityPluralLower }}.view.');
+  DBMS_OUTPUT.PUT_LINE('Page menu + permission seeded for {{ EntityName }} ({{ Route }}) - Admin role: {{ EntityPluralLower }}.view + {{ EntityPluralLower }}.manage.');
 END;
 /

@@ -29,7 +29,7 @@ In `_Imports.razor`:
 | `Chart` | Line / bar / area / pie / doughnut / scatter charts drawn with the bundled Chart.js — self-contained (see [Charts](#charts-asdamirchart)) |
 | `Notification` | Toast / inline notifications |
 | `ContentCard` | Consistent card/section layout |
-| `DataExporter` | Export grids to **Excel** (ClosedXML), **PDF** (QuestPDF) and **CSV** |
+| `DataExporter` | Export grids to **Excel** (ClosedXML), **PDF** (SkiaSharp) and **CSV** |
 | `IntPhone` | International phone input (libphonenumber-validated). Country names and messages resolve through `IComponentLocalizer` when the host registers one (`Country.*`, `IntPhone.Error.*`) and are English otherwise |
 | `BarcodeScanner` | Camera barcode scanning with the bundled Quagga reader — self-contained (see [Barcode scanner](#barcode-scanner-asdamirbarcodescanner)) |
 | `OCR` | Read the text in an image or a camera photo, in the browser, with the bundled Tesseract engine — English, Turkish, Russian (see [Text recognition](#text-recognition-asdamirocrscanner)) |
@@ -560,6 +560,14 @@ the signature pad, the retry monitor, the security dashboard and the scheduler m
 where they take parameters.
 
 ### Grid export, copy and print (`AsdamirGrid`)
+
+**The PDF** is an A4 landscape table: the title, the header band on every page, text that wraps, page numbers. It is drawn with
+[SkiaSharp](https://github.com/mono/SkiaSharp) (MIT; no licence to buy, whatever the size of the company) and the Inter font
+embedded in the package, so Turkish and Russian text needs no font on the server; Windows, macOS and Linux (Alpine too) work
+without an extra package. A letter Inter does not have (Chinese, an emoji) is drawn with a font of the server when it has one, and
+as an empty box otherwise. Arabic and Hebrew are not shaped: use Excel or CSV for them. The package leaves SkiaSharp's debugger
+symbols and rarely used processors (riscv64, loongarch64, Android's bionic) out of your output; `AsdamirKeepAllSkiaSharpAssets=true`
+in the project keeps them. Publishing with `-r linux-x64` (or your system) copies one native library instead of ten.
 
 Since Web 2.10.1 the files of the export menu (CSV, Excel, PDF) leave through `IFileDownloadService`
 (above) instead of as base64 text in one script call; a host that registered `IExportService` by hand,

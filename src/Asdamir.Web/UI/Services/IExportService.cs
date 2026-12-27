@@ -40,11 +40,11 @@ public interface IExportService
     /// <summary>Column-aware CSV export (UTF-8, quoted/escaped). Companion to the column-based Excel export.</summary>
     Task<byte[]> ExportToCsvAsync(IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<object?>> rows);
 
-    /// <summary>Column-aware PDF export (QuestPDF, landscape table). Companion to the column-based Excel export.</summary>
+    /// <summary>Column-aware PDF export (landscape table). Companion to the column-based Excel export.</summary>
     Task<byte[]> ExportToPdfAsync(IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<object?>> rows, string title = "Report");
 
     /// <summary>
-    /// Export data to PDF file using QuestPDF
+    /// Export data to PDF file
     /// </summary>
     /// <typeparam name="T">Data model type</typeparam>
     /// <param name="data">Collection of data to export</param>

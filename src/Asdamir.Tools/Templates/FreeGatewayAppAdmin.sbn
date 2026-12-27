@@ -6,7 +6,9 @@
 // here. Who may call: a signed-in user whose token carries `users.manage` / `roles.manage`. What is refused
 // whoever asks (Asdamir.Core's AppAdministrationRules — the same rules a commercial app gets from AppManagement):
 //   - making your own account passive, or removing your own administration;
-//   - leaving the app without an active administrator;
+//   - leaving the app without an active administrator. Asked twice: by the rules, over what was read for the answer,
+//     and by the count taken inside the write's transaction under the lock every such write takes
+//     (dbo.AppAdmin_Administrators) - so two changes at the same moment cannot do together what neither may do alone;
 //   - deleting the Admin role, making it passive, or taking a permission from it;
 //   - giving one person, or one role, both sides of a separation rule the app declared
 //     (dbo.SeparationRule_Declare) - the Admin role and whoever holds it excepted. The DATABASE decides that one, in the write's own transaction;
@@ -58,33 +60,102 @@ public sealed record AppRoleCreateRequest(
 public sealed record AppRoleUpdateRequest([StringLength(256)] string? Description, string[]? Permissions);
 
 /// <summary>
-/// Sessions an administrator ended (a user made passive, a password set, "end sessions"). A token issued before
-/// its user's moment is refused by the Gateway (Program.cs, OnTokenValidated). Kept in this process: after a
-/// restart an access token lives until it expires (Jwt:AccessTokenLifetimeMinutes), while the refresh tokens —
-/// revoked in the database — stay refused, so the session cannot be renewed either way.
+/// Sessions that were ended (a user made passive, a password set or changed, "end sessions", a refresh token used
+/// twice). A token issued before its user's moment is refused by the Gateway (Program.cs, OnTokenValidated).
+/// The moment is a column of dbo.Users, so it outlives this process: it is read before the first token is judged and
+/// every half minute after that — which is also how another instance of the Gateway learns of it. A change made here
+/// counts at once. Forgotten when no access token is old enough to matter.
 /// </summary>
-public sealed class AppAdminSessions
+public sealed class AppAdminSessions(IDbConnectionFactory? factory = null, IConfiguration? config = null, ILogger<AppAdminSessions>? logger = null)
 {
+    private const int LongestLifetimeMinutes = 1440;      // what the Settings page accepts for Jwt:AccessTokenLifetimeMinutes
+    private static readonly TimeSpan ReadEvery = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(5);
+
     private readonly System.Collections.Concurrent.ConcurrentDictionary<int, DateTime> _ended = new();
+    private readonly object _reading = new();
+    private long _nextRead;                               // Environment.TickCount64; 0 = never tried
+    private volatile bool _tried;
+    private volatile bool _failing;
 
     /// <param name="userId">Whose sessions end.</param>
     /// <param name="signsInAgain">The user ended them (a changed password) and signs in again at once: a token issued
     /// in this very second is the new session's and is accepted.</param>
     public void End(int userId, bool signsInAgain = false)
     {
-        var now = DateTime.UtcNow;
-        var second = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, now.Second, DateTimeKind.Utc);
+        var second = WholeSecond(DateTime.UtcNow);
         if (signsInAgain) second = second.AddSeconds(-1);
         // Never back before a moment an administrator set.
         _ended.AddOrUpdate(userId, second, (_, earlier) => earlier > second ? earlier : second);
     }
 
     public bool IsEnded(string? subject, DateTime issuedAtUtc)
-        => int.TryParse(subject, NumberStyles.None, CultureInfo.InvariantCulture, out var userId)
-           && _ended.TryGetValue(userId, out var ended)
-           // A token carries its moment in whole seconds, so one issued in the very second the session was
-           // ended cannot be told from one issued just before: it is refused too (the user signs in again).
-           && issuedAtUtc <= ended;
+    {
+        if (!int.TryParse(subject, NumberStyles.None, CultureInfo.InvariantCulture, out var userId)) return false;
+        ReadWhenDue();
+        // A token carries its moment in whole seconds, so one issued in the very second the session was
+        // ended cannot be told from one issued just before: it is refused too (the user signs in again).
+        return _ended.TryGetValue(userId, out var ended) && issuedAtUtc <= ended;
+    }
+
+    // The first caller reads and the others wait for it: until then nobody can say which sessions are over. Later one
+    // caller reads and the others go on with what is known. While the database does not answer, what is known decides
+    // (the refresh of a session is refused by the database itself), and it is asked again after a few seconds.
+    private void ReadWhenDue()
+    {
+        if (factory is null || (_tried && Environment.TickCount64 < Interlocked.Read(ref _nextRead))) return;
+        if (_tried) { if (!Monitor.TryEnter(_reading)) return; }
+        else Monitor.Enter(_reading);
+        try
+        {
+            if (_tried && Environment.TickCount64 < Interlocked.Read(ref _nextRead)) return;
+            var wait = Read(factory) ? ReadEvery : RetryAfter;
+            Interlocked.Exchange(ref _nextRead, Environment.TickCount64 + (long)wait.TotalMilliseconds);
+            _tried = true;
+        }
+        finally { Monitor.Exit(_reading); }
+    }
+
+    private bool Read(IDbConnectionFactory from)
+    {
+        // Longer than the configured lifetime alone: a token issued before that setting was made shorter is alive too.
+        _ = int.TryParse(config?["Jwt:AccessTokenLifetimeMinutes"], NumberStyles.None, CultureInfo.InvariantCulture, out var configured);
+        var withinMinutes = Math.Max(configured, LongestLifetimeMinutes) + 60;
+        try
+        {
+            using var conn = from.Create();
+            if (conn.State != ConnectionState.Open) conn.Open();
+            foreach (var row in conn.Query<EndedRow>("dbo.EndedSession_List", new { withinMinutes }, commandType: CommandType.StoredProcedure))
+            {
+                // By this machine's clock, which is the one the tokens are issued by.
+                var ahead = row.NowUtc - DateTime.UtcNow;
+                var moment = WholeSecond(ahead.Duration() > TimeSpan.FromSeconds(1) ? row.SessionsEndedAtUtc - ahead : row.SessionsEndedAtUtc);
+                // The same event as the one this process already holds (it knows whether the user signed in again): kept.
+                _ended.AddOrUpdate(row.UserId, moment, (_, held) => moment <= held.AddSeconds(2) ? held : moment);
+            }
+            var oldest = DateTime.UtcNow.AddMinutes(-withinMinutes);
+            foreach (var (userId, moment) in _ended)
+                if (moment < oldest) _ended.TryRemove(new KeyValuePair<int, DateTime>(userId, moment));
+            _failing = false;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            // Said once per outage, not on every try.
+            if (!_failing) logger?.LogWarning(ex, "The ended sessions could not be read; the ones already known still count. Tried again every {Seconds} seconds.", (int)RetryAfter.TotalSeconds);
+            _failing = true;
+            return false;
+        }
+    }
+
+    private static DateTime WholeSecond(DateTime moment) => new(moment.Ticks - moment.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc);
+
+    private sealed class EndedRow
+    {
+        public int UserId { get; set; }
+        public DateTime SessionsEndedAtUtc { get; set; }
+        public DateTime NowUtc { get; set; }
+    }
 }
 
 public interface IAppAdminRepository
@@ -118,10 +189,13 @@ public interface IAppAdminRepository
 /// <summary>
 /// The database refused a change: one person (or one role) would hold both sides of a separation rule
 /// (<see cref="Conflict"/>), the caller holds less than the change needs (<see cref="Authority"/>) — or, with
-/// neither, another change of the roles did not finish in time.
+/// neither, another change of the roles did not finish in time. With <see cref="Rule"/> it is one of the administration
+/// rules, broken by this change together with one that was committed a moment ago.
 /// </summary>
-public sealed class RoleChangeRefusedException(string message, Exception inner) : Exception(message, inner)
+public sealed class RoleChangeRefusedException(string message, Exception? inner = null, string? rule = null) : Exception(message, inner)
 {
+    /// <summary>The key of the administration rule (<see cref="AppAdministrationRules"/>), or null.</summary>
+    public string? Rule { get; } = rule;
     public SeparationConflict? Conflict { get; } = SeparationOfDuties.Parse(message);
     public AuthorityRefusal? Authority { get; } = Asdamir.Core.Administration.Authority.Parse(message);
 
@@ -193,13 +267,30 @@ public sealed class AppAdminRepository(IDbConnectionFactory factory, IHttpContex
             new { actorId, action, targetId, roleId, codesJson = codes is null ? null : System.Text.Json.JsonSerializer.Serialize(codes) }, tx, commandType: Proc);
     }
 
-    // One procedure on a person or a role, in one transaction with the question.
-    private Task<int> AskedAsync(string action, int? targetId, int? roleId, string procedure, object args, CancellationToken ct) => GuardedAsync(async () =>
+    private sealed class AdministratorsRow { public int Administrators { get; set; } public int Mine { get; set; } }
+
+    // The lock first, then the count: what another request committed while this one waited is in it.
+    private Task<AdministratorsRow?> AdministratorsAsync(IDbConnection conn, IDbTransaction tx)
+        => conn.QuerySingleOrDefaultAsync<AdministratorsRow>("dbo.AppAdmin_Administrators", new { actorId = Caller ?? 0 }, tx, commandType: Proc);
+
+    // After a change that takes something: refused (and rolled back, by the caller's `using`) when it left the app with no
+    // administrator, or the caller with less of the administration than they had.
+    private async Task KeepAnAdministratorAsync(IDbConnection conn, IDbTransaction tx, AdministratorsRow? before)
+    {
+        if (before is null || await AdministratorsAsync(conn, tx) is not { } after) return;
+        if (after.Mine < before.Mine) throw new RoleChangeRefusedException("The change would take the caller's own administration.", rule: AppAdministrationRules.SelfDemotion);
+        if (before.Administrators > 0 && after.Administrators == 0) throw new RoleChangeRefusedException("The change would leave the app without an administrator.", rule: AppAdministrationRules.LastAdmin);
+    }
+
+    // One procedure on a person or a role, in one transaction with the question. `takes`: it can take administration away.
+    private Task<int> AskedAsync(string action, int? targetId, int? roleId, string procedure, object args, CancellationToken ct, bool takes = false) => GuardedAsync(async () =>
     {
         using var conn = await factory.CreateAsync(ct);
         using var tx = conn.BeginTransaction();
         await RequireAsync(conn, tx, action, targetId, roleId);
+        var before = takes ? await AdministratorsAsync(conn, tx) : null;
         var number = await conn.ExecuteScalarAsync<int>(procedure, args, tx, commandType: Proc);
+        await KeepAnAdministratorAsync(conn, tx, before);
         tx.Commit();
         return number;
     });
@@ -244,7 +335,7 @@ public sealed class AppAdminRepository(IDbConnectionFactory factory, IHttpContex
         using var tx = conn.BeginTransaction();
         await RequireAsync(conn, tx, AuthorityAction.RolesAdd, codes: roles);
         var id = await conn.ExecuteScalarAsync<int>("dbo.AppAdmin_User_Create",
-            new { email, name, passwordHash, phoneNumber }, tx, commandType: Proc);
+            new { email, name, passwordHash, phoneNumber, mustChange = 1 }, tx, commandType: Proc);
         if (id == 0) { tx.Rollback(); return 0; }
         foreach (var role in SeparationOfDuties.InGivingOrder(roles))
             await conn.ExecuteScalarAsync<int>("dbo.AppAdmin_UserRole_Set", new { userId = id, roleName = role, granted = 1 }, tx, commandType: Proc);
@@ -256,10 +347,11 @@ public sealed class AppAdminRepository(IDbConnectionFactory factory, IHttpContex
         => AskedAsync(AuthorityAction.Person, userId, null, "dbo.AppAdmin_User_Update", new { userId, name, phoneNumber }, ct);
 
     public Task<int> SetUserActiveAsync(int userId, bool active, CancellationToken ct)
-        => AskedAsync(AuthorityAction.Person, userId, null, "dbo.AppAdmin_User_SetActive", new { userId, isActive = active ? 1 : 0 }, ct);
+        => AskedAsync(AuthorityAction.Person, userId, null, "dbo.AppAdmin_User_SetActive", new { userId, isActive = active ? 1 : 0 }, ct, takes: !active);
 
     public Task<int> SetUserPasswordAsync(int userId, string newHash, CancellationToken ct)
-        => AskedAsync(AuthorityAction.Person, userId, null, "dbo.AppAdmin_User_SetPassword", new { userId, newHash }, ct);
+        => AskedAsync(AuthorityAction.Person, userId, null, "dbo.AppAdmin_User_SetPassword",
+            new { userId, newHash, mustChange = Caller == userId ? 0 : 1 }, ct); // a password they set for themselves is their own
 
     public Task<int> UnlockUserAsync(int userId, CancellationToken ct)
         => AskedAsync(AuthorityAction.Person, userId, null, "dbo.AppAdmin_User_Unlock", new { userId }, ct);
@@ -277,10 +369,12 @@ public sealed class AppAdminRepository(IDbConnectionFactory factory, IHttpContex
         using var tx = conn.BeginTransaction();
         if (add.Count > 0) await RequireAsync(conn, tx, AuthorityAction.RolesAdd, codes: add);
         if (remove.Count > 0) await RequireAsync(conn, tx, AuthorityAction.Person, userId);
+        var before = remove.Count > 0 ? await AdministratorsAsync(conn, tx) : null;
         foreach (var role in remove)
             await conn.ExecuteScalarAsync<int>("dbo.AppAdmin_UserRole_Set", new { userId, roleName = role, granted = 0 }, tx, commandType: Proc);
         foreach (var role in SeparationOfDuties.InGivingOrder(add))
             await conn.ExecuteScalarAsync<int>("dbo.AppAdmin_UserRole_Set", new { userId, roleName = role, granted = 1 }, tx, commandType: Proc);
+        await KeepAnAdministratorAsync(conn, tx, before);
         tx.Commit();
         return 0;
     });
@@ -304,21 +398,23 @@ public sealed class AppAdminRepository(IDbConnectionFactory factory, IHttpContex
         using var tx = conn.BeginTransaction();
         if (add.Count > 0) await RequireAsync(conn, tx, AuthorityAction.RolePermissions, roleId: roleId, codes: add);
         if (remove.Count > 0) await RequireAsync(conn, tx, AuthorityAction.RoleTake, roleId: roleId);
+        var before = remove.Count > 0 ? await AdministratorsAsync(conn, tx) : null;
         var rows = await conn.ExecuteScalarAsync<int>("dbo.AppAdmin_Role_Update", new { roleId, description }, tx, commandType: Proc);
         if (rows == 0) { tx.Rollback(); return 0; }
         foreach (var permission in remove)
             await conn.ExecuteScalarAsync<int>("dbo.AppAdmin_RolePermission_Set", new { roleId, permissionName = permission, granted = 0 }, tx, commandType: Proc);
         foreach (var permission in add)
             await conn.ExecuteScalarAsync<int>("dbo.AppAdmin_RolePermission_Set", new { roleId, permissionName = permission, granted = 1 }, tx, commandType: Proc);
+        await KeepAnAdministratorAsync(conn, tx, before);
         tx.Commit();
         return rows;
     });
 
     public Task<int> SetRoleActiveAsync(int roleId, bool active, CancellationToken ct)
-        => AskedAsync(active ? AuthorityAction.RoleActivate : AuthorityAction.RoleTake, null, roleId, "dbo.AppAdmin_Role_SetActive", new { roleId, isActive = active ? 1 : 0 }, ct);
+        => AskedAsync(active ? AuthorityAction.RoleActivate : AuthorityAction.RoleTake, null, roleId, "dbo.AppAdmin_Role_SetActive", new { roleId, isActive = active ? 1 : 0 }, ct, takes: !active);
 
     public Task<int> DeleteRoleAsync(int roleId, CancellationToken ct)
-        => AskedAsync(AuthorityAction.RoleTake, null, roleId, "dbo.AppAdmin_Role_Delete", new { roleId }, ct);
+        => AskedAsync(AuthorityAction.RoleTake, null, roleId, "dbo.AppAdmin_Role_Delete", new { roleId }, ct, takes: true);
 }
 
 /// <summary>What both administration controllers share: who is asking, the state the rules read, a refusal.</summary>
@@ -376,6 +472,7 @@ public abstract class AppAdminControllerBase(IAppAdminRepository repository, ILo
     /// </summary>
     protected async Task<IActionResult> ChangeRefusedAsync(RoleChangeRefusedException refused, CancellationToken ct)
     {
+        if (refused.Rule is { } brokenRule) return await RuleRefusedAsync(brokenRule, ct);
         if (refused.Authority is { IsTarget: true } target)
             return await RefuseAsync(403, Authority.TargetKey, "This affects a person who holds more than you do. You are missing: {0}.", ct, target.Missing);
         if (refused.Authority is { } grant)
@@ -572,7 +669,8 @@ public sealed class UsersController(IAppAdminRepository repository, IConfigurati
     }
 
     // A temporary password, set by the administrator and told to the user: this app sends no mail, so this IS
-    // its password reset. The app's password policy applies; the user's sessions end.
+    // its password reset. The app's password policy applies; the user's sessions end, and the first sign-in with it
+    // opens only the page where they choose their own (Auth/PasswordChange.cs).
     [HttpPost("{id:int}/password")]
     [AuditAction("users.password", "User")]
     public async Task<IActionResult> SetPassword(int id, [FromBody] AppUserPasswordRequest req, CancellationToken ct)

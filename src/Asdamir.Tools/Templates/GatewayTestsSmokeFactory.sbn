@@ -65,6 +65,11 @@ public sealed class SmokeFactory : WebApplicationFactory<Program>
             // store in place, a test request would write a real audit entry there.
             services.AddSingleton<RecordingAuditLogStore>();
             services.AddSingleton<IAuditLogStore>(sp => sp.GetRequiredService<RecordingAuditLogStore>());
+{{ if IsFreeMode ~}}
+            // The error log's table too: this host's warnings are written nowhere, and no host waits, while it stops, for
+            // a database that does not exist. ErrorLogTests brings its own.
+            services.AddSingleton<{{ GatewayNamespace }}.Logging.IErrorLogStore, NoErrorLogStore>();
+{{ end ~}}
             // Test-only controllers in this assembly (AuditProbeController).
             services.AddControllers().AddApplicationPart(typeof(SmokeFactory).Assembly);
 {{ if !IsFreeMode ~}}
@@ -190,6 +195,19 @@ public sealed class SessionCutoffsAnswer
 {
     /// <summary>The JSON body served at <c>api/admin/auth/app-session-cutoffs</c>.</summary>
     public volatile string Json = """{"users":[]}""";
+}
+
+{{ end ~}}
+{{ if IsFreeMode ~}}
+/// <summary>The test host's error log: takes everything and keeps nothing.</summary>
+public sealed class NoErrorLogStore : {{ GatewayNamespace }}.Logging.IErrorLogStore
+{
+    public Task WriteAsync(IReadOnlyList<(string Tier, {{ GatewayNamespace }}.Logging.ErrorLogEntry Entry)> entries, CancellationToken ct) => Task.CompletedTask;
+    public Task<int> DeleteOlderAsync(int days, int maxRows, CancellationToken ct) => Task.FromResult(0);
+    public Task<(IReadOnlyList<{{ GatewayNamespace }}.Logging.ErrorLogRow> Items, int Total)> ListAsync({{ GatewayNamespace }}.Logging.ErrorLogFilter filter, CancellationToken ct)
+        => Task.FromResult<(IReadOnlyList<{{ GatewayNamespace }}.Logging.ErrorLogRow>, int)>(([], 0));
+    public Task<{{ GatewayNamespace }}.Logging.ErrorLogRow?> GetAsync(long id, CancellationToken ct) => Task.FromResult<{{ GatewayNamespace }}.Logging.ErrorLogRow?>(null);
+    public Task<int> ResolveAsync(long id, string actor, CancellationToken ct) => Task.FromResult(0);
 }
 
 {{ end ~}}

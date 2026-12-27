@@ -122,7 +122,10 @@
     <PackageVersion Include="MailKit" Version="4.18.2" />
     <PackageVersion Include="Twilio" Version="7.14.9" />
     <PackageVersion Include="ClosedXML" Version="0.105.1" />
-    <PackageVersion Include="QuestPDF" Version="2025.12.4" />
+    <!-- PDF export (Asdamir.Web). MIT, no revenue limit: QuestPDF's free licence has one, PDFsharp is AGPL since 6.5.0. The
+         Linux package is the build that needs no fontconfig in the container; keep both on one version. -->
+    <PackageVersion Include="SkiaSharp" Version="4.159.0" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
   </ItemGroup>
 
   <ItemGroup Label="Docs / Markdown (in-app Help)">

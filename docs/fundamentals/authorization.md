@@ -46,7 +46,8 @@ public sealed class OrdersController : ControllerBase { … }
 `perm:<code>` means "signed in, and holds the permission `<code>`"; nothing is registered per permission. A
 policy registered under that very name wins, and `perm:` with no code is an unknown policy (the request fails
 loudly) — never a policy every signed-in user passes. `asdamir new feature` writes this on the page and on the
-controller it generates, with the same code its menu entry is seeded with: **a menu entry that is not shown is
+controller it generates, with the same code its menu entry is seeded with, and `perm:orders.manage` on the actions
+that create, change and delete (an action's policy is added to its controller's: both are needed): **a menu entry that is not shown is
 not a refusal** — a user who types the address, or calls the API, is refused by the policy.
 
 ## Route authorization (Blazor / middleware)
@@ -81,7 +82,10 @@ through single sign-on (the directory proves who the person is; the membership d
 
 ### What an app's administrator can reach
 
-| Action in the app's **Users** page | A person who belongs to this app alone | A person who also has access elsewhere |
+This is an operator of the console who is not a super admin and has the Users page and a role on the app. "Belongs to this
+app alone" is about access, not about where the account was created.
+
+| Action on the **Users** page | A person who belongs to this app alone | A person who also has access elsewhere |
 |---|---|---|
 | Add by e-mail, give and take this app's roles, make the membership passive / active, remove from the app | yes | yes — this app only |
 | End sessions | every session | this app's sessions only |

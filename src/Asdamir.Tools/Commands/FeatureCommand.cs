@@ -109,10 +109,19 @@ public static class FeatureCommand
         Console.WriteLine($"  entity → {Path.GetRelativePath(appRoot, gatewayDir)}   ·   page → {Path.GetRelativePath(appRoot, serverDir)}");
         Console.WriteLine();
 
+        // The page step refuses such a name too, but only after the entity's files and table exist.
+        if (PageCommand.IsFreeModeApp(appRoot) && NameArgument.IsValid(name) && ReservedEntityNames.TryGetPermissionReason(name, out var takenReason))
+        {
+            Console.Error.WriteLine($"'{name}' cannot be a feature of this app: {takenReason}");
+            Console.Error.WriteLine("Pick a name specific to your domain (e.g. PlantSetting). Nothing was written.");
+            return ExitCodes.Usage;
+        }
+
         // 1) entity slice (Gateway) — auto-applies its migration to the app DB (unless --no-db), resolving the
         // connection from the Gateway user-secret exactly like a standalone `new entity`.
         var entityExit = await EntityCommand.RunAsync(name, fields, new DirectoryInfo(gatewayDir), ns, noDb, requireApply, connection, server, database, user, password, restartHint: false,
-            // The permission the feature's menu seed creates and grants to the Admin role: the API asks for it too.
+            // The two permissions the feature's menu seed creates and grants to the Admin role: the API asks for
+            // .view on every call and for .manage (derived from it) on create, change and delete.
             permission: NameArgument.IsValid(name) ? NameHelper.Pluralize(name).ToLowerInvariant() + ".view" : "");
         if (entityExit != 0)
         {

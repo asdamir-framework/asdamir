@@ -1,0 +1,5 @@
+<Project>
+  <!-- A package consumer gets this from Asdamir.Web's buildTransitive folder; projects of this repository reference the
+       project, so they import the same file. -->
+  <Import Project="$(MSBuildThisFileDirectory)src/Asdamir.Web/buildTransitive/Asdamir.Web.targets" Condition="Exists('$(MSBuildThisFileDirectory)src/Asdamir.Web/buildTransitive/Asdamir.Web.targets')" />
+</Project>

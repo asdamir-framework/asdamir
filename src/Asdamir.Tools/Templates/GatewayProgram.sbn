@@ -51,7 +51,9 @@ builder.Host.UseSerilog((ctx, services, lc) =>
         // SeparateEntries: a line break in an exception's message (it often quotes what a caller sent) starts no entry.
         .WriteTo.SeparateEntries(to => to.File("logs/{{ AppNameLower }}-gateway-.log", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7)); // asdamir:doctor require "WriteTo.SeparateEntries("
 {{ if IsFreeMode ~}}
-    // Free mode: no control plane to forward to — Console + File only.
+    // Third sink (free mode): warnings and errors go to this app's own error log, read on its Error Monitoring page.
+    // It writes on its own loop (Logging/ErrorLog.cs): a database that is down never slows a request or stops the app.
+    lc.WriteTo.Sink(services.GetRequiredService<{{ GatewayNamespace }}.Logging.ErrorLog>()); // asdamir:doctor require ".Logging.ErrorLog>()"
 {{ else ~}}
     // Third sink (commercial): forward Warning+ to AppManagement's central AppLog.
     // Signed with the app's own service key. Jwt:Key is read only as the pre-2.0 fallback for a deployment
@@ -82,6 +84,8 @@ builder.Host.UseSerilog((ctx, services, lc) =>
 }, preserveStaticLogger: true);
 
 {{ if IsFreeMode ~}}
+// The error log's table, its writer and its hourly cleanup (Logging/ErrorLog.cs).
+{{ GatewayNamespace }}.Logging.ErrorLogRegistration.AddErrorLog(builder.Services);
 // Audit: a global filter records every state-changing request (POST/PUT/PATCH/DELETE) to this app's own
 // audit trail (dbo.AuditLog) — who did what, with what outcome. Endpoints opt out with [SkipAudit]; the
 // label/target refine with [AuditAction]. The trail is read at gateway/admin/audittrail.
@@ -743,6 +747,10 @@ app.Use(async (ctx, next) =>
 // populated once UseAuthentication has run. (Placed before it, every request resolves to "default".)
 // This call is what puts the resolved tenant into the request — AddMultiTenancy() alone does not.
 app.UseMultiTenancy();
+{{ if IsFreeMode ~}}
+// Somebody who signed in with a password an administrator chose reaches the change of it and nothing else.
+{{ GatewayNamespace }}.Auth.PasswordChange.UseRequiredPasswordChange(app); // asdamir:doctor require "PasswordChange.UseRequiredPasswordChange(app)"
+{{ end ~}}
 app.UseAuthorization();
 app.MapControllers();
 

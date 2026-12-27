@@ -21,6 +21,9 @@ public interface IFreeIdentityRepository
     Task ChangePasswordAsync(int userId, string newHash, CancellationToken ct);
     /// <summary>Replaces only the stored hash (a newer scheme of the same password, at sign-in). Leaves a due password change due.</summary>
     Task RehashPasswordAsync(int userId, string newHash, CancellationToken ct);
+    /// <summary>Whether somebody else chose this user's password, so they choose their own before anything else. The default
+    /// body (for an implementation written before it existed) answers no.</summary>
+    Task<bool> PasswordChangeDueAsync(int userId, CancellationToken ct) => Task.FromResult(false);
     Task RevokeAllRefreshTokensAsync(int userId, CancellationToken ct);
     Task<IReadOnlyList<string>> GetPermissionsAsync(int userId, CancellationToken ct);
     /// <summary>
@@ -144,7 +147,7 @@ public sealed class FreeIdentityRepository : IFreeIdentityRepository
     public async Task ChangePasswordAsync(int userId, string newHash, CancellationToken ct)
     {
         using var conn = await _factory.CreateAsync(ct);
-        // Sets the new PBKDF2 hash (User_ChangePassword also resets the legacy ForcePasswordChange bit).
+        // Sets the new PBKDF2 hash (User_ChangePassword also clears ForcePasswordChange: this one is the person's own).
         await conn.ExecuteAsync("dbo.User_ChangePassword",
             new { userId, newHash }, commandType: CommandType.StoredProcedure);
     }
@@ -154,6 +157,12 @@ public sealed class FreeIdentityRepository : IFreeIdentityRepository
         using var conn = await _factory.CreateAsync(ct);
         await conn.ExecuteAsync("dbo.User_RehashPassword",
             new { userId, newHash }, commandType: CommandType.StoredProcedure);
+    }
+
+    public async Task<bool> PasswordChangeDueAsync(int userId, CancellationToken ct) // asdamir:doctor require "public async Task<bool> PasswordChangeDueAsync("
+    {
+        using var conn = await _factory.CreateAsync(ct);
+        return await conn.ExecuteScalarAsync<int>("dbo.User_PasswordChangeDue", new { userId }, commandType: CommandType.StoredProcedure) > 0;
     }
 
     public async Task RevokeAllRefreshTokensAsync(int userId, CancellationToken ct)

@@ -125,6 +125,9 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
   (`@attribute [Authorize(Policy = "perm:orders.view")]`) and its controller asks for the same one;
   `perm:<code>` needs no registration (`AddPermissionPolicies()` in both `Program.cs` files). Try it with a
   signed-in user who lacks the permission: the page's address, and the API.
+- **Reading and writing are two permissions.** `orders.view` opens the page and the `GET`s; an action that creates,
+  changes or deletes also carries `[Authorize(Policy = "perm:orders.manage")]`, and the page shows its buttons only
+  to who holds it. `asdamir new feature` writes both and gives both to `Admin`; a write action you add gets the same.
 {{ if IsFreeMode ~}}
 - **This app's users and roles are managed on its own `/users` and `/roles` pages** (permissions
   `users.manage`, `roles.manage`), by this app's administrators — not in another product's console and not by
@@ -137,6 +140,11 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
   `texts.manage`), generated like the two pages above. A setting your own code reads is seeded by a migration (with its
   type in `ValueType` and a `Description`) and appears on the Settings page; one that nothing reads is not seeded. The
   entry of `/menus` is never passive, moved or deleted. A later migration must not overwrite a text or a setting that exists: an administrator may have changed it.
+- **What goes wrong is read on `/errors`** (`errors.view`): every line logged as a warning or an error, in both tiers. So log
+  through `ILogger<T>` with the exception, at Warning or Error only when somebody should look at it, and never put a secret
+  or personal data into a message.
+- **A password an administrator chose opens only the change of it** (`Auth/PasswordChange.cs`): a test or a script that signs in as a
+  new user first posts `gateway/auth/change-password`.
 {{ else ~}}
 - **This app's users and roles are managed in AppManagement only**, by the platform's administrator. The app has no
   page, no endpoint and no permission for it: do not add one (`users.manage` and `roles.manage` do not belong in a

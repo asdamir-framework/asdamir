@@ -22,6 +22,9 @@ app.UseAuthorization();
   registration fails at startup). Don't change the lifetime.
 - Serilog writes **three sinks: Console + File + DB (`dbo.AppLog`)**; the DB sink persists Warning+ with
   the selected app's `AppId` (+ Source/ErrorKey/CaughtBy) so ErrorMonitoring shows which app failed.
+- A **free-mode** app's third sink is its own table (Tools 2.59.0): `Logging/ErrorLog.cs` in the Gateway writes `AppLog`, the Server
+  sends its entries to `gateway/errors/ingest` with a token signed with `ErrorLog:ServerKey` (`Services/ErrorLogSender.cs`),
+  and `/errors` shows them (`errors.view`, `errors.manage`). `ErrorLog:RetentionDays` is applied by the Gateway.
 - The `asdamir new app` scaffold already emits this in `GatewayProgram.sbn` — keep it.
 
 ## Blazor UI hosts are different

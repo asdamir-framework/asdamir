@@ -89,7 +89,7 @@ public static class RollbackCommand
 
         var plural = NameHelper.Pluralize(name);
         var pluralLower = plural.ToLowerInvariant();
-        var permName = $"{pluralLower}.view";
+        var (viewPerm, managePerm) = FeaturePermissions(pluralLower, isFree);
 
         // 1) Inventory: code files that actually exist (exact paths, no broad globbing).
         var codeFiles = new List<string>();
@@ -139,18 +139,19 @@ public static class RollbackCommand
         // How the table is named in what this command prints.
         var tableLabel = appDbIsOracle ? OracleNames.Identifier(plural) : $"dbo.{plural}";
         var appCode = Path.GetFileNameWithoutExtension(Directory.GetFiles(appRoot, "*.sln").FirstOrDefault() ?? "");
-        bool tableExists, appRegistered, permExists;
+        bool tableExists, appRegistered;
+        int permCount;
         int journalRows, menuCount, grantCount;
         try
         {
             (tableExists, journalRows) = appConn is null ? (false, 0)
                 : appDbIsOracle ? await OracleAppDb.ProbeAsync(appConn, plural, pluralLower)
                 : await ProbeAppDbAsync(appConn, plural, pluralLower);
-            (appRegistered, permExists, menuCount, grantCount) = string.IsNullOrWhiteSpace(vaultConnection)
-                ? (false, false, 0, 0)
+            (appRegistered, permCount, menuCount, grantCount) = string.IsNullOrWhiteSpace(vaultConnection)
+                ? (false, 0, 0, 0)
                 : vaultIsOracle
-                    ? await OracleVault.ProbeFeatureAsync(vaultConnection, appCode, permName)
-                    : await ProbeVaultAsync(vaultConnection, appCode, permName);
+                    ? await OracleVault.ProbeFeatureAsync(vaultConnection, appCode, viewPerm, managePerm)
+                    : await ProbeVaultAsync(vaultConnection, appCode, viewPerm, managePerm);
         }
         catch (ArgumentException ex) when (appDbIsOracle)
         {
@@ -173,10 +174,12 @@ public static class RollbackCommand
         var tableDrop = DecideTableDrop(plural, hasCreateMigration, journalRows);
         // Free mode: the management rows live in the app's OWN db, so they come off the app connection.
         var free = (isFree && appConn is not null)
-            ? appDbIsOracle ? await OracleAppDb.ProbeFreeSeedsAsync(appConn, name, plural, pluralLower) : await ProbeFreeSeedsAsync(appConn, name, plural, pluralLower)
+            ? appDbIsOracle ? await OracleAppDb.ProbeFreeSeedsAsync(appConn, name, plural, pluralLower, viewPerm, managePerm) : await ProbeFreeSeedsAsync(appConn, name, plural, pluralLower, viewPerm, managePerm)
             : (perm: 0, menu: 0, loc: 0, journal: 0);
 
         // 3) Confirmation — show EVERYTHING first.
+        // A feature generated before the write permission existed has the first of the two only: the count says it.
+        var permNames = viewPerm == managePerm ? $"'{viewPerm}'" : $"'{viewPerm}' / '{managePerm}'";
         Console.WriteLine($"Will remove feature '{name}':");
         Console.WriteLine($"  Code ({codeFiles.Count} files):");
         foreach (var f in codeFiles) Console.WriteLine($"    {Path.GetRelativePath(appRoot, f)}");
@@ -193,7 +196,7 @@ public static class RollbackCommand
             Console.WriteLine(appConn is null
                 ? "  Free-mode mgmt (app DB): SKIP — no --connection (menu/permission/localization not removed)"
                 : free.perm > 0 || free.menu > 0 || free.loc > 0 || free.journal > 0
-                    ? $"  Free-mode mgmt (app DB): permission '{permName}', {free.menu} menu(s), {free.loc} localization key(s), {free.journal} seed-journal row(s)"
+                    ? $"  Free-mode mgmt (app DB): {free.perm} permission(s) ({permNames}), {free.menu} menu(s), {free.loc} localization key(s), {free.journal} seed-journal row(s)"
                     : "  Free-mode mgmt (app DB): nothing to remove");
         }
         else
@@ -202,9 +205,9 @@ public static class RollbackCommand
                 ? "  AsdamirVault: SKIP — no --vault-connection (menu/permission not removed)"
                 : !appRegistered
                     ? $"  AsdamirVault: nothing to remove — app '{appCode}' is not registered in this vault"
-                    : permExists
-                        ? $"  AsdamirVault (app '{appCode}' only): permission '{permName}', {menuCount} menu(s), {grantCount} grant(s)"
-                        : $"  AsdamirVault: nothing to remove (permission '{permName}' absent for app '{appCode}')");
+                    : permCount > 0
+                        ? $"  AsdamirVault (app '{appCode}' only): {permCount} permission(s) ({permNames}), {menuCount} menu(s), {grantCount} grant(s)"
+                        : $"  AsdamirVault: nothing to remove (permission {permNames} absent for app '{appCode}')");
         }
         if (addFieldMigs.Count > 0)
         {
@@ -243,8 +246,8 @@ public static class RollbackCommand
                 // Free mode: also remove the management rows the free-mode seeds wrote into THIS db.
                 if (isFree)
                 {
-                    if (appDbIsOracle) await OracleAppDb.RemoveFreeSeedsAsync(appConn, name, plural, pluralLower);
-                    else await RemoveFreeSeedsFromAppDbAsync(appConn, name, plural, pluralLower);
+                    if (appDbIsOracle) await OracleAppDb.RemoveFreeSeedsAsync(appConn, name, plural, pluralLower, viewPerm, managePerm);
+                    else await RemoveFreeSeedsFromAppDbAsync(appConn, name, plural, pluralLower, viewPerm, managePerm);
                     Console.WriteLine("App DB (free-mode mgmt): removed menu/permission/grants + localization + seed-journal rows.");
                 }
             }
@@ -282,8 +285,8 @@ public static class RollbackCommand
                 try
                 {
                     var n = vaultIsOracle
-                        ? await OracleVault.RemoveFeatureAsync(vaultConnection, appCode, permName)
-                        : await RemoveFromVaultAsync(vaultConnection, appCode, permName);
+                        ? await OracleVault.RemoveFeatureAsync(vaultConnection, appCode, viewPerm, managePerm)
+                        : await RemoveFromVaultAsync(vaultConnection, appCode, viewPerm, managePerm);
                     Console.WriteLine(n < 0
                         ? $"AsdamirVault: app '{appCode}' is not registered in this vault — nothing removed."
                         : $"AsdamirVault: removed menu/permission/grants of app '{appCode}' ({n} row(s)).");
@@ -307,6 +310,21 @@ public static class RollbackCommand
 
         Console.WriteLine($"\n✓ Rolled back '{name}'.");
         return 0;
+    }
+
+    /// <summary>
+    /// The two permissions of a feature: <c>&lt;plural&gt;.view</c> and, since Tools 2.59.0,
+    /// <c>&lt;plural&gt;.manage</c>. In a free-mode app a code one of the app's OWN pages uses is never the
+    /// feature's: a <c>Setting</c> feature of an older app is removed with <c>settings.view</c> while
+    /// <c>settings.manage</c> — the Settings page's — stays. Then both answers are the view code.
+    /// </summary>
+    /// <param name="pluralLower">The entity's plural in lower case.</param>
+    /// <param name="isFree">The app is a free-mode app (its own pages' permissions are in the same table).</param>
+    internal static (string View, string Manage) FeaturePermissions(string pluralLower, bool isFree)
+    {
+        var view = $"{pluralLower}.view";
+        var manage = PermissionPolicies.ManageCodeFor(view);
+        return (view, isFree && ReservedEntityNames.IsFrameworkPermission(manage) ? view : manage);
     }
 
     /// <summary>
@@ -418,7 +436,7 @@ public static class RollbackCommand
     // ── Free mode: the management rows live in the app's OWN db (single-tenant — no AppId) ──────────────
     // Localization keys the free-mode page-localization seed writes: Page.<Name>.Title, Page.<Name>.Item, Field.<Name>.*, and
     // the nav-label key Menu.<Plural> (derived from the default route /<plural>). Matched by exact name.
-    private static async Task<(int perm, int menu, int loc, int journal)> ProbeFreeSeedsAsync(string conn, string name, string plural, string pluralLower)
+    private static async Task<(int perm, int menu, int loc, int journal)> ProbeFreeSeedsAsync(string conn, string name, string plural, string pluralLower, string viewPerm, string managePerm)
     {
         try
         {
@@ -427,46 +445,45 @@ public static class RollbackCommand
             await using var cmd = c.CreateCommand();
             cmd.CommandText =
                 "IF OBJECT_ID('dbo.Permissions') IS NULL BEGIN SELECT 0,0,0,0; END ELSE BEGIN " +
-                "DECLARE @pid INT = (SELECT TOP 1 Id FROM dbo.Permissions WHERE Name=@perm); " +
-                "SELECT CASE WHEN @pid IS NULL THEN 0 ELSE 1 END, " +
-                "(SELECT COUNT(*) FROM dbo.Menus WHERE PermissionId=@pid), " +
+                "DECLARE @perms TABLE (Id INT PRIMARY KEY); INSERT INTO @perms SELECT Id FROM dbo.Permissions WHERE Name IN (@view, @manage); " +
+                "SELECT (SELECT COUNT(*) FROM @perms), " +
+                "(SELECT COUNT(*) FROM dbo.Menus WHERE PermissionId IN (SELECT Id FROM @perms)), " +
                 "(SELECT COUNT(*) FROM dbo.LocalizationResource WHERE [Key]=@pageKey OR [Key]=@itemKey OR [Key] LIKE @fieldPrefix OR [Key]=@menuKey), " +
                 "(SELECT COUNT(*) FROM dbo.__SchemaMigrations WHERE Id LIKE '%__freemode_menu_'+@p+'.sql' OR Id LIKE '%__freemode_localize_'+@p+'.sql') END";
-            AddFreeParams(cmd, name, plural, pluralLower);
+            AddFreeParams(cmd, name, plural, pluralLower, viewPerm, managePerm);
             await using var r = await cmd.ExecuteReaderAsync();
             await r.ReadAsync();
             return (r.GetInt32(0), r.GetInt32(1), r.GetInt32(2), r.GetInt32(3));
         }
-        catch (SqlException) { return (0, 0, 0, 0); } // freemode schema not applied on this DB — nothing to probe
+        catch (SqlException ex) when (ex.Number == 208) { return (0, 0, 0, 0); } // no such table: the free-mode schema is not applied on this DB. Any other error is not "nothing to remove".
     }
 
     /// <summary>Removes the free-mode menu + permission + grants + localization + seed-journal rows from the
     /// app's OWN db (single-tenant), in FK order (UserMenuPermissions → RolePermissions → Menus →
     /// Permissions), in one transaction. Mirror of the AsdamirVault teardown, minus the AppId scoping.</summary>
-    private static async Task RemoveFreeSeedsFromAppDbAsync(string conn, string name, string plural, string pluralLower)
+    private static async Task RemoveFreeSeedsFromAppDbAsync(string conn, string name, string plural, string pluralLower, string viewPerm, string managePerm)
     {
         await using var c = new SqlConnection(conn); // audit-lint:ignore AUD002
         await c.OpenAsync();
         await using var cmd = c.CreateCommand();
         cmd.CommandText =
-            "SET QUOTED_IDENTIFIER ON; BEGIN TRAN; " +
-            "DECLARE @pid INT = (SELECT Id FROM dbo.Permissions WHERE Name=@perm); " +
-            "IF @pid IS NOT NULL BEGIN " +
-            "  DELETE FROM dbo.UserMenuPermissions WHERE MenuId IN (SELECT Id FROM dbo.Menus WHERE PermissionId=@pid); " +
-            "  DELETE FROM dbo.RolePermissions WHERE PermissionId=@pid; " +
-            "  DELETE FROM dbo.Menus WHERE PermissionId=@pid; " +
-            "  DELETE FROM dbo.Permissions WHERE Id=@pid; " +
-            "END " +
+            "SET QUOTED_IDENTIFIER ON; SET XACT_ABORT ON; BEGIN TRAN; " +
+            "DECLARE @perms TABLE (Id INT PRIMARY KEY); INSERT INTO @perms SELECT Id FROM dbo.Permissions WHERE Name IN (@view, @manage); " +
+            "DELETE FROM dbo.UserMenuPermissions WHERE MenuId IN (SELECT Id FROM dbo.Menus WHERE PermissionId IN (SELECT Id FROM @perms)); " +
+            "DELETE FROM dbo.RolePermissions WHERE PermissionId IN (SELECT Id FROM @perms); " +
+            "DELETE FROM dbo.Menus WHERE PermissionId IN (SELECT Id FROM @perms); " +
+            "DELETE FROM dbo.Permissions WHERE Id IN (SELECT Id FROM @perms); " +
             "DELETE FROM dbo.LocalizationResource WHERE [Key]=@pageKey OR [Key]=@itemKey OR [Key] LIKE @fieldPrefix OR [Key]=@menuKey; " +
             "DELETE FROM dbo.__SchemaMigrations WHERE Id LIKE '%__freemode_menu_'+@p+'.sql' OR Id LIKE '%__freemode_localize_'+@p+'.sql'; " +
             "COMMIT;";
-        AddFreeParams(cmd, name, plural, pluralLower);
+        AddFreeParams(cmd, name, plural, pluralLower, viewPerm, managePerm);
         await cmd.ExecuteNonQueryAsync();
     }
 
-    private static void AddFreeParams(SqlCommand cmd, string name, string plural, string pluralLower)
+    private static void AddFreeParams(SqlCommand cmd, string name, string plural, string pluralLower, string viewPerm, string managePerm)
     {
-        cmd.Parameters.AddWithValue("@perm", $"{pluralLower}.view");
+        cmd.Parameters.AddWithValue("@view", viewPerm);
+        cmd.Parameters.AddWithValue("@manage", managePerm);   // since Tools 2.59.0
         cmd.Parameters.AddWithValue("@pageKey", $"Page.{name}.Title");
         cmd.Parameters.AddWithValue("@itemKey", $"Page.{name}.Item");   // since Tools 2.49.0
         cmd.Parameters.AddWithValue("@fieldPrefix", $"Field.{name}.%");
@@ -483,48 +500,49 @@ public static class RollbackCommand
     /// </remarks>
     internal const string VaultProbeSql =
         "DECLARE @aid UNIQUEIDENTIFIER = (SELECT AppId FROM dbo.Apps WHERE Code=@code); " +
-        "DECLARE @pid INT = (SELECT TOP 1 Id FROM dbo.Permissions WHERE Name=@n AND AppId=@aid); " +
-        "SELECT CASE WHEN @aid IS NULL THEN 0 ELSE 1 END, CASE WHEN @pid IS NULL THEN 0 ELSE 1 END, " +
-        "(SELECT COUNT(*) FROM dbo.Menus WHERE PermissionId=@pid AND AppId=@aid), " +
-        "(SELECT COUNT(*) FROM dbo.RolePermissions WHERE PermissionId=@pid)";
+        "DECLARE @perms TABLE (Id INT PRIMARY KEY); INSERT INTO @perms SELECT Id FROM dbo.Permissions WHERE Name IN (@view, @manage) AND AppId=@aid; " +
+        "SELECT CASE WHEN @aid IS NULL THEN 0 ELSE 1 END, (SELECT COUNT(*) FROM @perms), " +
+        "(SELECT COUNT(*) FROM dbo.Menus WHERE PermissionId IN (SELECT Id FROM @perms) AND AppId=@aid), " +
+        "(SELECT COUNT(*) FROM dbo.RolePermissions WHERE PermissionId IN (SELECT Id FROM @perms))";
 
     /// <summary>The AsdamirVault teardown — AppId-scoped, FK order, one transaction. Returns -1 when the app is not registered.</summary>
     internal const string VaultRemoveSql =
         "SET QUOTED_IDENTIFIER ON; SET XACT_ABORT ON; " +
         "DECLARE @aid UNIQUEIDENTIFIER = (SELECT AppId FROM dbo.Apps WHERE Code=@code); " +
         "IF @aid IS NULL BEGIN SELECT -1; RETURN; END " +
-        "DECLARE @pid INT = (SELECT Id FROM dbo.Permissions WHERE Name=@pn AND AppId=@aid); " +
-        "IF @pid IS NULL BEGIN SELECT 0; RETURN; END " +
+        "DECLARE @perms TABLE (Id INT PRIMARY KEY); INSERT INTO @perms SELECT Id FROM dbo.Permissions WHERE Name IN (@view, @manage) AND AppId=@aid; " +
         "DECLARE @cnt INT = 0; BEGIN TRAN; " +
-        "DELETE FROM dbo.UserMenuPermissions WHERE MenuId IN (SELECT Id FROM dbo.Menus WHERE PermissionId=@pid AND AppId=@aid); SET @cnt += @@ROWCOUNT; " +
-        "DELETE FROM dbo.RolePermissions WHERE PermissionId=@pid; SET @cnt += @@ROWCOUNT; " +
-        "DELETE FROM dbo.Menus WHERE PermissionId=@pid AND AppId=@aid; SET @cnt += @@ROWCOUNT; " +
-        "DELETE FROM dbo.Permissions WHERE Id=@pid AND AppId=@aid; SET @cnt += @@ROWCOUNT; " +
+        "DELETE FROM dbo.UserMenuPermissions WHERE MenuId IN (SELECT Id FROM dbo.Menus WHERE PermissionId IN (SELECT Id FROM @perms) AND AppId=@aid); SET @cnt += @@ROWCOUNT; " +
+        "DELETE FROM dbo.RolePermissions WHERE PermissionId IN (SELECT Id FROM @perms); SET @cnt += @@ROWCOUNT; " +
+        "DELETE FROM dbo.Menus WHERE PermissionId IN (SELECT Id FROM @perms) AND AppId=@aid; SET @cnt += @@ROWCOUNT; " +
+        "DELETE FROM dbo.Permissions WHERE Id IN (SELECT Id FROM @perms) AND AppId=@aid; SET @cnt += @@ROWCOUNT; " +
         "COMMIT; SELECT @cnt;";
 
-    private static async Task<(bool appRegistered, bool permExists, int menuCount, int grantCount)> ProbeVaultAsync(string vaultConn, string appCode, string permName)
+    private static async Task<(bool appRegistered, int permCount, int menuCount, int grantCount)> ProbeVaultAsync(string vaultConn, string appCode, string viewPerm, string managePerm)
     {
         await using var c = new SqlConnection(vaultConn); // audit-lint:ignore AUD002
         await c.OpenAsync();
         await using var cmd = c.CreateCommand();
         cmd.CommandText = VaultProbeSql;
         cmd.Parameters.AddWithValue("@code", appCode);
-        cmd.Parameters.AddWithValue("@n", permName);
+        cmd.Parameters.AddWithValue("@view", viewPerm);
+        cmd.Parameters.AddWithValue("@manage", managePerm);
         await using var r = await cmd.ExecuteReaderAsync();
         await r.ReadAsync();
-        return (r.GetInt32(0) > 0, r.GetInt32(1) > 0, r.GetInt32(2), r.GetInt32(3));
+        return (r.GetInt32(0) > 0, r.GetInt32(1), r.GetInt32(2), r.GetInt32(3));
     }
 
-    /// <summary>Removes the page's menu + permission + grants from AsdamirVault, AppId-scoped, in FK order
+    /// <summary>Removes the page's menu + its two permissions + their grants from AsdamirVault, AppId-scoped, in FK order
     /// (UserMenuPermissions → RolePermissions → Menus → Permissions), in one transaction.</summary>
-    private static async Task<int> RemoveFromVaultAsync(string vaultConn, string appCode, string permName)
+    private static async Task<int> RemoveFromVaultAsync(string vaultConn, string appCode, string viewPerm, string managePerm)
     {
         await using var c = new SqlConnection(vaultConn); // audit-lint:ignore AUD002
         await c.OpenAsync();
         await using var cmd = c.CreateCommand();
         cmd.CommandText = VaultRemoveSql;
         cmd.Parameters.AddWithValue("@code", appCode);
-        cmd.Parameters.AddWithValue("@pn", permName);
+        cmd.Parameters.AddWithValue("@view", viewPerm);
+        cmd.Parameters.AddWithValue("@manage", managePerm);
         var result = await cmd.ExecuteScalarAsync();
         return result is int i ? i : 0;
     }

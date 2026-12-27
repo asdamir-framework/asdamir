@@ -21,7 +21,8 @@ namespace Asdamir.Tools.Commands;
 /// Rotating that key is destructive: every value encrypted under it (the AsdamirVault
 /// <c>Apps.EncryptedClientSecret</c> rows and any <c>AppConfigurations</c> row with
 /// <c>IsEncrypted = 1</c>, and a secret setting's push queued in <c>FailedSyncOps</c>) becomes undecryptable the moment the deployment switches keys,
-/// which breaks AppManagement's orchestration (it can't fetch app client secrets).
+/// which breaks AppManagement's orchestration (it can't fetch app client secrets). A free-mode app keeps the
+/// same kind of values in its own database (settings, authenticator keys); the commands work there too.
 /// <c>secrets rotate-key</c> performs the re-encryption pass so the rotation is safe.
 ///
 /// Keys are NEVER persisted by this tool. They are read from environment variables by default
@@ -55,7 +56,7 @@ public static class SecretsCommand
     private static Command BuildRotateKey()
     {
         var connOpt = new Option<string>(new[] { "--connection", "-c" },
-            () => "", "Full ADO.NET connection string to AsdamirVault. Wins over --server/--database/--user/--password. " + VaultConnection.OptionHint);
+            () => "", "Full ADO.NET connection string to AsdamirVault, or to a free-mode app's own database. Wins over --server/--database/--user/--password. " + VaultConnection.OptionHint);
         var serverOpt = new Option<string>(new[] { "--server", "-S" }, () => "localhost", "SQL Server instance (when --connection is omitted).");
         var databaseOpt = new Option<string>(new[] { "--database", "-d" }, () => "", "Database name. Default: the one named in --connection, or AsdamirVault with --server.");
         var userOpt = new Option<string>(new[] { "--user", "-U" }, () => "", "SQL login (SQL auth). Omit for Windows integrated auth.");
@@ -70,7 +71,7 @@ public static class SecretsCommand
         var rotateProviderOpt = ProviderOption();
 
         var cmd = new Command("rotate-key",
-            "Re-encrypt every at-rest secret in AsdamirVault from the OLD key to the NEW key (Apps.EncryptedClientSecret, AppConfigurations where IsEncrypted=1, queued secret pushes in FailedSyncOps, and the authenticator keys in UserSecondSteps). Dry-run unless --apply; refuses, naming every row, if any value opens under neither key.")
+            "Re-encrypt every at-rest secret in AsdamirVault — or in a free-mode app's own database — from the OLD key to the NEW key (Apps.EncryptedClientSecret, AppConfigurations where IsEncrypted=1, queued secret pushes in FailedSyncOps, and the authenticator keys in UserSecondSteps). Dry-run unless --apply; refuses, naming every row, if any value opens under neither key.")
         {
             connOpt, serverOpt, databaseOpt, userOpt, passwordOpt,
             oldKeyOpt, oldSaltOpt, newKeyOpt, newSaltOpt, applyOpt, rotateKdfOpt, rotateProviderOpt,
@@ -129,35 +130,42 @@ public static class SecretsCommand
             await using var db = await VaultDb.OpenAsync(oracle, connStr);
             var tx = db.Tx;
 
+            var vault = await IsVaultAsync(db);
+
             var unreadable = new List<string>();
-            var apps = await RotateTableAsync(db, oldSvc, newSvc, apply, unreadable,
-                table: "Apps", keyCol: "AppId", valueCol: "EncryptedClientSecret", filter: null);
+            var apps = vault
+                ? await RotateTableAsync(db, oldSvc, newSvc, apply, unreadable, table: "Apps", keyCol: "AppId", valueCol: "EncryptedClientSecret", filter: null)
+                : default;
             var cfgs = await RotateTableAsync(db, oldSvc, newSvc, apply, unreadable,
-                table: "AppConfigurations", keyCol: "Id", valueCol: "Value", filter: "IsEncrypted = 1", plaintextIsAnError: true);
+                table: "AppConfigurations", keyCol: "Id", valueCol: "Value", filter: "IsEncrypted = 1", plaintextIsAnError: true, nameCol: "Key");
             // A secret setting's push waiting to be retried carries the value encrypted (AsdamirVault_161);
             // a non-secret one is plain JSON and is not selected. Left out, a queued secret push could not
             // be read once the new key is live.
-            var queued = await RotateTableAsync(db, oldSvc, newSvc, apply, unreadable,
-                table: "FailedSyncOps", keyCol: "Id", valueCol: "AppConfigBody", filter: "AppConfigBody LIKE N'v2:%'");
+            var queued = vault
+                ? await RotateTableAsync(db, oldSvc, newSvc, apply, unreadable, table: "FailedSyncOps", keyCol: "Id", valueCol: "AppConfigBody", filter: "AppConfigBody LIKE N'v2:%'")
+                : default;
             // The authenticator keys of the second sign-in step (AsdamirVault_286). Left out, nobody who set an
             // authenticator up could sign in once the new key is live.
             var totp = await db.HasTableAsync("UserSecondSteps")
-                ? await RotateTableAsync(db, oldSvc, newSvc, apply, unreadable, table: "UserSecondSteps", keyCol: "Id", valueCol: "SecretEnc", filter: null)
+                ? await RotateTableAsync(db, oldSvc, newSvc, apply, unreadable, table: "UserSecondSteps", keyCol: "Id", valueCol: "SecretEnc", filter: null, nameCol: "UserId")
                 : default;
             if (unreadable.Count > 0)
                 throw new RotationException(
                     $"{unreadable.Count} value(s) cannot be decrypted with the OLD key (nor the NEW key):\n  " +
                     string.Join("\n  ", unreadable) +
                     "\nCheck --old-key/--old-salt — they must match the key the data was encrypted with. A value that was " +
-                    "written under some other key must be replaced (for an app's client secret: rotate it in the console) before the rotation can run.");
+                    "written under some other key must be replaced (" + (vault
+                        ? "for an app's client secret: rotate it in the console"
+                        : "a setting: enter it again on the app's Settings page; an authenticator key: reset that person's second step on the Users page") +
+                    ") before the rotation can run.");
             var plaintextSecrets = await CountPlaintextSecretsAsync(db);
 
             if (apply) await tx.CommitAsync(); else await tx.RollbackAsync();
 
             Console.WriteLine();
-            Console.WriteLine($"Apps.EncryptedClientSecret : {apps.Rotated} re-encrypted, {apps.AlreadyNew} already on new key, {apps.Total} total.");
+            if (vault) Console.WriteLine($"Apps.EncryptedClientSecret : {apps.Rotated} re-encrypted, {apps.AlreadyNew} already on new key, {apps.Total} total.");
             Console.WriteLine($"AppConfigurations (IsEncrypted=1): {cfgs.Rotated} re-encrypted, {cfgs.AlreadyNew} already on new key, {cfgs.Total} total.");
-            Console.WriteLine($"FailedSyncOps (queued secret pushes): {queued.Rotated} re-encrypted, {queued.AlreadyNew} already on new key, {queued.Total} total.");
+            if (vault) Console.WriteLine($"FailedSyncOps (queued secret pushes): {queued.Rotated} re-encrypted, {queued.AlreadyNew} already on new key, {queued.Total} total.");
             Console.WriteLine($"UserSecondSteps (authenticator keys): {totp.Rotated} re-encrypted, {totp.AlreadyNew} already on new key, {totp.Total} total.");
             if (totp.Total > 0)
                 Console.WriteLine("Note: recovery codes are stored as digests under the key and cannot be carried over: everyone with an authenticator makes new ones on \"My security\" (their authenticator keeps working).");
@@ -165,7 +173,7 @@ public static class SecretsCommand
                 Console.WriteLine($"Note: {plaintextSecrets} secret setting(s) are stored as PLAINTEXT and were not part of this rotation. " +
                                   "Encrypt them with `asdamir secrets encrypt-plaintext` (under the key that will be live).");
             Console.WriteLine(apply
-                ? "\n✅ Committed. Now deploy the NEW key as Security:EncryptionKey and restart AppManagement."
+                ? $"\n✅ Committed. Now deploy the NEW key as Security:EncryptionKey and restart {Reader(vault)}."
                 : "\n(DRY-RUN ok — re-run with --apply to commit. Back up the database first.)");
             return 0;
         }
@@ -182,6 +190,25 @@ public static class SecretsCommand
         }
     }
 
+    /// <summary>
+    /// Which database this is: an AsdamirVault (it has <c>Apps</c>) or a free-mode app's own one, which keeps its
+    /// users and settings itself and has neither <c>Apps</c> nor <c>FailedSyncOps</c>. Anything else is refused:
+    /// answering "0 values" about a database that holds no secrets of ours would read as a finished rotation.
+    /// </summary>
+    private static async Task<bool> IsVaultAsync(VaultDb db)
+    {
+        if (await db.HasTableAsync("Apps")) return true;
+        if (await db.HasTableAsync("AppConfigurations") && await db.HasTableAsync("Users"))
+        {
+            Console.WriteLine("This is a free-mode app's own database (it has no registered apps).");
+            return false;
+        }
+        throw new RotationException("This database is neither an AsdamirVault nor a free-mode app's own database (no Apps, and no AppConfigurations with Users). Check --connection.");
+    }
+
+    /// <summary>What reads the secrets, and so must be restarted.</summary>
+    private static string Reader(bool vault) => vault ? "AppManagement" : "the app's Gateway";
+
     private readonly record struct TableResult(int Total, int Rotated, int AlreadyNew);
 
     /// <summary>
@@ -190,25 +217,28 @@ public static class SecretsCommand
     /// </summary>
     private static async Task<TableResult> RotateTableAsync(
         VaultDb db, SecretCrypto oldSvc, SecretCrypto newSvc,
-        bool apply, List<string> unreadable, string table, string keyCol, string valueCol, string? filter, bool plaintextIsAnError = false)
+        bool apply, List<string> unreadable, string table, string keyCol, string valueCol, string? filter, bool plaintextIsAnError = false, string? nameCol = null)
     {
         // What the operator is told a row is: the table as this product names it, the column, the row's key.
         var label = db.Label(table, valueCol);
         // Read the (key, cipher) pairs first, then update — so the read cursor isn't open during writes.
-        var rows = new List<(object Key, string Cipher)>();
+        var rows = new List<(object Key, string Cipher, string Name)>();
         var where = filter is null ? "" : $" WHERE {filter}";
-        await using (var read = db.Command($"SELECT {keyCol}, {db.C(valueCol)} FROM {db.T(table)}{where};"))
+        await using (var read = db.Command($"SELECT {keyCol}, {db.C(valueCol)}{(nameCol is null ? "" : ", " + db.C(nameCol))} FROM {db.T(table)}{where};"))
         {
             await using var r = await read.ExecuteReaderAsync();
             while (await r.ReadAsync())
             {
                 var v = VaultDb.Text(r, 1);
-                if (!string.IsNullOrEmpty(v)) rows.Add((r.GetValue(0), v));
+                if (string.IsNullOrEmpty(v)) continue;
+                // A row is named by what a person recognizes — the setting's key, the user — beside its id.
+                var name = nameCol is null || r.IsDBNull(2) ? "" : $" ({nameCol} {Convert.ToString(r.GetValue(2), System.Globalization.CultureInfo.InvariantCulture)})";
+                rows.Add((r.GetValue(0), v, name));
             }
         }
 
         int rotated = 0, alreadyNew = 0, notSecret = 0;
-        foreach (var (key, cipher) in rows)
+        foreach (var (key, cipher, name) in rows)
         {
             // The console's own registration (_002/_033) holds this marker, not a secret: every vault has it,
             // and treating it as ciphertext made every rotation of a real vault fail.
@@ -220,7 +250,7 @@ public static class SecretsCommand
             if (plaintextIsAnError && !cipher.StartsWith(CipherPrefix, StringComparison.Ordinal)
                 && !oldSvc.TryDecryptLegacy(cipher, out _))
                 throw new RotationException(
-                    $"{label} for {keyCol}={VaultDb.KeyText(key)} is flagged as encrypted but holds a PLAINTEXT value, so there is nothing to re-encrypt. " +
+                    $"{label} for {keyCol}={VaultDb.KeyText(key)}{name} is flagged as encrypted but holds a PLAINTEXT value, so there is nothing to re-encrypt. " +
                     "Encrypt it under the OLD key first: `asdamir secrets encrypt-plaintext --key <old key> --apply`, then run rotate-key again.");
 
             string plain;
@@ -236,7 +266,7 @@ public static class SecretsCommand
                 catch
                 {
                     // Collected, not thrown: an operator who must fix such rows needs all of them, not the first.
-                    unreadable.Add($"{label} for {keyCol}={VaultDb.KeyText(key)}");
+                    unreadable.Add($"{label} for {keyCol}={VaultDb.KeyText(key)}{name}");
                     continue;
                 }
             }
@@ -244,7 +274,7 @@ public static class SecretsCommand
             var reEncrypted = newSvc.Encrypt(plain);
             // Verify the round-trip under the new key BEFORE writing.
             if (newSvc.Decrypt(reEncrypted) != plain)
-                throw new RotationException($"{label} for {keyCol}={VaultDb.KeyText(key)}: re-encrypted value failed verification under the new key.");
+                throw new RotationException($"{label} for {keyCol}={VaultDb.KeyText(key)}{name}: re-encrypted value failed verification under the new key.");
 
             if (apply)
             {
@@ -280,7 +310,7 @@ public static class SecretsCommand
     private static Command BuildEncryptPlaintext()
     {
         var connOpt = new Option<string>(new[] { "--connection", "-c" },
-            () => "", "Full ADO.NET connection string to AsdamirVault. Wins over --server/--database/--user/--password. " + VaultConnection.OptionHint);
+            () => "", "Full ADO.NET connection string to AsdamirVault, or to a free-mode app's own database. Wins over --server/--database/--user/--password. " + VaultConnection.OptionHint);
         var serverOpt = new Option<string>(new[] { "--server", "-S" }, () => "localhost", "SQL Server instance (when --connection is omitted).");
         var databaseOpt = new Option<string>(new[] { "--database", "-d" }, () => "", "Database name. Default: the one named in --connection, or AsdamirVault with --server.");
         var userOpt = new Option<string>(new[] { "--user", "-U" }, () => "", "SQL login (SQL auth). Omit for Windows integrated auth.");
@@ -292,7 +322,7 @@ public static class SecretsCommand
         var providerOpt = ProviderOption();
 
         var cmd = new Command("encrypt-plaintext",
-            "Encrypt every secret setting in AsdamirVault that is still stored as plaintext (AppConfigurations where IsSecret=1 or IsEncrypted=1 and the value is not ciphertext), and flag it encrypted. Dry-run unless --apply. Values are never printed.")
+            "Encrypt every secret setting in AsdamirVault — or in a free-mode app's own database — that is still stored as plaintext (AppConfigurations where IsSecret=1 or IsEncrypted=1 and the value is not ciphertext), and flag it encrypted. Dry-run unless --apply. Values are never printed.")
         {
             connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, keyOpt, saltOpt, applyOpt, kdfOpt, providerOpt,
         };
@@ -340,6 +370,7 @@ public static class SecretsCommand
         {
             await using var db = await VaultDb.OpenAsync(oracle, connStr);
             var tx = db.Tx;
+            var vault = await IsVaultAsync(db);
 
             var settings = db.T("AppConfigurations");
             var rows = new List<(int Id, string Name, string Value)>();
@@ -401,11 +432,11 @@ public static class SecretsCommand
             {
                 Console.Error.WriteLine($"\n❌ {foreign.Count} setting(s) are encrypted under a DIFFERENT key and cannot be read with this one — they were not changed:");
                 foreach (var name in foreign) Console.Error.WriteLine($"  {name}");
-                Console.Error.WriteLine("Check --key/--salt against the deployment's Security:EncryptionKey, or re-enter those settings in the console.");
+                Console.Error.WriteLine($"Check --key/--salt against the deployment's Security:EncryptionKey, or re-enter those settings {(vault ? "in the console" : "on the app's Settings page")}.");
             }
             if (legacy.Count > 0 || foreign.Count > 0) return 1;
             Console.WriteLine(apply
-                ? "\n✅ Committed. Restart AppManagement so it reloads its settings."
+                ? $"\n✅ Committed. Restart {Reader(vault)} so it reloads its settings."
                 : "\n(DRY-RUN ok — re-run with --apply to commit. Back up the database first.)");
             return 0;
         }
@@ -427,7 +458,7 @@ public static class SecretsCommand
     private static Command BuildUpgradeLegacy()
     {
         var connOpt = new Option<string>(new[] { "--connection", "-c" },
-            () => "", "Full ADO.NET connection string to AsdamirVault. Wins over --server/--database/--user/--password. " + VaultConnection.OptionHint);
+            () => "", "Full ADO.NET connection string to AsdamirVault, or to a free-mode app's own database. Wins over --server/--database/--user/--password. " + VaultConnection.OptionHint);
         var serverOpt = new Option<string>(new[] { "--server", "-S" }, () => "localhost", "SQL Server instance (when --connection is omitted).");
         var databaseOpt = new Option<string>(new[] { "--database", "-d" }, () => "", "Database name. Default: the one named in --connection, or AsdamirVault with --server.");
         var userOpt = new Option<string>(new[] { "--user", "-U" }, () => "", "SQL login (SQL auth). Omit for Windows integrated auth.");
@@ -440,7 +471,7 @@ public static class SecretsCommand
         var providerOpt = ProviderOption();
 
         var cmd = new Command("upgrade-legacy",
-            "List the at-rest secrets in AsdamirVault still in the legacy v1 form (AES-CBC, no integrity check) — Apps.EncryptedClientSecret and AppConfigurations secrets — and, with --apply, rewrite them in the current v2 form (AES-256-GCM). Exit 0 = none remain. Values are never printed.")
+            "List the at-rest secrets in AsdamirVault — or in a free-mode app's own database — still in the legacy v1 form (AES-CBC, no integrity check) — Apps.EncryptedClientSecret and AppConfigurations secrets — and, with --apply, rewrite them in the current v2 form (AES-256-GCM). Exit 0 = none remain. Values are never printed.")
         {
             connOpt, serverOpt, databaseOpt, userOpt, passwordOpt, keyOpt, saltOpt, applyOpt, kdfOpt, providerOpt,
         };
@@ -494,10 +525,11 @@ public static class SecretsCommand
         {
             await using var db = await VaultDb.OpenAsync(oracle, connStr);
             var tx = db.Tx;
+            var vault = await IsVaultAsync(db);
 
             var found = new List<(string Table, string Column, string KeyColumn, object Key, string Name, string Plain)>();
             var sha512 = kdf == SecretCrypto.KeyDerivation.Sha512;
-            await CollectLegacyAsync(db, svc, found, "Apps", "EncryptedClientSecret", "AppId", "Code", null, sha512);
+            if (vault) await CollectLegacyAsync(db, svc, found, "Apps", "EncryptedClientSecret", "AppId", "Code", null, sha512);
             await CollectLegacyAsync(db, svc, found, "AppConfigurations", "Value", "Id", "Key", "(IsSecret = 1 OR IsEncrypted = 1)", sha512);
             if (await db.HasTableAsync("UserSecondSteps"))
                 await CollectLegacyAsync(db, svc, found, "UserSecondSteps", "SecretEnc", "Id", "Method", null, sha512);
@@ -524,7 +556,7 @@ public static class SecretsCommand
             }
             if (apply)
             {
-                Console.WriteLine($"✅ {found.Count} value(s) rewritten as v2. Restart AppManagement so it reloads its settings.");
+                Console.WriteLine($"✅ {found.Count} value(s) rewritten as v2. Restart {Reader(vault)} so it reloads its settings.");
                 return 0;
             }
             Console.WriteLine($"{found.Count} legacy v1 value(s) remain. Re-run with --apply to rewrite them (back up the database first).");
@@ -711,7 +743,7 @@ public static class SecretsCommand
 
     /// <summary>The option that says which product the vault runs on (these commands have no app to read it from).</summary>
     private static Option<string> ProviderOption() => new(OracleVault.OptionName, () => "",
-        "The database product the AsdamirVault runs on: 'sqlserver' (default) or 'oracle'. With oracle, --connection (or the environment variable) is the whole target.");
+        "The database product it runs on: 'sqlserver' (default) or 'oracle'. With oracle, --connection (or the environment variable) is the whole target.");
 
     /// <summary>
     /// Decides which vault a command opens: its product and its connection string. On Oracle the connection

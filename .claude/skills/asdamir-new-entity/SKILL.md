@@ -48,8 +48,8 @@ Names are identifiers (ASCII letter A–Z first, then letters/digits/`_`); `doub
    **`seed_menu_<plural>.sql`** (role-based menu + permission) and `localize_<plural>.sql` — apply them to
    AsdamirVault. (Or do the entity + page + menu in one shot with `asdamir-new-feature`.)
 3. **Permissions / menu** — these are now **seeded for you** by `new page`/`new feature`:
-   `seed_menu_<plural>.sql` creates a role-based `<plural>.view` permission + an Admin-role grant + a
-   guarded `dbo.Menus` row (AppId-scoped, in AsdamirVault). Apply it there; grant the permission to other
+   `seed_menu_<plural>.sql` creates `<plural>.view` (page + reads) and `<plural>.manage` (create, change,
+   delete), grants both to the Admin role + a guarded `dbo.Menus` row (AppId-scoped, in AsdamirVault). Apply it there; grant either permission to other
    roles from the AppManagement UI. Registering by hand stays a valid alternative.
 4. **Verify** with the `asdamir-preflight` skill before pushing.
 

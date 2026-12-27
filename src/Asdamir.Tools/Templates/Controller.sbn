@@ -21,6 +21,10 @@ namespace {{ Namespace }}.Controllers;
 {{ if HasPermission ~}}
 // Only a user whose token carries this permission (the one the feature's menu is seeded with) may call
 // this API — the page hiding its menu entry is not a refusal. Anyone else gets 403.
+{{ if HasManagePermission ~}}
+// It opens the reads. Create, change and delete ask for {{ ManagePermission }} as well (both are needed: the
+// attribute on the action is added to this one). An action you add that writes gets the same attribute.
+{{ end ~}}
 [Authorize(Policy = "perm:{{ Permission }}")]
 {{ else ~}}
 [Authorize]
@@ -52,6 +56,9 @@ public sealed class {{ EntityPlural }}Controller : ControllerBase
     }
 
     [HttpPost]
+{{ if HasManagePermission ~}}
+    [Authorize(Policy = "perm:{{ ManagePermission }}")]
+{{ end ~}}
     public async Task<ActionResult<int>> Create([FromBody] {{ EntityName }}Dto dto, CancellationToken ct)
     {
         await ValidateAsync(dto, ct);
@@ -61,6 +68,9 @@ public sealed class {{ EntityPlural }}Controller : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+{{ if HasManagePermission ~}}
+    [Authorize(Policy = "perm:{{ ManagePermission }}")]
+{{ end ~}}
     public async Task<IActionResult> Update(int id, [FromBody] {{ EntityName }}Dto dto, CancellationToken ct)
     {
         await ValidateAsync(dto, ct);
@@ -78,6 +88,9 @@ public sealed class {{ EntityPlural }}Controller : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
+{{ if HasManagePermission ~}}
+    [Authorize(Policy = "perm:{{ ManagePermission }}")]
+{{ end ~}}
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var ok = await _service.DeleteAsync(id, ct);

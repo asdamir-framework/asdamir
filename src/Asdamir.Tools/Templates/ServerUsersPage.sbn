@@ -124,7 +124,7 @@
             @if (_isNew)
             {
                 <AsdamirTextInput @bind-Value="_draft.Password" InputType="password" Label="@L["AppAdmin.User.Password"].Value" Required="true" maxlength="200" autocomplete="new-password" Class="asd-form-w" />
-                <div class="asd-field-hint">@L["AppAdmin.User.PasswordHint"]</div>
+                <div class="asd-field-hint">@L["AppAdmin.User.PasswordOnce"]</div>
                 <div class="asd-field-label">@L["AppAdmin.Col.Roles"]</div>
                 <div class="appadmin-checks" data-list="roles">
                     @foreach (var role in _roleChoices)
@@ -164,7 +164,7 @@
     <ChildContent>
         <div class="asd-form-grid" data-dialog="password">
             <AsdamirTextInput @bind-Value="_newPassword" InputType="password" Label="@L["AppAdmin.User.NewPassword"].Value" Required="true" maxlength="200" autocomplete="new-password" Class="asd-form-w" />
-            <div class="asd-field-hint">@L["AppAdmin.User.PasswordHint"]</div>
+            <div class="asd-field-hint">@L["AppAdmin.User.PasswordOnce"]</div>
         </div>
     </ChildContent>
     <Footer>

@@ -109,7 +109,9 @@
          pickers beside it (its label stood higher than every other label in a filter bar). CSS only. -->
     <!-- PATCH 2.22.0 -> 2.22.1: a row's icon buttons keep their disc on an alternate table row (the disc and
          the row had the same colour, so every second row's buttons looked like another kind of button). CSS only. -->
-    <Version>2.24.0</Version>
+    <!-- MINOR 2.24.0 -> 2.25.0: the PDF export draws with SkiaSharp (MIT) and an embedded font; QuestPDF, whose free licence
+         ends at a company size, is gone. No public type changed. -->
+    <Version>2.25.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Web/UI for Asdamir: Blazor + FluentUI component library (DataGrid, dialogs, layout), API-backed localization (3 cultures), and admin pool security (JWT + DataProtection + cookie/bearer handler).</Description>
     <PackageTags>blazor;fluentui;localization;authorization;jwt;data-protection;ui-components</PackageTags>
@@ -139,7 +141,8 @@
     <PackageReference Include="Microsoft.FluentUI.AspNetCore.Components" />
     <PackageReference Include="Microsoft.FluentUI.AspNetCore.Components.Icons" />
     <PackageReference Include="ClosedXML" />
-    <PackageReference Include="QuestPDF" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <!-- Localization (API-backed, multi-culture) -->
     <PackageReference Include="Microsoft.Extensions.Localization" />
     <PackageReference Include="Microsoft.Extensions.Localization.Abstractions" />
@@ -156,6 +159,14 @@
     <PackageReference Include="Blazored.SessionStorage" />
   </ItemGroup>
 
+
+  <!-- The PDF export's fonts: embedded, so the letters do not depend on what the server has installed. -->
+  <ItemGroup>
+    <EmbeddedResource Include="UI/Services/PdfFonts/*.ttf" LogicalName="Asdamir.Web.PdfFonts.%(Filename)%(Extension)" />
+    <None Include="UI/Services/PdfFonts/LICENSE-Inter.txt" Pack="true" PackagePath="/" />
+    <!-- Keeps SkiaSharp's debugger symbols and rare systems out of every app that uses this package. -->
+    <None Include="buildTransitive/Asdamir.Web.targets" Pack="true" PackagePath="buildTransitive/" />
+  </ItemGroup>
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="/" />

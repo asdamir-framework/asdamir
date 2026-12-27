@@ -51,6 +51,23 @@ public static class AuthEndpoints
 
     public static void MapAuthEndpoints(IEndpointRouteBuilder app)
     {
+{{ if IsFreeMode ~}}
+        // A sign-in with a password an administrator chose opens one page: the change of it. The Gateway refuses
+        // everything else anyway (Auth/PasswordChange.cs there); this takes the person to where they can go on.
+        ((IApplicationBuilder)app).Use(async (http, next) =>
+        {
+            // The Gateway's marker for a session that may only change the password; no role can carry it.
+            if (http.User.HasClaim("perm", "password_change_required") // audit-lint:ignore AUD016 — a marker, not a permission
+                && http.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Components.Endpoints.ComponentTypeMetadata>() is not null
+                && !http.Request.Path.StartsWithSegments("/change-password") && !http.Request.Path.StartsWithSegments("/login"))
+            {
+                http.Response.Redirect("/change-password");
+                return;
+            }
+            await next(http);
+        });
+
+{{ end ~}}
         // Single sign-on with the organization's identity provider (Entra ID, ADFS / Active Directory), when this
         // app's settings switch it on. This tier keeps the sign-in's challenge in a protected cookie and never
         // holds the provider's settings or secret: the Gateway builds the provider's address and completes it.

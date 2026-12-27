@@ -72,6 +72,51 @@ public static class ReservedEntityNames
         return false;
     }
 
+    // A permission the framework seeds into an app: N'<page>.view' / N'<page>.manage' in a SQL template.
+    private static readonly Regex SeededPermission = new(
+        @"N'([a-z0-9_-]+\.(?:view|manage))'", RegexOptions.CultureInvariant);
+
+    private static readonly Lazy<IReadOnlySet<string>> Permissions = new(LoadPermissions);
+
+    /// <summary>True when <paramref name="code"/> is a permission of one of the app's own generated pages
+    /// (Users, Roles, Menus, Settings, Texts, …), not of a feature the developer generated.</summary>
+    /// <param name="code">A permission code.</param>
+    /// <returns>True for a framework-owned code.</returns>
+    public static bool IsFrameworkPermission(string code) => Permissions.Value.Contains(code);
+
+    /// <summary>
+    /// True when a feature called <paramref name="entityName"/> would share a permission with one of a
+    /// free-mode app's own pages: <c>Setting</c> would write under <c>settings.manage</c>, which already means
+    /// "manage the settings of this app" — whoever holds one would get the other, silently — and a rollback of
+    /// the feature would take the page's permission and menu with it.
+    /// </summary>
+    /// <param name="entityName">The PascalCase entity name.</param>
+    /// <param name="reason">Why the name is refused — names the permission.</param>
+    /// <returns>True when the name must be refused.</returns>
+    public static bool TryGetPermissionReason(string entityName, out string reason)
+    {
+        var plural = NameHelper.Pluralize(entityName).ToLowerInvariant();
+        var taken = new[] { $"{plural}.view", $"{plural}.manage" }.FirstOrDefault(IsFrameworkPermission);
+        reason = taken is null ? "" : $"its permission would be '{taken}', which belongs to a page the app already has.";
+        return taken is not null;
+    }
+
+    private static IReadOnlySet<string> LoadPermissions()
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var asm = typeof(ReservedEntityNames).Assembly;
+        foreach (var resource in asm.GetManifestResourceNames())
+        {
+            if (!resource.EndsWith(".sql", StringComparison.OrdinalIgnoreCase) && !resource.EndsWith(".sbn", StringComparison.OrdinalIgnoreCase)) continue;
+            using var stream = asm.GetManifestResourceStream(resource);
+            if (stream is null) continue;
+            using var reader = new StreamReader(stream);
+            foreach (Match m in SeededPermission.Matches(reader.ReadToEnd())) set.Add(m.Groups[1].Value);
+        }
+
+        return set;
+    }
+
     private static IReadOnlySet<string> Load()
     {
         var set = new HashSet<string>(ExplicitTables, StringComparer.OrdinalIgnoreCase);

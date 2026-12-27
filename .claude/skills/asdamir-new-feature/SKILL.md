@@ -20,7 +20,8 @@ rules.
 - **Page → the Server/UI project** — `<Plural>List.razor` + `<Name>EditorDialog.razor` + the UI tier's
   own DTO (layering — the UI never touches the DB).
 - **Menu/permission + localization seeds → `db/admin-onboarding/`** — `seed_menu_<plural>.sql` (a
-  role-based `<plural>.view` permission + an Admin-role grant + a guarded, AppId-scoped `dbo.Menus` row)
+  `<plural>.view` permission (page + reads) and a `<plural>.manage` one (create, change, delete), both granted
+  to the Admin role + a guarded, AppId-scoped `dbo.Menus` row)
   and `localize_<plural>.sql` (the `Page.*` / `Field.*` / `Menu.*` keys in all three cultures). These are
   **central** in AsdamirVault, not the app's own DB.
 
@@ -38,7 +39,10 @@ asdamir new feature Supplier \
 - `--route` — page route (default `/<plural-lowercase>`). `--icon` — nav-menu icon (default `list`).
   `--policy` — page authorization policy (default `perm:<plural>.view`, the permission the menu seed
   creates; the generated controller requires the same permission, so a user without it gets the
-  access-denied page and `403` from the API — not just a hidden menu entry).
+  access-denied page and `403` from the API — not just a hidden menu entry). Its write actions ask for
+  `perm:<plural>.manage` as well, and the page shows New / Edit / Delete only to who holds it. **An action you
+  add that writes gets `[Authorize(Policy = "perm:<plural>.manage")]`.** A feature generated before Tools
+  2.59.0 has one permission for both: `docs/cli.md` says how to split it without taking a right from anybody.
 - **The entity migration is applied by default** to the **app DB** via the journaled `db apply` runner —
   the connection resolves from the Gateway user-secret (override with `--connection`/`-S`/`-d`/`-U`/`-P`).
   Pass **`--no-db`** to scaffold files only.
@@ -49,7 +53,7 @@ asdamir new feature Supplier \
 
 ## After scaffolding
 1. **With `--vault-connection`:** the feature is ready — the entity migration is applied and, sign in as an
-   admin, the new menu appears (the seed grants `<plural>.view` to the Admin role, which also has `admin.access`).
+   admin, the new menu appears (the seed grants `<plural>.view` and `.manage` to the Admin role, which also has `admin.access`).
 2. **Without it (or with `--no-db`):** the entity migration still applies by default (unless `--no-db`), but
    the AsdamirVault seeds are written and not applied — run
    `db/admin-onboarding/{seed_menu,localize}_<plural>.sql` **against AsdamirVault** (see `asdamir-migration`).

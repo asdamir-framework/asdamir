@@ -1,0 +1,14 @@
+<Project>
+  <!-- The PDF export draws with SkiaSharp, whose packages carry its native library for every system there is and, for Windows,
+       100 MB of debugger symbols for each. An app published without a runtime identifier copied all of it: 476 MB. This leaves
+       out the symbols and the systems a server does not run on. An app that needs one of them sets
+       AsdamirKeepAllSkiaSharpAssets=true. It runs before the dependency file (deps.json) is written, so that names none of them. -->
+  <Target Name="AsdamirTrimSkiaSharpAssets" AfterTargets="ResolvePackageAssets" Condition="'$(AsdamirKeepAllSkiaSharpAssets)' != 'true'">
+    <ItemGroup>
+      <_AsdamirSkiaRuntime Include="@(RuntimeTargetsCopyLocalItems)" Condition="'%(Filename)' == 'libSkiaSharp'" />
+      <_AsdamirSkiaNative Include="@(NativeCopyLocalItems)" Condition="'%(Filename)' == 'libSkiaSharp'" />
+      <RuntimeTargetsCopyLocalItems Remove="@(_AsdamirSkiaRuntime)" Condition="'%(Extension)' == '.pdb' Or $([System.Text.RegularExpressions.Regex]::IsMatch('%(Identity)', 'bionic|loongarch64|riscv64'))" />
+      <NativeCopyLocalItems Remove="@(_AsdamirSkiaNative)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+</Project>

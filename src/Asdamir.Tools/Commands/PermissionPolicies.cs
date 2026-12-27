@@ -19,6 +19,15 @@ internal static class PermissionPolicies
         return File.Exists(program) && File.ReadAllText(program).Contains("AddPermissionPolicies(", StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The permission that opens create, change and delete beside the one that opens the reads: the view code
+    /// with its last segment replaced by <c>manage</c> (<c>orders.view</c> → <c>orders.manage</c>) — the naming
+    /// the management console uses for its own pages. A code that does not end in <c>.view</c> has no such pair
+    /// and is answered unchanged: it opens the writes too.
+    /// </summary>
+    internal static string ManageCodeFor(string permission)
+        => permission.EndsWith(".view", StringComparison.Ordinal) ? permission[..^"view".Length] + "manage" : permission;
+
     /// <summary>The line printed when the permission could not be required.</summary>
     internal static string MissingNote(string permission) =>
         $"This project's Program.cs does not call builder.Services.AddPermissionPolicies(), so '{permission}' is NOT required here: " +

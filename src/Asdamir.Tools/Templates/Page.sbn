@@ -46,7 +46,10 @@
         <AsdamirGrid TItem="{{ EntityName }}Dto" Items="@_items" Columns="@_columns" PageSize="25"
                      ShowExport="true" ExportFileName="{{ EntityPluralLower }}" EmptyText="@L["Common.NoRecords"].Value">
             <Toolbar>
-                <button type="button" class="asd-btn asd-btn-primary" data-action="new" @onclick="OnNewAsync">@L["Common.New"]</button>
+                @if (_canManage)
+                {
+                    <button type="button" class="asd-btn asd-btn-primary" data-action="new" @onclick="OnNewAsync">@L["Common.New"]</button>
+                }
                 <button type="button" class="asd-btn" data-action="reload" @onclick="ReloadAsync">@L["Common.Refresh"]</button>
             </Toolbar>
             <RowTemplate Context="row">
@@ -73,16 +76,19 @@
                 <td class="cell-long">@row.{{ f.Name }}</td>
 {{ end ~}}
 {{ end ~}}
-                <td class="num">
-                    <div class="asd-rowactions">
-                        <button type="button" class="asd-iconbtn" data-action="edit" aria-label="@L["Common.Edit"].Value" title="@L["Common.Edit"].Value" @onclick="@(() => OnEditAsync(row))">
-                            <AsdamirRowIcon Name="RowIcon.Edit" />
-                        </button>
-                        <button type="button" class="asd-iconbtn danger" data-action="delete" aria-label="@L["Common.Delete"].Value" title="@L["Common.Delete"].Value" @onclick="@(() => AskDelete(row))">
-                            <AsdamirRowIcon Name="RowIcon.Delete" />
-                        </button>
-                    </div>
-                </td>
+                @if (_canManage)
+                {
+                    <td class="num">
+                        <div class="asd-rowactions">
+                            <button type="button" class="asd-iconbtn" data-action="edit" aria-label="@L["Common.Edit"].Value" title="@L["Common.Edit"].Value" @onclick="@(() => OnEditAsync(row))">
+                                <AsdamirRowIcon Name="RowIcon.Edit" />
+                            </button>
+                            <button type="button" class="asd-iconbtn danger" data-action="delete" aria-label="@L["Common.Delete"].Value" title="@L["Common.Delete"].Value" @onclick="@(() => AskDelete(row))">
+                                <AsdamirRowIcon Name="RowIcon.Delete" />
+                            </button>
+                        </div>
+                    </td>
+                }
             </RowTemplate>
         </AsdamirGrid>
     }
@@ -113,8 +119,16 @@
 
 @code {
     private List<{{ EntityName }}Dto> _items = new();
-    private bool _isLoading;
+    private bool _isLoading = true;
     private string? _loadError;
+
+{{ if HasManagePermission ~}}
+    // Create, change and delete are shown to a user who holds {{ ManagePermission }}; {{ EntityPluralLower }}.view opens the
+    // page and the list. What is hidden here is also REFUSED by the Gateway (403): this only keeps the page honest.
+{{ else ~}}
+    // This app does not register the permission policies, so its API lets every signed-in user write.
+{{ end ~}}
+    private bool _canManage;
 
     private AsdamirToaster _toaster = default!;
     private {{ EntityName }}Dto _draft = new();
@@ -129,38 +143,48 @@
     // exports by (a date stays a date in Excel); Display is how the same value reads in a copy or a print.
     private IReadOnlyList<AsdamirGridColumn<{{ EntityName }}Dto>> _columns = Array.Empty<AsdamirGridColumn<{{ EntityName }}Dto>>();
 
-    private void BuildColumns() => _columns = new AsdamirGridColumn<{{ EntityName }}Dto>[]
+    private void BuildColumns()
     {
+        var columns = new List<AsdamirGridColumn<{{ EntityName }}Dto>>
+        {
 {{ for f in Fields ~}}
 {{ if f.InputKind == "bool" ~}}
 {{ if f.IsNullable ~}}
-        new() { Title = L["Field.{{ EntityName }}.{{ f.Name }}"].Value, Sortable = true, Value = x => x.{{ f.Name }} is null ? "" : x.{{ f.Name }} == true ? L["Common.Yes"].Value : L["Common.No"].Value },
+            new() { Title = L["Field.{{ EntityName }}.{{ f.Name }}"].Value, Sortable = true, Value = x => x.{{ f.Name }} is null ? "" : x.{{ f.Name }} == true ? L["Common.Yes"].Value : L["Common.No"].Value },
 {{ else ~}}
-        new() { Title = L["Field.{{ EntityName }}.{{ f.Name }}"].Value, Sortable = true, Value = x => x.{{ f.Name }} ? L["Common.Yes"].Value : L["Common.No"].Value },
+            new() { Title = L["Field.{{ EntityName }}.{{ f.Name }}"].Value, Sortable = true, Value = x => x.{{ f.Name }} ? L["Common.Yes"].Value : L["Common.No"].Value },
 {{ end ~}}
 {{ else if f.InputKind == "date" ~}}
 {{ if f.IsNullable ~}}
-        new() { Title = L["Field.{{ EntityName }}.{{ f.Name }}"].Value, Sortable = true, Value = x => x.{{ f.Name }}, Display = x => x.{{ f.Name }}?.ToString("dd.MM.yyyy HH:mm") ?? "" },
+            new() { Title = L["Field.{{ EntityName }}.{{ f.Name }}"].Value, Sortable = true, Value = x => x.{{ f.Name }}, Display = x => x.{{ f.Name }}?.ToString("dd.MM.yyyy HH:mm") ?? "" },
 {{ else ~}}
-        new() { Title = L["Field.{{ EntityName }}.{{ f.Name }}"].Value, Sortable = true, Value = x => x.{{ f.Name }}, Display = x => x.{{ f.Name }}.ToString("dd.MM.yyyy HH:mm") },
+            new() { Title = L["Field.{{ EntityName }}.{{ f.Name }}"].Value, Sortable = true, Value = x => x.{{ f.Name }}, Display = x => x.{{ f.Name }}.ToString("dd.MM.yyyy HH:mm") },
 {{ end ~}}
 {{ else if f.InputKind == "number" ~}}
 {{ if f.IsNullable ~}}
-        new() { Title = L["Field.{{ EntityName }}.{{ f.Name }}"].Value, Sortable = true, Value = x => x.{{ f.Name }}, Display = x => x.{{ f.Name }}?.ToString("{{ f.DisplayFormat }}") ?? "" },
+            new() { Title = L["Field.{{ EntityName }}.{{ f.Name }}"].Value, Sortable = true, Value = x => x.{{ f.Name }}, Display = x => x.{{ f.Name }}?.ToString("{{ f.DisplayFormat }}") ?? "" },
 {{ else ~}}
-        new() { Title = L["Field.{{ EntityName }}.{{ f.Name }}"].Value, Sortable = true, Value = x => x.{{ f.Name }}, Display = x => x.{{ f.Name }}.ToString("{{ f.DisplayFormat }}") },
+            new() { Title = L["Field.{{ EntityName }}.{{ f.Name }}"].Value, Sortable = true, Value = x => x.{{ f.Name }}, Display = x => x.{{ f.Name }}.ToString("{{ f.DisplayFormat }}") },
 {{ end ~}}
 {{ else ~}}
-        new() { Title = L["Field.{{ EntityName }}.{{ f.Name }}"].Value, Sortable = true, Value = x => x.{{ f.Name }} },
+            new() { Title = L["Field.{{ EntityName }}.{{ f.Name }}"].Value, Sortable = true, Value = x => x.{{ f.Name }} },
 {{ end ~}}
 {{ end ~}}
-        new() { Title = L["Common.Actions"].Value, CssClass = "num", Exportable = false },
-    };
+        };
+        // The column of the row's buttons, only when the row has them.
+        if (_canManage) columns.Add(new() { Title = L["Common.Actions"].Value, CssClass = "num", Exportable = false });
+        _columns = columns;
+    }
 
-    protected override Task OnInitializedAsync()
+    protected override async Task OnInitializedAsync()
     {
+{{ if HasManagePermission ~}}
+        _canManage = (await AuthState.GetAuthenticationStateAsync()).User.HasClaim("perm", "{{ ManagePermission }}");
+{{ else ~}}
+        _canManage = true;
+{{ end ~}}
         BuildColumns();
-        return ReloadAsync();
+        await ReloadAsync();
     }
 
     private async Task ReloadAsync()
