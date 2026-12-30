@@ -19,14 +19,14 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.12.1` | — |
 | `Asdamir.Data.Oracle` | `1.0.2` | — |
 | `Asdamir.Payments` | `1.3.3` | — |
-| `Asdamir.Tools` | `2.60.0` | `2.61.0` built, pending publish |
+| `Asdamir.Tools` | `2.61.0` | — |
 | `Asdamir.Web` | `3.0.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
 <!-- published-versions:end -->
 
-## [Web 3.0.0 · Tools 2.61.0] — unreleased — Microsoft FluentUI 5
+## [Web 3.0.0 · Tools 2.61.0] — 2026-12-31 — Microsoft FluentUI 5
 
 - **Asdamir.Web is built on FluentUI Blazor 5.2** (it was 4.14). Microsoft announced support for version 4 only until at least
   November 2026. No Asdamir component changed its name or parameters, so pages stay as they are.
