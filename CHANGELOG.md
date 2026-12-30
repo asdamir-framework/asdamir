@@ -20,7 +20,7 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data.Oracle` | `1.0.2` | — |
 | `Asdamir.Payments` | `1.3.3` | — |
 | `Asdamir.Tools` | `2.60.0` | `2.61.0` built, pending publish |
-| `Asdamir.Web` | `2.26.0` | `3.0.0` built, pending publish |
+| `Asdamir.Web` | `3.0.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
