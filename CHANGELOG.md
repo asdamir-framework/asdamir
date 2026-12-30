@@ -19,14 +19,14 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.12.1` | — |
 | `Asdamir.Data.Oracle` | `1.0.2` | — |
 | `Asdamir.Payments` | `1.3.3` | — |
-| `Asdamir.Tools` | `2.59.1` | `2.60.0` built, pending publish |
+| `Asdamir.Tools` | `2.60.0` | — |
 | `Asdamir.Web` | `2.26.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
 <!-- published-versions:end -->
 
-## [Web 2.26.0 · Tools 2.60.0] — unreleased — the themes have values of their own
+## [Web 2.26.0 · Tools 2.60.0] — 2026-12-31 — the themes have values of their own
 
 - **Every colour of the shared theme is chosen for Asdamir** (Web): page, surfaces, borders, text, sidebar, the accents of the
   themes and dark mode. The names people read are new: Iris, Indigo, Ocean, Violet, Cobalt, Mint, Navy, Terra, Night. The stored
