@@ -15,12 +15,16 @@
            served as a static web asset — every Asdamir app links it; it is NEVER copied per app.
          app.css = this app's THIN overrides only (accent/brand) — NOT the design system.
          {{ ServerProject }}.styles.css = the component-scoped bundle (login card, shell, dashboard). -->
+    @* FluentUI v5 no longer puts its styles into this app's own bundle: it is linked, and FIRST, so ours win. *@
+    <link rel="stylesheet" href="@Assets["_content/Microsoft.FluentUI.AspNetCore.Components/Microsoft.FluentUI.AspNetCore.Components.bundle.scp.css"]" /> @* // asdamir:doctor require "Microsoft.FluentUI.AspNetCore.Components.bundle.scp.css" *@
     <link rel="stylesheet" href="@Assets["_content/Asdamir.Web/asdamir-theme.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["{{ ServerProject }}.styles.css"]" />
     <HeadOutlet />
 </head>
-<body>
+@* The attribute keeps FluentUI v5's page-wide base styles out: they stop the page from scrolling and restyle
+   every heading, link and table. Without it a long page is cut off at the window's edge. *@
+<body no-fuib-style> @* // asdamir:doctor require "<body no-fuib-style>" *@
     <Routes />
     <script src="_framework/blazor.web.js"></script>
     <script nonce="@Nonce">

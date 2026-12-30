@@ -66,7 +66,7 @@ public static class UIExtensions
         // Theme service - Dark/light mode management
         services.AddScoped<Services.IThemeService, Services.ThemeService>();
 
-        // Toast / dialog FACADES over FluentUI's IToastService / IDialogService, so callers inject the
+        // Toast / dialog FACADES over FluentUI's INotificationService / IDialogService, so callers inject the
         // Asdamir-owned interfaces and never reference Microsoft.FluentUI.* (isolates the FluentUI major).
         services.AddScoped<Services.IAsdamirToastService, Services.AsdamirToastService>();
         services.AddScoped<Services.IAsdamirDialogService, Services.AsdamirDialogService>();

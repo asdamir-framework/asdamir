@@ -61,8 +61,7 @@
 .user-caret { color: var(--asd-ink-soft); transition: transform .12s ease; }
 .user-menu[open] .user-caret { transform: rotate(180deg); }
 /* The dropdown sits inside the sticky topbar's stacking context (z-index 20), so a modest own z-index
-   paints it above the page content. No select/combobox lives in here — the app.css layering rule for
-   fluent-select (z-index 100) is untouched. */
+   paints it above the page content. */
 .user-dropdown {
     position: absolute; right: 0; top: calc(100% + 8px); min-width: 210px; z-index: 30;
     display: flex; flex-direction: column; padding: 6px;

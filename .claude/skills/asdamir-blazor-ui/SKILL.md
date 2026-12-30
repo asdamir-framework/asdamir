@@ -1,6 +1,6 @@
 ---
 name: asdamir-blazor-ui
-description: Use when adding or editing a Blazor component/page in Asdamir.Web, the AdminConsole, or a generated Server. Encodes the strict UI rules — CSS isolation (no inline styles), the FluentUI combobox/select z-index trap, FluentUI registration, and notifications/confirms. Trigger on "add a component/page", "style this", "the dropdown is behind", "show a confirm/toast", any .razor/.razor.css work.
+description: Use when adding or editing a Blazor component/page in Asdamir.Web, the AdminConsole, or a generated Server. Encodes the strict UI rules — CSS isolation (no inline styles), what FluentUI v5 needs from the host, FluentUI registration, and notifications/confirms. Trigger on "add a component/page", "style this", "the dropdown is behind", "show a confirm/toast", any .razor/.razor.css work.
 ---
 
 # Asdamir Blazor UI conventions
@@ -71,18 +71,15 @@ markup + classes on every page:
   typing, paste AND IME commit, so reach for it first. `RenderedEventAttributeGuardTests` now derives the
   allowed event names from the framework assembly and fails on any other.
 
-## The combobox / select z-index trap (don't regress this)
-FluentUI `fluent-select` / `fluent-combobox` render their dropdown **inside** the component (no portal),
-so it's confined by ancestors' overflow + stacking contexts. The single source of truth is in `app.css`:
-`fluent-select, fluent-combobox { position: relative; z-index: 100 }` + card-like wrappers
-(`fluent-card`, `.asd-filter`, `.asd-toolbar`) use `overflow: visible; contain: none`.
-- **NEVER put `z-index` (nor `position`+`z-index`) on a filter / toolbar / card wrapper that contains a
-  select** — a positioned ancestor with a lower z-index creates a stacking context that *traps* the
-  dropdown behind the next card. (This regressed once when `.asd-filter` had `z-index:5`.)
+## FluentUI v5 in the host (Web 3.0)
+- `App.razor` links `_content/Microsoft.FluentUI.AspNetCore.Components/Microsoft.FluentUI.AspNetCore.Components.bundle.scp.css`
+  BEFORE `asdamir-theme.css`, and `<body>` carries `no-fuib-style`. Without the attribute the page cannot scroll.
+- FluentUI's lists open in the browser's top layer; `AsdamirSelect` is a native `<select>`. The z-index rules the
+  FluentUI 4 select needed are gone — do not bring them back.
 
 ## FluentUI registration
 - **Don't add `using Asdamir.Web.UI;`** in a Server `Program.cs` — it shadows Microsoft's
-  `AddFluentUIComponents()` with the framework's no-op stub and drops `IToastService` et al. Call
+  `AddFluentUIComponents()` with the framework's no-op stub and drops `INotificationService` et al. Call
   `Asdamir.Web.UI.UIExtensions.AddUIServices(...)` fully-qualified instead.
 
 ## Notifications / confirmations / loading

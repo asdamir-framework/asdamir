@@ -26,7 +26,7 @@
 }
 @if (MessageBar)
 {
-    <FluentMessageBarProvider />
+    <FluentMessageBarProvider Section="@MessageBarSection" />
 }
 
 @code {
@@ -41,4 +41,10 @@
 
     /// <summary>Render the message-bar provider. Default <see langword="true"/>.</summary>
     [Parameter] public bool MessageBar { get; set; } = true;
+
+    /// <summary>
+    /// The section this layout's message bars belong to: FluentUI v5 shows a bar only in the provider whose
+    /// section the caller names (<c>INotificationService.ShowInfoBarAsync(section, …)</c>). Default <c>app</c>.
+    /// </summary>
+    [Parameter] public string MessageBarSection { get; set; } = "app";
 }

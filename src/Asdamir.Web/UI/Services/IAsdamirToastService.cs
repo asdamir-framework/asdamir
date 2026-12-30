@@ -12,7 +12,7 @@ namespace Asdamir.Web.UI.Services;
 
 /// <summary>
 /// Toast facade — the Asdamir-owned surface for lightweight success/error/info toasts, so pages
-/// inject <see cref="IAsdamirToastService"/> instead of FluentUI's <c>IToastService</c> directly.
+/// inject <see cref="IAsdamirToastService"/> instead of FluentUI's <c>INotificationService</c> directly.
 /// The FluentUI dependency lives inside the implementation only; a FluentUI major (which removes/renames
 /// the toast service) becomes a change to that one file, not to every page that raises a toast.
 /// Requires a toast provider to be rendered in the layout (see <c>AsdamirAppProviders</c>).

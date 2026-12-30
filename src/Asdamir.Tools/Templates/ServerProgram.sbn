@@ -16,7 +16,7 @@ using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 // NB: do NOT add `using Asdamir.Web.UI;` — it shadows Microsoft's AddFluentUIComponents() with the
-// framework's no-op stub and drops IToastService et al. Call AddUIServices fully-qualified instead.
+// framework's no-op stub and drops INotificationService et al. Call AddUIServices fully-qualified instead.
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -85,7 +85,7 @@ if (!string.IsNullOrWhiteSpace(otlpEndpoint))
             .AddOtlpExporter(o => o.Endpoint = otlpUri));
 }
 
-// FluentUI services (IToastService / IDialogService / …) — the underlying services behind the
+// FluentUI services (INotificationService / IDialogService / …) — the underlying services behind the
 // <AsdamirAppProviders /> facade rendered in the layouts and the Asdamir toast/dialog facades.
 builder.Services.AddFluentUIComponents();
 

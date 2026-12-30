@@ -1,0 +1,7 @@
+.asd-spinner {
+    display: inline-block; box-sizing: border-box; width: 32px; height: 32px; vertical-align: middle;
+    border: 3px solid var(--asd-accent-soft); border-top-color: var(--asd-accent); border-radius: 50%;
+    animation: asd-spinner-turn .9s linear infinite;
+}
+@keyframes asd-spinner-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .asd-spinner { animation-duration: 3s; } }

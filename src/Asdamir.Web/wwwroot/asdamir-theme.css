@@ -226,12 +226,13 @@ html, body {
     text-rendering: optimizeLegibility;
 }
 
-/* Unify the font across FluentUI components (they honour --body-font, but pin it too). */
-fluent-card, fluent-button, fluent-text-field, fluent-select, fluent-search,
-fluent-data-grid, fluent-data-grid-cell, fluent-nav-link, fluent-label,
-fluent-badge, fluent-switch, fluent-checkbox, fluent-tab, fluent-tabs,
-.fluent-typography, [class*="fluent-"] {
-    font-family: var(--asd-font) !important;
+/* FluentUI v5 components take their font from these two tokens; its theme service writes them onto the page,
+   so ours are set on the elements themselves. */
+[class*="fluent-"], fluent-button, fluent-text-input, fluent-textarea, fluent-dropdown, fluent-listbox,
+fluent-checkbox, fluent-radio, fluent-switch, fluent-tablist, fluent-badge, fluent-field, fluent-menu-list {
+    --fontFamilyBase: var(--asd-font);
+    --fontFamilyNumeric: var(--asd-font);
+    font-family: var(--asd-font);
 }
 
 /* Secondary / hint text reads as a calm muted grey everywhere. */
@@ -240,8 +241,8 @@ fluent-badge, fluent-switch, fluent-checkbox, fluent-tab, fluent-tabs,
 a, .btn-link { color: var(--asd-accent); text-decoration: none; }
 a:hover { color: var(--asd-accent-hover); }
 
-/* Refined heading scale (FluentLabel Typo=H1..H6 renders these elements). FluentUI's
-   default ramp is oversized for an admin UI; tame to moderate sizes. */
+/* Refined heading scale (AsdamirLabel renders these elements): moderate sizes for
+   an admin UI. */
 h1, h2, h3, h4, h5, h6 {
     font-family: inherit;
     color: var(--asd-ink);
@@ -263,66 +264,16 @@ h6 { font-size: .8rem !important; font-weight: 600 !important; }
 *::-webkit-scrollbar-thumb { background: var(--asd-scrollbar); border-radius: 8px; border: 2.5px solid transparent; background-clip: content-box; }
 *::-webkit-scrollbar-thumb:hover { background: var(--asd-accent); background-clip: content-box; }
 
-/* ── Global FluentUI element theming (applies app-wide) ─────────────────── */
-fluent-card {
-    --card-corner-radius: var(--asd-radius);
-    background: var(--asd-surface) !important;
-    border: 1px solid var(--asd-border) !important;
-    border-radius: var(--asd-radius) !important;
-    box-shadow: var(--asd-shadow) !important;
-    padding: 8px !important;
-    overflow: visible !important;   /* don't clip Select/Combobox popups that overflow the card */
-    contain: none !important;       /* FluentCard's containment clips popups even with overflow:visible */
+/* The --colorNeutral* tones of FluentUI v5 are its own; a card or a field of FluentUI placed on an Asdamir page
+   takes this theme's surface and boundary. Its lists open in the browser's top layer, so the z-index rules the
+   v4 select needed are gone. */
+.fluent-card { background: var(--asd-surface); border-color: var(--asd-border); border-radius: var(--asd-radius); }
+fluent-text-input, fluent-textarea, fluent-dropdown {
+    --colorNeutralBackground1: var(--asd-surface);
+    --colorNeutralForeground1: var(--asd-ink);
+    --colorNeutralStroke1: var(--asd-border-field);
+    --colorNeutralStrokeAccessible: var(--asd-border-field);
 }
-/* ════════════════════════════════════════════════════════════════════════════════════════
-   COMBOBOX DROPDOWN LAYERING — GLOBAL, SINGLE SOURCE OF TRUTH. DO NOT override per-page.
-   FluentSelect/Combobox render their dropdown INSIDE the component (no portal/overlay), so it is
-   confined to the stacking + overflow context of its ancestors. Two rules make every dropdown on
-   every page float above following cards:
-     1) the select host is positioned with a HIGH z-index (here), so its open listbox wins paint order;
-     2) card-like ancestors set `overflow: visible` + `contain: none` and must NOT set their own
-        z-index — a positioned ancestor with a lower z-index would TRAP this z-index and re-break it.
-   ⛔ NEVER add `z-index` to filter/toolbar/card wrappers (.asd-filter/.asd-toolbar/fluent-card).
-      See CLAUDE.md "Combobox dropdown layering". This regressed once when .asd-filter had z-index:5.
-   ════════════════════════════════════════════════════════════════════════════════════════ */
-fluent-select, fluent-combobox { position: relative; z-index: 100; }
-fluent-option { background: var(--asd-surface); }
-fluent-card fluent-card {
-    background: var(--asd-surface-muted) !important;
-    border-color: var(--asd-border) !important;
-    box-shadow: none !important;
-}
-
-/* Buttons */
-fluent-button::part(control) { border-radius: 9px; font-weight: 500; }
-
-/* Data grids / tables */
-fluent-data-grid { background: transparent; }
-fluent-data-grid-row { border-bottom: 1px solid var(--asd-border); }
-fluent-data-grid-row[row-type="header"] {
-    background: var(--asd-surface-muted);
-    text-transform: none;
-}
-fluent-data-grid-cell { font-size: 14px; }
-
-/* Badges */
-fluent-badge::part(control) { border-radius: 999px; font-weight: 600; }
-
-/* Inputs use the app's own surface/border tokens so they harmonize with cards in light AND dark
-   (FluentUI's neutral palette is a different tone than the --asd surfaces). */
-fluent-text-field::part(root),
-fluent-select::part(control),
-fluent-search::part(root),
-fluent-number-field::part(root) {
-    border-radius: 9px;
-    background: var(--asd-surface) !important;   /* same tone as the card; the border defines the field */
-    border: 1px solid var(--asd-border-field) !important;
-    color: var(--asd-ink) !important;
-}
-/* placeholder + value text follow the theme ink */
-fluent-text-field::part(control),
-fluent-number-field::part(control),
-fluent-search::part(control) { color: var(--asd-ink); }
 
 /* ── Page layout design system (one shape for every page; mirrored by the CLI scaffold) ──
    Usage:
@@ -330,7 +281,7 @@ fluent-search::part(control) { color: var(--asd-ink); }
        <header class="asd-page-header"><h1 class="asd-page-title">…</h1><p class="asd-page-subtitle">…</p></header>
        <nav class="asd-tabs">…<button class="asd-tab active">…</button></nav>     (optional)
        <div class="asd-toolbar">…filters…<div class="asd-toolbar-actions">…</div></div>  (optional)
-       <fluent-card>…content…</fluent-card>
+       <div class="asd-panel">…content…</div>
      </div>                                                                                */
 .asd-page { display: flex; flex-direction: column; gap: 20px; }
 .asd-page-header { display: flex; flex-direction: column; gap: 4px; }
@@ -386,7 +337,7 @@ fluent-search::part(control) { color: var(--asd-ink); }
     width: 100%;
     background: var(--asd-surface); border: 1px solid var(--asd-border);
     border-radius: var(--asd-radius); box-shadow: var(--asd-shadow);
-    overflow: visible;   /* NO z-index here — see the combobox layering note above */
+    overflow: visible;
 }
 .asd-filter-head {
     display: flex; align-items: center; gap: 8px;
@@ -397,11 +348,7 @@ fluent-search::part(control) { color: var(--asd-ink); }
 .asd-filter-body {
     display: flex; align-items: flex-end; flex-wrap: wrap; gap: 18px; padding: 20px;
 }
-.asd-filter-body fluent-select,
-.asd-filter-body fluent-number-field,
-.asd-filter-body fluent-text-field,
-.asd-filter-body fluent-search,
-.asd-filter-body fluent-date-picker { min-width: 160px; }
+.asd-filter-body :is(fluent-dropdown, fluent-text-input) { min-width: 160px; }
 .asd-filter-actions { display: flex; gap: 8px; align-items: center; margin-left: auto; }
 
 /* Legacy thin toolbar — kept for pages not yet migrated to .asd-filter */
@@ -410,12 +357,9 @@ fluent-search::part(control) { color: var(--asd-ink); }
     padding: 16px 20px;
     background: var(--asd-surface); border: 1px solid var(--asd-border);
     border-radius: var(--asd-radius); box-shadow: var(--asd-shadow);
-    overflow: visible;   /* NO z-index here — see the combobox layering note above */
+    overflow: visible;
 }
-.asd-toolbar fluent-select,
-.asd-toolbar fluent-number-field,
-.asd-toolbar fluent-text-field,
-.asd-toolbar fluent-search { min-width: 150px; }
+.asd-toolbar :is(fluent-dropdown, fluent-text-input) { min-width: 150px; }
 .asd-toolbar-actions { display: flex; gap: 8px; align-items: center; margin-left: auto; }
 /* An AsdamirTextInput among the filters is the size of the AsdamirSelect / AsdamirDatePicker beside it:
    its own form size (a larger label, gap and padding) made it taller than its row, so its label stood

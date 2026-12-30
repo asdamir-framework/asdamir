@@ -20,17 +20,18 @@ namespace Asdamir.Web.UI.Services;
 public sealed class AsdamirDialogService : IAsdamirDialogService
 {
     private readonly IDialogService _dialogs;
+    private readonly IComponentLocalizer? _localizer;
 
     /// <summary>Creates the facade over the injected FluentUI dialog service.</summary>
     /// <param name="dialogs">The underlying FluentUI dialog service (registered by <c>AddFluentUIComponents</c>).</param>
-    public AsdamirDialogService(IDialogService dialogs) => _dialogs = dialogs;
+    /// <param name="localizer">Words the button in the user's language (<c>Confirm.Ok</c>); without one it says OK.</param>
+    public AsdamirDialogService(IDialogService dialogs, IComponentLocalizer? localizer = null)
+        => (_dialogs, _localizer) = (dialogs, localizer);
 
     /// <inheritdoc/>
     public async Task ShowInfoAsync(string title, string message)
     {
-        // Preserve the exact call the framework's RouteAuthorizationHandler made against FluentUI v4's
-        // 2-arg ShowInfoAsync(message, primaryAction) overload — behaviour is byte-for-byte unchanged.
-        var dialog = await _dialogs.ShowInfoAsync(title, message);
-        await dialog.Result;
+        // FluentUI takes the message first. The task ends when the dialog is closed.
+        await _dialogs.ShowInfoAsync(message, title, ComponentText.Resolve(_localizer, "Confirm.Ok", "OK"));
     }
 }

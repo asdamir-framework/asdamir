@@ -19,12 +19,30 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.12.1` | — |
 | `Asdamir.Data.Oracle` | `1.0.2` | — |
 | `Asdamir.Payments` | `1.3.3` | — |
-| `Asdamir.Tools` | `2.60.0` | — |
-| `Asdamir.Web` | `2.26.0` | — |
+| `Asdamir.Tools` | `2.60.0` | `2.61.0` built, pending publish |
+| `Asdamir.Web` | `2.26.0` | `3.0.0` built, pending publish |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
 <!-- published-versions:end -->
+
+## [Web 3.0.0 · Tools 2.61.0] — unreleased — Microsoft FluentUI 5
+
+- **Asdamir.Web is built on FluentUI Blazor 5.2** (it was 4.14). Microsoft announced support for version 4 only until at least
+  November 2026. No Asdamir component changed its name or parameters, so pages stay as they are.
+- `AsdamirThemeProvider` sets FluentUI's colours through its theme service; toasts and the information dialog use the new services.
+  A toast on a page without `<AsdamirAppProviders />` is logged and does not end the page. The dialog's button is worded in the
+  user's language. `AsdamirSpinner` is drawn by its own CSS and gained `Class`.
+- `asdamir app doctor` reports an app whose `App.razor` lacks the two lines below (Tools).
+- **Removed from the package:** `css/components.css`, `css/datagrid-global.css`, `css/enterprise-framework.css`,
+  `css/themes/custom-colors.css`, `js/datagrid.js`, `js/datagrid-shadow-fix.js`, `js/fluent-select-fix.js` — repairs for FluentUI 4
+  that nothing loaded.
+- *Existing app — by hand:*
+  1. `Directory.Packages.props`: `Asdamir.Web` 3.0.0, `Microsoft.FluentUI.AspNetCore.Components` and `…Components.Icons` 5.2.0.
+  2. `App.razor`: the FluentUI stylesheet link before `asdamir-theme.css`, and `<body no-fuib-style>`
+     (`docs/ui-components.md`, "FluentUI v5"). **Without the second a long page cannot be scrolled.**
+  3. A `<Fluent…>` tag of your own follows Microsoft's migration guide. A test that substitutes `IToastService` or `IDialogService`
+     drops that line: `AddFluentUIComponents()` registers the real ones.
 
 ## [Web 2.26.0 · Tools 2.60.0] — 2026-12-31 — the themes have values of their own
 

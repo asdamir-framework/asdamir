@@ -53,6 +53,21 @@ In `_Imports.razor`:
 | `AsdamirThemeProvider` | Design-theme facade — drives the design system's accent + light/dark tokens from the active skin; callers never see FluentUI (see below) |
 | `AuditTrail`, `ErrorMonitoring`, `Hangfire`, `Outbox`, `PermissionManager`, `Users`, … | Admin building blocks reused by the AdminConsole |
 
+## FluentUI v5: two things a host's `App.razor` needs (Web 3.0)
+
+```razor
+<link rel="stylesheet" href="@Assets["_content/Microsoft.FluentUI.AspNetCore.Components/Microsoft.FluentUI.AspNetCore.Components.bundle.scp.css"]" />
+<link rel="stylesheet" href="@Assets["_content/Asdamir.Web/asdamir-theme.css"]" />
+…
+<body no-fuib-style>
+```
+
+- **The stylesheet link, before the Asdamir theme.** FluentUI v5 is no longer part of the app's own `<App>.styles.css`.
+- **`no-fuib-style` on `<body>`.** Without it FluentUI adds page-wide styles after start: the body is fixed to the window's
+  height, so a long page cannot be scrolled, and headings, links and tables are restyled.
+
+A generated app has both, and `asdamir app doctor` reports an app that lacks one.
+
 ## Isolation facades — keep callers off `Microsoft.FluentUI.*`
 
 Several `Asdamir.Web/UI/Components` types are **facades**: they wrap a FluentUI component (or service) *inside* the framework so **calling code never references `Microsoft.FluentUI.*`**. When FluentUI ships a breaking major (v5 removes/renames these), the migration is a handful of facade files instead of every page — the callers (AppManagement pages/layouts and every generated app) are untouched.
@@ -96,7 +111,7 @@ writing page CSS:
 
 ### `AsdamirThemeProvider` — the design-theme facade
 
-Wraps FluentUI's `FluentDesignTheme` and owns the whole skin→accent-hex map + the light/dark decision, reading the `data-skin` / `data-bs-theme` attributes `App.razor` stamps on `<html>`. Render it once (usually behind a layout-local `AppTheme` alias):
+Hands the accent and the light/dark mode to FluentUI's theme service, and owns the whole skin→accent-hex map + the light/dark decision, reading the `data-skin` / `data-bs-theme` attributes `App.razor` stamps on `<html>`. Render it once (usually behind a layout-local `AppTheme` alias):
 
 ```razor
 <AsdamirThemeProvider />
@@ -114,7 +129,7 @@ threw. A generated app's `App.razor` still defines that global; it is unused fro
 the component in the statically rendered part of the page (a layout, or `App.razor`): it carries its own
 interactive render mode.
 
-**Why a facade:** in v5, `FluentDesignTheme` is removed in favour of a CSS-variable brand ramp. With this facade, that change lands *inside* `AsdamirThemeProvider.razor` only; `AppTheme.razor` and the generator's `ServerAppTheme.sbn` stay `<AsdamirThemeProvider />`. It also collapses the skin→accent map that was previously copy-pasted into every app's `AppTheme.razor` into one source.
+**Why a facade:** FluentUI v5 removed `FluentDesignTheme`. The move to its theme service (Web 3.0) happened *inside* this component; `AppTheme.razor` in every app stayed `<AsdamirThemeProvider />`.
 
 ### `AsdamirAppProviders` — the overlay-providers facade
 
@@ -131,12 +146,13 @@ Wraps the four FluentUI overlay providers (toast, dialog, tooltip, message bar) 
 | `Dialog` | `bool` | `true` | Render the dialog provider. |
 | `Tooltip` | `bool` | `true` | Render the tooltip provider. |
 | `MessageBar` | `bool` | `true` | Render the message-bar provider. |
+| `MessageBarSection` | `string` | `app` | The section name FluentUI v5 asks for when a message bar is shown. |
 
 Each provider is opt-out so a layout keeps its exact set; an unused provider is a harmless empty overlay region.
 
 ### Toast / dialog facade services
 
-For code that needs to raise a FluentUI toast or a framework dialog directly, inject the Asdamir-owned interfaces instead of FluentUI's `IToastService` / `IDialogService` — both are registered by `AddUIServices()`:
+For code that needs to raise a FluentUI toast or a framework dialog directly, inject the Asdamir-owned interfaces instead of FluentUI's `INotificationService` / `IDialogService` — both are registered by `AddUIServices()`:
 
 ```csharp
 @inject Asdamir.Web.UI.Services.IAsdamirToastService Toast
@@ -148,11 +164,11 @@ await Dialogs.ShowInfoAsync(title, message);
 
 > Prefer `IAsdamirNotificationService` + `<AsdamirNotificationHost />` (below) for app notifications — it is FluentUI-free and works in MAUI. The toast/dialog facades exist for the few framework components (Login, the route-authorization notice) that use FluentUI's toast/dialog directly; the facades keep those callers off `Microsoft.FluentUI.*`.
 
-**Why facades:** a FluentUI major that removes/renames the providers and the toast/dialog services touches only `AsdamirAppProviders.razor` + `AsdamirToastService.cs` + `AsdamirDialogService.cs`, not the layouts and pages.
+**Why facades:** FluentUI v5 replaced its toast service and changed its dialog service; only these three files changed.
 
 ### `AsdamirSpinner` — the loading-spinner facade
 
-The indeterminate loading spinner, wrapping FluentUI's `FluentProgressRing`. Every "loading…" placeholder on a page uses it:
+The indeterminate loading spinner. Every "loading…" placeholder on a page uses it:
 
 ```razor
 @if (_loading) { <AsdamirSpinner /> }
@@ -162,7 +178,7 @@ The indeterminate loading spinner, wrapping FluentUI's `FluentProgressRing`. Eve
 |---|---|---|---|
 | *(splatted attributes)* | `aria-label`, `class`, `title`, … | — | Any attribute splats onto the underlying ring; none required — the default matches the former parameterless spinner. |
 
-**Why a facade:** v5 renames `FluentProgressRing` → `FluentSpinner`; with this facade every "loading" placeholder across AppManagement and every generated CRUD/payment page stays `<AsdamirSpinner />`, and only the one facade file changes.
+Since Web 3.0 it is drawn by the component's own CSS in the theme's accent and needs no FluentUI service; `Class` and any other attribute go to its root element.
 
 ### `AsdamirButton` — the button facade (all buttons go through it)
 

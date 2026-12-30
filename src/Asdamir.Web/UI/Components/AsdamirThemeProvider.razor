@@ -1,6 +1,7 @@
 @rendermode @(new InteractiveServerRenderMode(prerender: false))
 @using Microsoft.FluentUI.AspNetCore.Components
 @inject IJSRuntime JS
+@inject Microsoft.FluentUI.AspNetCore.Components.IThemeService FluentTheme
 
 @*
     AsdamirThemeProvider — the design-theme facade.
@@ -11,15 +12,14 @@
 
         <AsdamirThemeProvider />
 
-    and never see the underlying design-system component (today FluentUI's FluentDesignTheme; in a
-    future major it changes INSIDE this facade only). The skin→accent map + the JS attribute read live
+    and never see the underlying design-system component (FluentUI v5's theme service since Web 3.0;
+    FluentDesignTheme before it — the change stayed INSIDE this facade). The skin→accent map + the JS attribute read live
     here once, instead of being copy-pasted into every app's AppTheme.razor / the generator template.
 
     The attribute read is the package's own module (js/asdamir-theme.js), imported here — the host defines
     no script for it. (Up to Web 2.8.0 it called a global, window.asdGetAttr, the host had to provide.)
 *@
 @implements IAsyncDisposable
-<FluentDesignTheme Mode="_mode" CustomColor="@_accent" />
 
 @code {
     /// <summary>
@@ -38,18 +38,12 @@
     private const string ThemeModulePath = "./_content/Asdamir.Web/js/asdamir-theme.js";
     private IJSObjectReference? _module;
 
-    private DesignThemeModes _mode = DesignThemeModes.Light;
-    private string _accent = "#6b58cc";
-
     // Same accent map as the topbar Theme picker / app.css skins — single source for every app.
     private static readonly Dictionary<string, string> Accents = new(StringComparer.OrdinalIgnoreCase)
     {
         ["pixel"] = "#6b58cc", ["modern"] = "#4c60c4", ["material"] = "#2769c6", ["saas"] = "#7540dd",
         ["galaxy"] = "#475dd6", ["luxe"] = "#127a75", ["neon"] = "#354891", ["retro"] = "#c0552b", ["dark"] = "#7c6be0",
     };
-
-    /// <inheritdoc/>
-    protected override void OnParametersSet() => _accent = DefaultAccent;
 
     /// <inheritdoc/>
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -65,14 +59,12 @@
         // the explicit dark-mode toggle / data-bs-theme is set).
         var isDark = string.Equals(theme, "dark", StringComparison.OrdinalIgnoreCase)
                   || string.Equals(skin, "dark", StringComparison.OrdinalIgnoreCase);
-        var mode = isDark ? DesignThemeModes.Dark : DesignThemeModes.Light;
-
-        if (accent != _accent || mode != _mode)
-        {
-            _accent = accent;
-            _mode = mode;
-            StateHasChanged();
-        }
+        // FluentUI v5 has no theme component: its service writes the colour tokens onto the page. Always set, never
+        // only on a difference — without a stored mode FluentUI follows the operating system's dark setting.
+        // Exact: the button carries the skin's own accent, not a tone derived from it.
+        await FluentTheme.SetThemeAsync(new ThemeSettings(accent, 0, 0,
+            isDark ? Microsoft.FluentUI.AspNetCore.Components.ThemeMode.Dark : Microsoft.FluentUI.AspNetCore.Components.ThemeMode.Light,
+            true));
     }
 
     /// <summary>Releases the imported module.</summary>
