@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.61.0</strong> is the current release
+      <strong>Asdamir.Tools 2.62.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -1891,7 +1891,8 @@ database, migrations). This is the <strong>one canonical flow</strong>, identica
 and no separate <code>db apply</code>: <code>new app</code> sets up the DB + migrations, <code>new feature</code> applies its own migration,
 then <code>./restart-&lt;app&gt;.sh</code> picks up the change.</p>
 </blockquote>
-<p><code>--mode free</code> (above) is <strong>self-contained</strong> and the fastest way to start. <strong>Commercial mode</strong>
+<p><code>--mode free</code> (above) is <strong>self-contained</strong> and the fastest way to start; it has no pages that manage users,
+roles, menus, settings or texts (they are rows a migration writes). <strong>Commercial mode</strong>
 (<code>--mode commercial</code>, the default) keeps identity/menus/config centrally in <strong>AppManagement</strong> and needs more
 setup. Full command reference: <strong><a href="../cli/">CLI guide</a></strong>.</p>
 <h2 id="add-the-framework-to-an-existing-project">Add the framework to an existing project<a class="headerlink" href="#add-the-framework-to-an-existing-project" title="Permanent link">&para;</a></h2>

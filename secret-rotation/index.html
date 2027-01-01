@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.61.0</strong> is the current release
+      <strong>Asdamir.Tools 2.62.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -2302,8 +2302,9 @@ key is still read). The CLI writes under the SHA-256 key by default — <code>--
   new recovery codes on <em>Account security</em>. An older CLI does not know the table: rotating with it locks out everyone who
   uses an authenticator until an administrator resets their second step.</li>
 <li><strong>A free-mode app whose key was changed WITHOUT <code>rotate-key</code></strong>: no authenticator set up before can be read, and no
-  recovery code matches. Put the old key back, run the rotation, then change the key. If the old key is lost, an
-  administrator resets each person's second step on the Users page.</li>
+  recovery code matches. Put the old key back, run the rotation, then change the key. If the old key is lost, remove
+  each person's second step in the app's database (<code>EXEC dbo.UserSecondStep_Remove @userId = …</code>); each sets it up again
+  on <code>/my-security</code>.</li>
 </ul>
 <hr />
 <h2 id="producing-an-encrypted-value-secrets-encrypt">Producing an encrypted value (<code>secrets encrypt</code>)<a class="headerlink" href="#producing-an-encrypted-value-secrets-encrypt" title="Permanent link">&para;</a></h2>

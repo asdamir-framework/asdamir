@@ -91,7 +91,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.61.0</strong> is the current release
+      <strong>Asdamir.Tools 2.62.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -1985,8 +1985,9 @@ on this page was run on an empty folder and an empty SQL Server with Tools 2.59.
 <p>The command asks for the database connection, creates the database, applies the migrations and prints the starter
 administrator's password <strong>once</strong>. The app has two tiers: <code>src/CustomerOrders.Server</code> (the pages) and
 <code>src/CustomerOrders.Gateway</code> (the REST API — the only tier that reaches the database).</p>
-<p><code>--mode free</code> makes an app that manages itself: its own users, roles, menus, texts and settings. Without it the app is
-managed from AppManagement — see <a href="#the-same-app-managed-from-appmanagement">below</a>.</p>
+<p><code>--mode free</code> makes an app that stands alone: its users, roles, menus, texts and settings are tables of its own
+database, changed by migrations — it has no pages that manage them. Without <code>--mode free</code> the app is managed on
+AppManagement's screens — see <a href="#the-same-app-managed-from-appmanagement">below</a>.</p>
 <h2 id="2-add-the-four-features">2. Add the four features<a class="headerlink" href="#2-add-the-four-features" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>asdamir<span class="w"> </span>new<span class="w"> </span>feature<span class="w"> </span>Customer<span class="w">  </span>--fields<span class="w"> </span><span class="s2">&quot;Name:string,Email:string,Phone:string?&quot;</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>asdamir<span class="w"> </span>new<span class="w"> </span>feature<span class="w"> </span>Product<span class="w">   </span>--fields<span class="w"> </span><span class="s2">&quot;Name:string,Sku:string,Price:decimal,Stock:int&quot;</span>
@@ -2027,13 +2028,15 @@ second step (an authenticator app). The four pages are in the menu.</p>
 <p>Restart after every new feature: the menu and the texts are read when the app starts.</p>
 <h2 id="5-check-it">5. Check it<a class="headerlink" href="#5-check-it" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>dotnet<span class="w"> </span>build<span class="w">                       </span><span class="c1"># 0 warnings, 0 errors</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>./run-tests.sh<span class="w">                     </span><span class="c1"># 213 passed; no database needed</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>./run-tests.sh<span class="w">                     </span><span class="c1"># 122 passed; no database needed</span>
 <a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>asdamir<span class="w"> </span>audit<span class="w"> </span>lint<span class="w"> </span>--path<span class="w"> </span>.<span class="w">        </span><span class="c1"># also: audit localization · audit permissions · audit seeds</span>
 <a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>asdamir<span class="w"> </span>app<span class="w"> </span>doctor<span class="w">                 </span><span class="c1"># what a newer CLI would generate and this app lacks</span>
 </code></pre></div>
 <h2 id="what-is-left-to-you">What is left to you<a class="headerlink" href="#what-is-left-to-you" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>The words.</strong> The generator knows only English names; translate the Turkish and Russian values on the app's <strong>Texts</strong> page.</li>
+<li><strong>The words.</strong> The generator knows only English names; translate the Turkish and Russian values in a
+  migration of your own that calls <code>dbo.LocalizationResource_UpsertValue</code> for the <code>Page.*</code>, <code>Field.*</code> and <code>Menu.*</code> keys
+  (the generated <code>V…__freemode_localize_&lt;plural&gt;.sql</code> files show the form).</li>
 <li><strong>Your rules</strong> — a total computed from the items, a customer chosen from a list instead of a number.</li>
 <li>To take a feature back: <code>asdamir rollback OrderItem</code>; the whole app: <code>asdamir rollback app CustomerOrders</code>.</li>
 </ul>

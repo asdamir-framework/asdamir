@@ -93,7 +93,7 @@
             
   
     <span class="asd-release">
-      <strong>Asdamir.Tools 2.61.0</strong> is the current release
+      <strong>Asdamir.Tools 2.62.0</strong> is the current release
       · <a href="https://github.com/asdamir-framework/asdamir/blob/main/CHANGELOG.md">what changed</a>
       · <a href="https://www.nuget.org/packages/Asdamir.Tools">NuGet</a>
     </span>
@@ -2639,9 +2639,10 @@ the same mail from AppManagement's Users page (it then says that an administrato
 Every mail names the app, repeats the link as text, says how long it is valid and what to do if it was not expected.</p>
 <p>A Gateway generated before this release relays <code>forgot-password</code> to the console's endpoint, whose link opens
 the console; it changes with the upgrade (<code>asdamir app doctor</code> lists it).</p>
-<p><strong>Free mode</strong> sends no mail. Its password reset is the administrator's <em>set a temporary password</em> on the
-Users page: the administrator tells the user the password, the user's sessions end, and the user changes it
-after signing in.</p>
+<p><strong>Free mode</strong> sends no mail and has no reset page. A user changes their own password on <code>/change-password</code>; a
+forgotten one is replaced in the app's database by a new <code>PasswordHash</code> with <code>ForcePasswordChange = 1</code>, so that
+its owner must choose their own at the next sign-in, followed by <code>EXEC dbo.User_EndSessions</code> for that user — see
+<a href="../../cli/#a-free-mode-app-has-no-management-pages-tools-2620">the CLI guide</a>.</p>
 <h2 id="two-factor-authentication-2fa">Two-factor authentication (2FA)<a class="headerlink" href="#two-factor-authentication-2fa" title="Permanent link">&para;</a></h2>
 <p>After the password a sign-in can ask for a <strong>second step</strong>. The step belongs to the <em>person</em> — set up once, used
 in every app of the installation they may enter — while each <em>app</em> decides whether it asks for one and which
@@ -2718,8 +2719,7 @@ kinds it accepts.</p>
 </tbody>
 </table>
 <p><strong>The floor: an app can ask for more than the installation does, never for less.</strong> For an administrator — a super
-admin, a holder of the app's <code>Admin</code> role (in the console also <code>AppAdmin</code>), or anyone who may manage a free app's
-users or roles (<code>users.manage</code>, <code>roles.manage</code>) — an e-mail code is never accepted, the authenticator and the
+admin or a holder of the app's <code>Admin</code> role (in the console also <code>AppAdmin</code>) — an e-mail code is never accepted, the authenticator and the
 recovery codes always are, whatever the app's own settings say. And with <code>TwoFactor:AdminFloor</code>:</p>
 <ul>
 <li><code>remind</code> (as shipped, also after an upgrade): an administrator without a second step <strong>is let in</strong> and told to set
@@ -2789,7 +2789,9 @@ code), delivered through the <a href="../outbox/">transactional outbox</a>.</p>
 reach a sign-in it vouched for. Require it at the provider.</p>
 <p><strong>Free mode</strong> has the same step inside the app itself (methods <code>totp</code>, <code>recovery</code> and <code>sms</code>; <code>sms</code> is whatever the
 app's own <code>ITwoFactorCodeSender</code> delivers — see <a href="../../cli/#asdamir-new-app-free-vs-commercial-mode">the CLI guide</a>).
-There the settings are read when the Gateway loads its settings.</p>
+There the settings are read when the Gateway loads its settings, an administrator is a holder of the role <code>Admin</code>,
+and nobody resets another person's second step on a page: <code>EXEC dbo.UserSecondStep_Remove @userId = …</code> in the
+app's database removes it.</p>
 <p><strong>SHA-1 appears in exactly one place.</strong> An authenticator code is HMAC-<strong>SHA1</strong> by its standard (RFC 6238, with RFC
 4226): the apps on people's phones reliably support no other variant. HMAC does not rest on collision resistance,
 which is what SHA-1 lost. The repository's cryptography gate allows the type in that one file and refuses every
