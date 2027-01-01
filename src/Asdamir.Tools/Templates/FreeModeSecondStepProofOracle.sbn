@@ -180,59 +180,6 @@ BEGIN
 END;
 /
 
-CREATE OR REPLACE PROCEDURE AppAdmin_User_EndSessions (
-  p_userId IN NUMBER,
-  p_result OUT SYS_REFCURSOR) AS
-  v_n NUMBER;
-BEGIN
-  User_EndSessions(p_userId);
-  SELECT COUNT(*) INTO v_n FROM Users WHERE Id = p_userId;
-  OPEN p_result FOR SELECT v_n AS Found FROM dual;
-END;
-/
-
-CREATE OR REPLACE PROCEDURE AppAdmin_User_SetActive (
-  p_userId   IN NUMBER,
-  p_isActive IN NUMBER,
-  p_result   OUT SYS_REFCURSOR) AS
-  v_rows NUMBER;
-BEGIN
-  UPDATE Users SET IsActive = p_isActive, UpdatedAt = SYS_EXTRACT_UTC(SYSTIMESTAMP) WHERE Id = p_userId;
-  v_rows := SQL%ROWCOUNT;
-  IF p_isActive = 0 THEN User_EndSessions(p_userId); END IF;
-  OPEN p_result FOR SELECT v_rows AS Affected FROM dual;
-END;
-/
-
-CREATE OR REPLACE PROCEDURE AppAdmin_User_SetPassword (
-  p_userId  IN NUMBER,
-  p_newHash IN NVARCHAR2,
-  p_result  OUT SYS_REFCURSOR) AS
-  v_rows NUMBER;
-BEGIN
-  UPDATE Users
-     SET PasswordHash = p_newHash, FailedLoginCount = 0, LockedUntilUtc = NULL, UpdatedAt = SYS_EXTRACT_UTC(SYSTIMESTAMP)
-   WHERE Id = p_userId;
-  v_rows := SQL%ROWCOUNT;
-  User_EndSessions(p_userId);
-  OPEN p_result FOR SELECT v_rows AS Affected FROM dual;
-END;
-/
-
-CREATE OR REPLACE PROCEDURE AppAdmin_User_ResetSecondStep (
-  p_userId IN NUMBER,
-  p_result OUT SYS_REFCURSOR) AS
-  v_n NUMBER;
-BEGIN
-  DELETE FROM UserSecondSteps WHERE UserId = p_userId;
-  DELETE FROM UserRecoveryCodes WHERE UserId = p_userId;
-  UPDATE Users SET IsTwoFactorEnabled = 0 WHERE Id = p_userId AND IsTwoFactorEnabled = 1;
-  User_EndSessions(p_userId);
-  SELECT COUNT(*) INTO v_n FROM Users WHERE Id = p_userId;
-  OPEN p_result FOR SELECT v_n AS Found FROM dual;
-END;
-/
-
 CREATE OR REPLACE PROCEDURE RefreshToken_ValidateAndRotate (
   p_hash              IN NVARCHAR2,
   p_maxSessionSeconds IN NUMBER DEFAULT NULL,           -- NULL or 0 = no maximum

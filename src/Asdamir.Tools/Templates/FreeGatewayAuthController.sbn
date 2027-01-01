@@ -101,7 +101,7 @@ public sealed class AuthController : ControllerBase
         {
             var candidate = await _identity.FindByEmailAsync(req.Email, ct);
             var verified = _crypto.VerifyPassword(req.Password, candidate?.PasswordHash ?? DummyHash) && candidate is not null;
-            if (!verified || !(await _identity.GetPermissionsAsync(candidate!.Id, ct)).Contains("Admin"))
+            if (!verified || !(await _identity.GetPermissionsAsync(candidate!.Id, ct)).Any(p => p is "Admin" or "admin.access"))
                 return await KeyedRefusalAsync(StatusCodes.Status409Conflict, "auth.forms_disabled", "Signing in with a password is turned off here.", ct);
         }
 

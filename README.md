@@ -185,7 +185,8 @@ asdamir new entity Invoice --fields "Number:string,Total:decimal,IsPaid:bool"   
 **Free mode.** `asdamir new app <Name> --mode free` scaffolds a **self-contained** app with **no control
 plane**: its identity, RBAC, menus, localization and config live in the app's **own** database
 (single-tenant), the Gateway **issues and validates its own JWTs**, and logging goes to file + console — so
-the app runs standalone with AppManagement not involved. The default (`--mode commercial`) is unchanged: the
+the app runs standalone with AppManagement not involved. It has **no management pages**: a user, a role, a
+menu entry, a setting or a text is a row a migration writes, and the screens for them are AppManagement's. The default (`--mode commercial`) is unchanged: the
 control plane owns that data centrally in `AsdamirVault`, scoped per app. **Generate → run:** `new app` asks for
 the SQL user + a masked password, then auto-configures the Gateway's dev user-secrets (a CSPRNG `Jwt:Key` +
 `Security:EncryptionKey` + the connection string — never in `appsettings.json`) **and creates the database +

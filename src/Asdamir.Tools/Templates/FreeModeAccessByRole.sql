@@ -3,13 +3,18 @@
 -- password sign-in is the same as for a wrong password. (A commercial app follows the same rule centrally.)
 --
 --   User_HasActiveRole   the one question every way in asks
---   texts                the no-access sentence of single sign-on; "choose at least one role" when adding a user
+--   texts                the no-access sentence of single sign-on
 --
 -- In an app that already has users: it prints the active users who hold no active role — they cannot sign in
--- until a role is given to them on the Users page. Nothing else about anyone changes.
+-- until a role is given to them (a row in UserRoles). Nothing else about anyone changes.
 SET ANSI_NULLS ON;
 GO
 SET QUOTED_IDENTIFIER ON;
+GO
+
+-- An app generated before Tools 2.55.0 has no Roles.IsActive (a new app has it in its schema). Every role is active.
+IF COL_LENGTH(N'dbo.Roles', N'IsActive') IS NULL
+    ALTER TABLE [dbo].[Roles] ADD [IsActive] [bit] NOT NULL CONSTRAINT [DF_Roles_IsActive] DEFAULT (1);
 GO
 
 CREATE OR ALTER PROCEDURE [dbo].[User_HasActiveRole]
@@ -48,10 +53,7 @@ INSERT INTO @Seed ([Key], [Culture], [Value]) VALUES
     (N'App.Login.Sso.NotLinked', N'ru-RU', N'У вас нет доступа к этому приложению. Обратитесь к его администратору.'),
     (N'error.sso.account_not_linked', N'tr-TR', N'Bu uygulamaya erişiminiz yok. Erişim için uygulamanın yöneticisine başvurun.'),
     (N'error.sso.account_not_linked', N'en-US', N'You have no access to this application. Ask its administrator to give you access.'),
-    (N'error.sso.account_not_linked', N'ru-RU', N'У вас нет доступа к этому приложению. Обратитесь к его администратору.'),
-    (N'error.membership.role_required', N'tr-TR', N'En az bir rol seçin: bir uygulamaya erişim rolleriyle verilir.'),
-    (N'error.membership.role_required', N'en-US', N'Choose at least one role: access to an app is given by its roles.'),
-    (N'error.membership.role_required', N'ru-RU', N'Выберите хотя бы одну роль: доступ к приложению даётся ролями.');
+    (N'error.sso.account_not_linked', N'ru-RU', N'У вас нет доступа к этому приложению. Обратитесь к его администратору.');
 
 DECLARE @Key NVARCHAR(200), @Culture NVARCHAR(20), @Value NVARCHAR(MAX);
 DECLARE seed_cur CURSOR LOCAL FAST_FORWARD FOR SELECT [Key],[Culture],[Value] FROM @Seed;

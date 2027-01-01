@@ -123,8 +123,9 @@ key is still read). The CLI writes under the SHA-256 key by default — `--kdf s
   new recovery codes on *Account security*. An older CLI does not know the table: rotating with it locks out everyone who
   uses an authenticator until an administrator resets their second step.
 - **A free-mode app whose key was changed WITHOUT `rotate-key`**: no authenticator set up before can be read, and no
-  recovery code matches. Put the old key back, run the rotation, then change the key. If the old key is lost, an
-  administrator resets each person's second step on the Users page.
+  recovery code matches. Put the old key back, run the rotation, then change the key. If the old key is lost, remove
+  each person's second step in the app's database (`EXEC dbo.UserSecondStep_Remove @userId = …`); each sets it up again
+  on `/my-security`.
 
 ---
 

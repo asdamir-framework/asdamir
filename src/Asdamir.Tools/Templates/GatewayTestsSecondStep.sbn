@@ -182,7 +182,7 @@ public sealed class SecondStepTests
     [Fact]
     public async Task A_password_an_administrator_chose_opens_only_the_change_of_it()
     {
-        var store = new FakeIdentity { ChosenByAnAdministrator = true, Permissions = ["users.manage"] };
+        var store = new FakeIdentity { ChosenByAnAdministrator = true };
         using var factory = Host(store);
         var client = factory.CreateClient();
         var login = await LoginAsync(client);
@@ -191,7 +191,7 @@ public sealed class SecondStepTests
         login.Tokens!.RefreshToken.Should().BeEmpty("nothing to renew it with");
         store.OpenSessions.Should().Be(0);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.Tokens.AccessToken);
-        foreach (var path in new[] { "gateway/security", "gateway/menu", "gateway/users" })
+        foreach (var path in new[] { "gateway/security", "gateway/menu" })
         {
             var refused = await client.GetAsync(path);
             refused.StatusCode.Should().Be(HttpStatusCode.Forbidden, path);
@@ -276,8 +276,8 @@ public sealed class SecondStepTests
         => client.PostAsJsonAsync("gateway/auth/change-password", new { currentPassword = current, newPassword = next });
 
     [Theory]
+    [InlineData("enforce", "admin.access", true)]    // what the database answers for the Admin role: permissions, never the role's name
     [InlineData("enforce", "Admin", true)]
-    [InlineData("enforce", "users.manage", true)]   // whatever the role is called: who may give roles administers the app
     [InlineData("enforce", "dashboard.view", false)]
     [InlineData("remind", "Admin", false)]
     public async Task An_administrator_without_a_second_step_is_stopped_only_when_the_floor_is_enforced(string floor, string holds, bool stopped)

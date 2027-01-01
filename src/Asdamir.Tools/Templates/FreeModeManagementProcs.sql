@@ -143,11 +143,12 @@ CREATE OR ALTER PROCEDURE [dbo].[User_GetPermissions]
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT p.Name
+    SELECT DISTINCT p.Name
       FROM dbo.Permissions p
       INNER JOIN dbo.RolePermissions rp ON p.Id = rp.PermissionId
       INNER JOIN dbo.UserRoles ur ON rp.RoleId = ur.RoleId
-     WHERE ur.UserId = @UserId;
+      INNER JOIN dbo.Roles r ON r.Id = ur.RoleId
+     WHERE ur.UserId = @UserId AND r.IsActive = 1;
 END
 GO
 
@@ -329,6 +330,7 @@ BEGIN
 
     -- admin.access bypass: see every active menu.
     IF EXISTS (SELECT 1 FROM dbo.UserRoles ur
+               JOIN dbo.Roles r ON r.Id = ur.RoleId AND r.IsActive = 1
                JOIN dbo.RolePermissions rp ON ur.RoleId = rp.RoleId
                JOIN dbo.Permissions p ON rp.PermissionId = p.Id
                WHERE ur.UserId = @UserId AND p.Name = 'admin.access')
@@ -359,6 +361,7 @@ BEGIN
                 WHEN ov.CanView IS NOT NULL THEN ov.CanView                  -- override wins (grant/deny)
                 WHEN m.PermissionId IS NULL THEN 1                            -- unguarded menu
                 WHEN EXISTS (SELECT 1 FROM dbo.UserRoles ur
+                              JOIN dbo.Roles r ON r.Id = ur.RoleId AND r.IsActive = 1
                               JOIN dbo.RolePermissions rp ON ur.RoleId = rp.RoleId
                              WHERE ur.UserId = @UserId AND rp.PermissionId = m.PermissionId) THEN 1
                 ELSE 0

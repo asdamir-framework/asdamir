@@ -66,7 +66,7 @@ public static class AppRemoveAdministrationCommand
         var onboarding = Path.Combine(root, "db", "admin-onboarding");
         if (!Directory.Exists(onboarding) || !Directory.EnumerateFiles(onboarding, "register_*.sql").Any())
         {
-            Console.Error.WriteLine("This app has no registration script under db/admin-onboarding: a free app manages its own users and roles and keeps the two pages.");
+            Console.Error.WriteLine("This app has no registration script under db/admin-onboarding: it is a free-mode app and has nothing in a vault to remove.");
             return ExitCodes.Usage;
         }
         if (!OracleVault.TryResolve(vaultProvider, root, out var oracle)) return ExitCodes.Usage;

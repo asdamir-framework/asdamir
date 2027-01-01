@@ -156,7 +156,7 @@ public static class SecretsCommand
                     "\nCheck --old-key/--old-salt — they must match the key the data was encrypted with. A value that was " +
                     "written under some other key must be replaced (" + (vault
                         ? "for an app's client secret: rotate it in the console"
-                        : "a setting: enter it again on the app's Settings page; an authenticator key: reset that person's second step on the Users page") +
+                        : "a setting: write its row again, encrypted with `asdamir secrets encrypt`; an authenticator key: remove that person's second step with the procedure UserSecondStep_Remove, they then set it up again") +
                     ") before the rotation can run.");
             var plaintextSecrets = await CountPlaintextSecretsAsync(db);
 
@@ -432,7 +432,7 @@ public static class SecretsCommand
             {
                 Console.Error.WriteLine($"\n❌ {foreign.Count} setting(s) are encrypted under a DIFFERENT key and cannot be read with this one — they were not changed:");
                 foreach (var name in foreign) Console.Error.WriteLine($"  {name}");
-                Console.Error.WriteLine($"Check --key/--salt against the deployment's Security:EncryptionKey, or re-enter those settings {(vault ? "in the console" : "on the app's Settings page")}.");
+                Console.Error.WriteLine($"Check --key/--salt against the deployment's Security:EncryptionKey, or re-enter those settings {(vault ? "in the console" : "by writing their rows again, encrypted with `asdamir secrets encrypt`")}.");
             }
             if (legacy.Count > 0 || foreign.Count > 0) return 1;
             Console.WriteLine(apply

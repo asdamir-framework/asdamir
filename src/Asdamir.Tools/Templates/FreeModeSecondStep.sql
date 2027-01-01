@@ -8,8 +8,7 @@
 --   TwoFactor:Required       who must use a second step: none (whoever set one up) | admins | all
 --   TwoFactor:Methods        what counts, comma separated: totp, recovery, sms (the code this app's own
 --                            ITwoFactorCodeSender delivers, by whatever route that is)
---   TwoFactor:AdminFloor     remind (seeded) | enforce. enforce: an administrator (the Admin role, or a
---                            role that may manage users or roles) cannot sign in
+--   TwoFactor:AdminFloor     remind (seeded) | enforce. enforce: an administrator (the Admin role) cannot sign in
 --                            without a second step, whatever TwoFactor:Required says.
 --   TwoFactor:Issuer         the name an authenticator app shows beside the account.
 --
@@ -170,25 +169,6 @@ BEGIN
 END
 GO
 
--- An administrator resets another user's second step (the Users page): the authenticator and the recovery
--- codes go, the delivered-code switch goes off, and no refresh token renews any more — together.
--- Answers 1 when the user exists, 0 otherwise.
-CREATE OR ALTER PROCEDURE dbo.AppAdmin_User_ResetSecondStep
-    @userId INT
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SET XACT_ABORT ON;
-    BEGIN TRAN;
-    DELETE FROM dbo.UserSecondSteps WHERE UserId = @userId;
-    DELETE FROM dbo.UserRecoveryCodes WHERE UserId = @userId;
-    UPDATE dbo.Users SET IsTwoFactorEnabled = 0 WHERE Id = @userId AND IsTwoFactorEnabled = 1;
-    UPDATE dbo.RefreshTokens SET RevokedAtUtc = SYSUTCDATETIME() WHERE UserId = @userId AND RevokedAtUtc IS NULL;
-    COMMIT;
-    SELECT COUNT(*) FROM dbo.Users WHERE Id = @userId;
-END
-GO
-
 -- Whose live challenge is this? Nothing is consumed. A spent, expired or exhausted one answers no row —
 -- exactly like an unknown token.
 CREATE OR ALTER PROCEDURE dbo.TwoFactorChallenge_Peek
@@ -258,7 +238,7 @@ GO
 INSERT INTO dbo.AppConfigurations ([Key], [Value], Category, ValueType, IsSecret, IsEncrypted, [Description], CreatedBy, UpdatedBy)
 SELECT s.K, s.V, N'Security', N'0', s.Secret, s.Secret, s.D, N'seed', N'seed'
   FROM (VALUES
-    (N'TwoFactor:Required', N'none', 0, N'Who must use a second step: none (whoever set one up), admins (the Admin role, or a role that may manage users or roles), all (everyone).'),
+    (N'TwoFactor:Required', N'none', 0, N'Who must use a second step: none (whoever set one up), admins (the Admin role), all (everyone).'),
     (N'TwoFactor:Methods', N'totp,recovery,sms', 0, N'The second-step methods this app accepts, comma separated: totp (authenticator app), recovery (recovery codes), sms (the code this app delivers itself: Auth/TwoFactorCodeSender.cs).'),
     (N'TwoFactor:AdminFloor', N'remind', 0, N'enforce = an administrator cannot sign in without a second step; remind = they are taken to the Account security page after signing in.'),
     (N'TwoFactor:Issuer', N'Asdamir', 0, N'The name an authenticator app shows beside the account.')
@@ -415,15 +395,6 @@ INSERT INTO @Seed ([Key], [Culture], [Value]) VALUES
     (N'Security.Close', N'tr-TR', N'Kapat'),
     (N'Security.Close', N'en-US', N'Close'),
     (N'Security.Close', N'ru-RU', N'Закрыть'),
-    (N'Users.ResetSecondStep', N'tr-TR', N'İkinci adımı sıfırla'),
-    (N'Users.ResetSecondStep', N'en-US', N'Reset second step'),
-    (N'Users.ResetSecondStep', N'ru-RU', N'Сбросить второй шаг'),
-    (N'Users.ResetSecondStep.Confirm', N'tr-TR', N'{0} için doğrulayıcı uygulama ve kurtarma kodları kaldırılsın, bütün oturumları sonlandırılsın mı?'),
-    (N'Users.ResetSecondStep.Confirm', N'en-US', N'Remove the authenticator app and recovery codes of {0} and end all their sessions?'),
-    (N'Users.ResetSecondStep.Confirm', N'ru-RU', N'Удалить приложение-аутентификатор и резервные коды пользователя {0} и завершить все его сеансы?'),
-    (N'Users.ResetSecondStep.Done', N'tr-TR', N'İkinci adım sıfırlandı, oturumlar sonlandırıldı.'),
-    (N'Users.ResetSecondStep.Done', N'en-US', N'The second step was reset and the sessions were ended.'),
-    (N'Users.ResetSecondStep.Done', N'ru-RU', N'Второй шаг сброшен, сеансы завершены.'),
     (N'error.auth.reauth_failed', N'tr-TR', N'Parola ya da kod doğru değil.'),
     (N'error.auth.reauth_failed', N'en-US', N'The password or the code is not right.'),
     (N'error.auth.reauth_failed', N'ru-RU', N'Пароль или код неверен.'),
@@ -438,22 +409,7 @@ INSERT INTO @Seed ([Key], [Culture], [Value]) VALUES
     (N'error.auth.second_step_missing', N'ru-RU', N'Приложение-аутентификатор не настроено.'),
     (N'error.auth.second_step_required', N'tr-TR', N'Hesabınız için ikinci adım zorunlu olduğundan doğrulayıcı uygulama kaldırılamaz.'),
     (N'error.auth.second_step_required', N'en-US', N'A second step is required of your account, so the authenticator app cannot be removed.'),
-    (N'error.auth.second_step_required', N'ru-RU', N'Для вашей учётной записи второй шаг обязателен, поэтому приложение-аутентификатор удалить нельзя.'),
-    (N'AppAdmin.Act.ResetSecondStep', N'tr-TR', N'İkinci adımı sıfırla'),
-    (N'AppAdmin.Act.ResetSecondStep', N'en-US', N'Reset second step'),
-    (N'AppAdmin.Act.ResetSecondStep', N'ru-RU', N'Сбросить второй шаг'),
-    (N'AppAdmin.Confirm.ResetSecondStep', N'tr-TR', N'{0} kullanıcısının doğrulayıcı uygulaması ve kurtarma kodları kaldırılacak, bütün oturumları sona erecek. Kullanıcı bir sonraki girişten sonra yenisini kurabilir.'),
-    (N'AppAdmin.Confirm.ResetSecondStep', N'en-US', N'The authenticator app and the recovery codes of {0} are removed and every session of theirs ends. They can set up a new one after signing in again.'),
-    (N'AppAdmin.Confirm.ResetSecondStep', N'ru-RU', N'Приложение-аутентификатор и резервные коды {0} будут удалены, все сеансы завершены. После следующего входа можно настроить новое.'),
-    (N'AppAdmin.Done.SecondStepReset', N'tr-TR', N'İkinci adım sıfırlandı; kullanıcının oturumları sonlandırıldı.'),
-    (N'AppAdmin.Done.SecondStepReset', N'en-US', N'The second step was reset; the user''s sessions were ended.'),
-    (N'AppAdmin.Done.SecondStepReset', N'ru-RU', N'Второй шаг сброшен; сеансы пользователя завершены.'),
-    (N'error.user.second_step_reset_self', N'tr-TR', N'Kendi ikinci adımınız Hesap güvenliği sayfasından değiştirilir.'),
-    (N'error.user.second_step_reset_self', N'en-US', N'Your own second step is changed on the Account security page.'),
-    (N'error.user.second_step_reset_self', N'ru-RU', N'Свой второй шаг меняют на странице «Безопасность аккаунта».'),
-    (N'error.user.second_step_reset_platform_only', N'tr-TR', N'Bu kişi başka yerlerde de giriş yapıyor; ikinci adımını yalnızca platform yöneticisi sıfırlayabilir.'),
-    (N'error.user.second_step_reset_platform_only', N'en-US', N'This person also signs in elsewhere; only a platform administrator can reset their second step.'),
-    (N'error.user.second_step_reset_platform_only', N'ru-RU', N'Этот человек входит и в другие приложения; сбросить его второй шаг может только администратор платформы.');
+    (N'error.auth.second_step_required', N'ru-RU', N'Для вашей учётной записи второй шаг обязателен, поэтому приложение-аутентификатор удалить нельзя.');
 
 DECLARE @Key NVARCHAR(200), @Culture NVARCHAR(20), @Value NVARCHAR(MAX);
 DECLARE seed_cur CURSOR LOCAL FAST_FORWARD FOR SELECT [Key],[Culture],[Value] FROM @Seed;

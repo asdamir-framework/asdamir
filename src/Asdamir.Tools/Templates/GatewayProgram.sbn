@@ -50,11 +50,7 @@ builder.Host.UseSerilog((ctx, services, lc) =>
         .WriteTo.SeparateEntries(to => to.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}"))
         // SeparateEntries: a line break in an exception's message (it often quotes what a caller sent) starts no entry.
         .WriteTo.SeparateEntries(to => to.File("logs/{{ AppNameLower }}-gateway-.log", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7)); // asdamir:doctor require "WriteTo.SeparateEntries("
-{{ if IsFreeMode ~}}
-    // Third sink (free mode): warnings and errors go to this app's own error log, read on its Error Monitoring page.
-    // It writes on its own loop (Logging/ErrorLog.cs): a database that is down never slows a request or stops the app.
-    lc.WriteTo.Sink(services.GetRequiredService<{{ GatewayNamespace }}.Logging.ErrorLog>()); // asdamir:doctor require ".Logging.ErrorLog>()"
-{{ else ~}}
+{{ if !IsFreeMode ~}}
     // Third sink (commercial): forward Warning+ to AppManagement's central AppLog.
     // Signed with the app's own service key. Jwt:Key is read only as the pre-2.0 fallback for a deployment
     // that still shares one key with AppManagement; with neither there is nothing to sign with, so the sink
@@ -84,11 +80,9 @@ builder.Host.UseSerilog((ctx, services, lc) =>
 }, preserveStaticLogger: true);
 
 {{ if IsFreeMode ~}}
-// The error log's table, its writer and its hourly cleanup (Logging/ErrorLog.cs).
-{{ GatewayNamespace }}.Logging.ErrorLogRegistration.AddErrorLog(builder.Services);
 // Audit: a global filter records every state-changing request (POST/PUT/PATCH/DELETE) to this app's own
 // audit trail (dbo.AuditLog) — who did what, with what outcome. Endpoints opt out with [SkipAudit]; the
-// label/target refine with [AuditAction]. The trail is read at gateway/admin/audittrail.
+// label/target refine with [AuditAction]. The trail is read in the database (dbo.AuditLog_List).
 {{ else ~}}
 // Audit: a global filter records every state-changing request (POST/PUT/PATCH/DELETE) — who did what, with
 // what outcome. The trail is kept CENTRALLY: each entry is delivered to AppManagement and shows on the
@@ -344,8 +338,8 @@ builder.Services
                     ctx.Fail("The session was signed out.");
                 }
 {{ else ~}}
-                // A session this app's administrator ended on the Users page (a user made passive, a password
-                // set, "end sessions"): a token issued before that moment is refused. A new sign-in is issued after it.
+                // A session that was ended (a changed password, a second step reset, a refresh token used twice):
+                // a token issued before that moment is refused. A new sign-in is issued after it.
                 else if (ctx.HttpContext.RequestServices.GetRequiredService<{{ GatewayNamespace }}.Auth.AppAdminSessions>().IsEnded( // asdamir:doctor require "AppAdminSessions>().IsEnded("
                              principal.FindFirst("sub")?.Value
                                  ?? principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
@@ -364,7 +358,7 @@ builder.Services
 // (403 otherwise). `new feature` writes it on the controller it generates; nothing is registered per feature.
 builder.Services.AddPermissionPolicies();
 {{ if IsFreeMode ~}}
-// Sessions the app's administrator ended on the Users page (read by OnTokenValidated above).
+// Sessions that were ended (read by OnTokenValidated above).
 builder.Services.AddSingleton<{{ GatewayNamespace }}.Auth.AppAdminSessions>(); // asdamir:doctor require "AddSingleton<{{ GatewayNamespace }}.Auth.AppAdminSessions>"
 {{ end ~}}
 
@@ -376,12 +370,6 @@ builder.Services.AddAuthorization(opts =>
         .RequireAuthenticatedUser()
         .RequireClaim("client_id", builder.Configuration["AdminConsole:ClientId"] ?? OrchestrationToken.DefaultClientId));
 
-{{ if IsFreeMode ~}}
-    // The app's own Audit Trail page (gateway/audittrail): the audit.view permission, seeded and granted to
-    // the Admin role by the free-mode migrations.
-    opts.AddPolicy("AuditView", p => p.RequireAuthenticatedUser().RequireClaim("perm", "audit.view"));
-
-{{ end ~}}
     // Fail-closed: every endpoint requires auth unless [AllowAnonymous] is explicit.
     opts.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()

@@ -48,7 +48,8 @@ asdamir rollback app DemoApp
 > and no separate `db apply`: `new app` sets up the DB + migrations, `new feature` applies its own migration,
 > then `./restart-<app>.sh` picks up the change.
 
-`--mode free` (above) is **self-contained** and the fastest way to start. **Commercial mode**
+`--mode free` (above) is **self-contained** and the fastest way to start; it has no pages that manage users,
+roles, menus, settings or texts (they are rows a migration writes). **Commercial mode**
 (`--mode commercial`, the default) keeps identity/menus/config centrally in **AppManagement** and needs more
 setup. Full command reference: **[CLI guide](cli.md)**.
 

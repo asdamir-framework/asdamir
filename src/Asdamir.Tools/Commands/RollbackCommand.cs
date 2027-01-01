@@ -314,9 +314,9 @@ public static class RollbackCommand
 
     /// <summary>
     /// The two permissions of a feature: <c>&lt;plural&gt;.view</c> and, since Tools 2.59.0,
-    /// <c>&lt;plural&gt;.manage</c>. In a free-mode app a code one of the app's OWN pages uses is never the
-    /// feature's: a <c>Setting</c> feature of an older app is removed with <c>settings.view</c> while
-    /// <c>settings.manage</c> — the Settings page's — stays. Then both answers are the view code.
+    /// <c>&lt;plural&gt;.manage</c>. In a free-mode app a code the framework keeps for a management page (an app
+    /// generated before Tools 2.62.0 has those pages) is never the feature's: a <c>Setting</c> feature of an older
+    /// app is removed with <c>settings.view</c> while <c>settings.manage</c> stays. Then both answers are the view code.
     /// </summary>
     /// <param name="pluralLower">The entity's plural in lower case.</param>
     /// <param name="isFree">The app is a free-mode app (its own pages' permissions are in the same table).</param>

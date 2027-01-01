@@ -270,9 +270,10 @@ Every mail names the app, repeats the link as text, says how long it is valid an
 A Gateway generated before this release relays `forgot-password` to the console's endpoint, whose link opens
 the console; it changes with the upgrade (`asdamir app doctor` lists it).
 
-**Free mode** sends no mail. Its password reset is the administrator's *set a temporary password* on the
-Users page: the administrator tells the user the password, the user's sessions end, and the user changes it
-after signing in.
+**Free mode** sends no mail and has no reset page. A user changes their own password on `/change-password`; a
+forgotten one is replaced in the app's database by a new `PasswordHash` with `ForcePasswordChange = 1`, so that
+its owner must choose their own at the next sign-in, followed by `EXEC dbo.User_EndSessions` for that user — see
+[the CLI guide](../cli.md#a-free-mode-app-has-no-management-pages-tools-2620).
 
 ## Two-factor authentication (2FA)
 
@@ -304,8 +305,7 @@ Two more belong to the **installation** (the console's own settings; in a free-m
 | `TwoFactor:Issuer` | the name an authenticator app shows beside the account | `Asdamir` |
 
 **The floor: an app can ask for more than the installation does, never for less.** For an administrator — a super
-admin, a holder of the app's `Admin` role (in the console also `AppAdmin`), or anyone who may manage a free app's
-users or roles (`users.manage`, `roles.manage`) — an e-mail code is never accepted, the authenticator and the
+admin or a holder of the app's `Admin` role (in the console also `AppAdmin`) — an e-mail code is never accepted, the authenticator and the
 recovery codes always are, whatever the app's own settings say. And with `TwoFactor:AdminFloor`:
 
 - `remind` (as shipped, also after an upgrade): an administrator without a second step **is let in** and told to set
@@ -381,7 +381,9 @@ reach a sign-in it vouched for. Require it at the provider.
 
 **Free mode** has the same step inside the app itself (methods `totp`, `recovery` and `sms`; `sms` is whatever the
 app's own `ITwoFactorCodeSender` delivers — see [the CLI guide](../cli.md#asdamir-new-app-free-vs-commercial-mode)).
-There the settings are read when the Gateway loads its settings.
+There the settings are read when the Gateway loads its settings, an administrator is a holder of the role `Admin`,
+and nobody resets another person's second step on a page: `EXEC dbo.UserSecondStep_Remove @userId = …` in the
+app's database removes it.
 
 **SHA-1 appears in exactly one place.** An authenticator code is HMAC-**SHA1** by its standard (RFC 6238, with RFC
 4226): the apps on people's phones reliably support no other variant. HMAC does not rest on collision resistance,

@@ -30,9 +30,6 @@ public sealed class AuthorizationMatrixTests : IClassFixture<SmokeFactory>
     [
         "gateway/auth/", "gateway/client-settings", "gateway/localization", "gateway/health", "openapi/",
         "gateway/billing/webhooks",
-{{ if IsFreeMode ~}}
-        "gateway/errors/ingest", // this app's Server, proven by its own token (ErrorLogTests)
-{{ end ~}}
     ];
 
     private readonly WebApplicationFactory<Program> _factory;

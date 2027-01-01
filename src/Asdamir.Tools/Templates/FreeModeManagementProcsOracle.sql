@@ -116,19 +116,18 @@ BEGIN
 END;
 /
 
--- ---------------------------------------------------------------------------------------------------
--- The user's permissions (the token's `perm` claims): UserRoles -> RolePermissions -> Permissions.
--- ---------------------------------------------------------------------------------------------------
+-- Readers of "what a role gives", restated: a PASSIVE role gives nothing.
 CREATE OR REPLACE PROCEDURE User_GetPermissions (
   p_UserId IN NUMBER,
   p_result OUT SYS_REFCURSOR) AS
 BEGIN
   OPEN p_result FOR
-    SELECT p.Name
+    SELECT DISTINCT p.Name
       FROM Permissions p
       JOIN RolePermissions rp ON p.Id = rp.PermissionId
       JOIN UserRoles ur ON rp.RoleId = ur.RoleId
-     WHERE ur.UserId = p_UserId;
+      JOIN Roles r ON r.Id = ur.RoleId
+     WHERE ur.UserId = p_UserId AND r.IsActive = 1;
 END;
 /
 
@@ -287,9 +286,6 @@ BEGIN
 END;
 /
 
--- ---------------------------------------------------------------------------------------------------
--- Navigation menu, filtered by what the user may see.
--- ---------------------------------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE Menu_GetByUserPermissions (
   p_UserId IN NUMBER,
   p_result OUT SYS_REFCURSOR) AS
@@ -298,6 +294,7 @@ BEGIN
   -- admin.access: every active menu.
   SELECT COUNT(*) INTO v_admin
     FROM UserRoles ur
+    JOIN Roles r ON r.Id = ur.RoleId AND r.IsActive = 1
     JOIN RolePermissions rp ON ur.RoleId = rp.RoleId
     JOIN Permissions p ON rp.PermissionId = p.Id
    WHERE ur.UserId = p_UserId AND p.Name = N'admin.access';
@@ -340,6 +337,7 @@ BEGIN
                WHEN ov.CanView IS NOT NULL THEN ov.CanView                   -- override wins (grant/deny)
                WHEN m.PermissionId IS NULL THEN 1                            -- unguarded menu
                WHEN EXISTS (SELECT 1 FROM UserRoles ur
+                             JOIN Roles r ON r.Id = ur.RoleId AND r.IsActive = 1
                              JOIN RolePermissions rp ON ur.RoleId = rp.RoleId
                             WHERE ur.UserId = p_UserId AND rp.PermissionId = m.PermissionId) THEN 1
                ELSE 0

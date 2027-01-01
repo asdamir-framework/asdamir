@@ -204,7 +204,6 @@ Nobody is signed in on a sign-in request, so the filter has no user to record. T
 | `POST gateway/auth/twofactor/verify` | `auth.twofactor` | free mode: the account, and the method that was answered with; commercial: none here — the control plane records the person |
 | `POST gateway/auth/twofactor/enrol/start`, `…/confirm` | `auth.twofactor.enrol-start`, `auth.twofactor.enrol-confirm` | free mode: the account |
 | `POST gateway/security/…` | `security.totp-start`, `security.totp-confirm`, `security.totp-remove`, `security.recovery-regenerate` | the signed-in user (commercial: recorded by the control plane as `twofactor.*`) |
-| `POST gateway/users/{id}/reset-second-step` | `users.reset-second-step` (free mode; a normal app's is reset in the console and recorded there) | the administrator; the entry names the user |
 | `POST gateway/auth/change-password` | `auth.change-password` | the e-mail submitted (commercial) / the signed-in user (free) |
 | `POST gateway/auth/forgot-password` | `auth.forgot-password` | the e-mail submitted |
 | `POST gateway/auth/logout` | `auth.logout` | the signed-in user when the access token is still valid |
@@ -229,7 +228,7 @@ The generated `tests/<App>.Gateway.Tests/AuditTrailTests.cs` measures all of it 
 |---|---|---|
 | Stored in | the control plane's central audit trail, under the app's id | the app's own `dbo.AuditLog` |
 | Written by | `ICentralAuditWriter` (`Asdamir.Data.Audit`) → `POST api/admin/audit/ingest` | the `AuditLog_Insert` procedure |
-| Read at | the console's **Audit Trail** screen | the app's own **Audit Trail** page (`/audit-trail` → `GET gateway/audittrail`, permission `audit.view`; Tools 2.9.0+) |
+| Read at | the console's **Audit Trail** screen | in the database: `dbo.AuditLog`, or `EXEC dbo.AuditLog_List` — the app has no page and no endpoint for it |
 | Audit objects in the app's database | none | table + two procedures |
 
 **Central delivery** (commercial, Data 2.2.0+) is registered by the generated `Program.cs`:
@@ -291,36 +290,6 @@ To move it:
 The app needs a way to sign the delivery: its service key (`App:ServiceKeyPem`, with the public half
 registered on the control plane) or, on a deployment that still shares one key, `Jwt:Key`.
 
-### Adding the Audit Trail page to an existing free-mode app
-
-An app generated before Tools 2.9.0 records its trail and has nothing that shows it: the only reader was
-`gateway/admin/audittrail`, an endpoint for a control plane a free-mode app does not have. To add the page:
-
-1. From a freshly generated free-mode app copy `src/<App>.Gateway/Audit/Audit.cs`,
-   `src/<App>.Gateway/Controllers/AuditTrailController.cs`,
-   `src/<App>.Server/Components/Pages/AuditTrail.razor` (+ `.razor.css`) and
-   `tests/<App>.Gateway.Tests/AuditTrailViewTests.cs` (`asdamir app doctor` lists the framework-owned ones).
-2. In the Gateway's `Program.cs`, inside `AddAuthorization`, add
-   `opts.AddPolicy("AuditView", p => p.RequireAuthenticatedUser().RequireClaim("perm", "audit.view"));`
-3. Add ONE new migration to the app (never edit the applied ones): the `dbo.AuditLog_List` procedure as the
-   fresh app's schema migration has it (it now also selects `ErrorMessage AS Reason`), the `Audit.*` and
-   `Menu.AuditTrail` text rows from the fresh app's seed migration, and
-
-```sql
-IF NOT EXISTS (SELECT 1 FROM dbo.Permissions WHERE Name = N'audit.view')
-    INSERT INTO dbo.Permissions (Name, Description) VALUES (N'audit.view', N'Read the audit trail');
-DECLARE @perm INT = (SELECT Id FROM dbo.Permissions WHERE Name = N'audit.view');
-INSERT INTO dbo.RolePermissions (RoleId, PermissionId)
-SELECT r.Id, @perm FROM dbo.Roles r
- WHERE r.Name = N'Admin'
-   AND NOT EXISTS (SELECT 1 FROM dbo.RolePermissions rp WHERE rp.RoleId = r.Id AND rp.PermissionId = @perm);
-IF NOT EXISTS (SELECT 1 FROM dbo.Menus WHERE Url = N'/audit-trail')
-    INSERT INTO dbo.Menus (Name, Description, Icon, Url, [Order], IsActive, IsVisible, PermissionId, CreatedBy)
-    VALUES (N'Audit Trail', N'Who changed what, and what was refused', N'history', N'/audit-trail', 90, 1, 1, @perm, N'seed');
-```
-
-Users signed in before the migration get the permission at their next sign-in (it travels in the token).
-
 ## Viewing the trail
 
 The AdminConsole exposes an **Audit Trail** page with filtering by user, app, action and time window. It shows
@@ -328,8 +297,12 @@ the console's own entries and those of every managed app that delivers its trail
 column says why a request failed — for a refused attempt, that it was refused before the action ran. The
 console's own API records refused requests the same way as a generated app.
 
-A **free-mode** app has no console: its own **Audit Trail** page (`/audit-trail`, Tools 2.9.0+) shows the same
-columns from the app's own table, to users holding `audit.view`.
+A **free-mode** app has no console and, since Tools 2.62.0, no page of its own for the trail: read the app's own
+table in the database. `EXEC dbo.AuditLog_List @FromUtc = …, @ToUtc = …, @Actor = …, @Action = …, @Limit = 200`
+(every parameter optional) returns the newest entries with the same columns — time, actor, action, target, result,
+address, details and the reason of a refused or failed request. Tools 2.9.0 to 2.61.0 generated an Audit Trail page
+(`/audit-trail`, permission `audit.view`) in a free-mode app; an app generated then keeps it. An app that needs the
+trail on a screen is generated in the commercial mode: its trail is on the console's Audit Trail page.
 
 ## See also
 

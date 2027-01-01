@@ -19,12 +19,38 @@ sentence that was, when this was written, three releases stale.
 | `Asdamir.Data` | `2.12.1` | — |
 | `Asdamir.Data.Oracle` | `1.0.2` | — |
 | `Asdamir.Payments` | `1.3.3` | — |
-| `Asdamir.Tools` | `2.61.0` | — |
+| `Asdamir.Tools` | `2.61.0` | `2.62.0` built, pending publish |
 | `Asdamir.Web` | `3.0.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
 not pushed yet. The published column is what a fresh `asdamir new app` pins.*
 <!-- published-versions:end -->
+
+## [Tools 2.62.0 · AppManagement 2.0.1] — 2027-01-01 — a free-mode app has no management pages
+
+- **`asdamir new app --mode free` no longer generates management pages.** Gone from a new free-mode app: the pages
+  Users, Roles, Menus, Settings, Texts, Errors and Audit Trail; the Gateway endpoints behind them (`gateway/users`,
+  `gateway/roles`, `gateway/menus`, `gateway/settings`, `gateway/texts`, `gateway/errors`, `gateway/audittrail`); their
+  procedures, permissions (`users.manage`, `roles.manage`, `menus.manage`, `settings.manage`, `texts.manage`,
+  `errors.view`, `errors.manage`, `audit.view`), menu entries and texts; the app's error-log table and the
+  `ErrorLog:ServerKey` secret; and the separation-of-duties and authority rules that guarded those pages. Those screens are
+  AppManagement's: an app that needs them is generated in the default mode and managed from there.
+- **What a free-mode app keeps:** its own tables for users, roles, permissions, menus, settings and texts; sign-in, the
+  second step and the Account security page, single sign-on, access by an active role, sessions that stay ended, the change
+  of a password somebody else set, billing (`--billing`), and the writing of its audit trail to `dbo.AuditLog` (read it in
+  the database; `AuditLog_List` is still there). Errors go to the console and to log files. A user, role, menu, setting or
+  text is added by a migration of your own.
+- The migrations of a new free-mode app are ten (were fifteen); `Roles.IsActive` and the two readers that honour it are
+  in the base schema and procedures. `Auth/EndedSessions.cs` replaces `Auth/AppAdministration.cs`.
+- A commercial app is generated exactly as before.
+- In a free-mode app "administrator" (for `TwoFactor:AdminFloor`, and for the password way back in when sign-in is by single
+  sign-on only) is whoever holds `admin.access`, which the Admin role has. The code compared a permission list with the
+  role's name, so on a real database the single-sign-on way back in opened for nobody.
+- A free-mode app generated before Tools 2.55.0 gets `Roles.IsActive` from the access-by-role migration.
+- AppManagement 2.0.1: the in-app Help says the same as the pages above. No code or database change.
+- *Existing free-mode app:* nothing to do. It keeps the pages it has; the tool no longer updates them, and
+  `asdamir app doctor` neither reports them nor asks for `Auth/EndedSessions.cs`. `new feature Setting` (and `Text`, `User`,
+  `Role`, `Menu`, `Error`) stays refused in every free-mode app, because such an app may hold a page with that permission.
 
 ## [Web 3.0.0 · Tools 2.61.0] — 2026-12-31 — Microsoft FluentUI 5
 

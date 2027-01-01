@@ -57,7 +57,7 @@
          (Microsoft.* 10.0.15, OpenTelemetry 1.21.0, SqlClient 6.1.8, Microsoft.OpenApi 2.13.1). -->
     <!-- 2.35.1 (PATCH): a generated CRUD page marks its text and guid cells cell-long (the theme rule from
          Asdamir.Web 2.20.0, which new apps now pin), so one long value no longer widens the table past the window. -->
-    <Version>2.61.0</Version>
+    <Version>2.62.0</Version>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Description>Code generator and scaffolding tool for the Asdamir stack. Generates entity/DTO/repository/service/controller/test/migration sets that follow the framework's audited conventions out of the box.</Description>
     <PackageTags>cli;scaffolding;codegen;dotnet-tool;framework</PackageTags>
@@ -66,7 +66,9 @@
          until now, so a consumer reading the listing could not learn that the version they are pinned to has
          a known defect. It exists from 1.5.1 on; keep it to the CORRECTION a consumer must act on, not a
          feature list — the full entry lives in CHANGELOG.md. -->
-    <PackageReleaseNotes>2.61.0 — A new app takes Asdamir.Web 3.0.0 and FluentUI Blazor 5.2; its App.razor links the FluentUI stylesheet and carries no-fuib-style on the body. asdamir app doctor reports an app that lacks either.
+    <PackageReleaseNotes>2.62.0 — A free-mode app (new app --mode free) has no management pages any more: no Users, Roles, Menus, Settings, Texts, Errors or Audit Trail page, endpoint, permission or menu. Those screens are AppManagement's. Sign-in, the second step, single sign-on, billing and the writing of the audit trail stay. An app generated earlier keeps what it has. A commercial app is unchanged.
+
+2.61.0 — A new app takes Asdamir.Web 3.0.0 and FluentUI Blazor 5.2; its App.razor links the FluentUI stylesheet and carries no-fuib-style on the body. asdamir app doctor reports an app that lacks either.
 
 2.60.0 — A new app takes the Asdamir.Web 2.26.0 themes: colours of our own, easier to read, with new names in the theme menu. The page "My security" of a free-mode app is called "Account security".
 

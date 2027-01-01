@@ -78,8 +78,8 @@ public static class ReservedEntityNames
 
     private static readonly Lazy<IReadOnlySet<string>> Permissions = new(LoadPermissions);
 
-    /// <summary>True when <paramref name="code"/> is a permission of one of the app's own generated pages
-    /// (Users, Roles, Menus, Settings, Texts, …), not of a feature the developer generated.</summary>
+    /// <summary>True when <paramref name="code"/> is a permission the framework seeds, or one of the management
+    /// pages earlier tools generated in a free-mode app — not of a feature the developer generated.</summary>
     /// <param name="code">A permission code.</param>
     /// <returns>True for a framework-owned code.</returns>
     public static bool IsFrameworkPermission(string code) => Permissions.Value.Contains(code);
@@ -97,13 +97,23 @@ public static class ReservedEntityNames
     {
         var plural = NameHelper.Pluralize(entityName).ToLowerInvariant();
         var taken = new[] { $"{plural}.view", $"{plural}.manage" }.FirstOrDefault(IsFrameworkPermission);
-        reason = taken is null ? "" : $"its permission would be '{taken}', which belongs to a page the app already has.";
+        reason = taken is null ? "" : $"its permission would be '{taken}', which the framework keeps for a page of its own (a free-mode app generated before Tools 2.62.0 has such a page).";
         return taken is not null;
     }
 
+    /// <summary>
+    /// Permissions of the management pages a free-mode app got from Tools 2.9.0 to 2.61.0 (users, roles, menus,
+    /// settings, texts, error log, audit trail). The tool no longer generates those pages, and an app generated
+    /// then still has them: a feature of the same name would share their permission.
+    /// </summary>
+    internal static readonly string[] EarlierPagePermissions =
+    [
+        "users.manage", "roles.manage", "menus.manage", "settings.manage", "texts.manage", "errors.view", "errors.manage", "audit.view",
+    ];
+
     private static IReadOnlySet<string> LoadPermissions()
     {
-        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var set = new HashSet<string>(EarlierPagePermissions, StringComparer.OrdinalIgnoreCase);
         var asm = typeof(ReservedEntityNames).Assembly;
         foreach (var resource in asm.GetManifestResourceNames())
         {

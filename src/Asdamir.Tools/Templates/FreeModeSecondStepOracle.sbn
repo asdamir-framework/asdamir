@@ -152,22 +152,6 @@ BEGIN
 END;
 /
 
--- An administrator resets another user's second step: enrolment, recovery codes, the delivered-code switch and
--- the refresh tokens go together (one call is one transaction). 1 when the user exists, 0 otherwise.
-CREATE OR REPLACE PROCEDURE AppAdmin_User_ResetSecondStep (
-  p_userId IN NUMBER,
-  p_result OUT SYS_REFCURSOR) AS
-  v_n NUMBER;
-BEGIN
-  DELETE FROM UserSecondSteps WHERE UserId = p_userId;
-  DELETE FROM UserRecoveryCodes WHERE UserId = p_userId;
-  UPDATE Users SET IsTwoFactorEnabled = 0 WHERE Id = p_userId AND IsTwoFactorEnabled = 1;
-  UPDATE RefreshTokens SET RevokedAtUtc = SYS_EXTRACT_UTC(SYSTIMESTAMP) WHERE UserId = p_userId AND RevokedAtUtc IS NULL;
-  SELECT COUNT(*) INTO v_n FROM Users WHERE Id = p_userId;
-  OPEN p_result FOR SELECT v_n AS Found FROM dual;
-END;
-/
-
 CREATE OR REPLACE PROCEDURE TwoFactorChallenge_Peek (
   p_token   IN NVARCHAR2,
   p_result  OUT SYS_REFCURSOR) AS

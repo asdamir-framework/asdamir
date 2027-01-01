@@ -183,11 +183,13 @@ public sealed class SecondStepService : ISecondStepService
 
     public async Task<SecondStepState> StateAsync(UserAuth user, CancellationToken ct)
     {
-        // An administrator here has the Admin role or — whatever their role is called — may manage this app's
-        // users or roles: they decide who gets in, though they give no more than they hold. The one definition the floor is applied by.
+        // An administrator here has the Admin role: the role that holds admin.access (the list read below is of
+        // permissions, so the role's own name is never in it). In an app generated before Tools 2.62.0, whoever
+        // holds the permission of its Users or Roles page is one too. The one definition the floor is applied by.
         var administrator = false;
         foreach (var code in await _identity.GetPermissionsAsync(user.Id, ct))
             if (string.Equals(code, "Admin", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(code, "admin.access", StringComparison.OrdinalIgnoreCase)
                 || code is Asdamir.Core.Administration.AppAdministrationRules.UsersManage or Asdamir.Core.Administration.AppAdministrationRules.RolesManage)
             { administrator = true; break; }
 

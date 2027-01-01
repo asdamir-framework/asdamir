@@ -9,7 +9,7 @@ below, and add the app's own domain rules in the last section as you learn them.
 {{ if IsFreeMode ~}}
 **{{ AppName }}** is a self-contained (free mode) application on the **Asdamir** framework (.NET 10 + Blazor).
 There is no control plane: users, roles, permissions, menus, settings and UI text live in this app's OWN
-database, next to its business data.
+database, next to its business data — and the app has NO page that manages them. They change through migrations.
 {{ else ~}}
 **{{ AppName }}** is a managed (commercial mode) application on the **Asdamir** framework (.NET 10 + Blazor).
 Users, roles, permissions, menus, settings, UI text, logs and the audit trail live CENTRALLY in AsdamirVault,
@@ -129,22 +129,18 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
   changes or deletes also carries `[Authorize(Policy = "perm:orders.manage")]`, and the page shows its buttons only
   to who holds it. `asdamir new feature` writes both and gives both to `Admin`; a write action you add gets the same.
 {{ if IsFreeMode ~}}
-- **This app's users and roles are managed on its own `/users` and `/roles` pages** (permissions
-  `users.manage`, `roles.manage`), by this app's administrators — not in another product's console and not by
-  SQL. The pages, their Gateway endpoints and their rules are generated; do not edit them
-  (`asdamir app doctor` compares them). The role `Admin` always holds every permission of the app: a seed that
-  adds a permission grants it to `Admin` in the same script (`new feature` / `new page` do). Nobody can make
-  themselves passive or take a management permission from themselves, and the app is never left without an
-  active administrator — a test or a script that needs such a state is wrong.
-- **Menus, settings and texts are managed on `/menus`, `/settings` and `/texts`** (`menus.manage`, `settings.manage`,
-  `texts.manage`), generated like the two pages above. A setting your own code reads is seeded by a migration (with its
-  type in `ValueType` and a `Description`) and appears on the Settings page; one that nothing reads is not seeded. The
-  entry of `/menus` is never passive, moved or deleted. A later migration must not overwrite a text or a setting that exists: an administrator may have changed it.
-- **What goes wrong is read on `/errors`** (`errors.view`): every line logged as a warning or an error, in both tiers. So log
-  through `ILogger<T>` with the exception, at Warning or Error only when somebody should look at it, and never put a secret
-  or personal data into a message.
-- **A password an administrator chose opens only the change of it** (`Auth/PasswordChange.cs`): a test or a script that signs in as a
-  new user first posts `gateway/auth/change-password`.
+- **This app has no management pages** — no Users, Roles, Menus, Settings, Texts, Error or Audit page — and none is
+  added by the tool. A user, a role, a grant, a menu entry, a setting or a text is a row a migration under
+  `db/migrations` writes (idempotent; `new feature` / `new page` write theirs). The role `Admin` holds every
+  permission of the app: a seed that adds a permission grants it to `Admin` in the same script. Managing users,
+  roles, menus, settings, texts, errors and the audit trail on screens, for one app or many, is what AppManagement
+  (the commercial mode, `asdamir new app` without `--mode free`) is for.
+- **What goes wrong is in the log files** (`logs/` of each tier) and on the console. Log through `ILogger<T>` with the
+  exception, and never put a secret or personal data into a message.
+- **The audit trail is written to `dbo.AuditLog`** on every state-changing request and read in the database
+  (`AuditLog_List`).
+- **A user added by a script with `ForcePasswordChange = 1` can only change that password first**
+  (`Auth/PasswordChange.cs`): a test that signs in as such a user first posts `gateway/auth/change-password`.
 {{ else ~}}
 - **This app's users and roles are managed in AppManagement only**, by the platform's administrator. The app has no
   page, no endpoint and no permission for it: do not add one (`users.manage` and `roles.manage` do not belong in a
@@ -152,20 +148,17 @@ asdamir new feature <Name> --fields "A:string,B:decimal"   # entity + page + men
   a permission grants it to `Admin` in the same script (`new feature` / `new page` do). A new role is created and given
   in AppManagement.
 {{ end ~}}
+{{ if !IsFreeMode ~}}
 - **Two permissions one person may not hold together** (who proposes never approves) are a separation rule: declare it in a
   script with `SeparationRule_Declare`, never as a check in a controller. The database refuses every change that would
   give one person or one role both sides, whoever writes it. The rules do not apply to `Admin`,
   who can do everything in the app: a seed grants `Admin` such a permission like any other.
 - **Nobody gives a permission they do not hold, and nobody acts on the account of somebody who holds more** (`Admin` counts as
-{{ if IsFreeMode ~}}
-  holding all). `users.manage` alone does not make an administrator: a helpdesk role needs the permissions it hands
-  out, one a separation rule names included.
-{{ else ~}}
   holding all).
 {{ end ~}}
 - **The second sign-in step** (authenticator app, recovery codes, a sent code) is the settings `TwoFactor:Required` and
   `TwoFactor:Methods`, never code: do not write a second sign-in path, and never log or store a code or an
-  authenticator key. A user sets theirs up on `/my-security`; an administrator resets it on {{ if IsFreeMode }}`/users`{{ else }}AppManagement's Users page{{ end }}.
+  authenticator key. A user sets theirs up on `/my-security`{{ if !IsFreeMode }}; an administrator resets it on AppManagement's Users page{{ end }}.
 - **An account is not access.** A person enters this app only while they hold an active role in it — by password,
   second step, token renewal and single sign-on alike. Never add a shortcut for an administrator, and create a
   test user with a role, or they cannot sign in.

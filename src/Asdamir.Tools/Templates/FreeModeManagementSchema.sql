@@ -57,6 +57,8 @@ BEGIN
         [Id]          [int] IDENTITY(1,1) NOT NULL CONSTRAINT [PK_Roles] PRIMARY KEY CLUSTERED,
         [Name]        [nvarchar](100) NOT NULL,
         [Description] [nvarchar](256) NULL,
+        -- A passive role gives its holders nothing: no permission, no menu entry, no way in.
+        [IsActive]    [bit] NOT NULL CONSTRAINT [DF_Roles_IsActive] DEFAULT (1),
         [CreatedAt]   [datetime2](0) NOT NULL CONSTRAINT [DF_Roles_CreatedAt] DEFAULT (SYSUTCDATETIME()),
         CONSTRAINT [UQ_Roles_Name] UNIQUE ([Name])
     );
@@ -252,7 +254,7 @@ GO
 
 -- ── Audit trail ───────────────────────────────────────────────────────────────────────────────
 -- A free-mode app has no control plane, so its audit trail lives here, in its own database. Written by
--- AuditActionFilter on every state-changing request; read at gateway/admin/audittrail. Idempotent (IF OBJECT_ID ... IS NULL / CREATE OR ALTER).
+-- AuditActionFilter on every state-changing request; read in the database (dbo.AuditLog_List). Idempotent (IF OBJECT_ID ... IS NULL / CREATE OR ALTER).
 IF OBJECT_ID(N'[dbo].[AuditLog]', N'U') IS NULL
 BEGIN
     CREATE TABLE [dbo].[AuditLog](
@@ -287,7 +289,7 @@ BEGIN
 END
 GO
 
--- Read side for gateway/audittrail (the app's own Audit Trail page) and gateway/admin/audittrail →
+-- Read side (the app has no page for it: EXEC dbo.AuditLog_List, or a page of your own over IAuditLogStore) →
 -- AuditEntryView (Id, TimestampUtc, Actor, Action, TargetType, TargetId, Result, IpAddress, DetailsJson,
 -- Reason). Actor is never null (falls back to '-'). Reason is the stored ErrorMessage: for a refused or
 -- failed request it is the only thing that says WHY.

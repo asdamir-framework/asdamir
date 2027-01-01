@@ -31,8 +31,9 @@ The command asks for the database connection, creates the database, applies the 
 administrator's password **once**. The app has two tiers: `src/CustomerOrders.Server` (the pages) and
 `src/CustomerOrders.Gateway` (the REST API — the only tier that reaches the database).
 
-`--mode free` makes an app that manages itself: its own users, roles, menus, texts and settings. Without it the app is
-managed from AppManagement — see [below](#the-same-app-managed-from-appmanagement).
+`--mode free` makes an app that stands alone: its users, roles, menus, texts and settings are tables of its own
+database, changed by migrations — it has no pages that manage them. Without `--mode free` the app is managed on
+AppManagement's screens — see [below](#the-same-app-managed-from-appmanagement).
 
 ## 2. Add the four features
 
@@ -91,14 +92,16 @@ Restart after every new feature: the menu and the texts are read when the app st
 
 ```bash
 dotnet build                       # 0 warnings, 0 errors
-./run-tests.sh                     # 213 passed; no database needed
+./run-tests.sh                     # 122 passed; no database needed
 asdamir audit lint --path .        # also: audit localization · audit permissions · audit seeds
 asdamir app doctor                 # what a newer CLI would generate and this app lacks
 ```
 
 ## What is left to you
 
-- **The words.** The generator knows only English names; translate the Turkish and Russian values on the app's **Texts** page.
+- **The words.** The generator knows only English names; translate the Turkish and Russian values in a
+  migration of your own that calls `dbo.LocalizationResource_UpsertValue` for the `Page.*`, `Field.*` and `Menu.*` keys
+  (the generated `V…__freemode_localize_<plural>.sql` files show the form).
 - **Your rules** — a total computed from the items, a customer chosen from a list instead of a number.
 - To take a feature back: `asdamir rollback OrderItem`; the whole app: `asdamir rollback app CustomerOrders`.
 

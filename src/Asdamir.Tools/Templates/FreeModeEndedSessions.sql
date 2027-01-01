@@ -4,7 +4,7 @@
 -- dbo.Users.SessionsEndedAtUtc has said since "the proof of an existing second step" when a user's sessions were last
 -- ended, and a renewal is refused by it. The ACCESS token was refused from the Gateway's memory only: after a restart
 -- a token of an ended session worked again until it expired. The Gateway now reads that same moment
--- (Auth/AppAdministration.cs, AppAdminSessions): when it starts and every half minute.
+-- (Auth/EndedSessions.cs, AppAdminSessions): when it starts and every half minute.
 --
 -- Nothing is added to a table: there is one moment per user, the last one, and it goes with the user. The Gateway asks
 -- only for the moments a living access token can be older than, and forgets the others.

@@ -23,7 +23,7 @@ dotnet tool install -g Asdamir.Tools
 | `Asdamir.Data` | `2.12.1` | — |
 | `Asdamir.Data.Oracle` | `1.0.2` | — |
 | `Asdamir.Payments` | `1.3.3` | — |
-| `Asdamir.Tools` | `2.61.0` | — |
+| `Asdamir.Tools` | `2.61.0` | `2.62.0` built, pending publish |
 | `Asdamir.Web` | `3.0.0` | — |
 
 *A "Next" ahead of the published column is the normal pre-publish state — the version is built here but
@@ -190,7 +190,8 @@ asdamir rollback app DemoApp
 > `cd src/<App>.Gateway` and no separate `db apply`: `new app` sets up secrets + DB + migrations, and
 > `new feature` applies its migration for you — then `./restart-<app>.sh` picks up the change.
 
-`--mode free` (above) is **self-contained** and the fastest way to start. **Commercial mode**
+`--mode free` (above) is **self-contained** and the fastest way to start; it has
+[no management pages](#a-free-mode-app-has-no-management-pages-tools-2620). **Commercial mode**
 (`--mode commercial`, the default) keeps identity/menus/config centrally in **AppManagement** and needs more
 setup — see [free vs commercial mode](#asdamir-new-app-free-vs-commercial-mode).
 
@@ -198,7 +199,7 @@ setup — see [free vs commercial mode](#asdamir-new-app-free-vs-commercial-mode
 
 | Command | Generates |
 |---|---|
-| `new app <Name>` | A full application (Server + Gateway) wired to the framework — including `Properties/launchSettings.json` on fixed dev ports (Gateway `7001` = the Server's `Gateway:BaseUrl`, Server `7010`) so `dotnet run` starts on a known port out of the box instead of the default `:5000`. **`--mode free\|commercial`** (default `commercial`) picks the identity model — see [free vs commercial mode](#asdamir-new-app-free-vs-commercial-mode). **`--billing`** (opt-in, off by default) adds an end-user payment page + billing proxy + seeds — see [billing](#asdamir-new-app-billing). The Gateway ships a global **audit trail** (every state-changing request → `dbo.AuditLog`, in free mode it is the app's own `dbo.AuditLog`, shown on the app's **Audit Trail** page — `/audit-trail`, permission `audit.view`, Tools 2.9.0+; a commercial app's trail is central, on the console) and the Server enforces a **nonce-based Content-Security-Policy** by default — in ONE header, with `frame-ancestors 'none'` matching its `X-Frame-Options: DENY` (Tools 2.14.0+). **API headers (Tools 2.14.0+):** the Gateway calls `app.UseApiSecurityHeaders()` (Asdamir.Core 2.6.0: `nosniff` on every answer, `Cache-Control: no-store` on a signed-in one) and `UseHsts()` outside Development — see [Web Security](web-security.md#the-api-tiers-headers-useapisecurityheaders-core-260). The Server's enforced script policy is `script-src 'self' 'nonce-…' 'wasm-unsafe-eval'` (the last entry permits WebAssembly only, for `AsdamirOcrScanner`; remove it if unused). It registers `ApiComponentLocalizer`, so the framework's own components show the app's language; `--mode free` also seeds their text (tr/en/ru) into the app's own database. **Client settings (Tools 2.5.1+, commercial):** the Gateway serves `gateway/client-settings` by relaying the control plane's answer for the app (its `Session:IdleSeconds` / `Session:CountdownSeconds`); before, the generated Server's call was refused and the app ran on defaults. **Audit spool (Tools 2.5.0+, commercial):** audit entries wait in `./audit-spool` (config `Audit:SpoolDirectory`) until the control plane accepted them, so a killed or redeployed Gateway loses none; the folder is in the generated `.gitignore`. **Audit (Tools 2.4.1+):** besides the action filter, the Gateway carries `AuditRefusalMiddleware`, which records a state-changing request refused before its action ran (401/403), and `tests/<Name>.Gateway.Tests/AuditTrailTests.cs`, which measures it without a database; the test host keeps audit entries in memory. **Audit target (Tools 2.17.0+):** an endpoint whose route does not call its target `id`, `code` or `key` names it with `[AuditAction("…", "…", TargetRoute = "periodId")]`, on success and on refusal alike. **File upload (Tools 2.19.0+):** the app pins Asdamir.Web 2.19.0, whose `AsdamirFileUpload` chooses a file and sends it; `--mode free` seeds its two texts. **Audit names and invalid bodies (Tools 2.18.0+):** an endpoint without `[AuditAction]` is named `<controller>.<action method>` (`reporting.close-period`) — the generated `appsettings.json` sets `Audit:DefaultActionName` to `Method`; an app without the setting keeps `<controller>.<verb>` — and a write `[ApiController]` rejects for an invalid body (`400`) is recorded once as a failure, naming the refused fields and no submitted value. `AuditTrailTests` fails when two audited write endpoints share a name. See [Audit Logging](fundamentals/audit-logging.md#refused-requests-are-recorded-too). |
+| `new app <Name>` | A full application (Server + Gateway) wired to the framework — including `Properties/launchSettings.json` on fixed dev ports (Gateway `7001` = the Server's `Gateway:BaseUrl`, Server `7010`) so `dotnet run` starts on a known port out of the box instead of the default `:5000`. **`--mode free\|commercial`** (default `commercial`) picks the identity model — see [free vs commercial mode](#asdamir-new-app-free-vs-commercial-mode). **`--billing`** (opt-in, off by default) adds an end-user payment page + billing proxy + seeds — see [billing](#asdamir-new-app-billing). The Gateway ships a global **audit trail** (every state-changing request → `dbo.AuditLog`, in free mode it is the app's own `dbo.AuditLog`, read in the database — a free-mode app has no page for it; a commercial app's trail is central, on the console) and the Server enforces a **nonce-based Content-Security-Policy** by default — in ONE header, with `frame-ancestors 'none'` matching its `X-Frame-Options: DENY` (Tools 2.14.0+). **API headers (Tools 2.14.0+):** the Gateway calls `app.UseApiSecurityHeaders()` (Asdamir.Core 2.6.0: `nosniff` on every answer, `Cache-Control: no-store` on a signed-in one) and `UseHsts()` outside Development — see [Web Security](web-security.md#the-api-tiers-headers-useapisecurityheaders-core-260). The Server's enforced script policy is `script-src 'self' 'nonce-…' 'wasm-unsafe-eval'` (the last entry permits WebAssembly only, for `AsdamirOcrScanner`; remove it if unused). It registers `ApiComponentLocalizer`, so the framework's own components show the app's language; `--mode free` also seeds their text (tr/en/ru) into the app's own database. **Client settings (Tools 2.5.1+, commercial):** the Gateway serves `gateway/client-settings` by relaying the control plane's answer for the app (its `Session:IdleSeconds` / `Session:CountdownSeconds`); before, the generated Server's call was refused and the app ran on defaults. **Audit spool (Tools 2.5.0+, commercial):** audit entries wait in `./audit-spool` (config `Audit:SpoolDirectory`) until the control plane accepted them, so a killed or redeployed Gateway loses none; the folder is in the generated `.gitignore`. **Audit (Tools 2.4.1+):** besides the action filter, the Gateway carries `AuditRefusalMiddleware`, which records a state-changing request refused before its action ran (401/403), and `tests/<Name>.Gateway.Tests/AuditTrailTests.cs`, which measures it without a database; the test host keeps audit entries in memory. **Audit target (Tools 2.17.0+):** an endpoint whose route does not call its target `id`, `code` or `key` names it with `[AuditAction("…", "…", TargetRoute = "periodId")]`, on success and on refusal alike. **File upload (Tools 2.19.0+):** the app pins Asdamir.Web 2.19.0, whose `AsdamirFileUpload` chooses a file and sends it; `--mode free` seeds its two texts. **Audit names and invalid bodies (Tools 2.18.0+):** an endpoint without `[AuditAction]` is named `<controller>.<action method>` (`reporting.close-period`) — the generated `appsettings.json` sets `Audit:DefaultActionName` to `Method`; an app without the setting keeps `<controller>.<verb>` — and a write `[ApiController]` rejects for an invalid body (`400`) is recorded once as a failure, naming the refused fields and no submitted value. `AuditTrailTests` fails when two audited write endpoints share a name. See [Audit Logging](fundamentals/audit-logging.md#refused-requests-are-recorded-too). |
 | `new entity <Name>` | Entity + DTO + repository + service + controller + tests + a create migration + an **idempotent sample-seed migration**. The generated tests (since 1.1.0) cover create/get round-trip, validator rejection, delete, **update round-trip**, **list**, and an **API auth-guard** (`GET` without a token → 401) — all DB-free (in-memory fake repo + `WebApplicationFactory`). The seed migration (since 1.1.1) writes 3 typed sample rows (guarded by `IF NOT EXISTS`, `TenantId='default'`) so the entity's grid is populated after `db apply` instead of empty. Every generated table/column identifier is **`[bracket]`-quoted** (since 1.3.14), so a field named after a T-SQL reserved word (`RowCount`, `Order`, `User`, `Group`, `Key`, …) still produces valid SQL. |
 | `new page <Name>` | A Blazor CRUD page (DataGrid + edit dialog + delete confirm) **plus** its localization seed (`localize_<plural>.sql`) and an idempotent, role-based **menu + permission seed** (`seed_menu_<plural>.sql`, AppId-scoped). `--icon` sets the nav icon. See [below](#asdamir-new-page-localization-menu-permission-seeds). |
 | `new feature <Name>` | **The one-command path for a complete CRUD feature** — an entity slice (Gateway) + a CRUD page (Server) + the menu/permission & localization seeds, in one go. Runs from the app root and **applies the entity migration automatically** (`--no-db` to skip); `--vault-connection` also applies the AsdamirVault menu/permission seed. See [below](#asdamir-new-feature). |
@@ -293,8 +294,11 @@ identity, RBAC, menu, localization and config live** — the app's business laye
 | Management data (users, roles, permissions, menus, localization, config) | **Central**, in the AppManagement control plane, scoped by the app's `AppId` | **Local**, in the app's **own** database, single-tenant (the app *is* the tenant) |
 | Login / JWT | AppManagement issues the JWT; the Gateway validates it | The **Gateway issues + validates its own JWT** (Asdamir.Core `JwtService`) |
 | Gateway auth / menu / localization / client-settings | **Proxy** to AppManagement | **Local** — served straight from the app's own DB |
-| Login gate | Per-app role grant (`UserAppRoles`) | "user exists + is active" (single app — no cross-app matrix) |
-| Logging | DB structured log + the central cross-app console | File + console (`ILogger`) — no DB log sink |
+| Login gate | Per-app role grant (`UserAppRoles`) | An active user who holds an active role (`UserRoles`; single app — no cross-app matrix) |
+| Management pages (users, roles, menus, settings, texts, error log, audit trail) | AppManagement's screens | **none** — see [below](#a-free-mode-app-has-no-management-pages-tools-2620) |
+| Changing a user, role, menu, setting or text | On AppManagement's screens | A migration of your own (or SQL) against the app's database |
+| Audit trail | Delivered to AppManagement; read on its Audit Trail screen | Written to the app's own `dbo.AuditLog`; read in the database |
+| Logging | Console + files, and warnings and errors forwarded to AppManagement's Error Monitoring | Console + files only — no error table, no page |
 | Runs standalone? | **No** — needs AppManagement running | **Yes** — fully self-contained; **no control plane** |
 | Onboarding | `register_<app>.sql` against the control-plane DB | Emitted as ordinary migrations into the app's own DB — **no register step** |
 
@@ -303,6 +307,68 @@ emits an extra set of migrations (the management schema/procs + a seed for a sta
 + permissions, the Dashboard menu, config and localization) into the app's own `db/migrations`, so a single
 `db apply` sets the whole thing up. It does **not** emit `register_<app>.sql` (there is no control plane to
 register against), and its onboarding banner reflects the self-contained flow.
+
+#### A free-mode app has no management pages (Tools 2.62.0)
+
+**The rule.** An app generated with `--mode free` has no page and no Gateway endpoint that manages users, roles,
+menus, settings or texts, and none that shows an error log or the audit trail. Those screens are what AppManagement
+is for. An app that needs them is generated in the default (commercial) mode and managed from AppManagement.
+
+**What the app has.**
+
+- **Pages:** the dashboard (`/`), `/login`, `/change-password`, `/my-security` (the signed-in user's own second
+  sign-in step: authenticator app and recovery codes), `/access-denied`, `/not-found`, `/billing` with `--billing`,
+  and every page you add with `asdamir new feature` or `asdamir new page`.
+- **Its own management tables**, in its own database: `Users`, `Roles`, `Permissions`, `RolePermissions`,
+  `UserRoles`, `Menus`, `UserMenuPermissions`, `AppConfigurations` (settings), `LocalizationResource` (texts) and
+  `AuditLog`, with the procedures the Gateway reads them through.
+- **Everything that works on those tables without a screen:** sign-in, the second sign-in step, single sign-on,
+  "access needs an active role" (a role with `Roles.IsActive = 0` gives no permission, no menu entry and no
+  sign-in), ended sessions, the forced change of a password somebody else set (`Users.ForcePasswordChange = 1`),
+  the navigation read from `dbo.Menus`, the texts, the session-timeout settings, and billing with `--billing`.
+- **Migrations** under `db/migrations`: `freemode_management_schema`, `freemode_management_procs`,
+  `freemode_management_seed`, `freemode_single_sign_on`, `freemode_second_step`, `freemode_access_by_role`,
+  `freemode_second_step_proof`, `freemode_app_texts`, `freemode_ended_sessions`,
+  `freemode_password_and_administrators`, and three `freemode_billing_*` ones with `--billing`.
+- **Seeded permissions:** `admin.access` and `dashboard.view` / `.create` / `.edit` / `.delete`, all granted to the
+  role `Admin`, which the starter admin holds. `asdamir new feature` adds a feature's two permissions and grants
+  them to `Admin`.
+
+**How a user, a role, a menu entry, a setting or a text is changed.** By a migration of your own under
+`db/migrations` (applied with `asdamir db apply`), or by SQL against the database. The management seed
+(`V…__freemode_management_seed.sql`) is the worked example: it creates the permissions, the role `Admin` and its
+grants, the starter admin, the Dashboard menu, the settings and the texts, each written so that a second run
+changes nothing.
+
+| To change | Write to | Notes |
+|---|---|---|
+| A user | `dbo.Users`, and `dbo.UserRoles` for the roles | `PasswordHash` is the text Asdamir.Core's `CryptographyService.HashPassword` returns (the form of the starter admin's row). Insert the user with `ForcePasswordChange = 1` and the person must choose a password of their own at the first sign-in. A user without an active role cannot sign in. `EXEC dbo.User_EndSessions @userId = …` ends every session of a user. |
+| A role and what it may do | `dbo.Roles`, `dbo.RolePermissions` | Name the permissions one by one; `asdamir audit seeds` refuses a grant written with `LIKE`. `Roles.IsActive = 0` switches a role off without deleting it. |
+| A menu entry | `dbo.Menus` | Give every entry an `Icon`. The entry's permission decides who sees it, not who may open the page. |
+| A setting | `dbo.AppConfigurations` | See *Settings in free mode* below, also for a secret stored encrypted. The Gateway reads the table when it starts and every five minutes. |
+| A text | `EXEC dbo.LocalizationResource_UpsertValue` | All three cultures (`tr-TR`, `en-US`, `ru-RU`), in the seed form `asdamir audit seeds` checks. The Server reads the texts at start: run `./restart-<app>.sh` afterwards. |
+| A lost second sign-in step | `EXEC dbo.UserSecondStep_Remove @userId = …` | Deletes the user's authenticator registration and recovery codes; the user sets the step up again on `/my-security`. |
+
+The signed-in user changes two things on a page: their own password (`/change-password`) and their own second
+sign-in step (`/my-security`).
+
+**Where the audit trail and the errors are read.** Every state-changing request, a refused one included, is
+written to the app's own `dbo.AuditLog`. There is no page and no endpoint that reads it: query the table, or run
+`EXEC dbo.AuditLog_List @FromUtc = …, @ToUtc = …, @Actor = …, @Action = …, @Limit = 200` (every parameter is
+optional). Warnings and errors go to each tier's console and to the files under its `logs/` folder. There is no
+error table, no log sink to the database and no `ErrorLog:ServerKey` secret.
+
+**When screens are needed.** Generate the app without `--mode free` and run it with AppManagement: its console
+has the screens for users, roles, menus, settings, texts, error monitoring and the audit trail, for this app and
+for every other one. A page of your own is still a page of your own — `asdamir new feature` works as before — but
+the names Setting, Text, User, Role, Menu and Error are refused as a feature name in a free-mode app: an app of an
+earlier tool has pages whose permissions (`settings.manage`, `users.manage`, …) such a feature would share.
+
+**An app generated by an earlier tool.** Tools 2.9.0 to 2.61.0 generated management pages in a free-mode app (an
+Audit Trail page first; later Users, Roles, Menus, Settings, Texts and an Error log, with the rules that guarded
+them). Such an app keeps the pages it has. Nothing removes them, `asdamir app doctor` does not report them and
+does not ask the app for `Auth/EndedSessions.cs` (that app has the same class inside `Auth/AppAdministration.cs`),
+and no removal is required. The tool no longer updates those pages: from 2.62.0 on they are your own code.
 
 **Free quick-start** (verified end-to-end, with AppManagement not running) — **generate → run.** The interactive
 `new app` asks for the SQL user + a **masked** password, then does everything to make the app run-ready:
@@ -874,21 +940,22 @@ asdamir new app Shop --vault-provider oracle     # sqlserver is the default
 
 The mode decides it:
 
-- **A free app manages itself.** It has a **Users** page (`/users`, permission `users.manage`) and a **Roles** page
-  (`/roles`, permission `roles.manage`) over its own database, for its own `Admin`. The rules they enforce are in
-  [Authorization → Who manages an app's users and roles](fundamentals/authorization.md#who-manages-an-apps-users-and-roles).
+- **A free-mode app has no page for it.** Its users, roles and grants are rows of its own database, written by a
+  migration or by SQL: see
+  [A free-mode app has no management pages](#a-free-mode-app-has-no-management-pages-tools-2620). *(Tools 2.55.0 to
+  2.61.0 generated a Users and a Roles page in a free-mode app; an app generated then keeps them.)*
 - **A normal (commercial) app is managed only from AppManagement, by the super admin.** It has neither page, neither
   permission and no endpoint for them. Its starter role `Admin` holds every permission of the app's own work.
   *(Apps generated by Tools 2.55.0 to 2.57.0 have the two pages: see the upgrade note below.)*
 
 | | `--mode commercial` | `--mode free` |
 |---|---|---|
-| Server | `Components/Pages/ResetPassword.razor` | `Users.razor`, `Roles.razor` |
-| Gateway | nothing: users and roles are changed on the console's own pages | `Auth/AppAdministration.cs` — serves `gateway/users/*`, `gateway/roles/*` from the app's own tables |
-| Seed | `db/admin-onboarding/seed_app_address.sql`, applied to **the vault** after `register_<app>.sql`: the app's `App:PublicUrl` setting | `db/migrations/V…__freemode_app_administration.sql`: the two permissions, their grant to `Admin`, the menu entries, the pages' texts, `Roles.IsActive` and the `AppAdmin_*` procedures |
+| Server | `Components/Pages/ResetPassword.razor` | nothing |
+| Gateway | nothing: users and roles are changed on the console's own pages | `Auth/EndedSessions.cs` — learns from the database whose sessions were ended; no endpoint for users or roles |
+| Seed | `db/admin-onboarding/seed_app_address.sql`, applied to **the vault** after `register_<app>.sql`: the app's `App:PublicUrl` setting | `db/migrations/V…__freemode_management_seed.sql`: the starter admin, the role `Admin` and its grants. `V…__freemode_access_by_role.sql`: the procedure `User_HasActiveRole` |
 | Texts | `db/admin-onboarding/seed_app_texts.sql` — texts only, in three languages: the reset page and the shell (theme / language / dark-mode controls, "access denied", "not found", "too many attempts") | the shell's: `db/migrations/V…__freemode_app_texts.sql` |
-| Password reset | a mail that names the app and opens the app's `/reset-password` page, asked for by the user or sent by the super admin | a temporary password set by the administrator (no mail) |
-| Generated tests | `tests/<App>.Gateway.Tests/CentralAccountsTests.cs` | `AppAdministrationTests.cs`, against an in-memory repository |
+| Password reset | a mail that names the app and opens the app's `/reset-password` page, asked for by the user or sent by the super admin | no mail and no reset page. A user changes their own password on `/change-password`; a forgotten one is replaced in the database by a new `PasswordHash`, with `ForcePasswordChange = 1` so that its owner chooses their own at the next sign-in |
+| Generated tests | `tests/<App>.Gateway.Tests/CentralAccountsTests.cs` | none for users and roles (sign-in is covered by `SecondStepTests.cs`, `TwoFactorSignInTests.cs` and `PasswordPolicyTests.cs`) |
 
 Commercial, a **new** app: `asdamir db apply --migrations db/admin-onboarding` runs all its scripts in order. If you
 run them by hand, run `seed_app_address.sql` and `seed_app_texts.sql` after `register_<app>.sql` — without the first the
@@ -905,9 +972,17 @@ are written in their Oracle form.
   adds people, gives them roles in each app and takes them out on the console's Users page. A super admin does not
   enter the app without a role in it. See
   [Authorization → One identity per person](fundamentals/authorization.md#one-identity-per-person-access-granted-per-app).
-- **Free:** the app is the only one, so its administrator manages the accounts themselves. The migration
+- **Free:** the app is the only one; a person's roles are rows of `dbo.UserRoles`. The migration
   `V…__freemode_access_by_role.sql` makes sign-in, the second step, token renewal and single sign-on ask for
-  an active role; it prints the active accounts that hold none — they cannot sign in until they are given one.
+  an active role (`User_HasActiveRole`); it prints the active accounts that hold none — they cannot sign in until
+  they are given one.
+
+**The free-mode steps of the upgrade notes below are history.** They were written for Tools 2.55.0 to 2.61.0, whose
+freshly generated free-mode app contained the management pages and their files (`Users.razor`, `Roles.razor`,
+`Auth/AppAdministration.cs`, `AppAdministrationTests.cs`, the migrations `…__freemode_app_administration.sql`,
+`…__freemode_separation_of_duties.sql`, `…__freemode_authority.sql`). A fresh app of Tools 2.62.0 contains none of
+them, so a step that says "copy it from the fresh app" can be followed only with a fresh app generated by the tool
+version the note names. An app that already has these files keeps them; the commercial steps are unchanged.
 
 **A normal app that still has the two pages (generated by Tools 2.55.0 to 2.57.0; upgrade note, Tools 2.58.0).** The
 control plane first: from the release that carries `AsdamirVault_306` on it no longer answers these pages, so until the
@@ -1078,7 +1153,8 @@ one, and they never apply to the role `Admin` or to whoever holds it.
   migrations doctor lists (`V…__freemode_separation_of_duties.sql`, `V…__freemode_authority.sql`). Apply them
   **before** the new Gateway starts: it asks both on every change.
 - **To declare a rule:** a script of your own with `SeparationRule_Declare`, after the scripts that grant the permissions.
-  Read what it prints; put existing violations right on the Roles page (a normal app: the console's) or in the same script, by name. A later run of an old
+  Read what it prints; put existing violations right on the console's Roles page or in the same script, by name (a free-mode app
+  generated by Tools 2.62.0 has no separation rules and no `SeparationRule_Declare`). A later run of an old
   seed that grants both sides to one role other than `Admin` is refused — correct that seed.
 
 ### `asdamir new app`: the second sign-in step
@@ -1089,7 +1165,7 @@ Every generated app — both modes, no option — can ask for a second step afte
 
 | | `--mode commercial` | `--mode free` |
 |---|---|---|
-| Server | `Components/Pages/MySecurity.razor` (`/my-security`, in the profile menu); the second step, the set-up and the recovery codes on `Login.razor`; a lost step is reset on the console's Users page | the same pages; the reset action is on the app's own `Users.razor` |
+| Server | `Components/Pages/MySecurity.razor` (`/my-security`, in the profile menu); the second step, the set-up and the recovery codes on `Login.razor`; a lost step is reset on the console's Users page | the same pages; no page resets somebody else's step — it is done in the database (`EXEC dbo.UserSecondStep_Remove @userId = …`) |
 | Gateway | `Controllers/SecurityController.cs` and `AuthController` relay to the control plane | `Auth/SecondStep.cs` decides, `Controllers/SecurityController.cs` serves |
 | Where it is kept | the vault, once per person: one set-up serves every app they use | the app's own database (`UserSecondSteps`, `UserRecoveryCodes`) |
 | Settings | `TwoFactor:Required` = `none`, `TwoFactor:Methods` = `totp,recovery,sms,email` — App Config, under the app | `TwoFactor:Required` = `none`, `TwoFactor:Methods` = `totp,recovery,sms`, `TwoFactor:AdminFloor` = `remind`, `TwoFactor:Issuer` = `Asdamir` (set it to your app's name: it is what an authenticator app shows) — the app's own `AppConfigurations` rows, read with its other settings |
@@ -1100,9 +1176,9 @@ As shipped nobody's sign-in changes: a person is asked only after setting an aut
 not is taken to *Account security* after signing in, and may go on without. Set `TwoFactor:Required` to `admins` or `all` to
 make the step a condition: whoever has none sets it up on the sign-in page.
 
-In free mode the starter administrator is the only one who can reset a lost second step. Keep the recovery codes, or
-make a second administrator: with neither, the way back is the database (delete the user's `UserSecondSteps` and
-`UserRecoveryCodes` rows).
+In free mode nobody resets another person's second step on a page. Keep the recovery codes: without them the way
+back is the database — `EXEC dbo.UserSecondStep_Remove @userId = …` deletes the user's `UserSecondSteps` and
+`UserRecoveryCodes` rows, and the user sets the step up again on `/my-security`.
 
 **An existing app (upgrade note).** Raise the `Asdamir.*` pins to the ones this tool writes first — the free-mode
 Gateway does not compile on an older `Asdamir.Core` — and run `asdamir app doctor`. Then, from a freshly generated app
@@ -1154,137 +1230,34 @@ upgraded.
 
 A free-mode app has no control plane, so what a commercial app is told by AppManagement it keeps in its own database.
 
-**Ended sessions outlive a restart.** Making a user passive, setting or changing a password, *End sessions* and a refresh
-token that is used twice end every session of that user. The refresh token was refused by the database already; the
-**access token** was refused from the Gateway's memory only, so after a restart one that had been ended worked again until
-it expired. The Gateway now reads the moment from `Users.SessionsEndedAtUtc` before it judges the first token and every
-half minute after that. That is also how a second Gateway of the same app learns of it: within half a minute, where before
-it never did. While the database does not answer, what is already known goes on counting and one warning is logged. There
-is one moment per user, so nothing grows; one older than any living access token is not read.
+**Ended sessions outlive a restart.** A changed password and a refresh token that is used twice end every session of
+that user, and so does a script of yours that runs `EXEC dbo.User_EndSessions @userId = …`. The refresh tokens are
+revoked in the database; the **access token** the user still holds is refused by the Gateway, which reads the moment
+from `Users.SessionsEndedAtUtc` (`Auth/EndedSessions.cs`, procedure `EndedSession_List`) before it judges the first
+token and every half minute after that. So an ended session stays ended after a restart, and a second Gateway of the
+same app learns of it within half a minute. While the database does not answer, what is already known goes on
+counting and one warning is logged. There is one moment per user, so nothing grows; one older than any living access
+token is not read. A script that takes a user's access away (`IsActive = 0`, a role removed) calls
+`dbo.User_EndSessions` for that user as well: what a user may do is in the access token they were given at sign-in.
 
-**A password an administrator chose is changed by its owner.** Somebody created on the Users page, or given a password
-there, is asked for a password of their own at the next sign-in (after the second step, if they have one): until then
-the session opens the *Change password* page and nothing else. Its access token carries only the marker
-`password_change_required`, the Gateway answers everything but the change itself with 403 `auth.password_change_required`,
-and there is no refresh token. The password the administrator chose is not accepted as the new one. Not asked: whoever set
-their own password (on the Users page, by *Change password* or by a reset link), the starter administrator, and whoever
-signs in with single sign-on. A password set before the upgrade stays as it is.
-
-**The last administrator, counted under a lock.** The rules "you cannot take your own administration" and "the app is
-never left without an administrator" were read first and written after, so two changes at the same moment could each be
-right and together leave nobody. Every change that can take administration away now counts under the lock all role
-changes share, before and after, and is undone when the count says no. The refusals are the ones the pages already had.
+**A password somebody else chose is changed by its owner.** A user a script adds with `ForcePasswordChange = 1` is
+asked for a password of their own at the next sign-in (after the second step, if they have one): until then the
+session opens the *Change password* page and nothing else. Its access token carries only the marker
+`password_change_required`, the Gateway answers everything but the change itself with 403
+`auth.password_change_required` (`Auth/PasswordChange.cs`), and there is no refresh token. The password that was set
+for them is not accepted as the new one. Not asked: the starter administrator (seeded with `ForcePasswordChange = 0`)
+and whoever signs in with single sign-on.
 
 **An authenticator key that cannot be read.** When `Security:EncryptionKey` was replaced without
-`asdamir secrets rotate-key`, a code of the authenticator app was answered with an error 500. It now says that the
-stored key cannot be read and what helps (`auth.second_step_unreadable`), spends no attempt, and the log names the user.
-A recovery code still signs in as long as the encryption key is the one it was made with.
+`asdamir secrets rotate-key`, a code of the authenticator app is not answered with an error 500: the answer says that
+the stored key cannot be read and what helps (`auth.second_step_unreadable`), spends no attempt, and the log names
+the user. A recovery code still signs in as long as the encryption key is the one it was made with.
 
-**The error log.** A commercial app's warnings and errors reach AppManagement's Error Monitoring; a free-mode app's went to
-the console and the log files only. The app now keeps them in its own table, `AppLog`, and shows them on `/errors`:
-
-| | |
-|---|---|
-| What is recorded | every line of level Warning or higher: the Gateway's own, and the Server's (pages). Values named like a secret (`Password`, `Token`, `ApiKey`, …) are redacted before, as in the log files; an exception's own text is recorded as it is, also as in the files |
-| The page | `/errors`, newest first, read page by page from the database: severity, first and last day, only unresolved (the default), search in message, source and error key; details with the trace; *Mark as resolved*, which also marks the open entries with the same error key |
-| Permissions | `errors.view` (the page and its menu entry) and `errors.manage` (marking), both granted to `Admin` only |
-| How long | the setting `ErrorLog:RetentionDays` (30; 1 to 3650, on the Settings page). The Gateway deletes older entries, a minute after it starts and every hour |
-
-- **Logging never waits for the database and never stops the app.** Entries go through a queue of a thousand; when it is
-  full the oldest are dropped. While the database is down the entries are in the log file only, one line on the
-  console says so, and what the failing write itself logs is not recorded.
-- **The Server opens no database.** It sends its entries to the Gateway (`POST gateway/errors/ingest`) with a two-minute token
-  signed with **`ErrorLog:ServerKey`**, a secret both tiers hold: an error on the sign-in page has no signed-in user, and an
-  open endpoint would let anybody fill the table. `new app` sets the secret in both projects' user-secrets. In production set
-  the same value (32 characters or more) in both tiers. Without it the endpoint refuses everybody, the Server says so once on
-  its console, and its errors stay in its log file; the Gateway's own are recorded either way.
-- It is this app's log for its administrator, not a monitoring product: nobody is notified.
-
-**An existing free-mode app (upgrade note, from Tools 2.58.0).** `asdamir app doctor` lists every file and line named here
-except the tests and the icon. Generate a fresh app of the same name, mode and database (`--mode free`, and `--db oracle` if yours
-is on Oracle) in another folder and copy from it:
-1. The migrations `db/migrations/V…__freemode_ended_sessions.sql`, `V…__freemode_password_and_administrators.sql` and
-   `V…__freemode_error_log.sql`.
-2. New files: Gateway `Auth/PasswordChange.cs`, `Logging/ErrorLog.cs`; Server `Services/ErrorLogSender.cs`,
-   `Components/Pages/Errors.razor`; the tests `tests/<App>.Gateway.Tests/ErrorLogTests.cs`, `SecondStepTests.cs`,
-   `AppAdministrationTests.cs`, `SmokeFactory.cs` and `AuthorizationMatrixTests.cs`, `tests/<App>.Server.Tests/ErrorLogSenderTests.cs`.
-3. Replace the files doctor lists as different (Gateway `Auth/AppAdministration.cs`, `Auth/SecondStep.cs`,
-   `Auth/AppSelfManagement.cs`; Server `Auth/AuthEndpoints.cs`, `Components/Pages/Users.razor`).
-4. Files you may have changed, which doctor compares by the lines that matter: take over from the fresh app, or replace if
-   untouched, Gateway `Auth/FreeIdentityRepository.cs` (`PasswordChangeDueAsync`) and `Controllers/AuthController.cs` (`OpenAsync`, the
-   check in `ChangePassword`); Server `Components/Pages/Login.razor` (`RefusalAsync`) and `ChangePassword.razor`.
-5. Gateway `Program.cs`: in `UseSerilog` the line `lc.WriteTo.Sink(services.GetRequiredService<….Logging.ErrorLog>());`, after it
-   `….Logging.ErrorLogRegistration.AddErrorLog(builder.Services);`, and after `app.UseMultiTenancy();` the line
-   `….Auth.PasswordChange.UseRequiredPasswordChange(app);`.
-6. Server `Program.cs`: `UseSerilog((ctx, services, lc) => …` with
-   `.WriteTo.Sink(services.GetRequiredService<….Services.ErrorLogSender>())` after the enrichers, and
-   `….Services.ErrorLogSenderRegistration.AddErrorLogSender(builder.Services, gatewayUrl);` after the other HTTP clients.
-7. `Components/Layout/NavMenu.razor`: the `"warning"` line of `Icon(…)`; without it the menu entry shows the general icon.
-8. The secret, the same value in both projects:
-   `KEY="$(openssl rand -base64 48)"`, then `dotnet user-secrets set "ErrorLog:ServerKey" "$KEY" --project src/<App>.Gateway`
-   and the same with `src/<App>.Server`.
-9. `asdamir db apply` **before** the new Gateway starts, then `./restart-<app>.sh`. The administrators sign out and in again:
-   a permission is in the token they were given at sign-in.
-
-### `asdamir new app --mode free`: the app's own Menus, Settings and Texts pages (Tools 2.58.0)
-
-A free-mode app has no console beside it: **its `Admin` role is its super admin**, and what that role needs is in the
-app, on the app's own database (SQL Server or Oracle). Beside Users, Roles and the Audit Trail there are three pages,
-each behind its own permission, granted to `Admin` only:
-
-| Page | Permission | What it does |
-|---|---|---|
-| `/menus` | `menus.manage` | every menu, passive ones and submenus included: add, edit (name, icon, address, order, parent, permission), make passive / active, delete. The navigation of whoever saves changes at once; everybody else sees it when they next open the app |
-| `/settings` | `settings.manage` | the rows of `AppConfigurations`: change a value, make a setting passive (the app's default applies) and active again. Each says what it is for and **when a change applies** |
-| `/texts` | `texts.manage` | every text of the screens in Turkish, English and Russian: search, "only missing translations", edit, add, delete one that was added here |
-
-The page and its Gateway endpoints (`gateway/menus`, `gateway/settings`, `gateway/texts`) ask for the same permission. Every
-change is in the audit trail with the old and the new value; for a secret it says only that it was replaced.
-
-**Menus.**
-- A passive menu hides what is under it; those menus stay active and come back with it. The list says *Parent is passive*.
-- A menu that has menus under it is **not deleted** (they would come back on their own): delete or move them first.
-- **The entry of the Menus page itself is always there**: it cannot be passive, deleted, put under another menu, or get
-  another address or permission. So no administrator can lock everybody out of the page.
-- The address is a page of this app (`/orders`) or empty for a menu that only groups others; two menus cannot have one
-  address, and a menu cannot be put under itself or under a menu below it.
-- **The permission of a menu decides who sees the entry, not who may open the page** — the page asks for its own
-  permission. Making a menu passive or deleting it therefore takes nobody's access away, and gives nobody any.
-- The name shown is the text `Menu.<Address>` when there is one (the dialog names the key); the name typed here is
-  shown for a menu without it.
-
-**Settings.**
-- There is no "new setting": a row nothing reads would answer "saved" and do nothing. The rows are the ones the app is
-  generated with, and the ones your own scripts seed.
-- A value is checked against what its reader accepts (a range, a list, an https address), also when a passive setting is made active.
-  For a row of your own code the check is the row's type (`ValueType`), and the page says that when it applies is up to the app's code.
-- A **secret** is typed, never shown and never returned; it is stored encrypted with `Security:EncryptionKey`.
-- The keys the framework protects (`Jwt:Key`, `Security:EncryptionKey`, `ConnectionStrings:*`, …) are neither listed nor accepted.
-- `Authentication:*` and `TwoFactor:*` can be changed only by somebody who holds **every** permission of the app: whoever
-  points sign-in at an identity provider of their own can sign in as anybody.
-- A change applies at once in the Gateway that saved it, and within five minutes in others of the same app. The two
-  token lifetimes (`Jwt:AccessTokenLifetimeMinutes`, `Jwt:RefreshTokenLifetimeDays`) apply after a restart, and say so.
-
-**Texts.**
-- All three languages are required, and a place that is filled in (`{0}`) must stay in each of them.
-- A saved text is shown at once by the Server that saved it (`ApiStringLocalizer.RefreshAsync`, Web 2.24.0); if the app
-  runs on several Servers, the others show it after a restart. The page says so.
-- A text the app came with can be changed, not deleted. A script that is applied again does not undo a changed text.
-
-**An existing free-mode app (upgrade note, from Tools 2.57.0).** Do the notes of
-the releases in between first; the app needs Asdamir.Web 2.24.0. `asdamir app doctor` lists every file named here except the test.
-1. Generate a fresh app of the same name, mode and database (`--mode free`, and `--db oracle` if yours is on Oracle) in another folder, and copy from it:
-   Gateway `Auth/AppSelfManagement.cs`; Server `Components/Pages/Menus.razor`, `Settings.razor`, `Settings.razor.css`,
-   `Texts.razor`; `db/migrations/V…__freemode_self_management.sql`; the test `tests/<App>.Gateway.Tests/AppSelfManagementTests.cs`.
-   No line of `Program.cs` changes.
-2. Replace `Components/Pages/Users.razor` and `Roles.razor`, which doctor lists as different (the icons).
-3. An app that already has a page of its own at `/menus`, `/settings` or `/texts` keeps one of the two: two pages with
-   one address stop the Server. The script adds no second menu for an address that has one.
-4. `asdamir db apply` (it adds what is missing and changes no menu, setting or text of the app), then `./restart-<app>.sh`.
-5. The administrators **sign out and in again**: a permission is in the token they were given at sign-in.
-
-Measured on an untouched 2.57.0 app (`packaging/measure-upgrade.sh --mode free`): its tests, the four audits and doctor are
-clean after these steps.
+*Tools 2.59.0 to 2.61.0 also generated an error log in a free-mode app (the table `AppLog`, the page `/errors`, the
+secret `ErrorLog:ServerKey`) and rules about the last administrator on its Users page. Since 2.62.0 a free-mode app
+has neither: errors are in the console and the log files — see
+[A free-mode app has no management pages](#a-free-mode-app-has-no-management-pages-tools-2620). An app generated
+then keeps what it has.*
 
 ### `asdamir new app`: a password an administrator set (Tools 2.59.0)
 
@@ -1527,7 +1500,7 @@ hand. It locates the app from the nearest `.sln` and routes each part to the rig
 **Authorization:** the menu row is gated by the role-based `<plural>.view` permission; create, change and delete
 need `<plural>.manage` as well ([below](#asdamir-new-feature-reading-and-writing-are-two-permissions-tools-2590)). The
 seed grants both to the **Admin** role (which also holds `admin.access`, so admins see every menu). Other roles/users are
-granted from the AppManagement UI — generation does not touch them.
+granted from the AppManagement UI (a free-mode app: by a migration of your own) — generation does not touch them.
 
 **The permission is enforced, not only hidden (Tools 2.55.0+, Asdamir.Core 2.16.0+).** Until then
 `<plural>.view` decided only whether the menu entry was shown: a signed-in user without it could open the
@@ -1540,8 +1513,7 @@ page by typing its address and call the API — list, change and delete. Now the
 `Program.cs` does not call `AddPermissionPolicies()` (generated by an earlier tool) the generator keeps the
 old behaviour and prints what to add; `asdamir app doctor` lists the missing call. `audit permissions`
 reads `Policy = "perm:X"` as a required permission, like `RequireClaim("perm", "X")`, in controllers and
-pages. The free-mode Audit Trail page asks for `perm:audit.view` the same way, and the Payment page and its
-Gateway endpoints (`--billing`) for `perm:billing.view`.
+pages. The Payment page and its Gateway endpoints (`--billing`) ask for `perm:billing.view` the same way.
 
 ```bash
 cd MyApp                                   # the app root — the entity migration is applied automatically
@@ -1565,8 +1537,8 @@ appear until you restart. (In commercial mode, apply the AsdamirVault seeds firs
 
 ### `asdamir new feature`: reading and writing are two permissions (Tools 2.59.0)
 
-A generated feature has two permissions, and a role gets them separately — on a free-mode app's own Roles page, on
-AppManagement's Roles screen for every other app:
+A generated feature has two permissions, and a role gets them separately — on AppManagement's Roles screen for a
+commercial app, by rows of `dbo.RolePermissions` (a migration of your own) in a free-mode app:
 
 | Permission | Opens |
 |---|---|
@@ -1583,8 +1555,9 @@ the next sign-in (the API follows as soon as the token is renewed).
 
 `new entity --permission orders.view` asks for `orders.manage` on the writes too; `--manage-permission <code>` names
 another one, and a `--permission` that does not end in `.view` opens the writes as before. In a **free-mode** app a
-feature may not be called `Setting`, `Text` or anything else whose permission one of the app's own pages already uses
-(`settings.manage`): whoever held one would hold the other. It is refused (`64`, nothing written).
+feature may not be called `Setting`, `Text`, `User`, `Role`, `Menu` or `Error`: its permission (`settings.manage`, …)
+is the one a management page of an app generated by Tools 2.61.0 or earlier uses, and whoever held one would hold the
+other. It is refused (`64`, nothing written).
 
 #### A feature generated before 2.59.0
 
@@ -2722,8 +2695,8 @@ asdamir app remove-administration [--path <app folder>] [--app-code <code>] [--v
 For a normal app that still has the Users and Roles pages of Tools 2.55.0 to 2.57.0 (new ones do not). It writes
 `db/admin-onboarding/remove_administration_<app>.sql` for the app's vault product and lists the files to delete and the
 command that applies the script. **It deletes no file and opens no database.** `--app-code` is the app's code in the
-vault when it differs from the app's name. Exit `64`, nothing written: not a generated app, a free-mode app (its pages
-are how it is managed), an invalid code.
+vault when it differs from the app's name. Exit `64`, nothing written: not a generated app, a free-mode app (it has no
+registration in a vault), an invalid code.
 
 The script removes, for that one app: the menus `/users` and `/roles` with their menu-permission rows, every grant of
 `users.manage` and `roles.manage`, and the two permissions — in one transaction, and prints how many of each. It
@@ -2782,6 +2755,12 @@ current templates produce *is* the list — and compares:
 Which files are "framework-owned" is recorded by the generator itself: since Tools 2.6.0 every generated app
 carries `.asdamir/template.json` (the tool version, the mode, and the list of those files). An app without it
 is reported as *generated with: unknown* and compared the same way.
+
+**A free-mode app generated by Tools 2.61.0 or earlier.** It has management pages (users, roles, menus, settings,
+texts, an error log, an audit trail) the current tool no longer generates
+([why](#a-free-mode-app-has-no-management-pages-tools-2620)). Doctor does not report them — they are not in the
+reference app, so they are not compared — and it does not ask such an app for `Auth/EndedSessions.cs`: the class
+that file holds is already in the app's `Auth/AppAdministration.cs`.
 
 **Exit codes:** `0` — nothing is missing; `1` — something is; `64` — usage (the folder is not an app). A file
 that merely *differs* does not fail unless you pass `--strict`: the command cannot know whether a difference
@@ -2864,7 +2843,7 @@ codes are digests and have to be made anew) — so you can rotate `Security:Encr
 transaction. Idempotent (rows already on the new key are skipped). If any value opens under neither key it
 refuses and rolls back, **naming every such row** (before Tools 2.32.0 it stopped at the first). Such a value
 was written under some other key: replace it (an app's client secret: rotate it in the console; in a free-mode app a setting is
-entered again on the Settings page and a person's second step is reset on the Users page), then run again. A setting is named by
+stored again with `asdamir secrets encrypt` and a person's second step is removed with `EXEC dbo.UserSecondStep_Remove`), then run again. A setting is named by
 its key and an authenticator key by its user's id, beside the row's id (Tools 2.59.0).
 
 ```bash
@@ -3007,8 +2986,7 @@ Shop         https://shop.example/       INCONCLUSIVE  401 for a reason other th
 | `UNREACHABLE` | No HTTP answer: connection, DNS, TLS, or no answer within `--timeout`. |
 | `INCONCLUSIVE` | An answer that says nothing about the key — the detail says which: a `401` for another stated reason (issuer, audience, lifetime) or for **no** stated reason (a generated Gateway's app-boundary check, e.g. a `dbo.Apps.Code` that differs from the Gateway's `App:Code`), a redirect, a `2xx`, a `404`, a `5xx`. |
 
-**An app that does not serve the probe endpoint.** `gateway/admin/audittrail` is served by a free-mode app and
-by a commercial app generated before Tools 2.4.0. A commercial app generated since then keeps its audit trail
+**An app that does not serve the probe endpoint.** `gateway/admin/audittrail` is served only by a commercial app generated before Tools 2.4.0. A commercial app generated since then keeps its audit trail
 centrally and serves no such endpoint — for it, this is the normal path. The probe then gets a `404`, which
 alone says nothing about the key. The check
 decides it with a **control request** (Tools 2.3.2+): the same GET, signed with a key generated on the spot

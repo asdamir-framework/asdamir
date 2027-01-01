@@ -38,8 +38,8 @@ public sealed record AuditLogEntry(
 
 {{ if IsFreeMode ~}}
 /// <summary>
-/// One row of the audit trail as it is read back: by this app's own Audit Trail page
-/// (<c>gateway/audittrail</c>) and by <c>gateway/admin/audittrail</c>. Settable properties on purpose: the
+/// One row of the audit trail as it is read back (<c>dbo.AuditLog_List</c>). The app has no page for it: the
+/// trail is read in the database, or by a page you write over <see cref="IAuditLogStore.ListAsync"/>. Settable properties on purpose: the
 /// row is filled from a procedure, and a positional record would stop loading the moment the procedure and
 /// this type disagree by one column.
 /// </summary>

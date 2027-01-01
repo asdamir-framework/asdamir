@@ -157,22 +157,18 @@ public static class AppCommand
     /// </summary>
     internal static readonly HashSet<string> FrameworkOwnedTemplates = new(StringComparer.Ordinal)
     {
-        "GatewayAudit", "GatewayAuditExportsController", "ServerExportObserver", "GatewayAuditTrailController", "GatewayClientSettingsController", "FreeGatewayClientSettingsController",
+        "GatewayAudit", "GatewayAuditExportsController", "ServerExportObserver", "GatewayClientSettingsController", "FreeGatewayClientSettingsController",
         "GatewayHealthController", "GatewayMenuController", "FreeGatewayMenuController", "GatewayForwardCultureHandler", "GatewayErrorTexts",
         "GatewayLocalizationController", "FreeGatewayLocalizationController", "GatewayBackgroundRunsController",
         "ServerAppUserSessionStore", "ServerAuthEndpoints", "ServerGatewayTokenAuthStateProvider",
         "ServerSessionTimeout", "ServerCultureCircuitHandler", "ServerLocalizationWarmup", "ServerThemeEndpoints",
         "RunTestsSh", "RestartSh",
-        // A free-mode app's own user and role administration: the Gateway half and the two pages.
-        "FreeGatewayAppAdmin", "FreeGatewayPasswordChange", "ServerUsersPage", "ServerRolesPage", "ServerAppAdminPageCss", "ServerResetPasswordPage",
+        // Which sessions were ended (free mode), the password rules of a change, the reset page (commercial).
+        "FreeGatewayEndedSessions", "FreeGatewayPasswordChange", "ServerResetPasswordPage",
         // Program.cs sends an unknown address to it: the call without the page answers an empty 404.
         "ServerNotFoundPage",
         // The second step: the Gateway half (relay / local) and the user's own "Account security" page.
         "GatewaySecurityController", "FreeGatewaySecurityController", "FreeGatewaySecondStep", "ServerMySecurityPage", "ServerMySecurityPageCss",
-        // A free-mode app runs itself: its menus, settings and texts.
-        "FreeGatewaySelfManagement", "ServerMenusPage", "ServerSettingsPage", "ServerTextsPage",
-        // Its error log: the Gateway's sink, table and endpoints, the Server's sender, the page.
-        "FreeGatewayErrorLog", "FreeServerErrorLogSender", "ServerErrorsPage",
     };
 
     /// <summary>Where a generated app records how it was generated (read by <c>asdamir app doctor</c>).</summary>
@@ -462,21 +458,16 @@ public static class AppCommand
             FreeModeSeedStamp = now.AddSeconds(-6).ToString("yyyyMMddHHmmss"),
             // Single sign-on (Tools 2.37.0): after the management seed (its tables and the localization proc exist).
             FreeModeSsoStamp = now.AddSeconds(-5).ToString("yyyyMMddHHmmss"),
-            // App administration (the Users and Roles pages): after the seed (the Admin role and the text procedure exist).
-            FreeModeAppAdminStamp = now.AddSeconds(-4).ToString("yyyyMMddHHmmss"),
-            // The second step (authenticator app, recovery codes): after app administration, before the business schema.
+            // The second step (authenticator app, recovery codes): after the seed, before the business schema.
             FreeModeSecondStepStamp = now.AddSeconds(-3).ToString("yyyyMMddHHmmss"),
-            // Access by role: after App administration (it reads Roles.IsActive).
+            // Access by role (it reads Roles.IsActive).
             FreeModeAccessStamp = now.AddSeconds(-2).ToString("yyyyMMddHHmmss"),
             // The shell's texts, on their own (an app generated earlier copies this one file). Last: nothing reads them.
             FreeModeAppTextsStamp = now.AddSeconds(9).ToString("yyyyMMddHHmmss"),
-            FreeModeSelfManagementStamp = now.AddSeconds(10).ToString("yyyyMMddHHmmss"),
             // Ended sessions are read from the database (Users.SessionsEndedAtUtc), not remembered by one process.
             FreeModeEndedSessionsStamp = now.AddSeconds(11).ToString("yyyyMMddHHmmss"),
-            // A password somebody else chose is changed at the next sign-in; the last administrator, counted under a lock.
+            // A password somebody else chose is changed at the next sign-in.
             FreeModePasswordStamp = now.AddSeconds(12).ToString("yyyyMMddHHmmss"),
-            // The error log and its page.
-            FreeModeErrorLogStamp = now.AddSeconds(13).ToString("yyyyMMddHHmmss"),
             // The proof of an existing second step, and sessions that stay ended: restates procedures of the files above.
             FreeModeProofStamp = now.AddSeconds(-1).ToString("yyyyMMddHHmmss"),
             // Free-mode (Model B) billing migrations — self-contained billing tables/procs/seed in THIS app's
@@ -490,11 +481,6 @@ public static class AppCommand
             // operational state, emitted in BOTH modes. Applied last (+6s): the table is standalone (no FK),
             // so ordering only needs to be unique, and last keeps it out of the way of every other migration.
             BackgroundRunsStamp = now.AddSeconds(6).ToString("yyyyMMddHHmmss"),
-            // Separation of duties: after everything that seeds a role or a permission, before the app's own
-            // migrations (one of which declares its rules).
-            FreeModeSeparationStamp = now.AddSeconds(7).ToString("yyyyMMddHHmmss"),
-            // Nobody gives more than they hold: beside the separation rules, whose lock it shares.
-            FreeModeAuthorityStamp = now.AddSeconds(8).ToString("yyyyMMddHHmmss"),
             LocalFeedPath = string.IsNullOrWhiteSpace(raw.LocalFeed) ? "" : raw.LocalFeed.Replace('\\', '/'),
             HasLocalFeed = !string.IsNullOrWhiteSpace(raw.LocalFeed),
             // Asdamir.* pins. --framework-version overrides all four with one value (smoke uses this to pin the
@@ -636,14 +622,11 @@ public static class AppCommand
         if (hasLocalBilling)
             outputs = [.. outputs, ($"tests/{gatewayProject}.Tests/BillingReturnAddressTests.cs", "GatewayTestsBillingReturnAddress")];
 
-        // Free mode keeps its audit trail locally, so it also gets the endpoint that reads it.
-        if (isFreeMode)
-            outputs = [.. outputs, ($"src/{gatewayProject}/Controllers/AuditTrailController.cs", "GatewayAuditTrailController")];
         // Commercial: client settings (session timeout) are central, so the Gateway relays AppManagement's
         // answer for this app. (Free mode serves its own — FreeGatewayClientSettingsController, written below.)
         // The generated Server has always called gateway/client-settings; until Tools 2.5.1 a commercial
         // Gateway had no such route, the call was refused, and an operator's setting never took effect.
-        else
+        if (!isFreeMode)
             outputs = [.. outputs, ($"src/{gatewayProject}/Controllers/ClientSettingsController.cs", "GatewayClientSettingsController")];
 
         _ownedThisRun = [];
@@ -682,11 +665,6 @@ public static class AppCommand
                     SettingCalls = OracleSeed.Calls("setting", seedRows.Where(r => r.Length == 4)),
                     TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(seedRows)),
                 });
-                var adminRows = OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeAppAdministration.sql"));
-                written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeAppAdminStamp}__freemode_app_administration.sql", "FreeModeAppAdministrationOracle", new
-                {
-                    TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(adminRows)),
-                });
                 var ssoRows = OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeSingleSignOn.sql"));
                 written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeSsoStamp}__freemode_single_sign_on.sql", "FreeModeSingleSignOnOracle", new
                 {
@@ -711,31 +689,10 @@ public static class AppCommand
                 {
                     TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeAppTexts.sql"))), onlyMissing: true),
                 });
-                written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeSeparationStamp}__freemode_separation_of_duties.sql", "FreeModeSeparationOfDutiesOracle", new
-                {
-                    TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeSeparationOfDuties.sql")))),
-                });
-                written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeAuthorityStamp}__freemode_authority.sql", "FreeModeAuthorityOracle", new
-                {
-                    TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeAuthority.sql")))),
-                });
-                var selfRows = OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeSelfManagement.sql"));
-                written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeSelfManagementStamp}__freemode_self_management.sql", "FreeModeSelfManagementOracle", new
-                {
-                    PermissionCalls = OracleSeed.Calls("perm", selfRows.Where(r => r.Length == 2)),
-                    TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(selfRows), onlyMissing: true),
-                });
                 written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeEndedSessionsStamp}__freemode_ended_sessions.sql", "FreeModeEndedSessionsOracle.sql");
                 written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModePasswordStamp}__freemode_password_and_administrators.sql", "FreeModePasswordAndAdministratorsOracle", new
                 {
                     TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModePasswordAndAdministrators.sql"))), onlyMissing: true),
-                });
-                var errorLogRows = OracleSeed.Rows(TemplateRenderer.ReadAsset("FreeModeErrorLog.sql"));
-                written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeErrorLogStamp}__freemode_error_log.sql", "FreeModeErrorLogOracle", new
-                {
-                    PermissionCalls = OracleSeed.Calls("perm", errorLogRows.Where(r => r.Length == 2)),
-                    SettingCalls = OracleSeed.Calls("setting", errorLogRows.Where(r => r.Length == 4)),
-                    TextBlocks = OracleSeed.TextBlocks(OracleSeed.Texts(errorLogRows), onlyMissing: true),
                 });
             }
             else
@@ -748,8 +705,6 @@ public static class AppCommand
             written += WriteRendered(appRoot, $"db/migrations/V{model.FreeModeSeedStamp}__freemode_management_seed.sql", "FreeModeManagementSeed", model);
             // Single sign-on: the link table, its procedures, the Authentication:* settings and the sign-in texts.
             written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeSsoStamp}__freemode_single_sign_on.sql", "FreeModeSingleSignOn.sql");
-            // App administration: Roles.IsActive, the AppAdmin_* procedures, users.manage / roles.manage, the two menus, texts.
-            written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeAppAdminStamp}__freemode_app_administration.sql", "FreeModeAppAdministration.sql");
             // The second step: enrolments, recovery codes, their procedures, the TwoFactor:* settings and the texts.
             written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeSecondStepStamp}__freemode_second_step.sql", "FreeModeSecondStep.sql");
             // Access by role: a user with no active role does not sign in (User_HasActiveRole), and its texts.
@@ -759,40 +714,16 @@ public static class AppCommand
             // The shell's texts, on their own: an app generated earlier copies this file and no other seed.
             written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeAppTextsStamp}__freemode_app_texts.sql", "FreeModeAppTexts.sql");
             // Separation of duties: the rules' tables, the triggers that decide, and the texts.
-            written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeSeparationStamp}__freemode_separation_of_duties.sql", "FreeModeSeparationOfDuties.sql");
             // Nobody gives more than they hold, nobody acts on somebody who holds more.
-            written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeAuthorityStamp}__freemode_authority.sql", "FreeModeAuthority.sql");
             // The app runs itself: the Menus, Settings and Texts pages' procedures, permissions, menu entries and texts.
-            written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeSelfManagementStamp}__freemode_self_management.sql", "FreeModeSelfManagement.sql");
             // Which sessions were ended, for a Gateway that has just started (or another instance of it).
             written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeEndedSessionsStamp}__freemode_ended_sessions.sql", "FreeModeEndedSessions.sql");
             // Who must choose their own password, and the last administrator when two changes run at once.
             written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModePasswordStamp}__freemode_password_and_administrators.sql", "FreeModePasswordAndAdministrators.sql");
-            written += WriteAsset(appRoot, $"db/migrations/V{model.FreeModeErrorLogStamp}__freemode_error_log.sql", "FreeModeErrorLog.sql");
             }
-            // The Gateway half of the Users and Roles pages, over this app's own tables.
-            written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/AppAdministration.cs", "FreeGatewayAppAdmin", model);
+            // Which sessions were ended, and the rules of a password change.
+            written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/EndedSessions.cs", "FreeGatewayEndedSessions", model);
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/PasswordChange.cs", "FreeGatewayPasswordChange", model);
-            written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/AppAdministrationTests.cs", "GatewayTestsFreeAppAdmin", model);
-            // The Users and Roles pages exist in a free app only: its own administrator manages its people here. A
-            // commercial app is managed from AppManagement and has neither the pages nor their permissions.
-            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/Users.razor", "ServerUsersPage", model);
-            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/Users.razor.css", "ServerAppAdminPageCss", model);
-            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/Roles.razor", "ServerRolesPage", model);
-            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/Roles.razor.css", "ServerAppAdminPageCss", model);
-            // The app's own menus, settings and texts: the Gateway half and the three pages. There is no control plane to do it.
-            written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/AppSelfManagement.cs", "FreeGatewaySelfManagement", model);
-            written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/AppSelfManagementTests.cs", "GatewayTestsFreeSelfManagement", model);
-            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/Menus.razor", "ServerMenusPage", model);
-            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/Settings.razor", "ServerSettingsPage", model);
-            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/Settings.razor.css", "ServerAppAdminPageCss", model);
-            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/Texts.razor", "ServerTextsPage", model);
-            // What went wrong: the Gateway writes its own and the Server's warnings and errors, the page reads them.
-            written += WriteRendered(appRoot, $"src/{gatewayProject}/Logging/ErrorLog.cs", "FreeGatewayErrorLog", model);
-            written += WriteRendered(appRoot, $"src/{serverProject}/Services/ErrorLogSender.cs", "FreeServerErrorLogSender", model);
-            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/Errors.razor", "ServerErrorsPage", model);
-            written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/ErrorLogTests.cs", "GatewayTestsFreeErrorLog", model);
-            written += WriteRendered(appRoot, $"tests/{serverProject}.Tests/ErrorLogSenderTests.cs", "ServerTestsErrorLog", model);
             // Local identity data access (login/RBAC procs) — auto-registered by the Gateway's
             // DI-by-convention scan (IFreeIdentityRepository -> FreeIdentityRepository).
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/FreeIdentityRepository.cs", "FreeGatewayIdentityRepository", model);
@@ -812,11 +743,6 @@ public static class AppCommand
             // messages (error.<code>); without it every error falls back to the generic English string.
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Auth/FreeLocalizationService.cs", "FreeGatewayLocalizationService", model);
             written += WriteRendered(appRoot, $"src/{gatewayProject}/Controllers/ClientSettingsController.cs", "FreeGatewayClientSettingsController", model);
-            // The reader of the app's own audit trail: a page in the Server (the Gateway half is in
-            // AuditTrailController.cs) and the test that pins permission + reason.
-            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/AuditTrail.razor", "ServerAuditTrailPage", model);
-            written += WriteRendered(appRoot, $"src/{serverProject}/Components/Pages/AuditTrail.razor.css", "ServerAuditTrailPageCss", model);
-            written += WriteRendered(appRoot, $"tests/{gatewayProject}.Tests/AuditTrailViewTests.cs", "GatewayTestsAuditView", model);
         }
         else
         {
@@ -1085,15 +1011,15 @@ public static class AppCommand
     }
 
     // ── Auto-configure the Gateway's dev user-secrets (run-ready out of the box) ────────────────────────
-    private readonly record struct SecretsResult(bool Attempted, bool JwtSet, bool EncSet, bool ConnSet, bool ServiceKeySet, bool ErrorLogKeySet, string? Error)
+    private readonly record struct SecretsResult(bool Attempted, bool JwtSet, bool EncSet, bool ConnSet, bool ServiceKeySet, string? Error)
     {
-        public static readonly SecretsResult Skipped = new(false, false, false, false, false, false, null);
+        public static readonly SecretsResult Skipped = new(false, false, false, false, false, null);
     }
 
     private static SecretsResult ConfigureSecrets(string gatewayCsproj, string serverCsproj, bool isFreeMode, bool hasRealSecret, string connStringWithSecret, string? serviceKeyPem)
     {
         if (!File.Exists(gatewayCsproj))
-            return new SecretsResult(true, false, false, false, false, false, $"Gateway csproj not found ({gatewayCsproj})");
+            return new SecretsResult(true, false, false, false, false, $"Gateway csproj not found ({gatewayCsproj})");
 
         var errors = new List<string>();
         bool Set(string key, string value, string? project = null)
@@ -1110,13 +1036,10 @@ public static class AppCommand
         var serviceKeySet = serviceKeyPem is not null && Set("App:ServiceKeyPem", serviceKeyPem);
         // At-rest encryption key (≥32 chars) — REQUIRED by the Gateway; a fresh CSPRNG key is fine for both modes.
         var encSet = Set("Security:EncryptionKey", NewSecret(32));
-        // Free mode → the secret the Server signs its error-log requests with, the same one in both tiers.
-        var errorLogKey = isFreeMode ? NewSecret(48) : null;
-        var errorLogKeySet = errorLogKey is not null && Set("ErrorLog:ServerKey", errorLogKey) && Set("ErrorLog:ServerKey", errorLogKey, serverCsproj);
         // The connection string carries the real password only when one was supplied; otherwise it's left manual.
         var connSet = hasRealSecret && Set("ConnectionStrings:Default", connStringWithSecret);
 
-        return new SecretsResult(true, jwtSet, encSet, connSet, serviceKeySet, errorLogKeySet, errors.Count == 0 ? null : string.Join("; ", errors));
+        return new SecretsResult(true, jwtSet, encSet, connSet, serviceKeySet, errors.Count == 0 ? null : string.Join("; ", errors));
     }
 
     /// <summary>A base64 CSPRNG secret from <paramref name="bytes"/> random bytes (64 → an 88-char Jwt:Key,
@@ -1186,8 +1109,6 @@ public static class AppCommand
         if (s.ConnSet) set.Add("ConnectionStrings:Default");
         if (set.Count > 0)
             Console.WriteLine($"  ✓ Configured Gateway dev user-secrets: {string.Join(" + ", set)}.");
-        if (s.ErrorLogKeySet)
-            Console.WriteLine("  ✓ Configured in both tiers: ErrorLog:ServerKey (the Server's errors reach the Error Monitoring page with it).");
         if (s.Error is not null)
             Console.WriteLine($"  ⚠️  Some user-secrets could not be set ({s.Error}) — set them by hand (see below).");
         Console.WriteLine();
@@ -1206,7 +1127,6 @@ public static class AppCommand
             Console.WriteLine($"     dotnet user-secrets set \"Security:EncryptionKey\" \"<a 32+ char random key>\"");
             Console.WriteLine($"     dotnet user-secrets set \"ConnectionStrings:Default\" \"{connSecretExample}\"    # then cd ../..");
             if (isFreeMode)
-                Console.WriteLine($"     dotnet user-secrets set \"ErrorLog:ServerKey\" \"<a 32+ char random key>\"    # the SAME value in src/{gatewayProject} and in the Server project; without it the Server's errors stay in its log file");
             return;
         }
         // Configured, but the connection string was left manual (empty password).

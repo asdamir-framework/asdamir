@@ -2,7 +2,7 @@
 --
 -- FREE MODE ONLY. It fills THIS app's own schema (the tables of the free-mode management schema): the admin
 -- permissions, an Admin role with every one of them, the starter admin user and its role, the Dashboard and
--- Audit Trail menus, the app's settings and its texts (tr-TR / en-US / ru-RU).
+-- menu, the app's settings and its texts (tr-TR / en-US / ru-RU).
 --
 -- The permissions, settings and texts below are the rows of the SQL Server seed, written here as calls when
 -- the app was generated: both databases are seeded from one list. Running it again changes no row a person
@@ -73,9 +73,8 @@ BEGIN
   SELECT v_userId, v_roleId FROM dual
    WHERE NOT EXISTS (SELECT 1 FROM UserRoles WHERE UserId = v_userId AND RoleId = v_roleId);
 
-  -- 5) The Dashboard and the Audit Trail (the page that reads AuditLog).
+  -- 5) The Dashboard.
   menu(N'Dashboard', N'{{ AppName }} dashboard', N'dashboard', N'/', 1, N'dashboard.view');
-  menu(N'Audit Trail', N'Who changed what, and what was refused', N'history', N'/audit-trail', 90, N'audit.view');
 
   -- 6) Settings — only ones the generated Gateway reads.
 {{ SettingCalls }}

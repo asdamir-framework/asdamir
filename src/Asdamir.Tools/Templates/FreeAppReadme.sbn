@@ -19,9 +19,13 @@ its **own** database (single-tenant — this app *is* the tenant).
 | Users / roles / permissions / menus (+ their config & localization) | **this app's own database** (seeded by the free-mode migrations) |
 | This app's own business data | **this app's own database** (starts with a single `DemoItems` table) |
 
-Everything is local, and the role `Admin` manages it in the app: `/users`, `/roles`, `/menus`, `/settings`, `/texts`,
-`/audit-trail`. What every installation of this app must have — a new page's permission, menu entry and texts — is
-seeded by a migration under `db/migrations`. There is no AppManagement and no shared/central database.
+Everything is local. The app has **no management pages**: a user, a role, a menu entry, a setting or a text is a row
+seeded by a migration under `db/migrations` (`asdamir new feature` writes a new page's permission, menu entry and
+texts). Errors are in each tier's `logs/` folder; the audit trail is the table `AuditLog`. There is no AppManagement
+and no shared/central database.
+
+Screens for users, roles, menus, settings, texts, error monitoring and the audit trail — for this app and for every
+other one, in one place — come with AppManagement: generate the app without `--mode free`.
 
 ## First-time setup
 

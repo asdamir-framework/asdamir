@@ -3,8 +3,19 @@
 -- a password sign-in is the same as for a wrong password. (A commercial app follows the same rule centrally.)
 --
 -- In an app that already has users: it prints the active users who hold no active role — they cannot sign in
--- until a role is given to them on the Users page. Nothing else about anyone changes.
+-- until a role is given to them (a row in UserRoles). Nothing else about anyone changes.
 SET DEFINE OFF
+
+-- An app generated before Tools 2.55.0 has no Roles.IsActive (a new app has it in its schema). Every role is active.
+DECLARE
+  v_has NUMBER;
+BEGIN
+  SELECT COUNT(*) INTO v_has FROM USER_TAB_COLUMNS WHERE TABLE_NAME = 'ROLES' AND COLUMN_NAME = 'ISACTIVE';
+  IF v_has = 0 THEN
+    EXECUTE IMMEDIATE 'ALTER TABLE Roles ADD (IsActive NUMBER(1) DEFAULT 1 NOT NULL)';
+  END IF;
+END;
+/
 
 CREATE OR REPLACE PROCEDURE User_HasActiveRole (
   p_UserId IN NUMBER,
